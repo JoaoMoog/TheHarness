@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { ConnectableId, Connection, ConnectionId } from '@shared/domain/model';
 import { ScreenHeader } from '@/components/kit';
 import { ConnectionWatchPanel } from '@/components/connection-watch';
+import { connectionsAsShown } from '@shared/domain/connections/microsoft365';
 import { useApp } from '@/lib/app';
 import { HelpTip } from '@/components/help';
 import { t } from '@/textos';
@@ -18,9 +19,8 @@ const isConnectable = (connection: Connection): connection is Connection & { id:
   connection.id === 'azure' ||
   connection.id === 'copilot' ||
   connection.id === 'bedrock' ||
-  connection.id === 'calendar' ||
-  // O Teams só se conecta onde o app consegue ler as conversas; senão, é copiar e colar.
-  (connection.id === 'teams' && connection.status !== 'manual');
+  // O Microsoft 365: o calendário e o Teams num cartão só, com um login (o Teams some dentro dele).
+  connection.id === 'calendar';
 
 /** A ordem em que os cartões aparecem: o que conectar primeiro vem primeiro. */
 const ORDER: readonly ConnectionId[] = ['azure', 'copilot', 'bedrock', 'calendar', 'folders', 'teams', 'datadog'];
@@ -28,7 +28,8 @@ const ORDER: readonly ConnectionId[] = ['azure', 'copilot', 'bedrock', 'calendar
 export function ConnectionsScreen(): ReactNode {
   const { snapshot, features } = useApp();
   const nothingYet = snapshot.connections.every((connection) => connection.status === 'unavailable' || connection.status === 'manual');
-  const connections = ORDER.flatMap((id) => snapshot.connections.find((connection) => connection.id === id) ?? []);
+  const shown = connectionsAsShown(snapshot.connections);
+  const connections = ORDER.flatMap((id) => shown.find((connection) => connection.id === id) ?? []);
   return (
     <>
       <ScreenHeader title={t.connections.title} help={<HelpTip topic="connections" />} intro={nothingYet ? t.local.connectionsIntro : t.connections.intro} />

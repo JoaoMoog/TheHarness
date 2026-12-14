@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.38.0</title>
+<title>Guia do Maestro 0.39.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -206,6 +206,11 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.39.0</h3>
+<ul class="news">
+<li><b>Microsoft 365 e Teams num cartão só.</b> O calendário e o Teams usam o mesmo aplicativo do Entra ID, então agora são uma conexão só: você cola o ID do aplicativo, entra uma vez com a sua conta e o Maestro liga o que o aplicativo puder ler (calendário, conversas do Teams, grupo de homologação). O cartão mostra o que ficou ligado e o que falta pedir à TI. Quem já estava conectado no Teams continua conectado.</li>
+<li><b>Datadog pelo endereço, sem token.</b> Cole o endereço que você usa no navegador (como https://suaempresa.datadoghq.com) e clique em Entrar no Datadog: o Datadog abre, você clica em Authorize e volta conectado. O token ficou em &quot;Outras formas de entrar&quot;, para contas de serviço.</li>
+</ul>
 <h3>0.38.0</h3>
 <ul class="news">
 <li><b>Login do GitHub Copilot pelo jeito novo.</b> O motor do Copilot subiu para a versão 2.0.12, que mudou o jeito de entrar no GitHub. Se o Copilot pedir para conectar de novo, clique em Conectar: a página do GitHub abre como antes. O login continua guardado só no Gerenciador de Credenciais do Windows.</li>
@@ -238,14 +243,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>Pré-validar de novo sem pagar de novo.</b> Se nem o card, nem o código, nem o modelo mudaram desde a última pré-validação, a resposta anterior continua valendo e nenhum crédito é gasto. A tarefa mostra quando isso foi conferido.</li>
 <li><b>Trabalhos longos gastam menos.</b> Nos trabalhos de código, o Copilot resume o que já foi lido mais cedo e, nos planos pagos, pode ler vários arquivos de uma vez, devolvendo só o que importa. O que roda sozinho e pode esperar (resumo da manhã, notas da versão, Cérebro lendo um repositório) usa o processamento flex, mais barato, quando o modelo aceita.</li>
 <li><b>Custos com a conta certa e o cache à vista.</b> A lista de modelos mostra o preço por token que o Copilot publica. Quando uma resposta vem sem os créditos, a conta usa esse preço em vez de contar zero. Em Custos, &quot;De onde vêm os números&quot; diz quanto do que a IA leu veio do cache, que custa bem menos.</li>
-</ul>
-<h3>0.34.0</h3>
-<ul class="news">
-<li><b>Receitas do time para os agentes (skills).</b> Se um repositório tiver arquivos SKILL.md (em .github/skills, .agents/skills ou .claude/skills), ou se você puser um na pasta skills do Cérebro, o agente lê a receita só quando ela serve para o trabalho. Assim ele segue o jeito do time sem gastar com isso em toda conversa.</li>
-<li><b>Ajudante de leitura mais barato.</b> Quando o agente precisa procurar em muitos arquivos, ele pede a um ajudante que usa o modelo mais barato do seu Copilot. O ajudante devolve só um resumo curto com o lugar (repositório, arquivo, linha). Dá para desligar nos Ajustes.</li>
-<li><b>O que o agente aprende vira nota do Cérebro, com a sua aprovação.</b> O agente pode anotar até 3 aprendizados por trabalho. Eles passam pelo mesmo filtro do Cérebro (sem segredos, sem dados pessoais) e esperam na revisão do Cérebro com os botões Aprovar e Descartar. Nada entra sem alguém aprovar.</li>
-<li><b>Ferramentas só quando precisa.</b> Quando o agente tem muitas ferramentas ligadas (Datadog, banco, AWS), ele só carrega a descrição das que vai usar. A conversa fica menor e mais barata, sem mudar o que ele pode fazer.</li>
-<li><b>O Copilot do VS Code pode consultar o Maestro.</b> Ligue &quot;O Copilot do VS Code consulta o Maestro&quot; em Ajustes › Avançado e copie a configuração. O Copilot do VS Code passa a ver suas tarefas, o que sobe e as notas do Cérebro, só para consulta. Fica desligado até você ligar e só responde no seu próprio computador, com uma chave.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -362,7 +359,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.38.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.39.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

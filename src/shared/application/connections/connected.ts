@@ -1,5 +1,6 @@
 import { prevalidationKey } from '../../domain/ai/prevalidation';
 import type { ClonedRepositories, ConnectInput, MaestroApi, ImportedConfiguration, Snapshot } from '../../contracts/api';
+import { parseDatadogUrl } from '../../domain/delivery/datadog';
 import { withOutsideSpend } from '../../domain/costs/spend-log';
 import type { AiProviderId, BrainNote, ConnectableId, ConnectionStep, PrevalidationProblem, RepositoryDef, Task } from '../../domain/model';
 import { modelFor } from '../../domain/ai/ai-provider';
@@ -341,14 +342,26 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
   /** A conexão precisa da pessoa de novo: um login que venceu, uma permissão que a TI tirou. */
   const calendarProblem = (error: unknown): boolean => error instanceof ConnectError && (error.kind.startsWith('m365-') || error.kind.startsWith('teams-'));
 
+  /** O Teams só entra junto onde o app consegue ler as conversas: no protótipo na web ele é copiar e colar. */
+  const teamsJoins = (): boolean => {
+    const status = connected.connectionOf(read(), 'teams')?.status;
+    return Boolean(services.teams) && status !== 'manual' && status !== 'unavailable';
+  };
+
   /**
-   * O calendário e o Teams entram do mesmo jeito: o login da Microsoft no
-   * aplicativo do Entra ID (M365_CLIENT_ID). Cada um guarda o próprio login.
+   * O Microsoft 365: um login só, no aplicativo do Entra ID (M365_CLIENT_ID),
+   * serve ao calendário e ao Teams. A pessoa entra uma vez; o que o aplicativo
+   * pode ler decide o que fica conectado. As duas conexões continuam no
+   * estado (o calendário e o Teams têm usos e ensaios próprios), mas entram e
+   * saem juntas; a tela as mostra num cartão só.
    */
-  async function connectCalendar(input?: ConnectInput, id: 'calendar' | 'teams' = 'calendar'): Promise<void> {
-    const calendar = need(id === 'teams' ? services.teams : services.calendar, 'connect');
-    const missing = (): void =>
-      write(connected.patchConnection(read(), id, { status: 'attention', detail: '', problem: { kind: 'm365-app-id-missing' } }));
+  async function connectMicrosoft(input?: ConnectInput): Promise<void> {
+    const login = need(services.calendar ?? services.teams, 'connect');
+    const ids = (): Array<'calendar' | 'teams'> => ['calendar', ...(teamsJoins() ? (['teams'] as const) : [])];
+    const patchAll = (patch: Parameters<typeof connected.patchConnection>[2]): void => {
+      for (const id of ids()) write(connected.patchConnection(read(), id, patch));
+    };
+    const missing = (): void => patchAll({ status: 'attention', detail: '', problem: { kind: 'm365-app-id-missing' } });
     if (input?.clientId !== undefined) {
       const checked = checkVariable('M365_CLIENT_ID', input.clientId);
       if ('problem' in checked) return missing();
@@ -356,28 +369,40 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     }
     if (!variableValue(read().variables, 'M365_CLIENT_ID')) return missing();
 
-    const signal = begin(id);
-    write(connected.patchConnection(read(), id, { status: 'connecting', step: { kind: 'starting' }, detail: '' }));
+    const signal = begin('calendar');
+    write(connected.patchConnection(read(), 'calendar', { status: 'connecting', step: { kind: 'starting' }, detail: '' }));
     try {
-      const signedIn = await calendar.signIn({ step: stepper(id, signal), signal, deviceCode: input?.deviceCode });
+      const signedIn = await login.signIn({ step: stepper('calendar', signal), signal, deviceCode: input?.deviceCode });
       if (signal.aborted) return;
+      // Sem dizer o que alcança, o login vale para o que o serviço oferece: quem não puder ler vai dizer não na primeira leitura.
+      const reaches = signedIn.reaches ?? { calendar: Boolean(services.calendar), chats: Boolean(services.teams) };
+      const now = host.context().now;
+      const base = { account: signedIn.account, method: signedIn.method, detail: '', checkedAt: now };
       write(
-        connected.patchConnection(read(), id, {
-          status: 'connected',
-          account: signedIn.account,
-          method: signedIn.method,
-          detail: '',
-          checkedAt: host.context().now,
-          // Teams: um login novo começa a ler de agora (menos uma hora), não de onde o anterior parou.
-          ...(id === 'teams' ? { messagesReadAt: undefined } : {}),
-        }),
+        connected.patchConnection(
+          read(),
+          'calendar',
+          reaches.calendar && services.calendar ? { status: 'connected', ...base } : { status: 'disconnected', ...base, problem: { kind: 'm365-no-calendar' } },
+        ),
       );
-      if (id === 'calendar') await refreshMeetings();
+      if (teamsJoins()) {
+        write(
+          connected.patchConnection(
+            read(),
+            'teams',
+            reaches.chats
+              ? // Um login novo começa a ler de agora (menos uma hora), não de onde o anterior parou.
+                { status: 'connected', ...base, messagesReadAt: undefined }
+              : { status: 'disconnected', ...base, problem: { kind: 'teams-no-chat' } },
+          ),
+        );
+      }
+      if (reaches.calendar) await refreshMeetings();
     } catch (error) {
       if (signal.aborted || isAbort(error)) return;
-      write(connected.patchConnection(read(), id, { status: 'attention', detail: '', problem: problemOf(error) }));
+      patchAll({ status: 'attention', detail: '', problem: problemOf(error) });
     } finally {
-      if (connecting.get(id)?.signal === signal) connecting.delete(id);
+      if (connecting.get('calendar')?.signal === signal) connecting.delete('calendar');
     }
   }
 
@@ -421,19 +446,35 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
   /* -------------------------------------------------------------- Datadog */
 
   /**
-   * O Datadog: o site vem do card; o token (ou as chaves) já foi guardado,
-   * cifrado, antes do clique. Entrar é abrir o MCP e ler um monitor.
+   * O Datadog: o endereço (ou, antes da 0.39, o site) vem do card. Entrar pelo
+   * navegador é o recomendado: o Datadog abre, a pessoa autoriza e o app volta
+   * conectado. Com um token, ele já foi guardado, cifrado, antes do clique.
+   * Depois, entrar é abrir o MCP e ler um monitor.
    */
   async function connectDatadog(input?: ConnectInput): Promise<void> {
     const datadog = need(services.datadog, 'connect');
-    if (input?.datadogSite !== undefined) {
+    if (input?.datadogUrl !== undefined) {
+      const address = parseDatadogUrl(input.datadogUrl);
+      if ('problem' in address) {
+        write(
+          connected.patchConnection(read(), 'datadog', {
+            status: 'attention',
+            detail: '',
+            problem: { kind: input.datadogUrl.trim() ? 'datadog-url' : 'datadog-site', detail: address.problem },
+          }),
+        );
+        return;
+      }
+      const checked = checkVariable('DATADOG_URL', address.app);
+      if ('value' in checked) write(connected.setVariables(read(), { DATADOG_URL: checked.value, DATADOG_SITE: address.site }, 'you'));
+    } else if (input?.datadogSite !== undefined) {
       const checked = checkVariable('DATADOG_SITE', input.datadogSite);
       if ('value' in checked) write(connected.setVariables(read(), { DATADOG_SITE: checked.value }, 'you'));
     }
     const signal = begin('datadog');
     write(connected.patchConnection(read(), 'datadog', { status: 'connecting', step: { kind: 'starting' }, detail: '' }));
     try {
-      const signedIn = await datadog.signIn({ signal });
+      const signedIn = await datadog.signIn({ signal, step: stepper('datadog', signal), ...(input?.datadogLogin ? { login: input.datadogLogin } : {}) });
       if (signal.aborted) return;
       write(
         connected.patchConnection(read(), 'datadog', {
@@ -745,24 +786,36 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
   return {
     async connect(id, input) {
       if (id === 'azure') await connectAzure(input);
-      else if (id === 'calendar') await connectCalendar(input);
-      else if (id === 'teams') await connectCalendar(input, 'teams');
+      // O calendário e o Teams são o Microsoft 365: um login só para os dois.
+      else if (id === 'calendar' || id === 'teams') await connectMicrosoft(input);
       else if (id === 'datadog') await connectDatadog(input);
       else if (id === 'bedrock') await connectAws(input);
       else await connectAi(input);
     },
 
     async disconnect(id) {
+      // O calendário e o Teams dividem o login do Microsoft 365: um sai, os dois saem.
+      if (id === 'calendar' || id === 'teams') {
+        for (const each of ['calendar', 'teams'] as const) {
+          connecting.get(each)?.abort();
+          connecting.delete(each);
+        }
+        await (services.calendar ?? services.teams)?.signOut().catch(() => undefined);
+        await services.teams?.signOut().catch(() => undefined);
+        write(connected.patchConnection(read(), 'calendar', { status: 'disconnected', detail: '' }));
+        if (teamsJoins()) write(connected.patchConnection(read(), 'teams', { status: 'disconnected', detail: '' }));
+        // Sem o calendário, as reuniões dele não ficam guardadas, nem na memória.
+        if (read().meetings) write({ ...read(), meetings: undefined });
+        return;
+      }
       const under = connecting.get(id);
       under?.abort();
       connecting.delete(id);
       if (id === 'azure') found = null;
       const service =
-        id === 'azure' ? services.azure : id === 'calendar' ? services.calendar : id === 'teams' ? services.teams : id === 'datadog' ? services.datadog : id === 'bedrock' ? services.aws : services.ai;
+        id === 'azure' ? services.azure : id === 'datadog' ? services.datadog : id === 'bedrock' ? services.aws : services.ai;
       await service?.signOut().catch(() => undefined);
       write(connected.patchConnection(read(), id, { status: 'disconnected', detail: '' }));
-      // Sem o calendário, as reuniões dele não ficam guardadas, nem na memória.
-      if (id === 'calendar' && read().meetings) write({ ...read(), meetings: undefined });
     },
 
     async testConnection(id) {
@@ -792,9 +845,25 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
             }),
           );
         } else if (id === 'calendar') {
-          await readMeetings();
-          const current = connected.connectionOf(read(), 'calendar');
-          write(connected.patchConnection(read(), 'calendar', { ...current, status: 'connected', checkedAt: host.context().now }));
+          // O Microsoft 365: testa o que este login alcança (o calendário, as conversas do Teams), cada um no seu cartão de estado.
+          const teamsOn = services.teams && connected.connectionOf(read(), 'teams')?.status === 'connected';
+          const calendarOn = connected.connectionOf(read(), 'calendar')?.status === 'connected' || !teamsOn;
+          if (calendarOn) {
+            await readMeetings();
+            const current = connected.connectionOf(read(), 'calendar');
+            write(connected.patchConnection(read(), 'calendar', { ...current, status: 'connected', checkedAt: host.context().now }));
+          }
+          if (teamsOn && services.teams) {
+            try {
+              await services.teams.messagesSince({ since: host.context().now });
+              const current = connected.connectionOf(read(), 'teams');
+              write(connected.patchConnection(read(), 'teams', { ...current, status: 'connected', checkedAt: host.context().now }));
+            } catch (error) {
+              if (error instanceof NotAvailableError) throw error;
+              const current = connected.connectionOf(read(), 'teams');
+              write(connected.patchConnection(read(), 'teams', { status: 'attention', account: current?.account, detail: current?.detail ?? '', problem: problemOf(error) }));
+            }
+          }
         } else if (id === 'bedrock') {
           // A AWS só diz quem é a conta: não custa nada e não é IA.
           const answered = await need(services.aws, 'testConnection').test();

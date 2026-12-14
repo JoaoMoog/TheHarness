@@ -21,10 +21,15 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.38.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.39.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.39.0
+
+- **Microsoft 365 e Teams num cartão só.** O calendário e o Teams usam o mesmo aplicativo do Entra ID, então agora são uma conexão só: você cola o ID do aplicativo, entra uma vez com a sua conta e o Maestro liga o que o aplicativo puder ler (calendário, conversas do Teams, grupo de homologação). O cartão mostra o que ficou ligado e o que falta pedir à TI. Quem já estava conectado no Teams continua conectado.
+- **Datadog pelo endereço, sem token.** Cole o endereço que você usa no navegador (como https://suaempresa.datadoghq.com) e clique em Entrar no Datadog: o Datadog abre, você clica em Authorize e volta conectado. O token ficou em "Outras formas de entrar", para contas de serviço.
 
 ### 0.38.0
 

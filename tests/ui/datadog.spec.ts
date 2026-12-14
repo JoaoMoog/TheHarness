@@ -30,7 +30,7 @@ test.describe('Datadog', () => {
     await expect(item.getByRole('link', { name: 'Abrir no Datadog' })).toHaveAttribute('href', 'https://app.datadoghq.com/monitors/90210');
   });
 
-  test('em Conexões, conecta com o site e o token, e desconecta', async ({ page }) => {
+  test('em Conexões, entra pelo endereço do Datadog no navegador, ou com um token, e desconecta', async ({ page }) => {
     await page.goto('/#conexoes');
     const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Datadog' }) });
     await expect(card.getByText('Conectado', { exact: true })).toBeVisible();
@@ -39,15 +39,26 @@ test.describe('Datadog', () => {
 
     await card.getByRole('button', { name: 'Desconectar' }).click();
     await expect(page.getByRole('region', { name: 'Serviços no Datadog' })).toHaveCount(0);
-    await expect(card.getByLabel('Site do Datadog')).toBeVisible();
-    await card.getByLabel('Site do Datadog').selectOption('datadoghq.eu');
-    // Sem token, não tenta: diz o que falta.
-    await card.getByRole('button', { name: 'Conectar' }).click();
+    // O endereço que a pessoa usa no navegador, e o login do Datadog: sem site para escolher, sem token para colar.
+    await expect(card.getByLabel('Site do Datadog')).toHaveCount(0);
+    const address = card.getByLabel('Endereço do Datadog');
+    await address.fill('');
+    await card.getByRole('button', { name: 'Entrar no Datadog' }).click();
+    await expect(page.getByText('Cole o endereço do Datadog que você usa no navegador.')).toBeVisible();
+    await address.fill('https://suaempresa.datadoghq.com/monitors/manage');
+    await card.getByRole('button', { name: 'Entrar no Datadog' }).click();
+    await expect(card.getByText('Termine o login do Datadog no navegador que abriu e clique em Authorize. Depois volte para cá.')).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Usar um código' })).toHaveCount(0);
+    await expect(card.getByText(/Conectado como suaempresa\.datadoghq\.com pelo login do Datadog no navegador/)).toBeVisible({ timeout: 10_000 });
+
+    // O token fica em "Outras formas de entrar", para quando o navegador não dá.
+    await card.getByRole('button', { name: 'Desconectar' }).click();
+    await card.getByText('Outras formas de entrar (token)').click();
+    await card.getByRole('button', { name: 'Conectar com o token' }).click();
     await expect(page.getByText('Escreva o token do Datadog (ou as duas chaves) para conectar.')).toBeVisible();
     await card.getByLabel('Token do Datadog').fill('ddpat_exemplo');
-    await card.getByRole('button', { name: 'Conectar' }).click();
+    await card.getByRole('button', { name: 'Conectar com o token' }).click();
     await expect(page.getByText('Token guardado, cifrado neste computador.')).toBeVisible();
-    await expect(card.getByText('Conectado', { exact: true })).toBeVisible({ timeout: 10_000 });
-    await expect(card.getByText(/Conectado como datadoghq\.com · Empresa com um token do Datadog/)).toBeVisible();
+    await expect(card.getByText(/Conectado como datadoghq\.com · Empresa com um token do Datadog/)).toBeVisible({ timeout: 10_000 });
   });
 });

@@ -7,9 +7,9 @@ import { listenForAnswer } from '../loopback';
 
 /**
  * O login da Microsoft da própria pessoa no aplicativo que a empresa cadastrou
- * no Entra ID, e as leituras do Microsoft Graph com ele. Usado pelo calendário
- * e pelas mensagens do Teams: cada um tem o próprio login guardado, mas os dois
- * entram do mesmo jeito.
+ * no Entra ID, e as leituras do Microsoft Graph com ele. Um login só serve ao
+ * calendário e às mensagens do Teams (a conexão "Microsoft 365"): a pessoa
+ * entra uma vez e o que o aplicativo pode fazer vale para os dois.
  *
  * O login abre no navegador, onde valem as regras da empresa para este
  * computador, e volta para um endereço de uso único neste computador
@@ -167,6 +167,12 @@ export interface GraphLogin {
   forget(): Promise<void>;
   /** Onde fica o Graph (sem a barra no fim): uma próxima página só é seguida quando é daqui. */
   graph: string;
+  /**
+   * O mesmo login (a mesma chave, o mesmo login guardado), com outro problema
+   * para um 403: o calendário e o Teams dividem um login só, e cada um diz o
+   * que falta do seu jeito.
+   */
+  withForbidden(forbidden: ConnectionProblemKind): GraphLogin;
 }
 
 export function createGraphLogin(options: GraphLoginOptions, words: GraphLoginWords): GraphLogin {
@@ -327,24 +333,9 @@ export function createGraphLogin(options: GraphLoginOptions, words: GraphLoginWo
     }
   }
 
-  async function get<T>(url: string, signal?: AbortSignal, headers: Record<string, string> = {}): Promise<T> {
-    return request<T>('GET', url, undefined, signal, headers);
-  }
-
-  async function send<T>(method: 'POST' | 'PATCH', url: string, body: unknown, signal?: AbortSignal, forbidden?: ConnectionProblemKind): Promise<T> {
-    return request<T>(method, url, body, signal, {}, { forbidden });
-  }
-
-  async function upload<T>(url: string, bytes: Uint8Array, signal?: AbortSignal, forbidden?: ConnectionProblemKind): Promise<T> {
-    return request<T>('PUT', url, undefined, signal, { 'Content-Type': 'application/octet-stream' }, { forbidden, raw: bytes });
-  }
-
-  async function bytes(url: string, signal?: AbortSignal): Promise<Uint8Array | null> {
-    return request<Uint8Array | null>('GET', url, undefined, signal, {}, { binary: true });
-  }
-
   interface RequestOptions {
-    forbidden?: ConnectionProblemKind | undefined;
+    /** O problema de um 403. */
+    forbidden: ConnectionProblemKind;
     raw?: Uint8Array;
     binary?: boolean;
   }
@@ -355,8 +346,9 @@ export function createGraphLogin(options: GraphLoginOptions, words: GraphLoginWo
     body: unknown,
     signal: AbortSignal | undefined,
     headers: Record<string, string>,
-    extra: RequestOptions = {},
+    extra: RequestOptions,
   ): Promise<T> {
+    const forbiddenNow = extra.forbidden;
     let renewed = false;
     for (let waits = 0; ; ) {
       const token = await key(signal);
@@ -390,7 +382,7 @@ export function createGraphLogin(options: GraphLoginOptions, words: GraphLoginWo
         continue;
       }
       if (response.status === 401) throw new ConnectError('m365-login-again', '401');
-      if (response.status === 403) throw new ConnectError(extra.forbidden ?? words.forbidden, '403');
+      if (response.status === 403) throw new ConnectError(forbiddenNow, '403');
       if (extra.binary && response.status === 404) return null as T;
       if (extra.binary && response.ok) return new Uint8Array(await response.arrayBuffer()) as T;
       if (response.status === 429 || response.status >= 500) throw new ConnectError('offline', String(response.status));
@@ -405,19 +397,27 @@ export function createGraphLogin(options: GraphLoginOptions, words: GraphLoginWo
     }
   }
 
-  return {
-    async signIn({ step, signal, deviceCode }) {
-      const id = clientId();
-      const answer = deviceCode ? await withACode(id, step, signal) : await inTheBrowser(id, step, signal);
-      await take(answer);
-      return answer;
-    },
-    get,
-    send,
-    upload,
-    bytes,
-    key,
-    forget,
-    graph,
-  };
+  /** O login visto por quem usa: o que um 403 quer dizer muda de um uso para o outro; o resto é o mesmo. */
+  function view(forbidden: ConnectionProblemKind): GraphLogin {
+    return {
+      async signIn({ step, signal, deviceCode }) {
+        const id = clientId();
+        const answer = deviceCode ? await withACode(id, step, signal) : await inTheBrowser(id, step, signal);
+        await take(answer);
+        return answer;
+      },
+      get: <T>(url: string, signal?: AbortSignal, headers: Record<string, string> = {}): Promise<T> => request<T>('GET', url, undefined, signal, headers, { forbidden }),
+      send: <T>(method: 'POST' | 'PATCH', url: string, body: unknown, signal?: AbortSignal, said?: ConnectionProblemKind): Promise<T> =>
+        request<T>(method, url, body, signal, {}, { forbidden: said ?? forbidden }),
+      upload: <T>(url: string, bytes: Uint8Array, signal?: AbortSignal, said?: ConnectionProblemKind): Promise<T> =>
+        request<T>('PUT', url, undefined, signal, { 'Content-Type': 'application/octet-stream' }, { forbidden: said ?? forbidden, raw: bytes }),
+      bytes: (url: string, signal?: AbortSignal): Promise<Uint8Array | null> => request<Uint8Array | null>('GET', url, undefined, signal, {}, { forbidden, binary: true }),
+      key,
+      forget,
+      graph,
+      withForbidden: view,
+    };
+  }
+
+  return view(words.forbidden);
 }

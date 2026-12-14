@@ -88,7 +88,8 @@ export const VARIABLES: readonly VariableDef[] = [
   // O custo da AWS por sistema: a tag de custo que diz o sistema de cada recurso, e quanto a mais (%) depois de uma Subida vira aviso.
   { name: 'AWS_CUSTO_TAG', group: 'aws', kind: 'text', secret: false, example: 'sistema' },
   { name: 'AWS_CUSTO_ALERTA', group: 'aws', kind: 'number', secret: false, fallback: '30', min: 10 },
-  // O Datadog: o site da conta, o token (ou as chaves antigas), o ambiente e os serviços olhados, e o filtro dos monitores.
+  // O Datadog: o endereço que a pessoa usa no navegador (o login vai por ele), o site da conta, o token (ou as chaves antigas), o ambiente e os serviços olhados, e o filtro dos monitores.
+  { name: 'DATADOG_URL', group: 'datadog', kind: 'url', secret: false, example: 'https://suaempresa.datadoghq.com' },
   { name: 'DATADOG_SITE', group: 'datadog', kind: 'choice', secret: false, fallback: 'datadoghq.com', options: ['datadoghq.com', 'us3.datadoghq.com', 'us5.datadoghq.com', 'datadoghq.eu', 'ap1.datadoghq.com', 'ap2.datadoghq.com', 'uk1.datadoghq.com'] },
   { name: 'DATADOG_TOKEN', group: 'datadog', kind: 'secret', secret: true },
   { name: 'DATADOG_API_KEY', group: 'datadog', kind: 'secret', secret: true },

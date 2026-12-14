@@ -50,8 +50,10 @@ export class McpRpcError extends Error {
 export interface McpClientOptions {
   /** O endereço do servidor; lido a cada sessão nova (o site pode mudar). */
   url(): string;
-  /** Os cabeçalhos de entrada (o token); lidos a cada pedido. */
-  headers(): Record<string, string>;
+  /** Os cabeçalhos de entrada (o token); lidos a cada pedido. Com o login no navegador, a chave pode ser renovada antes. */
+  headers(): Record<string, string> | Promise<Record<string, string>>;
+  /** Um 401: a chave de agora foi recusada antes da hora. Devolve true quando vale tentar de novo com uma nova (uma vez). */
+  unauthorized?(): boolean | Promise<boolean>;
   fetch: (url: string, init?: RequestInit) => Promise<Response>;
   timeoutMs?: number;
   client?: { name: string; version: string };
@@ -119,8 +121,9 @@ export function createMcpClient(options: McpClientOptions): McpClient {
   let session: Session | null = null;
   let opening: Promise<Session> | null = null;
 
-  async function post(url: string, body: RpcMessage, sessionId: string | undefined, protocol: string | undefined, signal?: AbortSignal): Promise<{ response: Response; text: string }> {
+  async function post(url: string, body: RpcMessage, sessionId: string | undefined, protocol: string | undefined, signal?: AbortSignal, again = true): Promise<{ response: Response; text: string }> {
     const started = Date.now();
+    const auth = await options.headers();
     const response = await options.fetch(url, {
       method: 'POST',
       headers: {
@@ -128,7 +131,7 @@ export function createMcpClient(options: McpClientOptions): McpClient {
         accept: 'application/json, text/event-stream',
         ...(sessionId ? { 'mcp-session-id': sessionId } : {}),
         ...(protocol ? { 'mcp-protocol-version': protocol } : {}),
-        ...options.headers(),
+        ...auth,
       },
       body: JSON.stringify(body),
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
@@ -136,6 +139,7 @@ export function createMcpClient(options: McpClientOptions): McpClient {
     const text = await response.text();
     // Só o método e como terminou: nem o token, nem o que a ferramenta respondeu.
     note('mcp', { method: body.method ?? 'reply', status: response.status, ms: Date.now() - started });
+    if (response.status === 401 && again && options.unauthorized && (await options.unauthorized())) return post(url, body, sessionId, protocol, signal, false);
     return { response, text };
   }
 
@@ -222,8 +226,11 @@ export function createMcpClient(options: McpClientOptions): McpClient {
       const current = session;
       session = null;
       if (!current?.id) return;
+      const auth = await Promise.resolve()
+        .then(() => options.headers())
+        .catch((): Record<string, string> => ({}));
       await options
-        .fetch(current.url, { method: 'DELETE', headers: { 'mcp-session-id': current.id, ...options.headers() }, signal: AbortSignal.timeout(5_000) })
+        .fetch(current.url, { method: 'DELETE', headers: { 'mcp-session-id': current.id, ...auth }, signal: AbortSignal.timeout(5_000) })
         .catch(() => undefined);
     },
   };

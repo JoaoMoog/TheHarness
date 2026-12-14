@@ -18,6 +18,10 @@ export const DATADOG_TOOLSETS = 'core,alerting,apm,error-tracking';
 
 export interface DatadogConfig {
   site: DatadogSite;
+  /** O endereço próprio da organização, quando a pessoa colou um (suaempresa.datadoghq.com). */
+  subdomain?: string;
+  /** Onde abrir o Datadog no navegador: o endereço da empresa, ou o do site. */
+  app: string;
   /** O ambiente (a etiqueta env:…) dos logs olhados; vazio, todos. */
   env?: string;
   /** Só estes serviços aparecem na Sala; vazio, todos. */
@@ -34,11 +38,54 @@ const listOf = (text: string | undefined): string[] =>
 
 export const isDatadogSite = (value: string | undefined): value is DatadogSite => (DATADOG_SITES as readonly string[]).includes(value ?? '');
 
+/** O endereço do Datadog que a pessoa usa no navegador, entendido: o site e, quando há, o endereço próprio da empresa. */
+export interface DatadogAddress {
+  site: DatadogSite;
+  /** O endereço próprio da organização (suaempresa.datadoghq.com): o login começa nele, com o login único da empresa. */
+  subdomain?: string;
+  /** Onde a pessoa entra no navegador: https://suaempresa.datadoghq.com, https://app.datadoghq.eu… */
+  app: string;
+}
+
+/** Os nomes que não são da empresa: os do próprio Datadog. */
+const DATADOG_HOSTS = new Set(['app', 'www', 'api', 'mcp']);
+
+/**
+ * Entende o endereço que a pessoa colou (com ou sem https://, com ou sem o
+ * caminho de uma tela): o site e o endereço próprio da empresa. `gov` é um
+ * Datadog do governo americano, que não tem o MCP; `invalid`, algo que não é
+ * do Datadog.
+ */
+export function parseDatadogUrl(text: string | undefined): DatadogAddress | { problem: 'gov' | 'invalid' } {
+  const typed = (text ?? '').trim();
+  if (!typed) return { problem: 'invalid' };
+  let host: string;
+  try {
+    host = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`).hostname.toLowerCase().replace(/\.$/, '');
+  } catch {
+    return { problem: 'invalid' };
+  }
+  if (host === 'ddog-gov.com' || host.endsWith('.ddog-gov.com')) return { problem: 'gov' };
+  // O site mais comprido que serve: us5.datadoghq.com antes de datadoghq.com.
+  const site = [...DATADOG_SITES].sort((a, b) => b.length - a.length).find((each) => host === each || host.endsWith(`.${each}`));
+  if (!site) return { problem: 'invalid' };
+  const rest = host === site ? '' : host.slice(0, -(site.length + 1));
+  // Um nível só antes do site: suaempresa.datadoghq.com. Mais que isso não é um endereço do Datadog.
+  if (rest.includes('.')) return { problem: 'invalid' };
+  if (!rest || DATADOG_HOSTS.has(rest)) return { site, app: appBase(site) };
+  return { site, subdomain: rest, app: `https://${rest}.${site}` };
+}
+
 export function datadogConfig(variables: readonly Variable[]): DatadogConfig {
-  const site = variableValue(variables, 'DATADOG_SITE');
   const env = variableValue(variables, 'DATADOG_AMBIENTE')?.trim();
+  // O endereço colado manda; sem ele (antes da 0.39), o site escolhido.
+  const address = parseDatadogUrl(variableValue(variables, 'DATADOG_URL'));
+  const chosen = variableValue(variables, 'DATADOG_SITE');
+  const site = 'site' in address ? address.site : isDatadogSite(chosen) ? chosen : 'datadoghq.com';
   return {
-    site: isDatadogSite(site) ? site : 'datadoghq.com',
+    site,
+    ...('site' in address && address.subdomain ? { subdomain: address.subdomain } : {}),
+    app: 'site' in address ? address.app : appBase(site),
     ...(env ? { env } : {}),
     services: listOf(variableValue(variables, 'DATADOG_SERVICOS')),
     monitorQuery: variableValue(variables, 'DATADOG_MONITORES')?.trim() ?? '',
@@ -47,8 +94,12 @@ export function datadogConfig(variables: readonly Variable[]): DatadogConfig {
 
 /** A API do Datadog do site. */
 export const apiBase = (site: DatadogSite): string => `https://api.${site}`;
-/** O servidor MCP do Datadog do site, com as ferramentas que o app oferece aos agentes. */
-export const mcpUrl = (site: DatadogSite): string => `https://mcp.${site}/v1/mcp?toolsets=${DATADOG_TOOLSETS}`;
+/**
+ * O servidor MCP do Datadog do site, com as ferramentas que o app oferece aos
+ * agentes. Com o endereço próprio da empresa, o login do MCP começa nele.
+ */
+export const mcpUrl = (site: DatadogSite, subdomain?: string): string =>
+  `https://mcp.${site}/v1/mcp?toolsets=${DATADOG_TOOLSETS}${subdomain ? `&subdomain=${encodeURIComponent(subdomain)}` : ''}`;
 
 /** O endereço do Datadog no navegador: app.datadoghq.com, app.datadoghq.eu, us3.datadoghq.com… */
 export function appBase(site: string): string {

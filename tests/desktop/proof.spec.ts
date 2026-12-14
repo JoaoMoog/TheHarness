@@ -1,10 +1,10 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { emptyState } from '../../src/shared/application/persisted';
 // @ts-expect-error: substitutos em JavaScript puro, compartilhados com os testes de unidade.
-import { FAKE_DATADOG_TOKEN, startFakeDatadog } from '../fixtures/fake-datadog.mjs';
+import { startFakeDatadog } from '../fixtures/fake-datadog.mjs';
 // @ts-expect-error: idem.
 import { FAKE_AWS_KEYS, startFakeAws } from '../fixtures/fake-aws.mjs';
 // @ts-expect-error: idem.
@@ -15,7 +15,7 @@ import type { Launched } from './app';
 /**
  * "Pôr à prova", no app de verdade: o Datadog, a AWS e um PostgreSQL de
  * mentira neste computador, com os adaptadores de verdade. A pessoa conecta o
- * Datadog com o token, clica em "Conferir de verdade" e vê, serviço por
+ * Datadog pelo endereço (o login no navegador), clica em "Conferir de verdade" e vê, serviço por
  * serviço, o que funciona e o que falta, em português. Nada é escrito em
  * lugar nenhum.
  */
@@ -75,11 +75,20 @@ test('"Conferir de verdade" lê o Datadog, a AWS e o banco de mentira, e diz o q
     location.hash = '#conexoes';
   });
 
-  // Conectar o Datadog com o token, como a pessoa faz.
+  // Conectar o Datadog pelo endereço, como a pessoa faz: o app abre o login do Datadog no navegador. Aqui, o navegador é o teste.
   const card = window.getByRole('listitem').filter({ has: window.getByRole('heading', { name: 'Datadog' }) });
-  await card.getByLabel('Token do Datadog').fill(FAKE_DATADOG_TOKEN);
-  await card.getByRole('button', { name: 'Conectar' }).click();
-  await expect(card.getByText('Conectado', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await card.getByLabel('Endereço do Datadog').fill('https://suaempresa.datadoghq.com');
+  await card.getByRole('button', { name: 'Entrar no Datadog' }).click();
+  const opened = join(dataDir, 'dados', 'enderecos-abertos.log');
+  await expect.poll(async () => (await readFile(opened, 'utf8').catch(() => '')).includes('/oauth2/v1/authorize?'), { timeout: 10_000 }).toBe(true);
+  const authorize = (await readFile(opened, 'utf8')).trim().split('\n').at(-1) ?? '';
+  // A pessoa clica em Authorize: o Datadog devolve o navegador ao app, neste computador, com um código que só vale uma vez.
+  const back = (await fetch(authorize, { redirect: 'manual' })).headers.get('location') ?? '';
+  expect(back).toMatch(/^http:\/\/localhost:\d+\/oauth\/callback\?/);
+  expect(await (await fetch(back)).text()).toContain('Pronto');
+  await expect(card.getByText(/Conectado como suaempresa\.datadoghq\.com pelo login do Datadog no navegador/)).toBeVisible({ timeout: 15_000 });
+  // O login fica nos segredos cifrados, nunca no arquivo do estado.
+  expect(await readFile(join(dataDir, 'dados', 'state.json'), 'utf8')).not.toMatch(/ddrefresh_|ddoauth_/);
 
   // A senha do banco, digitada como a pessoa faz: vai para o cofre, nunca para o arquivo.
   const row = window.getByRole('listitem').filter({ hasText: 'Boletos — homologação' }).first();

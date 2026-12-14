@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import type { ConnectableId, Connection } from '@shared/domain/model';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { variableValue } from '@shared/domain/connections/variables';
-import { DATADOG_SITES, appBase, datadogConfig } from '@shared/domain/delivery/datadog';
-import { Button, Field, Select, TextInput } from '@/components/kit';
+import { datadogConfig } from '@shared/domain/delivery/datadog';
+import { Button, Field, TextInput } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 import { CardHeader, Problem } from './shared';
@@ -60,7 +60,7 @@ function DatadogWork(): ReactNode {
         </Button>
         <a
           className="inline-flex items-center text-sm font-medium underline underline-offset-2"
-          href={`${appBase(datadogConfig(snapshot.variables).site)}/monitors/manage`}
+          href={`${datadogConfig(snapshot.variables).app}/monitors/manage`}
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -72,18 +72,21 @@ function DatadogWork(): ReactNode {
 }
 
 /**
- * O Datadog: o site, o token (ou as duas chaves antigas), e depois o que ele
- * alimenta. O token vai cifrado para o app de computador e nunca volta.
+ * O Datadog: o endereço que a pessoa usa no navegador e o login do Datadog
+ * (ela autoriza lá e volta conectada); um token (ou as duas chaves antigas)
+ * só em "Outras formas de entrar". Depois, o que ele alimenta. Nenhum segredo
+ * volta para a tela.
  */
 export function DatadogCard({ connection }: { connection: Connection & { id: ConnectableId } }): ReactNode {
   const { api, snapshot, now, notify } = useApp();
   const w = t.connections.datadog;
   const [busy, setBusy] = useState<'connect' | 'test' | 'disconnect' | null>(null);
-  const siteId = useId();
+  const urlId = useId();
   const tokenId = useId();
   const apiKeyId = useId();
   const appKeyId = useId();
-  const [site, setSite] = useState(() => datadogConfig(snapshot.variables).site);
+  // O endereço colado antes; quem entrou pelo site (antes da 0.39) vê o endereço dele, para só confirmar.
+  const [url, setUrl] = useState(() => variableValue(snapshot.variables, 'DATADOG_URL') ?? (variableValue(snapshot.variables, 'DATADOG_SITE') ? datadogConfig(snapshot.variables).app : ''));
   const [token, setToken] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [appKey, setAppKey] = useState('');
@@ -100,7 +103,17 @@ export function DatadogCard({ connection }: { connection: Connection & { id: Con
     }
   }
 
-  async function connect(): Promise<void> {
+  /** O recomendado: o Datadog abre no navegador, a pessoa autoriza e volta conectada. */
+  async function signIn(): Promise<void> {
+    if (!url.trim()) {
+      notify(w.urlMissing);
+      return;
+    }
+    await api.connect('datadog', { datadogUrl: url, datadogLogin: 'browser' });
+  }
+
+  /** Para quando o navegador não dá: o token (ou as chaves), guardado cifrado antes de entrar. */
+  async function connectWithToken(): Promise<void> {
     const typedToken = token.trim();
     const typedKeys = apiKey.trim() && appKey.trim();
     if (api.setSecret && !typedToken && !typedKeys && !hasCredentials) {
@@ -120,7 +133,7 @@ export function DatadogCard({ connection }: { connection: Connection & { id: Con
     setToken('');
     setApiKey('');
     setAppKey('');
-    await api.connect('datadog', { datadogSite: site });
+    await api.connect('datadog', { ...(url.trim() ? { datadogUrl: url } : {}), datadogLogin: 'token' });
   }
 
   let body: ReactNode;
@@ -176,57 +189,79 @@ export function DatadogCard({ connection }: { connection: Connection & { id: Con
     );
   } else {
     body = (
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void run('connect', connect);
-        }}
-      >
-        <Problem connection={connection} />
-        <p className="text-sm text-muted-foreground">{w.intro}</p>
-        <Field label={w.site} hint={w.siteHint} htmlFor={siteId}>
-          <Select id={siteId} value={site} onChange={(event) => setSite(event.target.value as typeof site)}>
-            {DATADOG_SITES.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </Select>
-        </Field>
+      <div className="flex flex-col gap-3">
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run('connect', signIn);
+          }}
+        >
+          <Problem connection={connection} />
+          <p className="text-sm text-muted-foreground">{w.intro}</p>
+          <Field label={w.url} hint={w.urlHint} htmlFor={urlId}>
+            <TextInput
+              id={urlId}
+              type="url"
+              inputMode="url"
+              value={url}
+              placeholder="https://suaempresa.datadoghq.com"
+              autoComplete="url"
+              spellCheck={false}
+              onChange={(event) => setUrl(event.target.value)}
+            />
+          </Field>
+          <p className="text-caption text-muted-foreground">{w.signInHow}</p>
+          <div>
+            <Button size="sm" variant="primary" type="submit" busy={busy === 'connect'}>
+              {connection.problem ? w.signInAgain : w.signIn}
+            </Button>
+          </div>
+          <p className="text-caption text-muted-foreground">{w.adminNote}</p>
+        </form>
         {api.setSecret ? (
-          <>
-            <Field label={w.token} hint={hasCredentials ? `${w.tokenAlready} ${w.tokenHint}` : w.tokenHint} htmlFor={tokenId}>
-              <TextInput
-                id={tokenId}
-                type="password"
-                value={token}
-                placeholder={hasCredentials ? '••••••••' : 'ddpat_…'}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) => setToken(event.target.value)}
-              />
-            </Field>
-            <details className="rounded-md border border-border px-3.5 py-2.5">
-              <summary className="cursor-pointer text-sm font-medium">{w.keys}</summary>
-              <div className="mt-3 flex flex-col gap-3">
-                <p className="text-caption text-muted-foreground">{w.keysHint}</p>
-                <Field label={w.apiKey} htmlFor={apiKeyId}>
-                  <TextInput id={apiKeyId} type="password" value={apiKey} autoComplete="off" spellCheck={false} onChange={(event) => setApiKey(event.target.value)} />
-                </Field>
-                <Field label={w.appKey} htmlFor={appKeyId}>
-                  <TextInput id={appKeyId} type="password" value={appKey} autoComplete="off" spellCheck={false} onChange={(event) => setAppKey(event.target.value)} />
-                </Field>
+          <details className="rounded-md border border-border px-3.5 py-2.5">
+            <summary className="cursor-pointer text-sm font-medium">{w.otherWays}</summary>
+            <form
+              className="mt-3 flex flex-col gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void run('connect', connectWithToken);
+              }}
+            >
+              <p className="text-caption text-muted-foreground">{w.otherWaysHint}</p>
+              <Field label={w.token} hint={hasCredentials ? `${w.tokenAlready} ${w.tokenHint}` : w.tokenHint} htmlFor={tokenId}>
+                <TextInput
+                  id={tokenId}
+                  type="password"
+                  value={token}
+                  placeholder={hasCredentials ? '••••••••' : 'ddpat_…'}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(event) => setToken(event.target.value)}
+                />
+              </Field>
+              <details className="rounded-md border border-border px-3.5 py-2.5">
+                <summary className="cursor-pointer text-sm font-medium">{w.keys}</summary>
+                <div className="mt-3 flex flex-col gap-3">
+                  <p className="text-caption text-muted-foreground">{w.keysHint}</p>
+                  <Field label={w.apiKey} htmlFor={apiKeyId}>
+                    <TextInput id={apiKeyId} type="password" value={apiKey} autoComplete="off" spellCheck={false} onChange={(event) => setApiKey(event.target.value)} />
+                  </Field>
+                  <Field label={w.appKey} htmlFor={appKeyId}>
+                    <TextInput id={appKeyId} type="password" value={appKey} autoComplete="off" spellCheck={false} onChange={(event) => setAppKey(event.target.value)} />
+                  </Field>
+                </div>
+              </details>
+              <div>
+                <Button size="sm" type="submit" busy={busy === 'connect'}>
+                  {w.useToken}
+                </Button>
               </div>
-            </details>
-          </>
+            </form>
+          </details>
         ) : null}
-        <div>
-          <Button size="sm" variant="primary" type="submit" busy={busy === 'connect'}>
-            {connection.problem ? t.connections.connectAgain : t.connections.connect}
-          </Button>
-        </div>
-      </form>
+      </div>
     );
   }
 

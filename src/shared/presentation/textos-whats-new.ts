@@ -18,6 +18,21 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.39.0',
+    items: [
+      {
+        title: 'Microsoft 365 e Teams num cartão só',
+        text: 'O calendário e o Teams usam o mesmo aplicativo do Entra ID, então agora são uma conexão só: você cola o ID do aplicativo, entra uma vez com a sua conta e o Maestro liga o que o aplicativo puder ler (calendário, conversas do Teams, grupo de homologação). O cartão mostra o que ficou ligado e o que falta pedir à TI. Quem já estava conectado no Teams continua conectado.',
+        go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
+      },
+      {
+        title: 'Datadog pelo endereço, sem token',
+        text: 'Cole o endereço que você usa no navegador (como https://suaempresa.datadoghq.com) e clique em Entrar no Datadog: o Datadog abre, você clica em Authorize e volta conectado. O token ficou em "Outras formas de entrar", para contas de serviço.',
+        go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
+      },
+    ],
+  },
+  {
     version: '0.38.0',
     items: [
       {

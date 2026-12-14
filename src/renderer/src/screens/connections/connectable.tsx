@@ -1,4 +1,4 @@
-import { Copy, RefreshCw } from 'lucide-react';
+import { Check, CircleSlash, Copy, RefreshCw } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { ConnectableId, Connection } from '@shared/domain/model';
@@ -31,7 +31,9 @@ export function Step({ connection }: { connection: Connection & { id: Connectabl
       ? t.connections.step.microsoft
       : connection.id === 'bedrock'
         ? { ...t.connections.step, ...t.connections.step.aws }
-        : t.connections.step;
+        : connection.id === 'datadog'
+          ? { ...t.connections.step, ...t.connections.step.datadog }
+          : t.connections.step;
   const cancel = (
     <Button size="sm" variant="ghost" onClick={() => void api.disconnect(connection.id)}>
       {t.connections.cancel}
@@ -114,7 +116,7 @@ export function Step({ connection }: { connection: Connection & { id: Connectabl
           <Button size="sm" onClick={() => window.open(step.url, '_blank', 'noopener')}>
             {t.connections.step.openAgain}
           </Button>
-          {connection.id === 'bedrock' ? null : (
+          {connection.id === 'bedrock' || connection.id === 'datadog' ? null : (
             <Button size="sm" variant="ghost" onClick={() => void api.connect(connection.id, { deviceCode: true })}>
               {t.connections.step.useCode}
             </Button>
@@ -167,6 +169,81 @@ export function Step({ connection }: { connection: Connection & { id: Connectabl
   );
 }
 
+/**
+ * O que o login do Microsoft 365 alcança: o calendário e as conversas do Teams,
+ * cada um com o que o app faz com ele. O que o aplicativo não pode ler aparece
+ * dito, com o que pedir à TI; o Teams conectado traz o que o agente faz.
+ */
+function Microsoft365Reach(): ReactNode {
+  const { api, snapshot } = useApp();
+  const [busy, setBusy] = useState(false);
+  const m = t.connections.m365;
+  const calendar = snapshot.connections.find((each) => each.id === 'calendar');
+  const teams = snapshot.connections.find((each) => each.id === 'teams');
+  const teamsJoins = teams !== undefined && teams.status !== 'manual' && teams.status !== 'unavailable';
+  const calendarOn = calendar?.status === 'connected';
+  const teamsOn = teams?.status === 'connected';
+  // Fora do login: por falta de permissão (o aplicativo não pode), ou porque ainda não entrou com ele (conectado antes da 0.39, separado).
+  const noPermission = (connection: Connection | undefined): boolean =>
+    connection?.problem?.kind === 'm365-no-calendar' || connection?.problem?.kind === 'teams-no-chat';
+  const rows: Array<{ key: string; on: boolean; text: string; more?: string; why?: 'permission' | 'not-yet' }> = [
+    calendarOn
+      ? { key: 'calendar', on: true, text: m.calendar.on, more: t.connections.calendarReadOnly }
+      : noPermission(calendar)
+        ? { key: 'calendar', on: false, text: m.calendar.off, why: 'permission' }
+        : { key: 'calendar', on: false, text: m.calendar.notYet, why: 'not-yet' },
+    ...(teamsJoins
+      ? [
+          teamsOn
+            ? { key: 'teams', on: true, text: m.teams.on, more: teams?.detail || t.connections.teams.readOnly }
+            : noPermission(teams)
+              ? { key: 'teams', on: false, text: m.teams.off, why: 'permission' as const }
+              : { key: 'teams', on: false, text: m.teams.notYet, why: 'not-yet' as const },
+        ]
+      : []),
+  ];
+  const missing = rows.some((row) => !row.on);
+  const advice = rows.some((row) => row.why === 'permission') ? m.askIt : m.notYet;
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <p className="text-caption font-medium text-muted-foreground">{m.reaches}</p>
+        <ul className="flex flex-col gap-2">
+          {rows.map((row) => (
+            <li key={row.key} className="flex items-start gap-2 text-sm">
+              {row.on ? (
+                <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
+              ) : (
+                <CircleSlash aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              )}
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className={row.on ? 'font-medium' : 'text-muted-foreground'}>{row.text}</span>
+                {row.more ? <span className="text-caption text-muted-foreground [overflow-wrap:anywhere]">{row.more}</span> : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {missing ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="min-w-0 flex-1 basis-56 text-caption text-muted-foreground">{advice}</p>
+            <Button
+              size="sm"
+              busy={busy}
+              onClick={() => {
+                setBusy(true);
+                void api.connect('calendar').finally(() => setBusy(false));
+              }}
+            >
+              {m.reconnect}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      {teamsOn ? <TeamsWork /> : null}
+    </>
+  );
+}
+
 /** Azure DevOps e GitHub Copilot: conectados com um botão. */
 export function ConnectableCard({ connection }: { connection: Connection & { id: ConnectableId } }): ReactNode {
   const { api, snapshot, now, notify } = useApp();
@@ -189,9 +266,8 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
   const [githubHost, setGithubHost] = useState(() => variableValue(snapshot.variables, 'GITHUB_HOST') ?? '');
   const name = t.connections.name[connection.id];
   const isAzure = connection.id === 'azure';
-  // O calendário e o Teams entram do mesmo jeito: o aplicativo do Entra ID (M365_CLIENT_ID).
-  const isCalendar = connection.id === 'calendar' || connection.id === 'teams';
-  const isTeams = connection.id === 'teams';
+  // O Microsoft 365: o calendário e o Teams com um login só, no aplicativo do Entra ID (M365_CLIENT_ID).
+  const isCalendar = connection.id === 'calendar';
   // A conexão "AWS" guarda o id `bedrock` por compatibilidade: ela não é IA (a IA é só o Copilot).
   const isAws = connection.id === 'bedrock';
   const isAi = isAiProvider(connection.id);
@@ -224,7 +300,6 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
     if (connection.detail) lines.push(connection.detail);
     if (isAi && snapshot.aiUsage.used > 0) lines.push(t.connections.usedThisMonth(snapshot.aiUsage.used));
     if (isAws) lines.push(t.connections.awsServes);
-    if (isCalendar) lines.push(isTeams ? t.connections.teams.readOnly : t.connections.calendarReadOnly);
     if (connection.checkedAt) lines.push(t.connections.checked(timeAgo(connection.checkedAt, now)));
   }
 
@@ -243,7 +318,7 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
             </p>
           ))}
         </div>
-        {isTeams ? <TeamsWork /> : null}
+        {isCalendar ? <Microsoft365Reach /> : null}
         {/* Com a IA lá, o próximo passo é deixar que ela trabalhe sozinha. */}
         {isAi && !snapshot.settings.automatic ? (
           <div className="flex flex-col items-start gap-2 rounded-md bg-accent p-3">
@@ -376,10 +451,10 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
             </details>
           </>
         ) : null}
-        {isTeams ? <p className="text-sm text-muted-foreground">{t.connections.teams.intro}</p> : null}
+        {isCalendar ? <p className="text-sm text-muted-foreground">{t.connections.m365.intro}</p> : null}
         {isCalendar ? <EntraGuide /> : null}
         {isCalendar ? (
-          <Field label={t.connections.clientId} hint={isTeams ? t.connections.teams.clientIdHint : t.connections.clientIdHint} htmlFor={clientIdId}>
+          <Field label={t.connections.clientId} hint={t.connections.clientIdHint} htmlFor={clientIdId}>
             <TextInput
               id={clientIdId}
               value={clientId}

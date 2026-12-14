@@ -27,6 +27,8 @@ import { createAwsConsoleLogin } from './aws/console-login';
 import { createCopilotService } from './ai/copilot';
 import { createAgentSupport } from './ai/agent-support';
 import { createDatadogService } from './datadog/datadog';
+import { createDatadogOAuth } from './datadog/oauth';
+import { parseDatadogUrl } from '@shared/domain/delivery/datadog';
 import { createDatabaseService } from './databases/databases';
 import { databaseTools } from './databases/agent-tools';
 import { canSign, credentialsOf } from './aws/cloudwatch';
@@ -40,7 +42,8 @@ import type { WatchHooks } from '@shared/application/proof/watched-services';
 import type { CopilotService, GithubLogin } from './ai/copilot';
 import { createHttp } from './http';
 import { openInEditor } from './git/editor';
-import { createM365Service } from './microsoft365/m365';
+import { M365_DONE, createM365Service } from './microsoft365/m365';
+import { createGraphLogin } from './microsoft365/graph-login';
 import { createTeamsService } from './microsoft365/teams';
 import { maskUrl, note } from './journal';
 import { downloadMotor, motorHere } from './ai/motor';
@@ -257,17 +260,65 @@ export function createServices(secrets: Secrets | null): Services {
   };
 
   // O Datadog: a API para a Sala e o MCP para os agentes, com o token (ou as chaves) dos segredos cifrados.
+  /**
+   * O login do Microsoft 365, dividido pelo calendário e pelo Teams. Antes da
+   * 0.39 cada um guardava o seu: quem já tinha entrado no Teams (e não no
+   * calendário) segue com aquele login, que é do mesmo aplicativo; a próxima
+   * renovação o guarda no lugar novo e apaga o antigo.
+   */
+  const microsoft365 = createGraphLogin(
+    {
+      fetch: fetchHere,
+      authority: m365Authority,
+      graph: graphUrl,
+      clientId: () => variable('M365_CLIENT_ID'),
+      tenant: () => variable('AZURE_TENANT_ID'),
+      openUrl: (url) => void openInBrowser(url).catch(() => undefined),
+      kept: {
+        get: () => secrets?.get('M365_REFRESH_TOKEN') ?? secrets?.get('TEAMS_REFRESH_TOKEN'),
+        async set(value) {
+          if (!secrets) throw new Error('Secrets cannot be kept on this computer.');
+          await secrets.keep('M365_REFRESH_TOKEN', value);
+          if (secrets.get('TEAMS_REFRESH_TOKEN') !== undefined) await secrets.keep('TEAMS_REFRESH_TOKEN', null);
+        },
+      },
+      note: ({ url, ...rest }) => note('microsoft 365', { url: maskUrl(String(url)), ...rest }),
+    },
+    { done: M365_DONE, forbidden: 'm365-no-calendar' },
+  );
+  // Nos testes, um Datadog de mentira neste computador: a API, o MCP e a página de login.
+  const fakeDatadog = isTest && process.env['HARNESS_DATADOG_URL'] ? process.env['HARNESS_DATADOG_URL'] : undefined;
+  const datadogUrls = fakeDatadog ? { api: fakeDatadog, mcp: `${fakeDatadog}/v1/mcp`, app: fakeDatadog } : undefined;
+  /** O endereço do Datadog colado pela pessoa (DATADOG_URL), ou o site escolhido antes da 0.39. */
+  const datadogAddress = (): { site: string; subdomain?: string; app?: string } => {
+    const address = parseDatadogUrl(variable('DATADOG_URL'));
+    if ('site' in address) return { site: address.site, ...(address.subdomain ? { subdomain: address.subdomain } : {}), app: address.app };
+    return { site: variable('DATADOG_SITE') ?? 'datadoghq.com' };
+  };
   const datadog = createDatadogService({
     settings: () => ({
-      site: variable('DATADOG_SITE') ?? 'datadoghq.com',
+      ...datadogAddress(),
       token: secrets?.get('DATADOG_TOKEN'),
       apiKey: secrets?.get('DATADOG_API_KEY'),
       appKey: secrets?.get('DATADOG_APP_KEY'),
     }),
     fetch: fetchHere as typeof fetch,
     note: (what, detail) => note(what, detail),
-    // Nos testes, um Datadog de mentira neste computador.
-    ...(isTest && process.env['HARNESS_DATADOG_URL'] ? { urls: { api: process.env['HARNESS_DATADOG_URL'], mcp: `${process.env['HARNESS_DATADOG_URL']}/v1/mcp` } } : {}),
+    // O login do Datadog no navegador: guardado cifrado, renovado sozinho.
+    oauth: createDatadogOAuth({
+      fetch: fetchHere as typeof fetch,
+      openUrl: (url) => void openInBrowser(url).catch(() => undefined),
+      kept: {
+        get: () => secrets?.get('DATADOG_LOGIN'),
+        async set(value) {
+          if (!secrets) throw new Error('Secrets cannot be kept on this computer.');
+          await secrets.keep('DATADOG_LOGIN', value);
+        },
+      },
+      note: (what, detail) => note(what, detail),
+      ...(datadogUrls ? { urls: datadogUrls } : {}),
+    }),
+    ...(datadogUrls ? { urls: { api: datadogUrls.api, mcp: datadogUrls.mcp } } : {}),
   });
   // Os bancos de dados, só lidos: a senha de cada um vem do cofre aqui mesmo; o login pelo IAM, da entrada na AWS do app.
   const databases = createDatabaseService({
@@ -495,39 +546,9 @@ export function createServices(secrets: Secrets | null): Services {
       // Nos testes do app, nada abre de verdade.
       openEditor: async (paths) => (process.env['HARNESS_TEST'] === '1' ? 'folder' : openInEditor(paths, (path) => shell.openPath(path))),
     }),
-    calendar: createM365Service({
-      fetch: fetchHere,
-      authority: m365Authority,
-      graph: graphUrl,
-      clientId: () => variable('M365_CLIENT_ID'),
-      tenant: () => variable('AZURE_TENANT_ID'),
-      openUrl: (url) => void openInBrowser(url).catch(() => undefined),
-      kept: {
-        get: () => secrets?.get('M365_REFRESH_TOKEN'),
-        async set(value) {
-          if (!secrets) throw new Error('Secrets cannot be kept on this computer.');
-          await secrets.keep('M365_REFRESH_TOKEN', value);
-        },
-      },
-      note: ({ url, ...rest }) => note('microsoft 365', { url: maskUrl(String(url)), ...rest }),
-    }),
-    // As conversas do Teams: o mesmo aplicativo do Entra ID do calendário, com um login guardado à parte.
-    teams: createTeamsService({
-      fetch: fetchHere,
-      authority: m365Authority,
-      graph: graphUrl,
-      clientId: () => variable('M365_CLIENT_ID'),
-      tenant: () => variable('AZURE_TENANT_ID'),
-      openUrl: (url) => void openInBrowser(url).catch(() => undefined),
-      kept: {
-        get: () => secrets?.get('TEAMS_REFRESH_TOKEN'),
-        async set(value) {
-          if (!secrets) throw new Error('Secrets cannot be kept on this computer.');
-          await secrets.keep('TEAMS_REFRESH_TOKEN', value);
-        },
-      },
-      note: ({ url, ...rest }) => note('teams', { url: maskUrl(String(url)), ...rest }),
-    }),
+    // O Microsoft 365: um login só (o aplicativo do Entra ID de M365_CLIENT_ID) para o calendário e o Teams.
+    calendar: createM365Service({ login: microsoft365 }),
+    teams: createTeamsService({ login: microsoft365 }),
     // A IA local: os arquivos numa pasta só deles, os modelos num processo à parte.
     localAi: pretendLocalAi
       ? createFakeServices({ delayMs: 50, projects: () => [], localAi: { search: true, gardener: true } }).localAi

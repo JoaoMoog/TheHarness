@@ -68,7 +68,7 @@ export const homologGroupTexts = {
     postAgain: 'Postar de novo',
     posted: 'Postado no grupo do Teams.',
     noGroup: 'Escolha o grupo de homologação em Ajustes › Conexões › Teams para postar lá.',
-    noTeams: 'Conecte o Teams em Ajustes › Conexões para postar no grupo de homologação.',
+    noTeams: 'Conecte o Microsoft 365 (que traz o Teams) em Conexões para postar no grupo de homologação.',
     approvedNote: 'Liberado para produção: o de acordo ficou registrado com quem aprovou e o que disse, e foi para o card. Se alguém achar um problema depois, a tarefa volta.',
     gate: 'Produção espera a aprovação do grupo. Para subir sem ela, registre o de acordo com o motivo.',
     more: (count: number) => `Ver mais ${count}`,
@@ -89,6 +89,6 @@ export const homologGroupTexts = {
     mode: { fazer: 'Sozinho, quando a tarefa chega em homologação', propor: 'Só quando eu clicar em "Postar no grupo"' },
     saved: 'Pronto. Vale para as próximas tarefas em homologação.',
     cleared: 'Pronto. Nada mais vai para o grupo.',
-    permissions: 'Pede duas permissões a mais no aplicativo do Entra ID: ChatMessage.Send e Files.ReadWrite. Depois de adicionar, conecte o Teams de novo.',
+    permissions: 'Pede duas permissões a mais no aplicativo do Entra ID: ChatMessage.Send e Files.ReadWrite. Depois de adicionar, conecte o Microsoft 365 de novo.',
   },
 };

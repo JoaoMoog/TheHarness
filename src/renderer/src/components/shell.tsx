@@ -17,6 +17,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { isScreenAvailable } from '@shared/domain/connections/features';
+import { connectionsAsShown } from '@shared/domain/connections/microsoft365';
 import { isScreenHidden } from '@shared/domain/settings/functions';
 import type { AppFunctionId } from '@shared/domain/settings/functions';
 import { useHiddenFunctions } from '@/lib/functions';
@@ -281,7 +282,8 @@ function Tabs({ route }: { route: Route }): ReactNode {
 function ConnectionDots(): ReactNode {
   const { snapshot } = useApp();
   const aiConnected = snapshot.connections.some((connection) => (connection.id === 'copilot' || connection.id === 'bedrock') && connection.status === 'connected');
-  const lights = snapshot.connections.filter(
+  // O calendário e o Teams são uma luz só: o Microsoft 365.
+  const lights = connectionsAsShown(snapshot.connections).filter(
     (connection) =>
       connection.status !== 'unavailable' &&
       (connection.id === 'azure' ||
@@ -335,7 +337,8 @@ function ConnectionLights(): ReactNode {
   const { snapshot } = useApp();
   // As duas IAs são uma escolha: a que ficou de fora não acende uma luz de "desconectado" ao lado da que trabalha.
   const aiConnected = snapshot.connections.some((connection) => (connection.id === 'copilot' || connection.id === 'bedrock') && connection.status === 'connected');
-  const lights = snapshot.connections.filter(
+  // O calendário e o Teams são uma luz só: o Microsoft 365.
+  const lights = connectionsAsShown(snapshot.connections).filter(
     (connection) =>
       connection.id === 'azure' ||
       connection.id === 'calendar' ||

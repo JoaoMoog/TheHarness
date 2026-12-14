@@ -1090,6 +1090,11 @@ export interface CalendarSignIn {
   /** A conta Microsoft, como o login a diz (em geral um e-mail). */
   account: string;
   method: ConnectionMethod;
+  /**
+   * O que o login do Microsoft 365 deixa ler: o calendário, as conversas do
+   * Teams. Um login só serve aos dois; ausente, tudo o que o serviço oferece.
+   */
+  reaches?: { calendar: boolean; chats: boolean };
 }
 
 /**
@@ -1296,12 +1301,17 @@ export interface DatadogSignIn {
 
 /**
  * O Datadog, só lido: a API para a Sala (os monitores e os erros nos logs,
- * números exatos) e o servidor MCP para os agentes investigarem. Um token
- * pessoal (ou as chaves antigas) fica cifrado e nunca chega à tela.
+ * números exatos) e o servidor MCP para os agentes investigarem. O login do
+ * navegador (ou um token, ou as chaves antigas) fica cifrado e nunca chega à tela.
  */
 export interface DatadogService {
-  /** Entra: abre o MCP, lista as ferramentas e lê um monitor, para provar que o token e o site estão certos. */
-  signIn(input: { signal: AbortSignal }): Promise<DatadogSignIn>;
+  /**
+   * Entra: abre o MCP, lista as ferramentas e lê um monitor, para provar que a
+   * entrada e o site estão certos. `browser` faz antes o login do Datadog no
+   * navegador (mostrado por `step`); `token` troca esse login pelo token
+   * guardado. Sem `login`, a entrada que já está guardada.
+   */
+  signIn(input: { signal: AbortSignal; step?: StepReporter; login?: 'browser' | 'token' }): Promise<DatadogSignIn>;
   /** Os monitores que batem com o filtro (o da tela Manage Monitors), até algumas centenas. */
   monitors(input: { query: string }): Promise<DatadogMonitor[]>;
   /** Quantos logs batem com a consulta entre dois momentos, por serviço. null: sem permissão de ler logs. */

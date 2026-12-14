@@ -2,7 +2,8 @@ import type { Meeting, MeetingShowAs } from '@shared/domain/model';
 import { ConnectError } from '@shared/application/ports';
 import type { CalendarService } from '@shared/application/ports';
 import { accountOf, createGraphLogin, grantedScopes } from './graph-login';
-import type { GraphLoginOptions, TokenAnswer } from './graph-login';
+import type { GraphLogin, GraphLoginOptions, TokenAnswer } from './graph-login';
+import { mayReadChats } from './teams';
 
 export { m365Problem } from './graph-login';
 
@@ -13,7 +14,8 @@ export { m365Problem } from './graph-login';
  *
  * O login usa o aplicativo que a TI da empresa cadastrou (o ID dele é a
  * variável M365_CLIENT_ID) como aplicativo de computador; como ele funciona
- * está em `graph-login`. Nada sobre as reuniões é anotado aqui, nem no
+ * está em `graph-login`. No app, ele é o mesmo login do Teams: entrar aqui
+ * conecta os dois (o que o aplicativo puder ler). Nada sobre as reuniões é anotado aqui, nem no
  * diagnóstico: só endereços, status e tempos.
  */
 
@@ -22,7 +24,11 @@ const CALENDAR_SCOPE = /^Calendars\.(ReadBasic|Read|ReadWrite)(\.All|\.Shared)?$
 /** O Graph entrega uma lista longa em páginas; um dia tem bem menos reuniões que isso. */
 const MAX_PAGES = 20;
 
-export type M365Options = GraphLoginOptions;
+/** As opções de um login próprio, ou o login do Microsoft 365 que o calendário divide com o Teams. */
+export type M365Options = GraphLoginOptions | { login: GraphLogin };
+
+/** O que a aba do navegador diz quando o login do Microsoft 365 termina. */
+export const M365_DONE = 'O Maestro já está ligado ao seu Microsoft 365 (calendário e Teams). Pode fechar esta aba e voltar para o app.';
 
 /** Uma reunião, do jeito que o Graph a entrega. */
 interface GraphEvent {
@@ -77,19 +83,20 @@ export function mayReadCalendar(answer: Pick<TokenAnswer, 'access_token' | 'scop
 }
 
 export function createM365Service(options: M365Options): CalendarService {
-  const login = createGraphLogin(options, {
-    done: 'O Maestro já pode ler o seu calendário. Pode fechar esta aba e voltar para o app.',
-    forbidden: 'm365-no-calendar',
-  });
+  const shared = 'login' in options;
+  const login = shared ? options.login.withForbidden('m365-no-calendar') : createGraphLogin(options, { done: M365_DONE, forbidden: 'm365-no-calendar' });
 
   return {
     async signIn({ step, signal, deviceCode }) {
       const answer = await login.signIn({ step, signal, deviceCode });
-      if (!mayReadCalendar(answer)) {
+      const calendar = mayReadCalendar(answer);
+      // Com o login dividido com o Teams, basta uma das duas: o que faltar aparece no cartão.
+      const chats = shared && mayReadChats(answer);
+      if (!calendar && !chats) {
         await login.forget();
-        throw new ConnectError('m365-no-calendar', 'no calendar scope');
+        throw new ConnectError(shared ? 'm365-no-permission' : 'm365-no-calendar', 'no calendar or chat scope');
       }
-      return { account: accountOf(answer), method: deviceCode ? 'm365-code' : 'm365' };
+      return { account: accountOf(answer), method: deviceCode ? 'm365-code' : 'm365', ...(shared ? { reaches: { calendar, chats } } : {}) };
     },
 
     async meetings({ from, to, signal }) {

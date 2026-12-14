@@ -131,6 +131,10 @@ export interface ConnectInput {
   awsLogin?: 'browser' | 'profile';
   /** Datadog: o site da conta (datadoghq.com, datadoghq.eu…), escolhido no card. O token vai à parte, cifrado. */
   datadogSite?: string;
+  /** Datadog: o endereço que a pessoa usa no navegador (https://suaempresa.datadoghq.com), colado no card. O site vem dele. */
+  datadogUrl?: string;
+  /** Datadog: "browser" entra pelo login do Datadog no navegador (o recomendado); "token" usa o token (ou as chaves) guardado. */
+  datadogLogin?: 'browser' | 'token';
 }
 
 /** Como a pessoa resolve uma nota que espera por ela. */

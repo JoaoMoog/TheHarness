@@ -5,7 +5,7 @@ import type { PostReaction } from '@shared/domain/delivery/homolog-group';
 import type { TeamsGroupChat } from '@shared/application/ports';
 import { accountOf, claimsOf, createGraphLogin, grantedScopes } from './graph-login';
 import { readFirstSheet } from './xlsx-read';
-import type { GraphLoginOptions, TokenAnswer } from './graph-login';
+import type { GraphLogin, GraphLoginOptions, TokenAnswer } from './graph-login';
 
 /**
  * As conversas do Teams da pessoa, só lidas, pelo Microsoft Graph: o que
@@ -13,7 +13,8 @@ import type { GraphLoginOptions, TokenAnswer } from './graph-login';
  * Maestro.
  *
  * O login é o mesmo do calendário (`graph-login`), com o aplicativo do Entra ID
- * da variável M365_CLIENT_ID, mas guardado à parte. A permissão que importa é a
+ * da variável M365_CLIENT_ID: no app, os dois dividem um login só (a conexão
+ * "Microsoft 365"). A permissão que importa é a
  * delegada Chat.Read: o app lê só as conversas de que a própria pessoa
  * participa, nunca as dos outros. Canais e chats de reunião ficam de fora.
  *
@@ -30,7 +31,8 @@ const MAX_CHAT_PAGES = 3;
 /** As conversas com mensagem nova lidas numa vez; o resto fica para a próxima leitura. */
 const MAX_CHATS = 25;
 
-export type TeamsOptions = GraphLoginOptions;
+/** As opções de um login próprio, ou o login do Microsoft 365 que o Teams divide com o calendário. */
+export type TeamsOptions = GraphLoginOptions | { login: GraphLogin };
 
 interface GraphFrom {
   user?: { id?: string; displayName?: string | null } | null;
@@ -104,10 +106,13 @@ export function messageOf(entry: GraphChatMessage, chat: GraphChat, me: string |
 }
 
 export function createTeamsService(options: TeamsOptions): TeamsService {
-  const login = createGraphLogin(options, {
-    done: 'O Maestro já pode ler as suas conversas do Teams. Pode fechar esta aba e voltar para o app.',
-    forbidden: 'teams-no-chat',
-  });
+  const login =
+    'login' in options
+      ? options.login.withForbidden('teams-no-chat')
+      : createGraphLogin(options, {
+          done: 'O Maestro já pode ler as suas conversas do Teams. Pode fechar esta aba e voltar para o app.',
+          forbidden: 'teams-no-chat',
+        });
   const graph = login.graph;
 
   /** Quem é a própria pessoa, pelo que a chave diz: o que ela mesma escreveu não é pedido. */

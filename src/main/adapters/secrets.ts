@@ -53,10 +53,10 @@ export const windowsCipher: Cipher = {
 
 /**
  * O que o app guarda para si, nunca digitado pela pessoa e nunca mostrado:
- * os logins renováveis do Microsoft 365 e do Azure DevOps. Só o processo
+ * os logins renováveis do Microsoft 365, do Azure DevOps e do Datadog. Só o processo
  * principal pede estes.
  */
-export const INTERNAL_SECRETS = ['M365_REFRESH_TOKEN', 'TEAMS_REFRESH_TOKEN', 'AZURE_DEVOPS_LOGIN'] as const;
+export const INTERNAL_SECRETS = ['M365_REFRESH_TOKEN', 'TEAMS_REFRESH_TOKEN', 'AZURE_DEVOPS_LOGIN', 'DATADOG_LOGIN'] as const;
 export type InternalSecret = (typeof INTERNAL_SECRETS)[number];
 
 const isInternal = (name: string): name is InternalSecret => (INTERNAL_SECRETS as readonly string[]).includes(name);

@@ -30,7 +30,10 @@ function goTo(item: WatchItem): void {
     return;
   }
   if (!item.connectionId) return;
-  const card = document.getElementById(`connection-${item.connectionId}`);
+  // O Teams entra pelo cartão do Microsoft 365 (o login é um só).
+  const card =
+    document.getElementById(`connection-${item.connectionId}`) ??
+    (item.connectionId === "teams" ? document.getElementById("connection-calendar") : null);
   card?.scrollIntoView({
     block: "start",
     behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches

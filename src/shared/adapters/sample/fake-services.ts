@@ -1591,7 +1591,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         else step({ kind: 'waiting-browser', url: 'https://login.microsoftonline.com' });
         await abortable(delay * 2.5, signal);
         if (options.fail?.calendar) throw new ConnectError(options.fail.calendar, 'pretend failure');
-        return { account: 'voce@empresa.com.br', method: deviceCode ? 'm365-code' : 'm365' };
+        // Um login só para o calendário e o Teams: o Teams fica de fora quando o teste diz que ele falha.
+        return { account: 'voce@empresa.com.br', method: deviceCode ? 'm365-code' : 'm365', reaches: { calendar: true, chats: !options.fail?.teams } };
       },
       async meetings({ from, to, signal }) {
         await abortable(delay * 0.5, signal);
@@ -1647,10 +1648,12 @@ export function createFakeServices(options: FakeServicesOptions): Services {
     },
     // O Datadog de mentira: o token é só conferido; os monitores e os erros são os do exemplo.
     datadog: {
-      async signIn({ signal }) {
-        await abortable(delay * 1.5, signal);
+      async signIn({ signal, step, login }) {
+        // O app de verdade abre o login do Datadog no navegador; o protótipo só finge.
+        if (login === 'browser') step?.({ kind: 'waiting-browser', url: 'https://app.datadoghq.com/oauth2/v1/authorize' });
+        await abortable(delay * (login === 'browser' ? 2.5 : 1.5), signal);
         if (options.fail?.datadog) throw new ConnectError(options.fail.datadog, 'pretend failure');
-        return { account: 'datadoghq.com · Empresa', method: 'datadog-token', tools: 38 };
+        return { account: login === 'browser' ? 'suaempresa.datadoghq.com' : 'datadoghq.com · Empresa', method: login === 'browser' ? 'datadog-oauth' : 'datadog-token', tools: 38 };
       },
       async monitors() {
         await abortable(delay * 0.3);

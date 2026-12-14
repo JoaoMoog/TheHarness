@@ -689,7 +689,7 @@ function azureProject(value: unknown): AzureProject[] {
   ];
 }
 
-const METHODS: readonly ConnectionMethod[] = ['microsoft', 'az', 'pat', 'gh', 'device', 'token', 'github', 'm365', 'm365-code', 'aws-profile', 'aws-keys', 'aws-api-key', 'aws-console', 'datadog-token', 'datadog-keys'];
+const METHODS: readonly ConnectionMethod[] = ['microsoft', 'az', 'pat', 'gh', 'device', 'token', 'github', 'm365', 'm365-code', 'aws-profile', 'aws-keys', 'aws-api-key', 'aws-console', 'datadog-token', 'datadog-keys', 'datadog-oauth'];
 const KEPT_CONNECTIONS = ['azure', 'copilot', 'bedrock', 'calendar', 'folders', 'teams', 'datadog'] as const;
 
 function keptConnection(value: unknown): KeptConnection[] {

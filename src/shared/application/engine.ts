@@ -818,7 +818,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     async connect(id, input) {
       await connected.connect(id, input);
       // Teams conectado: a primeira leitura vem na hora, sem esperar o próximo minuto.
-      if (id === 'teams') void teams.refreshTeams().catch(() => undefined);
+      if (id === 'teams' || id === 'calendar') void teams.refreshTeams().catch(() => undefined);
       // Datadog conectado: a Sala mostra os serviços na hora.
       if (id === 'datadog') void datadog.refreshDatadog().catch(() => undefined);
     },

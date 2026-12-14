@@ -23,9 +23,10 @@ const monitor = (extra: Partial<DatadogMonitor> & Pick<DatadogMonitor, 'id' | 'n
 
 describe('as regras do Datadog', () => {
   it('lê o site, o ambiente, os serviços e o filtro de Administração', () => {
-    expect(datadogConfig([])).toEqual({ site: 'datadoghq.com', services: [], monitorQuery: '' });
+    expect(datadogConfig([])).toEqual({ site: 'datadoghq.com', app: 'https://app.datadoghq.com', services: [], monitorQuery: '' });
     expect(datadogConfig(variables({ DATADOG_SITE: 'datadoghq.eu', DATADOG_AMBIENTE: ' prod ', DATADOG_SERVICOS: 'portal-api, boletos-worker;', DATADOG_MONITORES: 'team:pagamentos' }))).toEqual({
       site: 'datadoghq.eu',
+      app: 'https://app.datadoghq.eu',
       env: 'prod',
       services: ['portal-api', 'boletos-worker'],
       monitorQuery: 'team:pagamentos',

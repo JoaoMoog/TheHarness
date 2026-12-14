@@ -23,7 +23,7 @@ export type SpendProviderId = AiProviderId | 'bedrock';
 export type ConnectionStatus = 'connected' | 'connecting' | 'attention' | 'disconnected' | 'manual' | 'unavailable';
 
 /** Como o app entrou. */
-export type ConnectionMethod = 'microsoft' | 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github' | 'entra' | 'm365' | 'm365-code' | 'aws-profile' | 'aws-keys' | 'aws-api-key' | 'aws-console' | 'datadog-token' | 'datadog-keys';
+export type ConnectionMethod = 'microsoft' | 'az' | 'pat' | 'gh' | 'device' | 'token' | 'github' | 'entra' | 'm365' | 'm365-code' | 'aws-profile' | 'aws-keys' | 'aws-api-key' | 'aws-console' | 'datadog-token' | 'datadog-keys' | 'datadog-oauth';
 
 /** Em que ponto está o "Conectar", quando a pessoa tem algo para ver ou fazer. */
 export type ConnectionStep =
@@ -69,6 +69,8 @@ export type ConnectionProblemKind =
   | 'm365-public-client'
   /** O app não tem permissão para ler o calendário: nem Calendars.ReadBasic nem Calendars.Read. */
   | 'm365-no-calendar'
+  /** Microsoft 365: o aplicativo entrou, mas não pode ler nem o calendário nem as conversas do Teams. */
+  | 'm365-no-permission'
   /** Teams: o aplicativo não tem permissão para ler as conversas (Chat.Read). */
   | 'teams-no-chat'
   /** Teams: o aplicativo não tem permissão para escrever no grupo (ChatMessage.Send) ou guardar a planilha (Files.ReadWrite). */
@@ -87,6 +89,12 @@ export type ConnectionProblemKind =
   | 'datadog-no-mcp'
   /** Datadog: o site escolhido não é o da conta (o Datadog não achou nada lá). */
   | 'datadog-site'
+  /** Datadog: o endereço digitado não é de um Datadog que o app usa (outro site, ou o do governo americano, que não tem MCP). */
+  | 'datadog-url'
+  /** Datadog: o login no navegador não terminou (recusado, fechado, demorou demais). */
+  | 'datadog-login-failed'
+  /** Datadog: o Datadog recusou o endereço de volta para o app (a organização limita os endereços de volta). */
+  | 'datadog-redirect'
   | 'unexpected';
 
 export interface Connection {

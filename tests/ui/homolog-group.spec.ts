@@ -11,10 +11,10 @@ const card = (page: Page, name: string) => page.getByRole('listitem').filter({ h
 
 async function connectTeamsAndChooseGroup(page: Page): Promise<void> {
   await page.goto('/#conexoes');
-  const teams = card(page, 'Teams');
-  await teams.getByLabel('ID do aplicativo').fill('7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f');
-  await teams.getByRole('button', { name: 'Conectar' }).click();
-  await expect(teams.getByText('Conectado', { exact: true })).toBeVisible({ timeout: 10_000 });
+  // O Teams entra pelo login do Microsoft 365: nos dados de exemplo, o calendário já entrou; o Teams ainda não.
+  const teams = card(page, 'Microsoft 365');
+  await teams.getByRole('button', { name: 'Conectar de novo' }).click();
+  await expect(teams).toContainText('Teams: lendo as suas conversas', { timeout: 10_000 });
   const settings = teams.getByTestId('homolog-group-settings');
   await expect(settings).toContainText('ChatMessage.Send');
   await settings.getByRole('button', { name: 'Ver os meus grupos' }).click();

@@ -1635,7 +1635,7 @@ export const t = {
       copilot: 'Inteligência artificial (toda a IA do app)',
       bedrock: 'Voz do check-in, produção e custos',
       azure: 'Cards, código e pipelines',
-      calendar: 'Reuniões do seu calendário',
+      calendar: 'Calendário e Teams, com um login só',
       folders: 'Onde ficam os repositórios',
       teams: 'Pedidos e avisos',
       datadog: 'Saúde e erros dos serviços',
@@ -1696,6 +1696,7 @@ export const t = {
       'aws-console': 'com o login da AWS no navegador',
       'datadog-token': 'com um token do Datadog',
       'datadog-keys': 'com as chaves de API e de aplicativo do Datadog',
+      'datadog-oauth': 'pelo login do Datadog no navegador',
     } satisfies Record<ConnectionMethod, string>,
     checked: (time: string) => `Conferido ${time}`,
     githubLogin: 'Qual conta do GitHub',
@@ -1714,11 +1715,39 @@ export const t = {
     org: 'Endereço da organização',
     orgHint: 'Como aparece no navegador: https://dev.azure.com/empresa',
     clientId: 'ID do aplicativo',
-    clientIdHint: 'O ID que a TI cadastrou para o Maestro ler o seu calendário (Application ID).',
+    clientIdHint: 'O ID que a TI cadastrou para o Maestro no Entra ID (Application ID). O mesmo aplicativo serve ao calendário e ao Teams.',
+    m365: {
+      intro:
+        'Um login só para o Microsoft 365. Com o ID do aplicativo que a TI cadastrou, você entra com a sua conta e o Maestro passa a ler o seu calendário e as suas conversas do Teams, conforme as permissões que o aplicativo tem.',
+      reaches: 'O que este login alcança',
+      calendar: {
+        on: 'Calendário: lendo as suas reuniões',
+        off: 'Calendário: o aplicativo não tem a permissão (Calendars.ReadWrite)',
+        notYet: 'Calendário: ainda não entrou com este login',
+      },
+      teams: {
+        on: 'Teams: lendo as suas conversas',
+        off: 'Teams: o aplicativo não tem a permissão (Chat.Read)',
+        notYet: 'Teams: ainda não entrou com este login',
+      },
+      askIt: 'Peça à TI a permissão que falta e clique em Conectar de novo: o login é o mesmo.',
+      notYet: 'Clique em Conectar de novo e entre com a mesma conta: um login só liga o calendário e o Teams.',
+      reconnect: 'Conectar de novo',
+    },
     datadog: {
       intro: 'O Maestro lê o Datadog, sem mudar nada lá: a saúde dos serviços e os erros vão para a Sala, um monitor em alerta vira erro em produção, e os agentes consultam logs, métricas e traces pelo MCP do Datadog.',
-      site: 'Site do Datadog',
-      siteHint: 'Como aparece no navegador: app.datadoghq.com é datadoghq.com, app.datadoghq.eu é datadoghq.eu.',
+      url: 'Endereço do Datadog',
+      urlHint: 'O que aparece no navegador quando você abre o Datadog, como https://suaempresa.datadoghq.com ou https://app.datadoghq.eu.',
+      urlMissing: 'Cole o endereço do Datadog que você usa no navegador.',
+      signIn: 'Entrar no Datadog',
+      signInAgain: 'Entrar no Datadog de novo',
+      signInHow: 'O navegador abre o Datadog. Entre como de costume (com o login único da empresa, se houver) e clique em Authorize. O Maestro volta conectado, sem token para colar.',
+      adminNote:
+        'Antes, um administrador do Datadog liga o MCP em Organization Settings › MCP Access. Se a organização limita os endereços de volta, ele também adiciona http://localhost em MCP OAuth Redirect URLs.',
+      otherWays: 'Outras formas de entrar (token)',
+      otherWaysHint: 'Para quando o login no navegador não é possível, como numa conta de serviço. O login no navegador é o recomendado.',
+      useToken: 'Conectar com o token',
+      siteOf: (site: string) => `Site ${site}`,
       token: 'Token do Datadog',
       tokenHint: 'Crie em Datadog › Personal Settings › Access Tokens, com as permissões mcp_read, monitors_read e logs_read_data. Fica cifrado neste computador.',
       tokenKept: 'Token guardado, cifrado neste computador.',
@@ -1776,13 +1805,13 @@ export const t = {
         ['Chat.Read', 'ler as suas conversas do Teams'],
         ['ChatMessage.Send', 'postar no grupo de homologação'],
         ['Files.ReadWrite', 'compartilhar o roteiro de teste (Excel) com o grupo'],
-        ['Calendars.ReadBasic', 'ler o calendário'],
+        ['Calendars.ReadWrite', 'ler o calendário e marcar o bloco do modo foco'],
       ] as ReadonlyArray<readonly [string, string]>,
       personal:
         'Precisa ser uma conta de trabalho ou escola (Microsoft 365). Contas pessoais (outlook.com, hotmail) não leem conversas do Teams pelo Graph.',
       copy: 'Copiar o pedido para a TI',
       forIt:
-        'Podem cadastrar um aplicativo para o Maestro no Microsoft Entra ID? Plataforma "Mobile and desktop applications" com o redirect URI http://localhost, "Allow public client flows" ligado, sem client secret. Permissões delegadas do Microsoft Graph: User.Read, offline_access, Chat.Read, ChatMessage.Send, Files.ReadWrite e Calendars.ReadBasic, com consentimento de administrador se a política da empresa exigir. Preciso do Application (client) ID e do Directory (tenant) ID.',
+        'Podem cadastrar um aplicativo para o Maestro no Microsoft Entra ID? Plataforma "Mobile and desktop applications" com o redirect URI http://localhost, "Allow public client flows" ligado, sem client secret. Permissões delegadas do Microsoft Graph: User.Read, offline_access, Chat.Read, ChatMessage.Send, Files.ReadWrite e Calendars.ReadWrite, com consentimento de administrador se a política da empresa exigir. Preciso do Application (client) ID e do Directory (tenant) ID.',
     },
     step: {
       starting: 'Começando…',
@@ -1807,7 +1836,12 @@ export const t = {
         waitingBrowser: 'Termine o login da AWS no navegador que abriu e escolha a sessão do console. Depois volte para cá.',
         useCodeHint: 'Se o navegador não abriu, clique em Abrir de novo.',
       },
-      /** Os mesmos passos, para o login da Microsoft (o calendário). */
+      /** O login do Datadog no navegador: não há código para digitar. */
+      datadog: {
+        waitingBrowser: 'Termine o login do Datadog no navegador que abriu e clique em Authorize. Depois volte para cá.',
+        useCodeHint: 'Se o navegador não abriu, clique em Abrir de novo.',
+      },
+      /** Os mesmos passos, para o login da Microsoft (Microsoft 365 e Azure DevOps). */
       microsoft: {
         waitingBrowser: 'Termine o login da Microsoft no navegador que abriu. Depois volte para cá.',
         useCodeHint: 'Se o navegador mostrar um erro (como AADSTS50011) ou não voltar para o app, entre com um código.',
@@ -1881,13 +1915,17 @@ export const t = {
         'O aplicativo não tem permissão para ler o calendário.',
         'A TI precisa dar essa permissão. A mensagem abaixo diz qual.',
       ],
+      'm365-no-permission': [
+        'O aplicativo entrou, mas não pode ler nem o calendário nem o Teams.',
+        'A TI precisa dar ao aplicativo as permissões do calendário e do Teams. A mensagem abaixo diz quais.',
+      ],
       'teams-no-chat': [
         'O aplicativo não tem permissão para ler as conversas do Teams.',
         'Falta a permissão Chat.Read no aplicativo do Entra ID. A mensagem abaixo diz o que pedir.',
       ],
       'teams-no-send': [
         'O aplicativo não tem permissão para postar no grupo do Teams.',
-        'Faltam as permissões ChatMessage.Send e Files.ReadWrite no aplicativo do Entra ID. Depois de adicionar, conecte o Teams de novo.',
+        'Faltam as permissões ChatMessage.Send e Files.ReadWrite no aplicativo do Entra ID. Depois de adicionar, conecte o Microsoft 365 de novo.',
       ],
       'm365-login-again': ['O login da Microsoft venceu.', 'Clique em Conectar de novo e entre outra vez.'],
       'm365-login-failed': [
@@ -1903,16 +1941,25 @@ export const t = {
         'Peça a quem administra a AWS a política SignInLocalDevelopmentAccess (ou as permissões signin:AuthorizeOAuth2Access e signin:CreateOAuth2Token) e clique em Entrar na AWS de novo.',
       ],
       'datadog-credentials': [
-        'O Datadog não aceitou o token.',
-        'Confira se o token é do site certo e se não venceu. Crie um token pessoal em Datadog › Personal Settings › Access Tokens, com as permissões mcp_read, monitors_read e logs_read_data.',
+        'O Datadog não aceitou a entrada.',
+        'Clique em Entrar no Datadog e autorize de novo. Se você usa um token, confira se ele não venceu e se tem as permissões mcp_read, monitors_read e logs_read_data.',
       ],
       'datadog-no-mcp': [
         'O Datadog entrou, mas o MCP não está liberado para você.',
         'Um administrador do Datadog precisa ligar o acesso ao MCP (Organization Settings › MCP Access) e dar a permissão mcp_read ao seu papel.',
       ],
       'datadog-site': [
-        'Não achei a sua conta neste site do Datadog.',
-        'Escolha o site que aparece no endereço do Datadog no navegador: app.datadoghq.com é o datadoghq.com, app.datadoghq.eu é o datadoghq.eu, us3.datadoghq.com é o us3.',
+        'Não achei a sua conta neste endereço do Datadog.',
+        'Cole o endereço que aparece no navegador quando você abre o Datadog, como https://suaempresa.datadoghq.com ou https://app.datadoghq.eu.',
+      ],
+      'datadog-url': [
+        'Este endereço não é de um Datadog que o Maestro consegue usar.',
+        'Cole o endereço que aparece no navegador quando você abre o Datadog, como https://suaempresa.datadoghq.com. Os sites do governo americano (ddog-gov.com) não têm o MCP.',
+      ],
+      'datadog-login-failed': ['O login no Datadog não terminou.', 'Clique em Entrar no Datadog de novo e, na página do Datadog, clique em Authorize.'],
+      'datadog-redirect': [
+        'O Datadog recusou voltar para o Maestro.',
+        'A sua organização limita os endereços de volta. Peça a um administrador do Datadog para adicionar http://localhost em Organization Settings › MCP OAuth Redirect URLs, ou use um token em "Outras formas de entrar".',
       ],
       unexpected: ['Algo deu errado ao conectar.', 'Tente de novo. Se continuar, gere o diagnóstico e me mande.'],
     } satisfies Record<ConnectionProblemKind, readonly [string, string]>,
@@ -1928,6 +1975,8 @@ export const t = {
         `O login devolveu AADSTS7000218. No cadastro do aplicativo ${app}, em Authentication: adicionar a plataforma "Mobile and desktop applications" com o endereço http://localhost e ligar "Allow public client flows".`,
       'm365-no-calendar': (app: string) =>
         `O aplicativo ${app} (Maestro) entrou, mas sem permissão de calendário. Falta a permissão delegada do Microsoft Graph Calendars.ReadBasic (ou Calendars.Read), com consentimento de administrador.`,
+      'm365-no-permission': (app: string) =>
+        `O aplicativo ${app} (Maestro) entrou, mas sem as permissões que ele usa. Faltam as permissões delegadas do Microsoft Graph Calendars.ReadWrite (calendário e bloco de foco) e Chat.Read (conversas do Teams), com consentimento de administrador se a política da empresa exigir.`,
       'teams-no-send': (app: string) =>
         `O aplicativo ${app} (Maestro) entrou, mas não pode postar no Teams. Faltam as permissões delegadas do Microsoft Graph ChatMessage.Send (mandar mensagem no grupo de homologação) e Files.ReadWrite (guardar o roteiro de teste no OneDrive e compartilhar com o grupo), com consentimento de administrador se a política da empresa exigir.`,
       'teams-no-chat': (app: string) =>
@@ -2430,6 +2479,7 @@ export const t = {
       GITHUB_HOST: 'GitHub da empresa',
       M365_CLIENT_ID: 'ID do aplicativo do Microsoft 365',
       TEAMS_CARD: 'Pedido do Teams: criar o card',
+      DATADOG_URL: 'Endereço do Datadog',
       DATADOG_SITE: 'Site do Datadog',
       DATADOG_TOKEN: 'Token do Datadog',
       DATADOG_API_KEY: 'Chave de API do Datadog',
@@ -2480,7 +2530,8 @@ export const t = {
       SAUDE_FILTRO_ERRO: 'O filtro do CloudWatch Logs que acha um erro. ?ERROR ?Exception pega uma linha com qualquer uma das palavras.',
       SAUDE_LIMITE_ERROS: 'Mais erros do que isso nos logs, desde a Subida, é produção com problema. Menos é produção pedindo atenção.',
       SAUDE_REGIAO: 'Só se produção estiver em outra região que a da AWS_REGION.',
-      DATADOG_SITE: 'O site da sua conta, como aparece no navegador: app.datadoghq.com é datadoghq.com, app.datadoghq.eu é datadoghq.eu, us3.datadoghq.com é us3.datadoghq.com.',
+      DATADOG_URL: 'O endereço que você usa no navegador para abrir o Datadog, como https://suaempresa.datadoghq.com. O login do Datadog começa nele, e o site vem dele.',
+      DATADOG_SITE: 'O site da sua conta, quando não há endereço do Datadog. Como aparece no navegador: app.datadoghq.com é datadoghq.com, app.datadoghq.eu é datadoghq.eu, us3.datadoghq.com é us3.datadoghq.com.',
       DATADOG_TOKEN:
         'Um token pessoal (ou de serviço) do Datadog, criado em Personal Settings › Access Tokens. Permissões: mcp_read, monitors_read e logs_read_data. É o jeito que o Datadog recomenda.',
       DATADOG_API_KEY: 'Só se a sua conta ainda não tiver tokens pessoais: a chave de API, junto com a chave de aplicativo.',

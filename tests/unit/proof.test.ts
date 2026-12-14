@@ -173,7 +173,7 @@ describe('por que não funcionou', () => {
     expect(reasonOf(new Error('fetch failed: ENOTFOUND api.datadoghq.com'), 'x', 20)).toBe(r.network);
     expect(reasonOf(Object.assign(new Error('timed out after 20s'), { name: 'TimeoutError' }), 'x', 20)).toBe(r.timeout(20));
     expect(reasonOf(new Error('429 Too Many Requests'), 'x', 20)).toBe(r.throttled);
-    expect(reasonOf(new ConnectError('datadog-credentials', '401'), 'x', 20)).toContain('O Datadog não aceitou o token.');
+    expect(reasonOf(new ConnectError('datadog-credentials', '401'), 'x', 20)).toContain('O Datadog não aceitou a entrada.');
     expect(reasonOf(new ConnectError('teams-no-chat'), 'Chat.Read', 20)).toContain('Falta permissão: Chat.Read');
     expect(reasonOf(new Error('Algo estranho'), 'x', 20)).toBe(r.said('Algo estranho'));
   });
@@ -234,7 +234,7 @@ describe('Conferir de verdade', () => {
     expect(h.read().proof?.check?.finishedAt).toBeTruthy();
     expect(byId['azure-card']).toMatchObject({ status: 'ok', said: 'Card #12: Erro no juros' });
     expect(byId['azure-pipeline']).toMatchObject({ status: 'fail', reason: 'Falta permissão: Build (Read) no Azure DevOps.' });
-    expect(byId['teams-messages']).toMatchObject({ status: 'skipped', said: 'Teams não está conectado.' });
+    expect(byId['teams-messages']).toMatchObject({ status: 'skipped', said: 'Teams (Microsoft 365) não está conectado.' });
     expect(byId['aws-alarms']).toMatchObject({ status: 'ok', said: '2 alarmes, 1 em alerta' });
     expect(byId['aws-cost']?.status).toBe('ok');
     expect(byId['aws-cost']?.said).toContain('11/12/2026');

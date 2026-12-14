@@ -6,6 +6,7 @@ import type { DatadogSite } from '@shared/domain/delivery/datadog';
 import type { ExternalTool } from '../ai/external-tools';
 import { McpHttpError, McpRpcError, createMcpClient } from './mcp';
 import type { McpTool } from './mcp';
+import type { DatadogOAuth } from './oauth';
 
 /**
  * O Datadog de verdade. Duas portas, a mesma entrada:
@@ -14,13 +15,19 @@ import type { McpTool } from './mcp';
  * - o servidor MCP (mcp.<site>/v1/mcp) para os agentes, que escolhem sozinhos
  *   o que consultar (logs, métricas, traces), só com as ferramentas de leitura.
  *
- * A entrada é um token pessoal ou de serviço (Authorization: Bearer), o que o
- * Datadog recomenda; ou, para contas antigas, a chave de API com a de
- * aplicativo. Os dois ficam cifrados pelo app e nunca vão para o log.
+ * A entrada recomendada é o login no navegador (`oauth`), a partir do
+ * endereço do Datadog da pessoa: ela autoriza no Datadog e o app guarda um
+ * login renovável. Para quando isso não dá (uma conta de serviço), um token
+ * pessoal ou de serviço (Authorization: Bearer), ou, para contas antigas, a
+ * chave de API com a de aplicativo. Tudo fica cifrado e nunca vai para o log.
  */
 
 export interface DatadogSettings {
   site: string;
+  /** O endereço próprio da organização (suaempresa.datadoghq.com), quando a pessoa colou um. */
+  subdomain?: string;
+  /** Onde a pessoa abre o Datadog no navegador. */
+  app?: string;
   token?: string;
   apiKey?: string;
   appKey?: string;
@@ -32,6 +39,8 @@ export interface DatadogOptions {
   note?: (what: string, detail?: Record<string, unknown>) => void;
   /** Para os testes: outro endereço no lugar da API e do MCP do site. */
   urls?: { api: string; mcp: string };
+  /** O login no navegador. Quando há um guardado, ele vale antes do token. */
+  oauth?: DatadogOAuth;
 }
 
 export interface RealDatadogService extends DatadogService {
@@ -137,26 +146,38 @@ export function createDatadogService(options: DatadogOptions): RealDatadogServic
     const said = options.settings().site;
     return isDatadogSite(said) ? said : 'datadoghq.com';
   };
+  /** O login no navegador guardado para este site, quando há. */
+  const signedIn = (): DatadogOAuth | null => (options.oauth?.has(site()) ? options.oauth : null);
+  /** A entrada de agora: a chave do login no navegador, ou o token, ou as duas chaves. */
+  async function headers(signal?: AbortSignal): Promise<Record<string, string>> {
+    const oauth = signedIn();
+    if (oauth) return { authorization: `Bearer ${await oauth.token(signal)}` };
+    return authHeaders(options.settings());
+  }
+  /** Uma chave recusada antes da hora: com o login no navegador, vale renovar uma vez. */
+  const unauthorized = (): boolean => signedIn()?.invalidate() ?? false;
   const mcp = createMcpClient({
-    url: () => options.urls?.mcp ?? mcpUrl(site()),
-    headers: () => authHeaders(options.settings()),
+    url: () => options.urls?.mcp ?? mcpUrl(site(), options.settings().subdomain),
+    headers: () => headers(),
+    unauthorized,
     fetch: options.fetch,
     client: { name: 'Maestro', version: '1' },
     note: (what, detail) => note(`datadog ${what}`, detail),
   });
   let tools: { at: number; site: string; list: McpTool[] } | null = null;
 
-  async function api<T>(path: string, init: { method?: 'GET' | 'POST'; body?: unknown } = {}): Promise<T> {
+  async function api<T>(path: string, init: { method?: 'GET' | 'POST'; body?: unknown } = {}, again = true): Promise<T> {
     const started = Date.now();
     const response = await options.fetch(`${options.urls?.api ?? apiBase(site())}${path}`, {
       method: init.method ?? 'GET',
-      headers: { accept: 'application/json', ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}), ...authHeaders(options.settings()) },
+      headers: { accept: 'application/json', ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}), ...(await headers()) },
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const text = await response.text();
     // Só o caminho (sem a consulta) e como terminou: nunca o token, nunca o que os logs dizem.
     note('datadog api', { path: path.split('?')[0], status: response.status, ms: Date.now() - started });
+    if (response.status === 401 && again && unauthorized()) return api<T>(path, init, false);
     if (!response.ok) throw datadogProblem(response.status, text, 'api');
     return (text ? JSON.parse(text) : {}) as T;
   }
@@ -186,9 +207,18 @@ export function createDatadogService(options: DatadogOptions): RealDatadogServic
   }
 
   return {
-    async signIn({ signal }) {
+    async signIn({ signal, step, login }) {
       const settings = options.settings();
-      authHeaders(settings);
+      if (login === 'browser') {
+        if (!options.oauth) throw new ConnectError('datadog-credentials', 'no browser sign-in here');
+        const address = { site: site(), ...(settings.subdomain ? { subdomain: settings.subdomain } : {}), app: settings.app ?? `https://app.${site()}` };
+        await mcp.close();
+        await options.oauth.signIn({ address, signal, step: step ?? (() => undefined) });
+      } else if (login === 'token') {
+        // Entrar com o token troca o login do navegador: ele é esquecido.
+        await options.oauth?.forget();
+      }
+      if (!signedIn()) authHeaders(settings);
       let server: string;
       let list: McpTool[];
       try {
@@ -202,7 +232,8 @@ export function createDatadogService(options: DatadogOptions): RealDatadogServic
       // A API também: a Sala lê os monitores por ela.
       await monitorsPage('', 0, 1);
       note('datadog signed in', { site: site(), server, tools: list.length });
-      return { account: site(), method: settings.token ? 'datadog-token' : 'datadog-keys', tools: list.filter(isReadOnlyTool).length };
+      const account = settings.subdomain ? `${settings.subdomain}.${site()}` : site();
+      return { account, method: signedIn() ? 'datadog-oauth' : settings.token ? 'datadog-token' : 'datadog-keys', tools: list.filter(isReadOnlyTool).length };
     },
 
     async monitors({ query }) {
@@ -245,7 +276,7 @@ export function createDatadogService(options: DatadogOptions): RealDatadogServic
 
     async agentTools() {
       try {
-        authHeaders(options.settings());
+        if (!signedIn()) authHeaders(options.settings());
       } catch {
         return [];
       }
@@ -273,6 +304,8 @@ export function createDatadogService(options: DatadogOptions): RealDatadogServic
     async signOut() {
       tools = null;
       await mcp.close();
+      // O login do navegador sai junto; um token digitado fica até a pessoa apagá-lo em Administração.
+      await options.oauth?.forget();
     },
   };
 }

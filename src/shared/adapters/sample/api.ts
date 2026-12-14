@@ -808,7 +808,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     ...connected,
     async connect(id, input) {
       await connected.connect(id, input);
-      if (id === 'teams') void teams.refreshTeams().catch(() => undefined);
+      if (id === 'teams' || id === 'calendar') void teams.refreshTeams().catch(() => undefined);
       if (id === 'datadog') void datadog.refreshDatadog().catch(() => undefined);
     },
     async disconnect(id) {
