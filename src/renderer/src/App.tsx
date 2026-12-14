@@ -25,7 +25,6 @@ import { LearningScreen } from '@/screens/learning';
 import { FirstDayScreen } from '@/screens/first-day';
 import { WeekPlanScreen } from '@/screens/week-plan';
 import { ConnectionsScreen } from '@/screens/connections';
-import { ConversationScreen } from '@/screens/conversation';
 import { ControlRoomScreen } from '@/screens/control';
 import { PipelinesScreen } from '@/screens/pipelines';
 import { PromotionsScreen } from '@/screens/promotions';
@@ -62,8 +61,6 @@ function Screen({ route }: { route: Route }): ReactNode {
       return <ConnectionsScreen />;
     case 'settings':
       return <SettingsScreen part={route.part} />;
-    case 'conversation':
-      return <ConversationScreen />;
     case 'incident':
       return <IncidentScreen incidentId={route.id} />;
   }

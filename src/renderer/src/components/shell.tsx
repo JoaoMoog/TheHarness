@@ -434,6 +434,8 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
   const room = route.screen === 'control';
   const { snapshot, systemId, setSystemId, open } = useApp();
   const talk = useTalk();
+  // O check-in escondido em "O que eu vejo": o botão dele sai do alto também.
+  const checkInOff = useHiddenFunctions().includes('checkin');
   const [menuOpen, setMenuOpen] = useState(false);
   /** Definido quando um lugar foi escolhido: a tela nova põe o foco no título dela, e não no botão Menu. */
   const chose = useRef(false);
@@ -578,7 +580,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         {/* O modo foco vale em qualquer tela: o selo diz até quando. */}
         <FocusModeBadge />
         {isWide ? <NowBar compact={false} /> : null}
-        {room ? null : isWide ? talking : <Tooltip label={t.topbar.talk}>{talking}</Tooltip>}
+        {room || checkInOff ? null : isWide ? talking : <Tooltip label={t.topbar.talk}>{talking}</Tooltip>}
         {room ? null : isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
         {/* A caixa de avisos: em toda tela, a Sala inclusive. */}
         <UpdateReadyButton />

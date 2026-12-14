@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 
 /**
  * O check-in no protótipo, com microfone, voz e voz do Windows de mentira: a
- * pessoa o abre, a primeira pergunta é o que tem de novo, cada pergunta é lida em voz alta, a resposta ouvida vai sozinha
+ * pessoa o abre numa janela por cima da tela (um chat), clica no microfone para falar, a primeira pergunta é o que tem de novo, cada pergunta é lida em voz alta, a resposta ouvida vai sozinha
  * dois segundos depois de a pessoa parar de falar (ou é corrigida antes), cada
  * mudança aparece com "Desfazer", e "Encerrar" mostra o que mudou.
  */
@@ -47,72 +47,90 @@ async function morning(page: Page): Promise<void> {
 }
 
 const question = (page: Page) => page.locator('#conversation-question');
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'Check-in' });
+const mic = (page: Page) => dialog(page).getByRole('button', { name: 'Falar a resposta' });
 
-test('aberta pela barra de cima: a pergunta é lida em voz alta, a resposta ouvida vai sozinha, e "Desfazer" volta atrás', async ({ page }) => {
+test('aberto pela barra de cima, como um chat por cima da tela: a pergunta é lida, a pessoa clica no microfone e fala, a resposta vai sozinha, e "Desfazer" volta atrás', async ({ page }) => {
   await readsAloud(page);
   await morning(page);
   await page.goto('/#subidas');
   await page.getByRole('banner').getByRole('button', { name: 'Check-in' }).click();
-  await expect(page).toHaveURL(/#conversa$/);
+  // Nada de tela nova: a janela abre por cima de onde a pessoa estava.
+  await expect(dialog(page)).toBeVisible();
+  await expect(page).toHaveURL(/#subidas$/);
   // Como com um Product Owner, primeiro o que tem de novo; aqui não há nada.
-  await expect(question(page)).toHaveText('O que tem de novo? Me conta as tarefas que chegaram ou que você começou.');
+  await expect(question(page)).toHaveText(/O que tem de novo\? Me conta as tarefas que chegaram ou que você começou\./);
   await expect.poll(() => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken.length)).toBe(1);
-  await page.getByRole('button', { name: 'Pular' }).click();
-  await expect(question(page)).toHaveText(/^Chegou o card \d+, ".+"\. Vai começar por ele agora\?/);
+  await dialog(page).getByRole('button', { name: 'Pular' }).click();
+  await expect(question(page)).toHaveText(/Chegou o card \d+, ".+"\. Vai começar por ele agora\?/);
   await expect.poll(() => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken.length)).toBe(2);
+  // A pergunta que ficou para trás e "Pulada." continuam no chat.
+  await expect(dialog(page).getByRole('log')).toContainText('Pulada.');
 
-  // Ela escuta sozinha depois de ler; a voz de mentira "ouve" um "sim".
-  await expect(page.getByText('Você disse')).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText('Sim, pode começar por ele agora.', { exact: true })).toBeVisible();
-  await expect(page.getByText(/^Vai em \d s\.$/)).toBeVisible();
+  // O microfone só escuta quando a pessoa clica; a voz de mentira "ouve" um "sim", e o que vai é o texto.
+  await mic(page).click();
+  await expect(dialog(page).getByText('Você disse')).toBeVisible({ timeout: 10_000 });
+  await expect(dialog(page).getByText('Sim, pode começar por ele agora.', { exact: true })).toBeVisible();
+  await expect(dialog(page).getByText(/^Vai em \d s\.$/)).toBeVisible();
 
-  // Dois segundos depois ela foi, e as regras a entenderam: a tarefa começou, o card foi visto.
-  const started = page.getByText(/^Agora você está em ".+"\.$/);
+  // Dois segundos depois ela foi, como mensagem escrita, e as regras a entenderam: a tarefa começou, o card foi visto.
+  const started = dialog(page).getByText(/^Agora você está em ".+"\.$/);
   await expect(started).toBeVisible({ timeout: 6_000 });
-  await expect(page.getByText(/^O card de ".+" foi visto\.$/)).toBeVisible();
+  await expect(dialog(page).getByRole('log')).toContainText('Sim, pode começar por ele agora.falado');
+  await expect(dialog(page).getByText(/^O card de ".+" foi visto\.$/)).toBeVisible();
   await expect(question(page)).not.toHaveText(/Chegou o card/);
 
-  const row = page.locator('div').filter({ has: started }).last();
+  const row = dialog(page).locator('div').filter({ has: page.getByText(/^Agora você está em ".+"\.$/) }).last();
   await row.getByRole('button', { name: 'Desfazer' }).click();
-  await expect(page.getByText('Desfeito.')).toBeVisible();
+  await expect(dialog(page).getByText('Desfeito.')).toBeVisible();
   await expect(row.getByRole('button', { name: 'Desfazer' })).toHaveCount(0);
+
+  // Fechar não encerra: o botão da Sala mostra que ele espera, e abre de novo onde estava.
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeHidden();
+  await page.goto('/#sala');
+  await page.getByRole('main').getByRole('button', { name: /^Check-in · Continuar o check-in$/ }).click();
+  await expect(dialog(page).getByText('Desfeito.')).toBeVisible();
 });
 
-test('"Corrigir" para o envio; uma resposta digitada, "Pular" e "Encerrar" terminam com o que mudou', async ({ page }) => {
+test('"Corrigir" para o envio; "Sim/Não" e uma resposta digitada; "Pular" e "Encerrar" terminam com o que mudou', async ({ page }) => {
   await readsAloud(page);
   await morning(page);
-  await page.goto('/#conversa');
-  await page.getByRole('main').getByRole('button', { name: 'Fazer check-in' }).click();
-  await expect(question(page)).toHaveText('O que tem de novo? Me conta as tarefas que chegaram ou que você começou.');
-  await page.getByRole('button', { name: 'Pular' }).click();
-  await expect(question(page)).toHaveText(/^Chegou o card/);
-  await expect(page.getByText('Você disse')).toBeVisible({ timeout: 10_000 });
-  await page.getByRole('button', { name: 'Corrigir' }).click();
+  await page.goto('/#sala');
+  await page.getByRole('main').getByRole('button', { name: 'Check-in', exact: true }).click();
+  await expect(question(page)).toHaveText(/O que tem de novo\?/);
+  await dialog(page).getByRole('button', { name: 'Pular' }).click();
+  await expect(question(page)).toHaveText(/Chegou o card/);
+  // Pergunta de sim ou não: as respostas rápidas aparecem.
+  await expect(dialog(page).getByRole('group', { name: 'Respostas rápidas' })).toBeVisible();
+  await mic(page).click();
+  await expect(dialog(page).getByText('Você disse')).toBeVisible({ timeout: 10_000 });
+  await dialog(page).getByRole('button', { name: 'Corrigir' }).click();
   // O que foi ouvido está no campo, para mudar antes de ir.
-  const field = page.getByLabel('Ou digite a resposta');
+  const field = dialog(page).getByLabel('Sua resposta');
   await expect(field).toHaveValue('Sim, pode começar por ele agora.');
   await field.fill('Agora não.');
-  await page.getByRole('button', { name: 'Enviar' }).click();
-  await expect(page.getByText('Agora não.', { exact: false })).toBeVisible();
-  await expect(page.getByText(/^O card de ".+" foi visto\.$/)).toBeVisible();
-  await expect(page.getByText(/^Agora você está em/)).toHaveCount(0);
+  await dialog(page).getByRole('button', { name: 'Enviar' }).click();
+  await expect(dialog(page).getByRole('log')).toContainText('Agora não.digitado');
+  await expect(dialog(page).getByText(/^O card de ".+" foi visto\.$/)).toBeVisible();
+  await expect(dialog(page).getByText(/^Agora você está em/)).toHaveCount(0);
 
   // O resto é pulado, até não sobrar pergunta.
-  const done = page.getByText(/^Era isso\./);
+  const done = dialog(page).getByText(/Era isso\./);
   for (let turn = 0; turn < 5 && !(await done.isVisible()); turn++) {
-    await page.getByRole('button', { name: 'Pular' }).click();
+    await dialog(page).getByRole('button', { name: 'Pular' }).click();
   }
   await expect(done).toBeVisible();
 
-  await page.getByRole('button', { name: 'Encerrar' }).click();
-  const summary = page.getByRole('region', { name: 'O que o check-in mudou' });
+  await dialog(page).getByRole('button', { name: 'Encerrar' }).click();
+  const summary = dialog(page).getByRole('region', { name: 'O que o check-in mudou' });
   await expect(summary).toBeVisible();
   await expect(summary.getByRole('listitem')).toHaveCount(1);
   await expect(summary).toContainText('Não usou créditos de IA.');
-  await expect(page.getByRole('button', { name: 'Novo check-in' })).toBeVisible();
+  await expect(dialog(page).getByRole('button', { name: 'Novo check-in' })).toBeVisible();
 });
 
-test('com "Enviar sozinho" desligado, o que foi ouvido espera no campo pelo "Enviar"', async ({ page }) => {
+test('com "Enviar sozinho" desligado, o que foi falado entra no campo e espera pelo "Enviar"', async ({ page }) => {
   await readsAloud(page);
   await morning(page);
   await page.goto('/#ajustes');
@@ -121,9 +139,11 @@ test('com "Enviar sozinho" desligado, o que foi ouvido espera no campo pelo "Env
   await expect(panel.getByRole('switch', { name: 'Enviar sozinho quando eu parar de falar' })).not.toBeChecked();
 
   await page.getByRole('banner').getByRole('button', { name: 'Check-in' }).click();
-  await page.getByRole('button', { name: 'Pular' }).click();
-  await expect(page.getByLabel('Ou digite a resposta')).toHaveValue('Sim, pode começar por ele agora.', { timeout: 10_000 });
-  await expect(page.getByText(/^Agora você está em/)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Enviar' }).click();
-  await expect(page.getByText(/^Agora você está em ".+"\.$/)).toBeVisible();
+  await dialog(page).getByRole('button', { name: 'Pular' }).click();
+  await expect(question(page)).toHaveText(/Chegou o card/);
+  await mic(page).click();
+  await expect(dialog(page).getByLabel('Sua resposta')).toHaveValue('Sim, pode começar por ele agora.', { timeout: 10_000 });
+  await expect(dialog(page).getByText(/^Agora você está em/)).toHaveCount(0);
+  await dialog(page).getByRole('button', { name: 'Enviar' }).click();
+  await expect(dialog(page).getByText(/^Agora você está em ".+"\.$/)).toBeVisible();
 });

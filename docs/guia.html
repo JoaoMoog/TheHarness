@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.41.0</title>
+<title>Guia do Maestro 0.42.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -206,6 +206,10 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.42.0</h3>
+<ul class="news">
+<li><b>Check-in virou um chat por cima da Sala.</b> O botão Check-in, no alto da Sala, abre uma janela por cima da tela, sem levar você para outro lugar. O Maestro pergunta, você responde como numa conversa: digitando, nos botões Sim e Não, ou clicando no microfone e falando. O que você fala vira texto aqui mesmo e vai como mensagem. Fechar a janela não encerra: o check-in espera você voltar.</li>
+</ul>
 <h3>0.41.0</h3>
 <ul class="news">
 <li><b>A branch se escolhe na hora.</b> Ao começar uma tarefa, escolha de onde ela parte: Produção (o padrão), Homologação, Desenvolvimento ou outra. Ao agendar a Subida, escolha para onde ela vai.</li>
@@ -223,22 +227,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <h3>0.38.0</h3>
 <ul class="news">
 <li><b>Login do GitHub Copilot pelo jeito novo.</b> O motor do Copilot subiu para a versão 2.0.12, que mudou o jeito de entrar no GitHub. Se o Copilot pedir para conectar de novo, clique em Conectar: a página do GitHub abre como antes. O login continua guardado só no Gerenciador de Credenciais do Windows.</li>
-</ul>
-<h3>0.37.0</h3>
-<ul class="news">
-<li><b>Peça ao Maestro entende dias da semana.</b> &quot;Agenda a Subida do #4521 sexta às 22h&quot;, &quot;amanhã&quot;, &quot;depois de amanhã&quot; e datas como 20/12 agora funcionam. Quando a regra fixa não entende o pedido, o botão &quot;Pedir ao Copilot para entender&quot; usa o modelo barato do seu Copilot e mostra o que entendeu antes de fazer.</li>
-<li><b>Um relógio só para o dia.</b> O check-in e a Sala de controle agora concordam sobre quando é manhã, meio do dia e fim do dia: o fim do dia começa 30 minutos antes do lembrete de registrar o dia.</li>
-<li><b>Túnel SSH nos bancos de dados.</b> Conexões do DBeaver com túnel SSH agora entram no Maestro, e dá para digitar um túnel à mão (senha ou arquivo de chave). Na primeira vez o Maestro guarda a impressão digital do servidor SSH e recusa se ela mudar. O banco continua só leitura.</li>
-<li><b>Gravação mais leve e tarefas antigas no arquivo.</b> O Maestro grava os seus dados no máximo uma vez por segundo e não regrava quando nada mudou. Tarefas concluídas há mais de 90 dias vão para um arquivo à parte; a busca ainda as acha, e &quot;Trazer de volta&quot; devolve os detalhes.</li>
-<li><b>Guia e README em dia.</b> O guia do Maestro (docs/guia.html) e o README agora saem da própria ajuda do app: o &quot;?&quot; de cada bloco, o glossário e estas novidades.</li>
-<li><b>Um orçamento só para a IA.</b> Diga quanto a IA pode gastar por mês, em dólares. O Automático divide o que sobra pelos dias úteis que faltam e pausa quando o mês acaba; o que você pede com um clique continua. Os limites em créditos foram para o Avançado.</li>
-<li><b>Modelo da IA em três níveis.</b> Cada agente agora tem um nível: Econômico, Equilibrado ou Caprichado. O Maestro escolhe o modelo do nível na lista do seu Copilot, e o nível continua valendo quando a lista muda. Fixar um modelo exato ficou recolhido no &quot;Editar&quot; do agente.</li>
-<li><b>Cada repositório diz como se testa.</b> Quando a revisão não acha como testar um repositório, o próprio aviso traz o campo, com sugestões tiradas do repositório (package.json, .csproj, pom.xml). O comando vale só para ele; também dá para mudar em Conexões, na parte Sistemas.</li>
-<li><b>A Sala com uma escolha só.</b> Na primeira vez, a Sala pergunta o seu papel e se monta. Os modos Simples, Completa e Do meu jeito saíram: o botão &quot;O que eu vejo&quot; junta o papel, os blocos, as telas (as antigas Funções) e como a Sala se comporta.</li>
-<li><b>Passeio curto.</b> O passeio da primeira vez agora tem 6 paradas que levam à primeira tarefa: conexões, suas tarefas, o Agora, começar uma tarefa, o sino e o &quot;?&quot;. O resto está no &quot;?&quot; de cada bloco.</li>
-<li><b>Trabalho de agente não se perde ao fechar o app.</b> A validação, a correção, o roteiro de teste, o fluxo, o CloudFormation e a análise no banco ficam guardados no computador. Da análise no banco fica só a conclusão e o SQL, nunca o que o banco devolveu.</li>
-<li><b>O que parou volta.</b> Se o app fechou com um agente no meio, o Automático retoma sozinho o que é dele (validar e corrigir um bug, o roteiro em homologação), uma vez só. O resto aparece no Agora: &quot;2 trabalhos pararam quando o app fechou&quot;, com Retomar e Deixar assim.</li>
-<li><b>Aba Agentes numa lista só.</b> Na tarefa, os agentes viraram uma lista na ordem do fluxo: nome, em que pé está, quanto gastou e um botão (Rodar, Parar, Retomar ou Ver resultado). O resultado abre na própria linha. CloudFormation e analista de dados sobem para o alto quando o card fala de AWS ou de dados.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -355,7 +343,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.41.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.42.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

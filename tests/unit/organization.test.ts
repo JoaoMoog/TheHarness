@@ -21,11 +21,10 @@ describe('o menu com 4 lugares', () => {
     expect(PLACES.map((place) => t.nav.place[place.id])).toEqual(['Sala', 'Entregas', 'Inteligência', 'Ajustes']);
   });
 
-  it('cada tela fica num lugar: a tarefa e o check-in na Sala, as Conexões em Ajustes', () => {
+  it('cada tela fica num lugar: a tarefa na Sala, as Conexões em Ajustes', () => {
     const cases: Array<[Route, string]> = [
       [{ screen: 'control' }, 'room'],
       [{ screen: 'task', ref: '4521' }, 'room'],
-      [{ screen: 'conversation' }, 'room'],
       [{ screen: 'promotions' }, 'delivery'],
       [{ screen: 'environments' }, 'delivery'],
       [{ screen: 'pipelines', pipelineId: 'p1' }, 'delivery'],

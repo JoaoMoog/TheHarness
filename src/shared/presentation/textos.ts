@@ -3386,7 +3386,17 @@ export const t = {
     heard: (text: string) => `Entendi: ${text}`,
     failed: 'A IA não conseguiu entender esta resposta. Ficou o que as regras entendem.',
     noAi: 'Sem o GitHub Copilot, ficou o que as regras entendem.',
-    typeLabel: 'Ou digite a resposta',
+    typeLabel: 'Sua resposta',
+    placeholder: 'Escreva a resposta…',
+    placeholderVoice: 'Escreva ou fale…',
+    talk: 'Falar a resposta',
+    quickReplies: 'Respostas rápidas',
+    logLabel: 'Conversa do check-in',
+    maestro: 'Maestro',
+    preparing: 'Preparando as perguntas…',
+    close: 'Fechar',
+    closeKeeps: 'Fechar não encerra: o check-in espera você voltar.',
+    continue: 'Continuar o check-in',
     send: 'Enviar',
     skip: 'Pular',
     end: 'Encerrar',
@@ -3402,8 +3412,7 @@ export const t = {
       credits === 0
         ? 'Não usou créditos de IA.'
         : `Usou ${decimal(credits)} ${credits === 1 ? 'crédito' : 'créditos'} de IA (contam no mês, não no limite do dia do Automático).`,
-    privacy:
-      'O áudio não sai do computador e não é guardado. Para a IA vai só o texto das respostas, sem o nome das reuniões. Com a voz do Amazon Polly, o texto das perguntas vai para a AWS para ser lido.',
+    privacy: 'O áudio fica no computador e não é guardado: para a IA vai só o texto. Com a voz do Amazon Polly, a pergunta vai para a AWS para ser lida.',
     voiceOff: 'Responda digitando. Para responder falando, traga o arquivo da voz em Ajustes › IA local.',
     undo: 'Desfazer',
     undone: 'Desfeito.',

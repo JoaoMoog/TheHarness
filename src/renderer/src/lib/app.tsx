@@ -10,7 +10,6 @@ import type { Features } from '@shared/domain/connections/features';
 import type { RoomTarget } from '@shared/domain/control/room';
 import type { GlossaryTermId } from '@shared/domain/help/help';
 import { t } from '@shared/presentation/textos';
-import { navigate } from '@/lib/router';
 import { rehearsalError, rehearsalText } from '@/lib/rehearsal';
 import { workTasks } from '@shared/domain/tasks/card-tree';
 
@@ -70,7 +69,9 @@ export type Overlay =
   | { kind: 'demo-script' }
   /** As partes do card grande, para rever antes de criar os cards. */
   | { kind: 'slices'; taskId: string }
-  | { kind: 'pr-env-settings' };
+  | { kind: 'pr-env-settings' }
+  /** O check-in, como um chat por cima da tela em que a pessoa está. */
+  | { kind: 'checkin' };
 
 export interface Toast {
   id: number;
@@ -251,24 +252,24 @@ export function useStartTask(): (task: Pick<Task, 'id'>) => void {
 }
 
 /**
- * "Check-in": o app vai para a tela do check-in, e um check-in se abre lá. Um que já
- * esteja aberto continua de onde estava. Ele só é aberto pela própria pessoa.
+ * "Check-in": a janela do check-in abre por cima da tela em que a pessoa está, e um
+ * check-in começa nela. Um que já esteja aberto continua de onde estava. Ele só é aberto pela própria pessoa.
  */
 export function useTalk(): () => void {
-  const { api } = useApp();
+  const { api, open } = useApp();
   return useCallback(() => {
-    navigate({ screen: 'conversation' });
+    open({ kind: 'checkin' });
     void api.startConversation();
-  }, [api]);
+  }, [api, open]);
 }
 
-/** "Registrar o dia": a tela do check-in, começando por "O que você fez hoje?". O lembrete do horário marcado abre isto. */
+/** "Registrar o dia": a janela do check-in, começando por "O que você fez hoje?". O lembrete do horário marcado abre isto. */
 export function useDayLog(): () => void {
-  const { api } = useApp();
+  const { api, open } = useApp();
   return useCallback(() => {
-    navigate({ screen: 'conversation' });
+    open({ kind: 'checkin' });
     void api.startConversation({ day: true });
-  }, [api]);
+  }, [api, open]);
 }
 
 /** Verdadeiro quando uma tarefa, pipeline ou pedido é do sistema que está sendo mostrado. */

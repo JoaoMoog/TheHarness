@@ -123,17 +123,23 @@ test('o check-in por voz: primeiro o que tem de novo; "sim" começa o card novo,
   const { window } = launched;
   const card = (id: number): Record<string, unknown> => azure.cards.find((each) => each.id === id)!.fields;
   const question = window.locator('#conversation-question');
+  // O check-in é um chat numa janela por cima da Sala; o microfone só escuta quando a pessoa clica nele.
+  const talk = async (): Promise<void> => {
+    await window.getByRole('dialog', { name: 'Check-in' }).getByRole('button', { name: 'Falar a resposta' }).click({ timeout: 15_000 });
+  };
 
   // Só a pessoa o abre, e a primeira pergunta é o que tem de novo.
   await goToRoom(window);
   await window.getByRole('banner').getByRole('button', { name: 'Check-in' }).click();
   await expect(question).toHaveText('O que tem de novo? Me conta as tarefas que chegaram ou que você começou.');
+  await talk();
 
   // Nada de novo: nada muda, e o check-in segue para as perguntas da manhã.
   await expect(window.getByRole('blockquote')).toContainText(SAID[0]!, { timeout: 45_000 });
   await expect(question).toHaveText('Chegou o card 102, "Tela de extrato lenta". Vai começar por ele agora? Se sim, o card vai para "em andamento".');
 
-  // Ela escuta sozinha; o que foi ouvido vai dois segundos depois de a pessoa parar de falar.
+  // Um clique no microfone; o que foi ouvido vai, como texto, dois segundos depois de a pessoa parar de falar.
+  await talk();
   await expect(window.getByText('Ouvindo…')).toBeVisible({ timeout: 15_000 });
   await expect(window.getByRole('blockquote').last()).toContainText(ASKED[0]!, { timeout: 30_000 });
   // As regras entendem o "sim": a tarefa vira a atual, e o card dela vai para Active.
@@ -143,6 +149,7 @@ test('o check-in por voz: primeiro o que tem de novo; "sim" começa o card novo,
 
   // Onde a pessoa parou, dito em voz alta, é entendido pela IA: a tarefa já tem isso; o card dela ainda não.
   await expect(question).toHaveText('"Boleto com juros errados" vence hoje. Como está?', { timeout: 15_000 });
+  await talk();
   await expect(window.getByText(`Onde parei em "Boleto com juros errados": ${ASKED[1]}`, { exact: false })).toBeVisible({ timeout: 45_000 });
   await expect(question).toHaveText(/^Era isso\./);
   const held = (await keptState(dataDir)).tasks.find((task) => task.id === 't-101')?.stoppedAt;

@@ -116,7 +116,8 @@ test('chamado de fora para o check-in, mesmo escondido, ele volta direto para o 
   await expect.poll(() => visible(app)).toBe(false);
   await openAgain(app, '--check-in');
   await expect.poll(() => visible(app)).toBe(true);
-  await expect(window).toHaveURL(/#conversa$/);
+  // A janela do check-in, por cima da Sala.
+  await expect(window.getByRole('dialog', { name: 'Check-in' })).toBeVisible();
   // Nenhuma camada cobre a tela: o app não lê mais as mensagens da tela.
   expect(await windowsOpen(app)).toBe(1);
 });

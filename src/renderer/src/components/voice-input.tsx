@@ -32,6 +32,12 @@ export interface VoiceInputProps {
   label?: string;
   /** Começa a escutar sozinho, um instante depois de aparecer (a Conversa, depois de ler a pergunta em voz alta). */
   autoStart?: boolean;
+  /**
+   * Só o botão do microfone, com o ícone, para ficar ao lado de um campo (o chat do check-in).
+   * O que acontece com a voz ("Ouvindo…", o nível, um problema) vem antes do botão, numa linha que
+   * ocupa a largura toda de uma grade (`col-span-full row-start-1`): o botão e a linha entram na grade de quem usa.
+   */
+  compact?: boolean;
 }
 
 /** Quanto a barra de nível enche para um nível: o som da sala quase não a mexe, uma voz enche metade ou mais. */
@@ -43,7 +49,7 @@ export function VoiceInput(props: VoiceInputProps): ReactNode {
   return hidden.includes('voice') ? null : <VoiceInputOn {...props} />;
 }
 
-function VoiceInputOn({ onHeard, onWorking, disabled = false, label = t.voice.talk, autoStart = false }: VoiceInputProps): ReactNode {
+function VoiceInputOn({ onHeard, onWorking, disabled = false, label = t.voice.talk, autoStart = false, compact = false }: VoiceInputProps): ReactNode {
   const { api } = useApp();
   const [stage, setStage] = useState<Stage>('idle');
   const [trouble, setTrouble] = useState<string | null>(null);
@@ -161,6 +167,64 @@ function VoiceInputOn({ onHeard, onWorking, disabled = false, label = t.voice.ta
   }
 
   const percent = levelPercent(level);
+  const meter =
+    stage === 'listening' ? (
+      <div
+        role="meter"
+        aria-label={t.voice.level}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="h-2 w-32 shrink-0 overflow-hidden rounded-full bg-muted"
+      >
+        <div className="h-full rounded-full bg-primary transition-[width] duration-75" style={{ width: `${percent}%` }} />
+      </div>
+    ) : null;
+
+  if (compact) {
+    return (
+      <>
+        <div data-voice-status className="col-span-full row-start-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm empty:hidden">
+          {stage === 'opening' ? <span role="status">{t.voice.opening}</span> : null}
+          {stage === 'listening' ? (
+            <>
+              <span role="status" className="inline-flex items-center gap-2 font-medium">
+                <span aria-hidden className="size-2 animate-pulse rounded-full bg-destructive" />
+                {t.voice.listening}
+              </span>
+              {meter}
+              <span className="text-caption text-muted-foreground">{t.voice.listeningHint}</span>
+            </>
+          ) : null}
+          {stage === 'understanding' ? (
+            <span role="status" className="inline-flex items-center gap-2">
+              <Spinner />
+              {t.voice.understanding}
+            </span>
+          ) : null}
+          {trouble && stage === 'idle' ? (
+            <p role="status" className="flex items-start gap-2">
+              <ToneIcon tone="warn" className="mt-0.5 shrink-0" />
+              <span>{trouble}</span>
+            </p>
+          ) : null}
+        </div>
+        {working ? (
+          <Button
+            variant="primary"
+            aria-label={t.voice.stop}
+            title={t.voice.stop}
+            icon={<Square aria-hidden className="size-4" />}
+            disabled={stage === 'opening'}
+            onClick={stop}
+            className="w-10 px-0"
+          />
+        ) : (
+          <Button aria-label={label} title={label} icon={<Mic aria-hidden className="size-4" />} disabled={disabled} onClick={() => void start()} className="w-10 px-0" />
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-2">
@@ -174,18 +238,7 @@ function VoiceInputOn({ onHeard, onWorking, disabled = false, label = t.voice.ta
             {label}
           </Button>
         )}
-        {stage === 'listening' ? (
-          <div
-            role="meter"
-            aria-label={t.voice.level}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            className="h-2 w-32 overflow-hidden rounded-full bg-muted"
-          >
-            <div className="h-full rounded-full bg-primary transition-[width] duration-75" style={{ width: `${percent}%` }} />
-          </div>
-        ) : null}
+        {meter}
         <span role="status" className="inline-flex items-center gap-2 text-sm empty:hidden">
           {stage === 'opening' ? t.voice.opening : null}
           {stage === 'listening' ? <span className="font-medium">{t.voice.listening}</span> : null}

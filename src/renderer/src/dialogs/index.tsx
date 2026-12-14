@@ -3,6 +3,7 @@ import { PrEnvSettingsDialog } from '@/components/pr-environments';
 import type { ReactNode } from 'react';
 import { useApp } from '@/lib/app';
 import { PromoteDialog, RunDialog } from './delivery';
+import { CheckInDialog } from './check-in';
 import { ConsentDialog, ReleaseDialog, RescheduleReleaseDialog, ScheduleReleaseDialog } from './release';
 import { PeekDialog, PeekListDialog, PickPipelineDialog } from './control';
 import { AttachDialog, ImageDialog } from './pending';
@@ -101,5 +102,7 @@ export function Overlays(): ReactNode {
       return <SlicesDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'pr-env-settings':
       return <PrEnvSettingsDialog />;
+    case 'checkin':
+      return <CheckInDialog />;
   }
 }

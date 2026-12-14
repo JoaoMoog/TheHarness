@@ -13,6 +13,7 @@ import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { openShortcuts, useOpenCheckIn } from '@/components/shortcuts';
+import { useHiddenFunctions } from '@/lib/functions';
 import { KIND_DOT, c } from './shared';
 import { AskBox } from './now';
 import type { Kind } from './shared';
@@ -23,17 +24,34 @@ import type { Kind } from './shared';
  * Ctrl K, com a tecla de cada uma.
  */
 export function ActionBar(): ReactNode {
-  const { open, features } = useApp();
+  const { open, features, snapshot } = useApp();
   const checkIn = useOpenCheckIn();
+  const checkInOff = useHiddenFunctions().includes('checkin');
+  // Um check-in que ficou no meio: o botão mostra um ponto e diz que continua de onde parou.
+  const waiting = Boolean(snapshot.conversation && !snapshot.conversation.endedAt);
   return (
     <div role="group" aria-label={c.actions.label} data-tour="actions" className="flex flex-wrap items-center gap-2">
       <AskBox className="w-full md:w-[26rem] xl:w-[32rem]" />
       <Button icon={<NotebookPen aria-hidden className="size-4" />} aria-keyshortcuts="N" onClick={() => open({ kind: 'capture' })}>
         {c.actions.capture}
       </Button>
-      <Button icon={<ClipboardCheck aria-hidden className="size-4" />} aria-keyshortcuts="C" onClick={checkIn}>
-        {c.actions.checkin}
-      </Button>
+      {checkInOff ? null : (
+        <Button
+          icon={<ClipboardCheck aria-hidden className="size-4" />}
+          aria-keyshortcuts="C"
+          title={waiting ? t.conversation.continue : undefined}
+          onClick={checkIn}
+          className="relative"
+        >
+          {c.actions.checkin}
+          {waiting ? (
+            <>
+              <span aria-hidden className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-background bg-kind-request" />
+              <span className="sr-only"> · {t.conversation.continue}</span>
+            </>
+          ) : null}
+        </Button>
+      )}
       {features.pipelines ? (
         <Button
           icon={<CalendarClock aria-hidden className="size-4 text-kind-release" />}

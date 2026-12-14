@@ -30,7 +30,6 @@ export type Route =
    * 'functions' é "Funções": as chaves para esconder o que a pessoa não usa.
    */
   | { screen: 'settings'; part?: SettingsPart }
-  | { screen: 'conversation' }
   /** A sala de guerra de um erro em produção. Fica na Sala, como a tarefa fica no Trabalho. */
   | { screen: 'incident'; id: string };
 
@@ -52,15 +51,14 @@ const NAMES = {
   firstDay: 'primeiro-dia',
   connections: 'conexoes',
   settings: 'ajustes',
-  conversation: 'conversa',
 } as const;
 
 /**
  * Endereços de telas que não existem mais e viraram a Sala: a Hoje (e as telas
- * que tinham virado a Hoje antes dela) e o lugar "Trabalho". Um link antigo
+ * que tinham virado a Hoje antes dela), o lugar "Trabalho" e a tela do check-in (virou uma janela, 0.42.0). Um link antigo
  * continua chegando a algum lugar.
  */
-const OLD_HOME = new Set(['hoje', 'trabalho', 'visao-geral', 'tarefas', 'caixa-de-entrada']);
+const OLD_HOME = new Set(['hoje', 'trabalho', 'visao-geral', 'tarefas', 'caixa-de-entrada', 'conversa']);
 
 /** Endereços de telas que mudaram de nome: Aprender virou Qualidade (0.29.0). */
 const RENAMED: Readonly<Record<string, Route>> = {
@@ -162,7 +160,6 @@ export const PLACES: readonly Place[] = [
 
 const PLACE_OF: Readonly<Record<Exclude<ScreenId, 'task' | 'incident'>, PlaceId>> = {
   control: 'room',
-  conversation: 'room',
   promotions: 'delivery',
   environments: 'delivery',
   pipelines: 'delivery',

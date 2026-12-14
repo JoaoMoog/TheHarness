@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, Modal, useDismiss } from '@/components/kit';
 import { Kbd } from '@/components/ui/kbd';
@@ -25,16 +25,9 @@ export function openShortcuts(): void {
 /** As linhas que J e K percorrem: o que abre cada tarefa na tela, na ordem em que aparece. */
 export const TASK_ROW_ATTRIBUTE = 'data-shortcut-task';
 
-/** O check-in: na Sala, o bloco dele começa ali mesmo; fora dela (ou escondido), abre a tela dele. */
+/** O check-in: a janela dele, por cima da tela em que a pessoa está. */
 export function useOpenCheckIn(): () => void {
-  const { api } = useApp();
-  const talk = useTalk();
-  return useCallback(() => {
-    const box = document.getElementById('room-checkin');
-    if (!box) return talk();
-    void api.startConversation();
-    box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [api, talk]);
+  return useTalk();
 }
 
 function typing(target: EventTarget | null): boolean {

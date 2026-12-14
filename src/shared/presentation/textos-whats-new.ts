@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.42.0',
+    items: [
+      {
+        title: 'Check-in virou um chat por cima da Sala',
+        text: 'O botão Check-in, no alto da Sala, abre uma janela por cima da tela, sem levar você para outro lugar. O Maestro pergunta, você responde como numa conversa: digitando, nos botões Sim e Não, ou clicando no microfone e falando. O que você fala vira texto aqui mesmo e vai como mensagem. Fechar a janela não encerra: o check-in espera você voltar.',
+        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.41.0',
     items: [
       {

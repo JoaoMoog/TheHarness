@@ -102,7 +102,9 @@ test.describe('a tarefa em que a pessoa está', () => {
     await expect(checkIn.getByText('Atalho do check-in')).toBeVisible();
     await expect(checkIn.getByText('Ctrl + Alt + O')).toBeVisible();
     await page.keyboard.press('Control+Alt+KeyO');
-    await expect(page).toHaveURL(/#conversa$/);
+    // Abre a janela do check-in por cima da tela, sem trocar de tela.
+    await expect(page.getByRole('dialog', { name: 'Check-in' })).toBeVisible();
+    await expect(page).toHaveURL(/#ajustes$/);
   });
 
   test('o protótipo simula uma troca de branch: o canto diz qual é a tarefa atual e que o card mudou, com "Desfazer"; ele não pergunta nada', async ({ page }) => {

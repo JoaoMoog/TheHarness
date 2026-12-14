@@ -9,7 +9,7 @@ import type { Page } from '@playwright/test';
  * nova que quebrar alguma regra para aqui, com o que quebrou.
  */
 
-const SCREENS = ['sala', 'tarefa-4498', 'subidas', 'ambientes', 'pipelines', 'agentes', 'cerebro', 'custos', 'aprender', 'planejar', 'primeiro-dia', 'conexoes', 'ajustes', 'ajustes-avancado', 'conversa'];
+const SCREENS = ['sala', 'tarefa-4498', 'subidas', 'ambientes', 'pipelines', 'agentes', 'cerebro', 'custos', 'aprender', 'planejar', 'primeiro-dia', 'conexoes', 'ajustes', 'ajustes-avancado'];
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 async function problems(page: Page): Promise<string[]> {
@@ -65,6 +65,13 @@ for (const theme of ['light', 'dark'] as const) {
       await page.keyboard.press('Control+k');
       await expect(page.getByRole('dialog')).toBeVisible();
       found.push(...(await problems(page)).map((each) => `Ctrl K ${each}`));
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
+
+      // O check-in, como um chat: a pergunta, o campo e o microfone.
+      await page.getByRole('main').getByRole('button', { name: 'Check-in', exact: true }).click();
+      await expect(page.locator('#conversation-question')).toBeVisible();
+      found.push(...(await problems(page)).map((each) => `Check-in ${each}`));
       expect(found).toEqual([]);
     });
   });

@@ -35,7 +35,12 @@ export interface AppFunction {
   screens: readonly ScreenId[];
   /** Os blocos que somem da Sala. */
   blocks: readonly RoomBlockId[];
+  /** Tem uma janela própria, que abre por cima de qualquer tela (o check-in): conta como uma função com tela. */
+  window?: true;
 }
+
+/** Uma função que é mais que um bloco da Sala: tem tela ou janela própria. */
+const ownsPlace = (fn: AppFunction): boolean => fn.screens.length > 0 || fn.window === true;
 
 /** A lista, na ordem em que aparece nos Ajustes: o que é tela primeiro, depois os blocos da Sala. */
 export const APP_FUNCTIONS: readonly AppFunction[] = [
@@ -50,7 +55,7 @@ export const APP_FUNCTIONS: readonly AppFunction[] = [
   { id: 'health', screens: [], blocks: ['health'] },
   { id: 'team', screens: [], blocks: ['team'] },
   { id: 'myDay', screens: [], blocks: ['myDay'] },
-  { id: 'checkin', screens: ['conversation'], blocks: ['checkin'] },
+  { id: 'checkin', screens: [], blocks: ['checkin'], window: true },
   { id: 'voice', screens: [], blocks: [] },
   { id: 'feed', screens: [], blocks: ['feed'] },
   { id: 'forecasts', screens: [], blocks: ['forecasts'] },
@@ -94,13 +99,13 @@ export function shownBlocks(blocks: readonly RoomBlockId[], hidden: readonly App
 
 /** A função que é só um bloco da Sala, sem tela: a chave do bloco liga e desliga a função inteira. */
 export function blockOnlyFunction(block: RoomBlockId): AppFunctionId | undefined {
-  return APP_FUNCTIONS.find((fn) => fn.screens.length === 0 && fn.blocks.includes(block))?.id;
+  return APP_FUNCTIONS.find((fn) => !ownsPlace(fn) && fn.blocks.includes(block))?.id;
 }
 
 /** A função com tela que leva o bloco junto (Custos leva o custo da AWS; o Check-in leva o bloco dele). */
 export function screenFunctionOfBlock(block: RoomBlockId): AppFunctionId | undefined {
-  return APP_FUNCTIONS.find((fn) => fn.screens.length > 0 && fn.blocks.includes(block))?.id;
+  return APP_FUNCTIONS.find((fn) => ownsPlace(fn) && fn.blocks.includes(block))?.id;
 }
 
 /** As funções que aparecem na lista de "O que eu vejo": as que têm tela, e as que não são um bloco só. */
-export const LISTED_FUNCTIONS: readonly AppFunction[] = APP_FUNCTIONS.filter((fn) => fn.screens.length > 0 || fn.blocks.length === 0);
+export const LISTED_FUNCTIONS: readonly AppFunction[] = APP_FUNCTIONS.filter((fn) => ownsPlace(fn) || fn.blocks.length === 0);
