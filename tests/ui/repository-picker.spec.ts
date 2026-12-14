@@ -33,20 +33,23 @@ test('ao conectar, um projeto novo com muitos repositórios pergunta quais usar'
   await azure.getByRole('button', { name: 'Continuar' }).click();
 
   await expect(azure.getByText('Conectado', { exact: true })).toBeVisible();
-  await expect(system(page, 'Plataforma Legada')).toContainText('Usando 2 de 12 repositórios');
+  await expect(system(page, 'Plataforma Legada')).toContainText(/usando 2 de 12 repositórios/i);
 });
 
 test('em Sistemas, desmarcar um repositório tira ele do sistema; marcar põe de volta', async ({ page }) => {
   await page.goto('/#conexoes');
   const portal = system(page, 'Portal de Pagamentos MM');
-  await expect(portal).toContainText('Usando 3 de 7 repositórios');
+  await expect(portal).toContainText(/usando 3 de 7 repositórios/i);
+  // As branches e os testes de cada repositório ficam escondidos, no avançado.
+  await portal.getByRole('button', { name: 'Branches e testes por repositório (avançado)' }).click();
   await expect(portal.getByRole('rowheader', { name: /portal-web/ })).toBeVisible();
 
+  await portal.getByRole('button', { name: 'Mudar onde fica cada coisa' }).click();
   await portal.getByRole('button', { name: 'Escolher repositórios' }).click();
   const picker = portal.getByRole('group', { name: 'Escolher repositórios' });
   await expect(picker.getByRole('checkbox', { name: 'portal-legado-asp' })).not.toBeChecked();
   await picker.getByRole('checkbox', { name: 'portal-web' }).uncheck();
-  await expect(portal).toContainText('Usando 2 de 7 repositórios');
+  await expect(portal).toContainText(/usando 2 de 7 repositórios/i);
   await portal.getByRole('button', { name: 'Salvar' }).first().click();
   await expect(page.getByRole('status')).toContainText('Portal de Pagamentos MM');
   await expect(portal.getByRole('rowheader', { name: /portal-web/ })).toHaveCount(0);

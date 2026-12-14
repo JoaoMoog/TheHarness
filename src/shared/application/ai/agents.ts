@@ -360,7 +360,8 @@ export function agentActions(host: AgentsHost): AgentActions {
       for (const repository of targets) {
         // Um hotfix corrige a partir de produção, e a correção vai para produção (pelo "Subir agora" do hotfix).
         const prod = task.hotfix?.bases.find((each) => each.repositoryId === repository.id)?.base;
-        const base = prod ?? repository.baseBranch;
+        const from = task.repositories.find((entry) => entry.repositoryId === repository.id)?.from;
+        const base = prod ?? from ?? repository.baseBranch;
         const target = prod ?? (repository.environmentBranches.dev || base);
         const { worktree } = await prepareFix({ path: repository.localPath, base, branch, signal });
         prepared.push({ repository, worktree, branch: { repository: repository.name, branch, base: target, changedFiles: [] } });

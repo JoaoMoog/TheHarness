@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.39.0</title>
+<title>Guia do Maestro 0.41.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -206,6 +206,15 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.41.0</h3>
+<ul class="news">
+<li><b>A branch se escolhe na hora.</b> Ao começar uma tarefa, escolha de onde ela parte: Produção (o padrão), Homologação, Desenvolvimento ou outra. Ao agendar a Subida, escolha para onde ela vai.</li>
+<li><b>Sistemas mais enxuto.</b> O Maestro descobre sozinho projetos, repositórios e branches. O que ele achou aparece em linhas; mudar fica em &quot;Mudar onde fica cada coisa&quot;, e as branches por repositório no avançado. Nada do que você já tinha salvo se perdeu.</li>
+</ul>
+<h3>0.40.0</h3>
+<ul class="news">
+<li><b>Ajustes organizados no monitor grande.</b> Num monitor grande, o &quot;Nesta página&quot; vira uma coluna à esquerda que mostra onde você está, e as perguntas e os cartões dos Ajustes ficam em duas colunas, sem buracos: a página ficou com quase metade do tamanho. Cada pergunta tem menos texto; os nomes técnicos continuam em Avançado. Em Conexões, os cartões ficam três por linha.</li>
+</ul>
 <h3>0.39.0</h3>
 <ul class="news">
 <li><b>Microsoft 365 e Teams num cartão só.</b> O calendário e o Teams usam o mesmo aplicativo do Entra ID, então agora são uma conexão só: você cola o ID do aplicativo, entra uma vez com a sua conta e o Maestro liga o que o aplicativo puder ler (calendário, conversas do Teams, grupo de homologação). O cartão mostra o que ficou ligado e o que falta pedir à TI. Quem já estava conectado no Teams continua conectado.</li>
@@ -230,19 +239,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>Trabalho de agente não se perde ao fechar o app.</b> A validação, a correção, o roteiro de teste, o fluxo, o CloudFormation e a análise no banco ficam guardados no computador. Da análise no banco fica só a conclusão e o SQL, nunca o que o banco devolveu.</li>
 <li><b>O que parou volta.</b> Se o app fechou com um agente no meio, o Automático retoma sozinho o que é dele (validar e corrigir um bug, o roteiro em homologação), uma vez só. O resto aparece no Agora: &quot;2 trabalhos pararam quando o app fechou&quot;, com Retomar e Deixar assim.</li>
 <li><b>Aba Agentes numa lista só.</b> Na tarefa, os agentes viraram uma lista na ordem do fluxo: nome, em que pé está, quanto gastou e um botão (Rodar, Parar, Retomar ou Ver resultado). O resultado abre na própria linha. CloudFormation e analista de dados sobem para o alto quando o card fala de AWS ou de dados.</li>
-</ul>
-<h3>0.36.0</h3>
-<ul class="news">
-<li><b>Pôr à prova confere mais coisas.</b> &quot;Conferir de verdade&quot; agora também lê o CloudFormation (a AWS valida um modelo mínimo, sem criar nada), lista as vozes do Polly, acha as skills dos agentes e pergunta ao Maestro no VS Code se ele responde. &quot;Já rodou de verdade&quot; conta o uso real de cada um.</li>
-<li><b>Ensaio também na AWS.</b> Com a chave da AWS no modo ensaio, o especialista em CloudFormation confere o modelo e a pilha, mas não faz o rascunho da subida (change set): ele aparece em &quot;O que o ensaio segurou&quot;, com a pilha e a região.</li>
-</ul>
-<h3>0.35.0</h3>
-<ul class="news">
-<li><b>Toda a IA pelo seu GitHub Copilot.</b> Os agentes, a Conversa, o Teams e o resto da IA do Maestro usam só o seu GitHub Copilot. A conexão da AWS continua, com o nome AWS: ela cuida da voz do check-in (Amazon Polly), da saúde de produção, dos custos e do especialista em CloudFormation. O botão Testar da AWS só confere de quem é a conta, sem gastar nada.</li>
-<li><b>O agente fecha antes de estourar o limite.</b> Quando um trabalho chega a 80% do limite de créditos, o Maestro avisa o agente para fechar com o que já descobriu e dizer o que ficou sem conferir. Antes, ele era cortado no meio e o gasto se perdia.</li>
-<li><b>Pré-validar de novo sem pagar de novo.</b> Se nem o card, nem o código, nem o modelo mudaram desde a última pré-validação, a resposta anterior continua valendo e nenhum crédito é gasto. A tarefa mostra quando isso foi conferido.</li>
-<li><b>Trabalhos longos gastam menos.</b> Nos trabalhos de código, o Copilot resume o que já foi lido mais cedo e, nos planos pagos, pode ler vários arquivos de uma vez, devolvendo só o que importa. O que roda sozinho e pode esperar (resumo da manhã, notas da versão, Cérebro lendo um repositório) usa o processamento flex, mais barato, quando o modelo aceita.</li>
-<li><b>Custos com a conta certa e o cache à vista.</b> A lista de modelos mostra o preço por token que o Copilot publica. Quando uma resposta vem sem os créditos, a conta usa esse preço em vez de contar zero. Em Custos, &quot;De onde vêm os números&quot; diz quanto do que a IA leu veio do cache, que custa bem menos.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -359,7 +355,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.39.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.41.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

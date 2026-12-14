@@ -38,6 +38,7 @@ import type { DemoRequest, DemoScript } from '../domain/delivery/demo-script';
 import type { HistoryAnswer } from '../domain/control/history';
 import type { CommandReading } from '../domain/control/command';
 import type { CardSlice } from '../domain/tasks/slicing';
+import type { BranchFrom } from '../domain/tasks/naming';
 import type { WeekPlan } from '../domain/delivery/week-plan';
 import type { FirstDayGuide } from '../domain/brain/first-day';
 import type { AlertGroup } from '../domain/control/alerts';
@@ -94,6 +95,8 @@ export interface StartTaskInput {
   repositoryIds: string[];
   /** A branch a criar, com o mesmo nome em todos os repositórios. */
   branch: string;
+  /** De onde ela parte. Sem isto, de produção. */
+  from?: BranchFrom;
 }
 
 /** O que "Começar" fez nos repositórios: onde a branch ficou esperando o checkout, e o que abriu. */
@@ -202,6 +205,8 @@ export interface RescheduleReleaseInput {
   scheduledFor?: string;
   /** Num dia congelado, o motivo para subir mesmo assim; sem ele, a Subida é recusada. */
   freezeOverride?: string;
+  /** Para onde a Subida vai, com o mesmo nome em todos os repositórios. Sem isto, a branch de produção de cada um. */
+  target?: string;
 }
 
 export interface ReleaseInput {
@@ -210,6 +215,8 @@ export interface ReleaseInput {
   scheduledFor?: string;
   /** Num dia congelado, o motivo para subir mesmo assim; sem ele, a Subida é recusada. */
   freezeOverride?: string;
+  /** Para onde a Subida vai, com o mesmo nome em todos os repositórios. Sem isto, a branch de produção de cada um. */
+  target?: string;
 }
 
 /** As horas de uma tarefa num dia, conferidas pela pessoa, para o campo Completed Work do card. */
@@ -425,6 +432,8 @@ export interface MaestroApi {
 
   saveSystem(system: SystemDef): Promise<void>;
   saveRepository(repository: RepositoryDef): Promise<void>;
+  /** As branches de cada repositório, como estão no Azure, para escolher de onde partir ou para onde subir. Por id do repositório. */
+  repositoryBranches(repositoryIds: string[]): Promise<Record<string, string[]>>;
   saveSettings(patch: Partial<Settings>): Promise<void>;
 
   /* Conexões. O que o "Conectar" está fazendo aparece no `step` da conexão; um problema, no `problem` dela. */

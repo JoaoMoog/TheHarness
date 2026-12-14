@@ -182,6 +182,20 @@ describe('a Subida para produção', () => {
     expect(app.task().history[0]?.text).toBe('A evidência de produção foi para o card.');
   });
 
+  it('vai para a branch escolhida ao agendar, em vez da de produção', async () => {
+    const services = fakes();
+    const build = vi.spyOn(services.repos!, 'buildRelease');
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const app = host(services);
+    await app.promotion.findPipelines();
+    await app.actions.recordConsent(CLIENT);
+    const release = await app.actions.createRelease({ taskIds: ['t-4521'], target: ' release-cliente ' });
+    expect(release.target).toBe('release-cliente');
+    await app.actions.settled();
+    expect(build).toHaveBeenCalledWith(expect.objectContaining({ prod: 'release-cliente' }));
+    expect(created).toHaveBeenCalledWith(ORG, 'Pagamentos MM', 'portal-api', expect.objectContaining({ target: 'release-cliente' }));
+  });
+
   it('agendada pelo app (sem o agendador): monta já, abre o pull request sem juntar sozinho e só libera na hora marcada', async () => {
     const services = fakes({ pullRequestStatus: 'active' });
     const build = vi.spyOn(services.repos!, 'buildRelease');

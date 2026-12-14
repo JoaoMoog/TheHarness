@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { ConsentKind } from '@shared/domain/model';
+import type { ConsentKind, RepositoryDef } from '@shared/domain/model';
+import type { Snapshot } from '@shared/contracts/api';
 import { dayAndTime } from '@shared/presentation/format/dates';
 import { isoToZoned, machineOutsideZone, releaseCandidates, releaseName, zonedToIso } from '@shared/domain/delivery/release';
 import { autoSteps, releaseSlots } from '@shared/domain/control/schedule';
@@ -12,6 +13,8 @@ import type { FreezeReason } from '@shared/domain/delivery/freeze';
 import { freezeText, zonedWhen } from '@shared/presentation/format/freeze';
 import { Button, CancelButton, Code, Field, Modal, Pill, Segmented, TextArea, TextInput, cx } from '@/components/kit';
 import { ReleaseRisk } from '@/components/release-risk';
+import { BranchChoice } from '@/components/branch-choice';
+import type { BranchFrom } from '@shared/domain/tasks/naming';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -164,6 +167,24 @@ export function WhenField({ id, value, onChange, now }: { id: string; value: str
   );
 }
 
+/** Os repositórios que as tarefas mudam: é neles que a Subida vai. */
+function releaseRepositories(snapshot: Snapshot, taskIds: readonly string[]): RepositoryDef[] {
+  const ids = new Set(snapshot.tasks.filter((task) => taskIds.includes(task.id)).flatMap((task) => task.repositories.map((entry) => entry.repositoryId)));
+  return snapshot.repositories.filter((repository) => ids.has(repository.id));
+}
+
+/** A branch escolhida, como vai para `createRelease`: nada quando é a de produção de cada repositório. */
+const targetOf = (value: BranchFrom): { target?: string } => ('branch' in value && value.branch.trim() ? { target: value.branch.trim() } : {});
+const targetMissing = (value: BranchFrom): boolean => 'branch' in value && !value.branch.trim();
+
+/** "Sobe para": produção (a de cada repositório) ou outra branch, escolhida na hora. */
+function ReleaseTarget({ taskIds, value, onChange }: { taskIds: readonly string[]; value: BranchFrom; onChange: (value: BranchFrom) => void }): ReactNode {
+  const { snapshot } = useApp();
+  const repositories = releaseRepositories(snapshot, taskIds);
+  if (repositories.length === 0) return null;
+  return <BranchChoice label={t.branchChoice.releaseLabel} environments={['prod']} repositories={repositories} value={value} onChange={onChange} prefix={t.branchChoice.releaseTo} />;
+}
+
 export function ReleaseDialog({ taskIds, scheduledFor: suggested }: { taskIds: string[]; scheduledFor?: string }): ReactNode {
   const { api, snapshot, now, close, notify } = useApp();
   // A Subida sugerida já vem com a hora escolhida pelo app; a pessoa pode mudar.
@@ -173,11 +194,12 @@ export function ReleaseDialog({ taskIds, scheduledFor: suggested }: { taskIds: s
   const d = t.release.dialog;
   const tasks = taskIds.flatMap((id) => snapshot.tasks.filter((task) => task.id === id));
   const [override, setOverride] = useState('');
+  const [target, setTarget] = useState<BranchFrom>({ environment: 'prod' });
   const scheduledFor = when === 'later' ? chosenTime(dateTime, now) : null;
   const name = releaseName(scheduledFor ? new Date(scheduledFor) : now);
   const frozen = freezeReason(scheduledFor ?? now, snapshot.settings.releaseFreeze);
-  const blocked = (when === 'later' && !scheduledFor) || (frozen !== null && !override.trim());
-  const freezeOverride = frozen ? { freezeOverride: override.trim() } : {};
+  const blocked = (when === 'later' && !scheduledFor) || (frozen !== null && !override.trim()) || targetMissing(target);
+  const freezeOverride = { ...(frozen ? { freezeOverride: override.trim() } : {}), ...targetOf(target) };
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -223,6 +245,7 @@ export function ReleaseDialog({ taskIds, scheduledFor: suggested }: { taskIds: s
             ))}
           </ul>
         </section>
+        <ReleaseTarget taskIds={taskIds} value={target} onChange={setTarget} />
         <ReleaseRisk taskIds={taskIds} environment="prod" at={scheduledFor ?? now} />
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold">{d.whatHappens}</h3>
@@ -349,10 +372,11 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
   const [pickedAt, setPickedAt] = useState<string | undefined>(firstSlot);
   const [dateTime, setDateTime] = useState(() => (firstSlot ? isoToZoned(firstSlot) : tonight(now)));
   const [override, setOverride] = useState('');
+  const [target, setTarget] = useState<BranchFrom>({ environment: 'prod' });
   const [busy, setBusy] = useState(false);
   const scheduledFor = slot === 'pick' ? (pickedAt && chosenTime(isoToZoned(pickedAt), now) ? pickedAt : null) : chosenTime(dateTime, now);
   const frozen = scheduledFor ? freezeReason(scheduledFor, snapshot.settings.releaseFreeze) : null;
-  const blocked = chosen.length === 0 || !scheduledFor || (frozen !== null && !override.trim());
+  const blocked = chosen.length === 0 || !scheduledFor || (frozen !== null && !override.trim()) || targetMissing(target);
   const name = releaseName(scheduledFor ? new Date(scheduledFor) : now);
   const watch = healthConfig(snapshot.variables);
   // A conferida da saúde só existe com alarmes ou logs da AWS configurados.
@@ -365,7 +389,7 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
     if (blocked || !scheduledFor) return;
     setBusy(true);
     try {
-      await api.createRelease({ taskIds: chosen, scheduledFor, ...(frozen ? { freezeOverride: override.trim() } : {}) });
+      await api.createRelease({ taskIds: chosen, scheduledFor, ...(frozen ? { freezeOverride: override.trim() } : {}), ...targetOf(target) });
       notify(s.scheduled(dayAndTime(scheduledFor, now).toLowerCase()));
       close();
     } finally {
@@ -512,6 +536,7 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
             )}
             {chosen.length === 0 && candidates.length > 0 ? <p className="mt-2 text-caption text-warning">{s.pick}</p> : null}
           </fieldset>
+          <ReleaseTarget taskIds={chosen} value={target} onChange={setTarget} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <section className="flex flex-col gap-2">

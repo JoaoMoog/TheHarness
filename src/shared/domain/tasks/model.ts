@@ -129,6 +129,8 @@ export interface TaskHotfix {
 export interface TaskRepository {
   repositoryId: string;
   branch: string;
+  /** A branch de onde a da tarefa nasceu, escolhida ao começar (produção, por padrão). */
+  from?: string;
   /** Gravadas no computador, mas ainda não enviadas ao servidor. */
   unsentChanges: number;
   changedFiles: number;

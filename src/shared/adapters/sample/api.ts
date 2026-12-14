@@ -36,6 +36,7 @@ import { homologGroupActions } from '../../application/delivery/homolog-group';
 import { followUpActions } from '../../application/tasks/follow-up';
 import { sampleTeamsMessages } from './teams';
 import { connectedActions } from '../../application/connections/connected';
+import { repositoryBranches } from '../../application/connections/branches';
 import { setSecretPresence } from '../../domain/connections/connected-state';
 import { withAudit } from '../../domain/delivery/audit';
 import { withRoomAlerts } from '../../domain/control/alerts';
@@ -796,6 +797,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     async saveRepository(repository) {
       update(change.saveRepository(snapshot, repository));
     },
+
+    repositoryBranches: (repositoryIds) => repositoryBranches(snapshot, services, repositoryIds),
 
     async saveSystem(system) {
       update(change.saveSystem(snapshot, system));

@@ -256,7 +256,7 @@ export function moveTask(snapshot: Snapshot, taskId: string, stage: TaskStage, c
   );
 }
 
-export function startTask(snapshot: Snapshot, input: StartTaskInput, context: ChangeContext): Snapshot {
+export function startTask(snapshot: Snapshot, input: StartTaskInput, context: ChangeContext, bases: Readonly<Record<string, string>> = {}): Snapshot {
   const names = new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(input.repositoryIds);
   return changeTask(snapshot, input.taskId, (task) =>
     worked(
@@ -266,6 +266,7 @@ export function startTask(snapshot: Snapshot, input: StartTaskInput, context: Ch
         repositories: input.repositoryIds.map((repositoryId) => ({
           repositoryId,
           branch: input.branch,
+          ...(bases[repositoryId] ? { from: bases[repositoryId] } : {}),
           unsentChanges: 0,
           changedFiles: 0,
         })),

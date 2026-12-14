@@ -21,10 +21,19 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.39.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.41.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.41.0
+
+- **A branch se escolhe na hora.** Ao começar uma tarefa, escolha de onde ela parte: Produção (o padrão), Homologação, Desenvolvimento ou outra. Ao agendar a Subida, escolha para onde ela vai.
+- **Sistemas mais enxuto.** O Maestro descobre sozinho projetos, repositórios e branches. O que ele achou aparece em linhas; mudar fica em "Mudar onde fica cada coisa", e as branches por repositório no avançado. Nada do que você já tinha salvo se perdeu.
+
+### 0.40.0
+
+- **Ajustes organizados no monitor grande.** Num monitor grande, o "Nesta página" vira uma coluna à esquerda que mostra onde você está, e as perguntas e os cartões dos Ajustes ficam em duas colunas, sem buracos: a página ficou com quase metade do tamanho. Cada pergunta tem menos texto; os nomes técnicos continuam em Avançado. Em Conexões, os cartões ficam três por linha.
 
 ### 0.39.0
 

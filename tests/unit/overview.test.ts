@@ -168,8 +168,8 @@ describe('o comportamento do app de exemplo', () => {
     const task = sample.getSnapshot().tasks.find((candidate) => candidate.id === 't-5133')!;
     expect(task.stage).toBe('doing');
     expect(task.repositories).toEqual([
-      { repositoryId: 'approver-api', branch: 'feature/5133-filtro-centro-custo', unsentChanges: 0, changedFiles: 0 },
-      { repositoryId: 'approver-web', branch: 'feature/5133-filtro-centro-custo', unsentChanges: 0, changedFiles: 0 },
+      { repositoryId: 'approver-api', branch: 'feature/5133-filtro-centro-custo', from: 'master', unsentChanges: 0, changedFiles: 0 },
+      { repositoryId: 'approver-web', branch: 'feature/5133-filtro-centro-custo', from: 'master', unsentChanges: 0, changedFiles: 0 },
     ]);
     expect(task.history.map((entry) => entry.text)).toContain('Tarefa iniciada. Pasta criada com approver-api e approver-web.');
     expect(nextAction(task)).toEqual({ kind: 'code' });

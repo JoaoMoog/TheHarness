@@ -171,7 +171,7 @@ export function Disclosure({ summary, children, className, defaultOpen = false }
   const [open, setOpen] = useState(defaultOpen);
   return (
     <Collapsible open={open} onOpenChange={setOpen} className={cx('text-sm', className)}>
-      <CollapsibleTrigger className="group inline-flex cursor-pointer items-center gap-1 rounded-sm text-muted-foreground hover:text-foreground">
+      <CollapsibleTrigger className="group inline-flex cursor-pointer items-center gap-1 rounded-sm text-left text-muted-foreground hover:text-foreground">
         <ChevronRight aria-hidden className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
         {summary}
       </CollapsibleTrigger>

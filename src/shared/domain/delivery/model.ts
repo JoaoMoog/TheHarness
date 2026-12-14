@@ -77,6 +77,8 @@ export interface Release {
   name: string;
   createdAt: string;
   scheduledFor?: string;
+  /** Para onde ela vai, quando a pessoa escolheu uma branch; sem isto, a de produção de cada repositório. */
+  target?: string;
   status: ReleaseStatus;
   taskIds: string[];
   branches: ReleaseBranch[];

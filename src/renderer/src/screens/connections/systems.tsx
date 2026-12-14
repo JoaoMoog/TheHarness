@@ -146,6 +146,14 @@ export function SystemCard({ system }: { system: SystemDef }): ReactNode {
     notify(t.connections.removedSystem(system.name));
   }
 
+  const pipelinesOn = features.pipelines || features.promote;
+  const s = t.connections.simple;
+  const where = [
+    s.cards(draft.cards.azureProject, draft.cards.board),
+    s.code(draft.code.azureProject, choosable.length > 0 ? t.connections.repositoryPicker.inUse(used, choosable.length).toLowerCase() : t.connections.repositoriesChosen(0)),
+    ...(pipelinesOn ? [s.pipelines(draft.pipelines.azureProject, t.connections.pipelinesChosen(system.pipelineIds.length))] : []),
+  ];
+
   return (
     <Panel aria-labelledby={`system-${system.id}-title`}>
       <header className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
@@ -153,16 +161,25 @@ export function SystemCard({ system }: { system: SystemDef }): ReactNode {
           {system.name}
         </h3>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant={dirty ? 'primary' : 'secondary'} disabled={!dirty} onClick={save}>
-            {t.common.save}
-          </Button>
+          {dirty ? (
+            <Button size="sm" variant="primary" onClick={save}>
+              {t.common.save}
+            </Button>
+          ) : null}
           <Button size="sm" variant="ghost" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => void remove()}>
             {t.connections.removeSystem}
           </Button>
         </div>
       </header>
 
-      <div className="flex flex-col gap-5 px-5 py-5">
+      <div className="flex flex-col gap-4 px-5 py-5">
+        {/* Onde fica cada coisa já vem do "Conectar": aqui só se lê; mudar fica num clique. */}
+        <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+          {where.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+
         {features.ai ? (
           <div className="flex items-start justify-between gap-4 rounded-md bg-muted px-4 py-3">
             <span className="flex min-w-0 flex-col gap-0.5">
@@ -175,101 +192,102 @@ export function SystemCard({ system }: { system: SystemDef }): ReactNode {
           </div>
         ) : null}
 
-        <Where
-          id={`cards-project-${system.id}`}
-          question={t.connections.whereCards}
-          project={draft.cards.azureProject}
-          projects={withBoards}
-          onProject={(azureProject) => {
-            const first = projects.find((project) => project.name === azureProject)?.boards[0] ?? '';
-            setDraft({ ...draft, cards: { azureProject, board: first } });
-          }}
-        >
-          <Field label={t.connections.board} htmlFor={`cards-board-${system.id}`}>
-            <Select
-              id={`cards-board-${system.id}`}
-              value={draft.cards.board}
-              onChange={(event) => setDraft({ ...draft, cards: { ...draft.cards, board: event.target.value } })}
+        <Disclosure summary={s.change}>
+          <div className="flex flex-col gap-5 pt-2">
+            <Where
+              id={`cards-project-${system.id}`}
+              question={t.connections.whereCards}
+              project={draft.cards.azureProject}
+              projects={withBoards}
+              onProject={(azureProject) => {
+                const first = projects.find((project) => project.name === azureProject)?.boards[0] ?? '';
+                setDraft({ ...draft, cards: { azureProject, board: first } });
+              }}
             >
-              {boardOptions.map((board) => (
-                <option key={board} value={board}>
-                  {board}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </Where>
+              <Field label={t.connections.board} htmlFor={`cards-board-${system.id}`}>
+                <Select
+                  id={`cards-board-${system.id}`}
+                  value={draft.cards.board}
+                  onChange={(event) => setDraft({ ...draft, cards: { ...draft.cards, board: event.target.value } })}
+                >
+                  {boardOptions.map((board) => (
+                    <option key={board} value={board}>
+                      {board}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </Where>
 
-        <Where
-          id={`code-project-${system.id}`}
-          question={t.connections.whereCode}
-          project={draft.code.azureProject}
-          projects={withCode}
-          onProject={(azureProject) => setDraft({ ...draft, code: { azureProject } })}
-        >
-          <p className="pb-2.5 text-sm text-muted-foreground">
-            {choosable.length > 0 ? t.connections.repositoryPicker.inUse(used, choosable.length) : t.connections.repositoriesChosen(0)}
-          </p>
-        </Where>
-        {choosable.length > 0 ? (
-          <Disclosure summary={t.connections.repositoryPicker.choose}>
-            <RepositoryPicker
-              legend={t.connections.repositoryPicker.choose}
-              options={choosable.map((repository) => ({ value: repository.id, name: repository.name }))}
-              chosen={draft.repositoryIds}
-              onChange={(repositoryIds) => setDraft({ ...draft, repositoryIds })}
+            <Where
+              id={`code-project-${system.id}`}
+              question={t.connections.whereCode}
+              project={draft.code.azureProject}
+              projects={withCode}
+              onProject={(azureProject) => setDraft({ ...draft, code: { azureProject } })}
             />
-          </Disclosure>
-        ) : (
-          <p className="text-sm text-muted-foreground">{t.connections.repositoryPicker.noneKnown}</p>
-        )}
+            {choosable.length > 0 ? (
+              <Disclosure summary={t.connections.repositoryPicker.choose}>
+                <RepositoryPicker
+                  legend={t.connections.repositoryPicker.choose}
+                  options={choosable.map((repository) => ({ value: repository.id, name: repository.name }))}
+                  chosen={draft.repositoryIds}
+                  onChange={(repositoryIds) => setDraft({ ...draft, repositoryIds })}
+                />
+              </Disclosure>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t.connections.repositoryPicker.noneKnown}</p>
+            )}
 
-        {features.pipelines || features.promote ? (
-          <Where
-            id={`pipelines-project-${system.id}`}
-            question={t.connections.wherePipelines}
-            project={draft.pipelines.azureProject}
-            projects={withPipelines}
-            onProject={(azureProject) => setDraft({ ...draft, pipelines: { azureProject } })}
-          >
-            <p className="pb-2.5 text-sm text-muted-foreground">{t.connections.pipelinesChosen(system.pipelineIds.length)}</p>
-          </Where>
+            {pipelinesOn ? (
+              <Where
+                id={`pipelines-project-${system.id}`}
+                question={t.connections.wherePipelines}
+                project={draft.pipelines.azureProject}
+                projects={withPipelines}
+                onProject={(azureProject) => setDraft({ ...draft, pipelines: { azureProject } })}
+              />
+            ) : null}
+          </div>
+        </Disclosure>
+
+        {repositories.length > 0 ? (
+          <Disclosure summary={s.advanced}>
+            <p className="pb-2 text-muted-foreground">{s.advancedHint}</p>
+            <div tabIndex={0} role="region" aria-labelledby={tableId} className="relative -mx-5 overflow-x-auto border-t border-border pb-2">
+              <Table className={pipelinesOn ? 'min-w-[60rem]' : 'min-w-[42rem]'}>
+                <caption id={tableId} className="sr-only">
+                  {t.connections.repository}: {system.name}
+                </caption>
+                <TableHeader>
+                  <TableRow className="text-left text-caption text-muted-foreground hover:bg-transparent">
+                    <th scope="col" className="px-5 py-2.5 font-medium">
+                      {t.connections.repository}
+                    </th>
+                    <th scope="col" className="px-2 py-2.5 font-medium" title={t.connections.baseBranchHint}>
+                      {t.connections.baseBranch}
+                    </th>
+                    {(pipelinesOn ? ENVIRONMENT_ORDER : []).map((environment) => (
+                      <th key={environment} scope="col" className="px-2 py-2.5 font-medium">
+                        {t.connections.environmentBranch(t.environment[environment])}
+                      </th>
+                    ))}
+                    <th scope="col" className="px-2 py-2.5 font-medium" title={t.connections.testCommandHint}>
+                      {t.connections.testCommand}
+                    </th>
+                    <td className="px-5 py-2.5" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {repositories.map((repository) => (
+                    <RepositoryRow key={repository.id} repository={repository} />
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </Disclosure>
         ) : null}
       </div>
-
-      {repositories.length > 0 ? (
-        <div tabIndex={0} role="region" aria-labelledby={tableId} className="relative overflow-x-auto border-t border-border pb-2">
-          <Table className={features.pipelines || features.promote ? 'min-w-[60rem]' : 'min-w-[42rem]'}>
-            <caption id={tableId} className="sr-only">
-              {t.connections.repository}: {system.name}
-            </caption>
-            <TableHeader>
-              <TableRow className="text-left text-caption text-muted-foreground hover:bg-transparent">
-                <th scope="col" className="px-5 py-2.5 font-medium">
-                  {t.connections.repository}
-                </th>
-                <th scope="col" className="px-2 py-2.5 font-medium" title={t.connections.baseBranchHint}>
-                  {t.connections.baseBranch}
-                </th>
-                {(features.pipelines || features.promote ? ENVIRONMENT_ORDER : []).map((environment) => (
-                  <th key={environment} scope="col" className="px-2 py-2.5 font-medium">
-                    {t.connections.environmentBranch(t.environment[environment])}
-                  </th>
-                ))}
-                <th scope="col" className="px-2 py-2.5 font-medium" title={t.connections.testCommandHint}>
-                  {t.connections.testCommand}
-                </th>
-                <td className="px-5 py-2.5" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {repositories.map((repository) => (
-                <RepositoryRow key={repository.id} repository={repository} />
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      ) : null}
     </Panel>
   );
 }

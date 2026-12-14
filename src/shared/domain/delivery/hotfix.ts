@@ -1,6 +1,7 @@
 import type { Release, RepositoryDef, Task } from '../model';
 import type { Snapshot } from '../snapshot';
 import { slugify } from '../tasks/naming';
+import { productionBranch } from './team';
 
 /**
  * O hotfix guiado: o caminho em que mais se erra, porque acontece com pressa.
@@ -24,13 +25,14 @@ export function hotfixBranchName(task: Pick<Task, 'id' | 'cardId' | 'title'>): s
   return `hotfix/${slug ? `${who}-${slug}` : who}`;
 }
 
-/** Os repositórios do hotfix: os da tarefa, ou os do sistema dela; só os que têm a branch de produção definida. */
+/** Os repositórios do hotfix: os da tarefa, ou os do sistema dela; só os que têm uma branch de produção. */
 export function hotfixRepositories(snapshot: Pick<Snapshot, 'repositories' | 'systems'>, task: Pick<Task, 'repositories' | 'systemId'>): { ready: RepositoryDef[]; noProd: RepositoryDef[] } {
   const own = task.repositories.map((entry) => snapshot.repositories.find((repository) => repository.id === entry.repositoryId)).filter((repository): repository is RepositoryDef => Boolean(repository));
   const system = snapshot.systems.find((each) => each.id === task.systemId);
   const ofSystem = system ? snapshot.repositories.filter((repository) => system.repositoryIds.includes(repository.id)) : [];
   const all = own.length > 0 ? own : ofSystem;
-  return { ready: all.filter((repository) => Boolean(repository.environmentBranches.prod)), noProd: all.filter((repository) => !repository.environmentBranches.prod) };
+  // Produção é a branch descoberta sozinha, ou a padrão do repositório no Azure.
+  return { ready: all.filter((repository) => Boolean(productionBranch(repository))), noProd: all.filter((repository) => !productionBranch(repository)) };
 }
 
 /** A Subida do hotfix da tarefa, quando já subiu (ou está subindo). */

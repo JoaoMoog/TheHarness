@@ -67,7 +67,7 @@ export const dependencyTexts = {
   },
   problem: {
     'tests-fail-before': 'Os testes já falham sem mudar nada. Conserte os testes antes, senão não dá para saber o que a atualização quebra.',
-    'no-tests': 'Não achei como rodar os testes deste repositório. Diga o comando dele em Conexões › Sistemas, na linha do repositório.',
+    'no-tests': 'Não achei como rodar os testes deste repositório. Diga o comando dele em Conexões › Sistemas › Branches e testes por repositório.',
   } as Record<string, string>,
   pr: {
     title: (count: number) => plural(count, 'Atualiza 1 biblioteca', `Atualiza ${count} bibliotecas`),

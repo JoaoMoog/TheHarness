@@ -88,6 +88,7 @@ const LISTED_METHODS = [
   'savePipelineStages',
   'saveSystem',
   'saveRepository',
+  'repositoryBranches',
   'saveSettings',
   'connect',
   'disconnect',

@@ -1,6 +1,7 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { Release, ReleaseBranch, Task, TaskRepository } from '../../domain/model';
 import { hotfixBranchName, hotfixBranchOf, hotfixRepositories } from '../../domain/delivery/hotfix';
+import { productionBranch } from '../../domain/delivery/team';
 import { incidentDraft } from '../../domain/delivery/incident';
 import { openedWar } from '../../domain/delivery/war-room';
 import { freezeReason } from '../../domain/delivery/freeze';
@@ -117,10 +118,10 @@ export function hotfixActions(host: HotfixHost): HotfixActions {
       const branch = hotfixBranchName(task);
       for (const repository of ready) {
         if (!repository.localPath) throw new Error(t.releaseWork.notCloned(repository.name));
-        await start({ path: repository.localPath, branch, base: repository.environmentBranches.prod! });
+        await start({ path: repository.localPath, branch, base: productionBranch(repository) });
       }
       const context = host.context();
-      const names = ready.map((each) => `${each.name} (${each.environmentBranches.prod})`).join(', ');
+      const names = ready.map((each) => `${each.name} (${productionBranch(each)})`).join(', ');
       write(
         changeTask(read(), id, (current): Task => {
           const kept = current.repositories.filter((entry) => !ready.some((repository) => repository.id === entry.repositoryId));
@@ -133,7 +134,7 @@ export function hotfixActions(host: HotfixHost): HotfixActions {
             priority: 1,
             stage: current.stage === 'todo' ? 'doing' : current.stage,
             repositories: [...fresh, ...kept],
-            hotfix: { startedAt: context.now, ...(incidentId ? { incidentId } : {}), bases: ready.map((repository) => ({ repositoryId: repository.id, base: repository.environmentBranches.prod! })) },
+            hotfix: { startedAt: context.now, ...(incidentId ? { incidentId } : {}), bases: ready.map((repository) => ({ repositoryId: repository.id, base: productionBranch(repository) })) },
             history: [{ at: context.now, text: t.hotfix.history.started(names) }, ...current.history],
           };
         }),

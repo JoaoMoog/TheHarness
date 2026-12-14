@@ -2,7 +2,9 @@ import { FolderOpen, GitBranch, SquareKanban } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { RepositoryDef, Task } from '@shared/domain/model';
-import { isValidBranchName, startBaseOf, taskBranchName } from '@shared/domain/tasks/naming';
+import { DEFAULT_START_FROM, isValidBranchName, startBaseOf, taskBranchName } from '@shared/domain/tasks/naming';
+import type { BranchFrom } from '@shared/domain/tasks/naming';
+import { BranchChoice } from '@/components/branch-choice';
 import { taskRoute } from '@shared/contracts/routes';
 import { Button, CancelButton, Code, Field, Modal, TextInput, ToneIcon, closeDialogThen, cx } from '@/components/kit';
 import { notifyStarted, useApp } from '@/lib/app';
@@ -28,6 +30,8 @@ function StartForm({
 }): ReactNode {
   const { api, snapshot, notify } = useApp();
   const [branch, setBranch] = useState(() => taskBranchName(task.cardId, task.title));
+  // Feature nova e correção de bug partem de produção; a pessoa troca aqui quando precisa.
+  const [from, setFrom] = useState<BranchFrom>(DEFAULT_START_FROM);
 
   const doing = workTasks(snapshot.tasks).filter((candidate) => candidate.stage === 'doing').length;
   const limit = snapshot.settings.maxTasksInProgress;
@@ -45,7 +49,7 @@ function StartForm({
     const form = event.currentTarget;
     setBusy(true);
     try {
-      const result = await api.startTask({ taskId: task.id, repositoryIds: chosen.map((repository) => repository.id), branch: branch.trim() });
+      const result = await api.startTask({ taskId: task.id, repositoryIds: chosen.map((repository) => repository.id), branch: branch.trim(), from });
       await api.focusTask(task.id);
       notifyStarted(notify, result);
       closeDialogThen(form, () => navigate(taskRoute(task)));
@@ -93,7 +97,7 @@ function StartForm({
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="font-medium">{repository.name}</span>
                   <span className="text-caption text-muted-foreground">
-                    {t.start.basedOn(startBaseOf(repository))} · <Code>{repository.localPath}</Code>
+                    {t.start.basedOn(startBaseOf(repository, from) || '…')} · <Code>{repository.localPath}</Code>
                   </span>
                 </span>
               </label>
@@ -102,6 +106,16 @@ function StartForm({
           </>
         )}
       </fieldset>
+
+      {repositories.length > 0 ? (
+        <BranchChoice
+          label={t.branchChoice.startLabel}
+          environments={['prod', 'hml', 'dev']}
+          repositories={chosen.length > 0 ? chosen : repositories}
+          value={from}
+          onChange={setFrom}
+        />
+      ) : null}
 
       <Field label={t.start.branch} hint={t.start.branchHint} htmlFor="start-branch">
         <TextInput

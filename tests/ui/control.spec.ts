@@ -95,6 +95,13 @@ test.describe('a Sala de controle', () => {
     dialog = page.getByRole('dialog', { name: 'Agendar Subida' });
     const confirm = dialog.getByRole('button', { name: /^Agendar para / });
     await expect(confirm).toBeEnabled();
+    // A branch de destino se escolhe ali: produção por padrão, ou outra escrita na hora.
+    const target = dialog.getByRole('group', { name: 'Sobe para' });
+    await expect(target.getByRole('radio', { name: 'Produção' })).toBeChecked();
+    await expect(dialog).toContainText('Leva as tarefas para main');
+    await target.getByText('Outra').click();
+    await expect(confirm).toBeDisabled();
+    await target.getByText('Produção').click();
     await confirm.click();
     await expect(page.getByRole('status')).toContainText('Subida agendada para');
     // A próxima Subida aparece no número do alto.

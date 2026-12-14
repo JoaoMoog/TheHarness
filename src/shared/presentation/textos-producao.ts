@@ -219,7 +219,7 @@ export const hotfixTexts = {
   broughtBack: 'Pull request para a dev aberto.',
   done: 'Hotfix concluído: em produção e a caminho da dev.',
   failed: (problem?: string) => `A Subida do hotfix não foi até o fim${problem ? `: ${problem}` : '.'}`,
-  noProd: (names: string) => `Sem a branch de produção definida em: ${names}. Defina em Sistemas.`,
+  noProd: (names: string) => `Não achei a branch de produção de: ${names}. Confira em Sistemas › Branches e testes por repositório.`,
   noRepositories: 'Esta tarefa não tem repositórios. Escolha o sistema dela antes.',
   freezeRule: 'Hotfix fora da data',
   prTitle: (title: string) => `Hotfix: ${title}`,

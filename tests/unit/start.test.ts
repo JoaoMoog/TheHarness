@@ -23,7 +23,7 @@ function host(services: Services, start: Snapshot = buildSampleSnapshot(NOW)) {
 const fakes = (): Services => createFakeServices({ delayMs: 0, projects: () => buildSampleSnapshot(NOW).azureProjects });
 
 describe('começar uma tarefa', () => {
-  it('cria a branch a partir da develop em cada repositório marcado, começa a tarefa e abre o VS Code neles', async () => {
+  it('cria a branch a partir de produção em cada repositório marcado, começa a tarefa e abre o VS Code neles', async () => {
     const services = fakes();
     const branch = vi.spyOn(services.repos!, 'startBranch');
     const editor = vi.spyOn(services.repos!, 'openEditor');
@@ -31,16 +31,26 @@ describe('começar uma tarefa', () => {
     const result = await app.actions.startTask({ taskId: 't-5133', repositoryIds: ['approver-web', 'approver-api'], branch: ' feature/5133-filtro ' });
     expect(result).toEqual({ keptChanges: [], editor: 'vscode' });
     expect(branch.mock.calls.map(([input]) => [input.branch, input.base])).toEqual([
-      ['feature/5133-filtro', 'develop'],
-      ['feature/5133-filtro', 'develop'],
+      ['feature/5133-filtro', 'master'],
+      ['feature/5133-filtro', 'master'],
     ]);
     const task = app.get().tasks.find((candidate) => candidate.id === 't-5133')!;
     expect(task.stage).toBe('doing');
-    expect(task.repositories.map((entry) => [entry.repositoryId, entry.branch])).toEqual([
-      ['approver-web', 'feature/5133-filtro'],
-      ['approver-api', 'feature/5133-filtro'],
+    expect(task.repositories.map((entry) => [entry.repositoryId, entry.branch, entry.from])).toEqual([
+      ['approver-web', 'feature/5133-filtro', 'master'],
+      ['approver-api', 'feature/5133-filtro', 'master'],
     ]);
     expect(editor).toHaveBeenCalledWith([expect.stringMatching(/approver-web$/), expect.stringMatching(/approver-api$/)]);
+  });
+
+  it('parte da branch escolhida na hora: a de um ambiente em cada repositório, ou outra com o mesmo nome', async () => {
+    const services = fakes();
+    const branch = vi.spyOn(services.repos!, 'startBranch');
+    const app = host(services);
+    await app.actions.startTask({ taskId: 't-5133', repositoryIds: ['approver-web'], branch: 'feature/a', from: { environment: 'dev' } });
+    await app.actions.startTask({ taskId: 't-5133', repositoryIds: ['approver-api'], branch: 'feature/b', from: { branch: ' release/2026-12 ' } });
+    expect(branch.mock.calls.map(([input]) => input.base)).toEqual(['develop', 'release/2026-12']);
+    expect(app.get().tasks.find((candidate) => candidate.id === 't-5133')!.repositories[0]?.from).toBe('release/2026-12');
   });
 
   it('diz onde o checkout ficou para a pessoa; um erro do Git não começa a tarefa', async () => {

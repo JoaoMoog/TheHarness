@@ -11,6 +11,7 @@ import type { DatabaseQueryLog } from '../domain/databases/model';
 import { inboxActions } from './control/inbox';
 import { featuresOf } from '../domain/connections/features';
 import { VARIABLES } from '../domain/connections/variables';
+import { repositoryBranches } from './connections/branches';
 import { brainFromOutside, checked, logSince, markMissing, suggestNote, tendNotes, withCounts, withUnreadable } from '../domain/brain/brain-state';
 import { interruptAll, setSecretPresence } from '../domain/connections/connected-state';
 import { focusTask, recoverFocus } from '../domain/tasks/focus-state';
@@ -810,6 +811,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     async saveRepository(repository) {
       update(change.saveRepository(snapshot, repository));
     },
+    repositoryBranches: (repositoryIds) => repositoryBranches(snapshot, services, repositoryIds),
     async saveSettings(patch) {
       update(change.saveSettings(snapshot, patch));
     },

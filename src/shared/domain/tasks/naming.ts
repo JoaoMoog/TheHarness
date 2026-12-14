@@ -1,4 +1,4 @@
-import type { RepositoryDef, Task } from '../model';
+import type { EnvironmentId, RepositoryDef, Task } from '../model';
 
 /** Nomes que o app dá às coisas que cria, sempre do mesmo jeito. */
 
@@ -98,5 +98,23 @@ export function initials(name: string): string {
   return (first.charAt(0) + (last ? last.charAt(0) : '')).toUpperCase();
 }
 
-/** A branch de onde as tarefas de um repositório nascem: a de desenvolvimento, ou a de base. */
-export const startBaseOf = (repository: Pick<RepositoryDef, 'environmentBranches' | 'baseBranch'>): string => repository.environmentBranches.dev || repository.baseBranch;
+/**
+ * De onde uma branch parte, escolhido na hora: a de um ambiente (resolvida em
+ * cada repositório pelo nome que ele usa) ou uma branch qualquer, com o mesmo
+ * nome em todos.
+ */
+export type BranchFrom = { environment: EnvironmentId } | { branch: string };
+
+/** Feature nova e correção de bug quase sempre partem do que está em produção. */
+export const DEFAULT_START_FROM: BranchFrom = { environment: 'prod' };
+
+/**
+ * A branch de onde a tarefa nasce num repositório. Produção é a branch de
+ * produção descoberta sozinha, ou a padrão do repositório no Azure; um
+ * ambiente que o repositório não tem cai em produção.
+ */
+export function startBaseOf(repository: Pick<RepositoryDef, 'environmentBranches' | 'baseBranch'>, from: BranchFrom = DEFAULT_START_FROM): string {
+  if ('branch' in from) return from.branch.trim();
+  const prod = repository.environmentBranches.prod || repository.baseBranch;
+  return from.environment === 'prod' ? prod : repository.environmentBranches[from.environment] || prod;
+}

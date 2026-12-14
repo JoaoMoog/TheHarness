@@ -1,6 +1,7 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, ReleaseNotes, ReleaseRollback, ReleaseSchedulerRun, RepositoryDef, Task } from '../../domain/model';
 import { mainSuspect } from '../../domain/delivery/diagnosis';
+import { productionBranch } from '../../domain/delivery/team';
 import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
 import { withSpendSplit } from '../../domain/tasks/cost';
 import { NOTES_COMMITS_PER_TASK, plainNotesTexts, readReleaseNotesAnswer } from '../../domain/delivery/release-notes';
@@ -246,7 +247,8 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
         const head = pinned.get(`${repository.name}\n${task.taskId}`);
         return head ? { ...task, head } : task;
       });
-      const prod = repository.environmentBranches.prod;
+      // A branch que a pessoa escolheu ao agendar; senão, a de produção (descoberta sozinha, ou a padrão do repositório).
+      const prod = release.target || productionBranch(repository);
       if (!prod) return fail(id, t.promotionWork.noEnvironmentBranch(repository.name, t.environment.prod));
       if (!repository.localPath) return fail(id, t.releaseWork.notCloned(repository.name));
       try {
@@ -802,7 +804,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       }
     },
 
-    async createRelease({ taskIds, scheduledFor, freezeOverride }) {
+    async createRelease({ taskIds, scheduledFor, freezeOverride, target }) {
       needAzure('createPullRequest');
       if (!services.repos?.buildRelease) throw new NotAvailableError('buildRelease');
       const snapshot = read();
@@ -825,6 +827,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
         name,
         createdAt: now,
         ...(scheduledFor ? { scheduledFor } : {}),
+        ...(target?.trim() ? { target: target.trim() } : {}),
         status: scheduledFor ? 'scheduled' : 'preparing',
         taskIds: chosen,
         branches: [],

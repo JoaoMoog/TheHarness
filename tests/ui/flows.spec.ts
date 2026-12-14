@@ -288,8 +288,16 @@ test.describe('começar uma tarefa', () => {
     await dialog.getByRole('checkbox', { name: /approver-api/ }).uncheck();
     await expect(dialog.getByText('Crio a branch em approver-web.')).toBeVisible();
     await expect(dialog.getByText('Abro o VS Code em approver-web.')).toBeVisible();
-    // A branch nasce da de desenvolvimento.
-    await expect(dialog.getByRole('checkbox', { name: /approver-web/ }).locator('..')).toContainText('a partir de develop');
+    // A branch nasce de produção, a menos que a pessoa escolha outra na hora.
+    const web = dialog.getByRole('checkbox', { name: /approver-web/ }).locator('..');
+    await expect(web).toContainText('a partir de master');
+    const from = dialog.getByRole('group', { name: 'Parte de' });
+    await expect(from.getByRole('radio', { name: 'Produção' })).toBeChecked();
+    await from.getByText('Desenvolvimento').click();
+    await expect(web).toContainText('a partir de develop');
+    await from.getByText('Outra').click();
+    await expect(dialog.getByRole('combobox', { name: 'Parte de' })).toBeVisible();
+    await from.getByText('Produção').click();
 
     // Um nome que o git recusaria não passa do formulário.
     const branch = dialog.getByLabel('Nome da branch');
@@ -681,8 +689,11 @@ test.describe('pipelines', () => {
 });
 
 test.describe('configuração', () => {
-  test('um repositório pode mudar a branch de onde as tarefas dele começam', async ({ page }) => {
+  test('as branches de um repositório ficam no avançado, e mudam lá quando o time usa outros nomes', async ({ page }) => {
     await page.goto('/#conexoes');
+    const portal = page.getByRole('region', { name: 'Portal de Pagamentos MM', exact: true });
+    await expect(page.getByLabel('Branch de origem: portal-api')).toHaveCount(0);
+    await portal.getByRole('button', { name: 'Branches e testes por repositório (avançado)' }).click();
     const base = page.getByLabel('Branch de origem: portal-api');
     await expect(base).toHaveValue('main');
     const row = page.getByRole('row').filter({ hasText: 'D:\\projetos\\portal\\portal-api' });
@@ -698,6 +709,9 @@ test.describe('configuração', () => {
     await page.goto('/#conexoes');
     // A seção mais interna com esse título é o card do próprio sistema.
     const system = page.locator('section').filter({ has: page.getByRole('heading', { level: 3, name: 'Approver' }) }).last();
+    // Descoberto ao conectar: aparece em linhas, e mudar fica num clique.
+    await expect(system).toContainText('Cards: Gestão de Demandas › Approver');
+    await system.getByRole('button', { name: 'Mudar onde fica cada coisa' }).click();
     await expect(system.getByLabel('Projeto').first()).toHaveValue('Gestão de Demandas');
     await expect(system.getByLabel('Quadro')).toHaveValue('Approver');
     await expect(system.getByLabel('Projeto').nth(1)).toHaveValue('Approver');

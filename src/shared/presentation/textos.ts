@@ -1072,6 +1072,16 @@ export const t = {
       `Tarefa iniciada. Agora são ${doing} em andamento; seu limite é ${limit}.`,
   },
 
+  /** Escolher a branch na hora: ao começar uma tarefa e ao agendar uma Subida. */
+  branchChoice: {
+    other: 'Outra',
+    placeholder: 'nome da branch',
+    startLabel: 'Parte de',
+    startFrom: 'Cria a branch a partir de ',
+    releaseLabel: 'Sobe para',
+    releaseTo: 'Leva as tarefas para ',
+  },
+
   promote: {
     title: (environment: string) => `Subir para ${environment}`,
     checksTitle: 'Antes de subir, conferi',
@@ -2029,7 +2039,16 @@ export const t = {
     removedSystem: (name: string) => `${name} removido.`,
     addSystems: 'Escolher projetos',
     systems: 'Sistemas',
-    systemsIntro: 'Diga onde fica cada coisa. Cards, código e pipelines podem estar em projetos diferentes.',
+    systemsIntro: 'O Maestro descobre tudo sozinho pelo Azure. A branch você escolhe na hora: ao começar a tarefa e ao agendar a Subida.',
+    /** O cartão do sistema enxuto: o que foi descoberto em linhas, e o resto num clique. */
+    simple: {
+      cards: (project: string, board: string) => `Cards: ${project}${board ? ` › ${board}` : ''}`,
+      code: (project: string, repositories: string) => `Código: ${project} · ${repositories}`,
+      pipelines: (project: string, pipelines: string) => `Pipelines: ${project} · ${pipelines}`,
+      change: 'Mudar onde fica cada coisa',
+      advanced: 'Branches e testes por repositório (avançado)',
+      advancedHint: 'Descobertos sozinhos. Mude só se o seu time usa outros nomes.',
+    },
     whereCards: 'Onde ficam os cards?',
     whereCode: 'Onde fica o código?',
     wherePipelines: 'Onde ficam as pipelines?',
@@ -2764,7 +2783,7 @@ export const t = {
     startedBy: 'O app',
     noBranch: 'A tarefa ainda não tem uma branch em nenhum repositório. Use "Pode iniciar" ou comece a tarefa.',
     noEnvironmentBranch: (repository: string, environment: string) =>
-      `O repositório ${repository} não tem a branch de ${environment}. Diga qual é em Conexões, no sistema.`,
+      `O repositório ${repository} não tem a branch de ${environment}. Confira em Conexões › Sistemas › Branches e testes por repositório.`,
     noPipeline: (repositories: string, environment: string) =>
       `Não achei uma pipeline que publica em ${environment} para ${repositories}. Diga em Pipelines qual stage publica em ${environment}.`,
     abandoned: 'O pull request foi abandonado no Azure DevOps.',

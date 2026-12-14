@@ -18,6 +18,20 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.41.0',
+    items: [
+      {
+        title: 'A branch se escolhe na hora',
+        text: 'Ao começar uma tarefa, escolha de onde ela parte: Produção (o padrão), Homologação, Desenvolvimento ou outra. Ao agendar a Subida, escolha para onde ela vai.',
+      },
+      {
+        title: 'Sistemas mais enxuto',
+        text: 'O Maestro descobre sozinho projetos, repositórios e branches. O que ele achou aparece em linhas; mudar fica em "Mudar onde fica cada coisa", e as branches por repositório no avançado. Nada do que você já tinha salvo se perdeu.',
+        go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
+      },
+    ],
+  },
+  {
     version: '0.40.0',
     items: [
       {
