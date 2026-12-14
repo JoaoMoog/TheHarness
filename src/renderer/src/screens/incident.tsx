@@ -1,5 +1,5 @@
 import { ClipboardCopy, FileText, GitBranch, History as HistoryIcon, ListChecks, MessageSquareText, RotateCcw, Siren, Wrench } from 'lucide-react';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { ProductionIncident } from '@shared/domain/model';
 import { NOTE_MAX, incidentTimeline, isWarOpen, reportText, revertibleSuspect, statusDue, statusEveryMinutes, statusMessage } from '@shared/domain/delivery/war-room';
@@ -9,7 +9,7 @@ import { pageOf } from '@shared/kernel/page';
 import { Button, Code, Disclosure, Field, Modal, Panel, Pill, Tag, TextArea, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { Pager } from '@/components/pager';
-import { useApp } from '@/lib/app';
+import { useApp, useCloseOnNavigation } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
 
@@ -519,10 +519,7 @@ function Facts({ incident }: { incident: ProductionIncident }): ReactNode {
 export function IncidentDialog({ incidentId }: { incidentId: string }): ReactNode {
   const { close, snapshot } = useApp();
   const incident = (snapshot.incidents ?? []).find((each) => each.id === incidentId);
-  useEffect(() => {
-    window.addEventListener('hashchange', close);
-    return () => window.removeEventListener('hashchange', close);
-  }, [close]);
+  useCloseOnNavigation();
   return (
     <Modal title={incident ? w.screenTitle(incident.alarm) : w.title} onClose={close} width="xl">
       {incident ? <WarRoom incident={incident} /> : <p className="text-muted-foreground">{w.notFound}</p>}

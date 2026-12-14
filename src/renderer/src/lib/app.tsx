@@ -275,6 +275,18 @@ export function useDayLog(): () => void {
   }, [api, open]);
 }
 
+/**
+ * Fecha o modal quando a tela muda por baixo dele (o Voltar do navegador, um link
+ * para uma tarefa de dentro do modal): o modal é de uma tela, e não segue para a outra.
+ */
+export function useCloseOnNavigation(): void {
+  const { close } = useApp();
+  useEffect(() => {
+    window.addEventListener('hashchange', close);
+    return () => window.removeEventListener('hashchange', close);
+  }, [close]);
+}
+
 /** Verdadeiro quando uma tarefa, pipeline ou pedido é do sistema que está sendo mostrado. */
 export function useSystemFilter(): (systemId: string | undefined) => boolean {
   const { systemId } = useApp();

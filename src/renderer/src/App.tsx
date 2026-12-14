@@ -75,7 +75,8 @@ function Root(): ReactNode {
     const follow = (): void => {
       const link = modalLinkOf(window.location.hash);
       if (!link) return;
-      navigate(link.under);
+      // Sem um "hashchange" a mais: a tela de baixo já é a que o endereço antigo mostra, e o modal fecharia com ele.
+      window.history.replaceState(window.history.state, '', hashFor(link.under));
       open(link.modal);
     };
     follow();

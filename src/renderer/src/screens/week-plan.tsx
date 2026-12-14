@@ -8,7 +8,7 @@ import { matches, pageOf } from '@shared/kernel/page';
 import { Avatar, Button, Modal, Panel, PanelHeader, Pill, Segmented, Tag, cx } from '@/components/kit';
 import { HelpTip } from '@/components/help';
 import { ListSearch, Pager } from '@/components/pager';
-import { useApp } from '@/lib/app';
+import { useApp, useCloseOnNavigation } from '@/lib/app';
 import { t } from '@/textos';
 
 const p = t.parallel.plan;
@@ -207,6 +207,7 @@ function PlanView({ plan }: { plan: WeekPlan }): ReactNode {
  */
 export function WeekPlanDialog(): ReactNode {
   const { api, snapshot, notify, close } = useApp();
+  useCloseOnNavigation();
   const plan = snapshot.weekPlan;
   const [busy, setBusy] = useState(false);
   const make = async (): Promise<void> => {

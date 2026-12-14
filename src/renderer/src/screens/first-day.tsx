@@ -6,7 +6,7 @@ import type { FirstDayGuide } from '@shared/domain/brain/first-day';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { Avatar, Button, Code, Modal, Panel, PanelHeader, Pill, Select, Tag, TextInput } from '@/components/kit';
 import { HelpTip } from '@/components/help';
-import { useApp } from '@/lib/app';
+import { useApp, useCloseOnNavigation } from '@/lib/app';
 import { downloadFile } from '@/lib/download';
 import { t } from '@/textos';
 
@@ -154,6 +154,7 @@ function GuideView({ guide }: { guide: FirstDayGuide }): ReactNode {
  */
 export function FirstDayDialog(): ReactNode {
   const { api, snapshot, notify, close } = useApp();
+  useCloseOnNavigation();
   const guide = snapshot.firstDay;
   const systemId = useId();
   const nameId = useId();
