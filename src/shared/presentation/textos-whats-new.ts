@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.40.0',
+    items: [
+      {
+        title: 'Ajustes organizados no monitor grande',
+        text: 'Num monitor grande, o "Nesta página" vira uma coluna à esquerda que mostra onde você está, e as perguntas e os cartões dos Ajustes ficam em duas colunas, sem buracos: a página ficou com quase metade do tamanho. Cada pergunta tem menos texto; os nomes técnicos continuam em Avançado. Em Conexões, os cartões ficam três por linha.',
+        go: { label: 'Abrir Ajustes', to: { screen: 'settings' } },
+      },
+    ],
+  },
+  {
     version: '0.39.0',
     items: [
       {

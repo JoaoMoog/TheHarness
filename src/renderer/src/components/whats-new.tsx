@@ -202,7 +202,7 @@ function NewsWalkRun({ places }: { places: readonly NewsWalkPlace[] }): ReactNod
       onKeyDown={(event) => {
         if (event.key === 'Escape') endNewsWalk();
       }}
-      className="fixed right-3 bottom-3 z-50 flex w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col gap-3 rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-overlay outline-none motion-safe:animate-in motion-safe:fade-in-0"
+      className="fixed right-3 bottom-3 z-50 flex max-h-[calc(100dvh-1.5rem)] w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col gap-3 overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-overlay outline-none motion-safe:animate-in motion-safe:fade-in-0"
     >
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs font-semibold tracking-[0.08em] text-kind-release uppercase">{w.walkLabel}</span>

@@ -34,7 +34,8 @@ export function ConnectionsScreen(): ReactNode {
     <>
       <ScreenHeader title={t.connections.title} help={<HelpTip topic="connections" />} intro={nothingYet ? t.local.connectionsIntro : t.connections.intro} />
       {nothingYet ? null : <ConnectionWatchPanel />}
-      <ul className="grid gap-4 md:grid-cols-2">
+      {/* Num monitor grande, três por linha: os seis cartões cabem em duas linhas. */}
+      <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
         {connections.map((connection) =>
           connection.id === 'datadog' ? (
             <DatadogCard key={connection.id} connection={connection as Connection & { id: ConnectableId }} />

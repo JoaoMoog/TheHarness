@@ -712,8 +712,16 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       <TopBar route={route} isWide={isWide} />
       {isWide ? <Tabs route={route} /> : null}
       <main id="conteudo" tabIndex={-1} data-screen-scroller className={cx('gutter relative outline-none min-h-0 flex-1 overflow-y-auto pb-16', route.screen === 'control' ? 'pt-5' : 'pt-8')}>
-        {/* A Sala de controle usa a tela toda; as outras ficam numa coluna confortável de ler. */}
-        <div className={cx('mx-auto flex flex-col gap-6', route.screen === 'control' ? 'max-w-[120rem]' : 'max-w-[75rem]')}>
+        {/*
+          A Sala de controle usa a tela toda; as outras ficam numa coluna confortável de ler.
+          Ajustes e Conexões, feitas de cartões em colunas, se abrem num monitor grande.
+        */}
+        <div
+          className={cx(
+            'mx-auto flex flex-col gap-6',
+            route.screen === 'control' ? 'max-w-[120rem]' : route.screen === 'settings' || route.screen === 'connections' ? 'max-w-[75rem] 2xl:max-w-[112rem]' : 'max-w-[75rem]',
+          )}
+        >
           <SampleNotice />
           <Problems />
           {/* Na tela larga, as abas do lugar estão na faixa de cima. */}

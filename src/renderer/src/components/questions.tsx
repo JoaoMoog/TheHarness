@@ -2,10 +2,9 @@ import { RotateCcw } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { QUESTION_GROUPS, answersOf, checkAnswer, currentAnswer } from '@shared/domain/settings/questions';
-import type { Question } from '@shared/domain/settings/questions';
+import type { Question, QuestionGroupId } from '@shared/domain/settings/questions';
 import { Button, Panel, TextInput, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
-import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 
 const q = t.questions;
@@ -38,7 +37,7 @@ function ChoiceQuestion({ question }: { question: Extract<Question, { kind: 'cho
   const { value, changed } = currentAnswer(snapshot.variables, question.variable);
   const labels = q.answer[question.variable] ?? {};
   return (
-    <fieldset className="flex min-w-0 flex-col gap-3 px-5 py-4" aria-describedby={`${titleId}-why`}>
+    <fieldset className="flex min-w-0 flex-col gap-2.5 px-5 py-4" aria-describedby={`${titleId}-why`}>
       <legend id={titleId} className="sr-only">
         {q.ask[question.variable]}
       </legend>
@@ -50,7 +49,7 @@ function ChoiceQuestion({ question }: { question: Extract<Question, { kind: 'cho
             <label
               key={answer.value}
               className={cx(
-                'flex min-h-10 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm',
+                'flex min-h-9 cursor-pointer items-center gap-3 rounded-md border px-3 py-1.5 text-sm',
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
                 checked ? 'border-primary bg-accent text-foreground' : 'border-border hover:border-border-strong',
               )}
@@ -129,14 +128,25 @@ function NumberQuestion({ question }: { question: Extract<Question, { kind: 'num
         </Button>
         <BackToDefault question={question} changed={changed} />
       </div>
-      <p id={`${inputId}-meaning`} className="text-caption text-muted-foreground">
-        {Number.isInteger(shown) ? q.unit[question.unit](shown) : null}
+      <p id={`${inputId}-meaning`} className="text-caption text-muted-foreground empty:hidden">
+        {Number.isInteger(shown) ? meaningOf(question.unit, shown) : null}
       </p>
       <p id={problemId} aria-live="polite" className="-mt-2 text-caption text-destructive empty:hidden">
         {problem}
       </p>
     </form>
   );
+}
+
+/**
+ * O que o número quer dizer, só quando diz mais que o campo e a unidade ao
+ * lado dele: "100 créditos (US$ 1,00)", "2 horas", "Sem orçamento". "400
+ * linhas" ao lado de "400 linhas" é texto a mais.
+ */
+function meaningOf(unit: Extract<Question, { kind: 'number' }>['unit'], value: number): string | null {
+  const meaning = q.unit[unit](value);
+  if (unit === 'points') return null;
+  return meaning === `${value.toLocaleString('pt-BR')} ${q.unitWord[unit]}` ? null : meaning;
 }
 
 function QuestionTitle({ question, htmlFor }: { question: Question; htmlFor?: string }): ReactNode {
@@ -153,17 +163,18 @@ function QuestionTitle({ question, htmlFor }: { question: Question; htmlFor?: st
         </p>
       )}
       <p className="text-sm text-muted-foreground">{q.why[question.variable]}</p>
-      {/* O nome técnico, para quem procurar no Avançado ou receber da TI. */}
-      <a href={hrefFor({ screen: 'settings', part: 'advanced' })} className="w-fit font-mono text-[0.6875rem] text-muted-foreground hover:text-foreground hover:underline">
-        {q.inAdvanced(question.variable)}
-      </a>
     </div>
   );
 }
 
+/** Os grupos de cada coluna: o que é da IA de um lado, qualidade e produção do outro. */
+const LEFT: readonly QuestionGroupId[] = ['ai', 'spend', 'requests'];
+/** Um grupo novo, que ninguém pôs à esquerda, vai para a direita: nenhum fica de fora. */
+const QUESTION_COLUMNS: ReadonlyArray<readonly QuestionGroupId[]> = [LEFT, QUESTION_GROUPS.map((group) => group.id).filter((id) => !LEFT.includes(id))];
+
 /**
- * As perguntas dos Ajustes, em grupos. Em telas largas, dois grupos lado a
- * lado; numa estreita, um embaixo do outro.
+ * As perguntas dos Ajustes, em grupos. Em telas largas, duas colunas; numa
+ * estreita, um grupo embaixo do outro.
  */
 export function QuestionsPanel(): ReactNode {
   return (
@@ -174,16 +185,29 @@ export function QuestionsPanel(): ReactNode {
         </h2>
         <p className="text-sm text-muted-foreground">{q.intro}</p>
       </header>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        {QUESTION_GROUPS.map((group) => (
-          <Panel key={group.id} aria-labelledby={`questions-${group.id}`} className="min-w-0 divide-y divide-border">
-            <h3 id={`questions-${group.id}`} className="px-5 pt-4 pb-3 font-heading text-base font-semibold">
-              {q.group[group.id]}
-            </h3>
-            {group.questions.map((question) =>
-              question.kind === 'choice' ? <ChoiceQuestion key={question.variable} question={question} /> : <NumberQuestion key={question.variable} question={question} />,
-            )}
-          </Panel>
+      {/*
+        Duas colunas quando cabe, com os grupos já divididos para as duas terminarem
+        juntas (o grupo de qualidade é o mais comprido). Uma grade comum deixava um
+        buraco ao lado do grupo mais curto.
+      */}
+      <div className="grid items-start gap-4 @[46rem]:grid-cols-2">
+        {QUESTION_COLUMNS.map((column) => (
+          <div key={column.join('-')} className="flex min-w-0 flex-col gap-4">
+            {column.map((id) => {
+              const group = QUESTION_GROUPS.find((one) => one.id === id);
+              if (!group) return null;
+              return (
+                <Panel key={group.id} aria-labelledby={`questions-${group.id}`} className="min-w-0 divide-y divide-border">
+                  <h3 id={`questions-${group.id}`} className="px-5 pt-4 pb-3 font-heading text-base font-semibold">
+                    {q.group[group.id]}
+                  </h3>
+                  {group.questions.map((question) =>
+                    question.kind === 'choice' ? <ChoiceQuestion key={question.variable} question={question} /> : <NumberQuestion key={question.variable} question={question} />,
+                  )}
+                </Panel>
+              );
+            })}
+          </div>
         ))}
       </div>
     </section>

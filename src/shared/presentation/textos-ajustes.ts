@@ -12,7 +12,7 @@ const dollars = (value: number): string => `US$ ${value.toLocaleString('pt-BR', 
 
 export const questionTexts = {
   title: 'Como o Maestro trabalha para você',
-  intro: 'Responda do seu jeito. Cada resposta já vem com um bom padrão; os nomes técnicos ficam em Avançado.',
+  intro: 'Cada resposta já vem com um bom padrão.',
   group: {
     ai: 'Inteligência artificial',
     quality: 'Qualidade antes da homologação',
@@ -43,7 +43,7 @@ export const questionTexts = {
     RESUMO_IA: 'Vão para a IA só títulos e textos de cards, nunca código.',
     BUILD_CORRECAO_IA: 'Quando a pipeline quebra por erro no código ou num teste.',
     REVISAO_IA: 'Ela lê o que o pull request muda e comenta no Azure DevOps.',
-    IA_ORCAMENTO_MES: 'Em dólares, tudo o que o seu Copilot gasta. O Automático divide o que sobra pelos dias úteis que faltam e pausa quando o mês acaba; o que você pede com um clique continua. 0 é sem orçamento. Os limites em créditos ficam em Avançado.',
+    IA_ORCAMENTO_MES: 'Em dólares, tudo o que o seu Copilot gasta. Acabou, o Automático pausa; o que você pede com um clique continua. 0 é sem orçamento.',
     COPILOT_LIMITE_DIA: 'Vale só para o que o Automático faz sozinho. O que você pede com um clique não conta.',
     COPILOT_LIMITE_CREDITOS: 'O motor do Copilot não aceita menos de 30 créditos.',
     SAUDE_JANELA_MINUTOS: 'O Maestro olha os alarmes e os logs de produção na AWS. 0 desliga.',
@@ -88,7 +88,6 @@ export const questionTexts = {
     'not-an-option': 'Escolha uma das respostas.',
     empty: 'Escreva um número, ou use Voltar ao padrão.',
   },
-  inAdvanced: (name: string) => `Em Avançado: ${name}`,
   advancedTitle: 'Avançado',
   advancedIntro:
     'Mexa aqui só se a TI pedir ou se algo das Conexões não deu certo. O que tem pergunta em Geral muda aqui também.',

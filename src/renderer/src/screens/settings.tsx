@@ -10,7 +10,7 @@ import { usd } from '@shared/presentation/textos-costs';
 import { LOCAL_AI_FILES_PAGE, memoryToWork, sizeLabel, wordsPerSecond } from '@shared/domain/ai/local-ai';
 import { shortcutFromPress } from '@shared/kernel/shortcut';
 import { VoiceTestCard } from '@/components/voice-test';
-import { Button, Disclosure, Panel, ScreenHeader, Segmented, Switch, TextInput } from '@/components/kit';
+import { Button, Disclosure, Panel, ScreenHeader, Segmented, Switch, TextInput, cx } from '@/components/kit';
 import { AppUpdatePanel } from '@/components/app-update';
 import { SettingsTransferPanel } from '@/components/settings-transfer';
 import { TeamKitPanel } from '@/components/room-role';
@@ -142,9 +142,16 @@ export function SettingsScreen({ part }: { part?: SettingsPart }): ReactNode {
   return (
     <>
       <ScreenHeader title={t.settings.title} />
-      <OnThisPage />
-      <div className="flex flex-col gap-5">
-        <GeneralSettings />
+      {/*
+        Tela larga: "Nesta página" vira uma coluna parada à esquerda e os ajustes
+        ocupam o resto. Os cartões menores vão em duas colunas, cada um logo
+        abaixo do anterior, sem buracos (veja GeneralSettings).
+      */}
+      <div className="grid gap-6 xl:grid-cols-[12.5rem_minmax(0,1fr)] xl:gap-8">
+        <OnThisPage />
+        <div className="@container flex min-w-0 flex-col gap-5">
+          <GeneralSettings />
+        </div>
       </div>
     </>
   );
@@ -153,6 +160,8 @@ export function SettingsScreen({ part }: { part?: SettingsPart }): ReactNode {
 /**
  * "Nesta página": a página de Ajustes é longa, então um atalho para cada parte
  * dela fica no alto. Rola até a parte, sem mudar o endereço (que é o da aba).
+ * Na tela larga, é uma coluna parada à esquerda que marca a parte que está
+ * na tela.
  */
 function OnThisPage(): ReactNode {
   const { snapshot, features } = useApp();
@@ -168,30 +177,97 @@ function OnThisPage(): ReactNode {
     { id: 'conversation-settings-title', label: o.checkin },
     ...(features.release ? [{ id: 'release-rules-title', label: o.release }] : []),
     { id: 'app-settings-title', label: o.app },
-    { id: 'room-role-title', label: t.roles.nav },
     { id: 'settings-transfer-title', label: t.app.transfer.nav },
     { id: 'team-kit-title', label: t.roles.kit.title },
     { id: 'app-update-title', label: t.app.update.nav },
   ];
+  const [current, choose] = useCurrentPart(parts.map((part) => part.id));
   return (
-    <nav aria-label={o.label} className="flex flex-wrap items-center gap-1.5">
-      <span className="mr-1 text-caption text-muted-foreground">{o.label}:</span>
+    <nav
+      aria-label={o.label}
+      className="flex flex-wrap items-center gap-1.5 xl:sticky xl:top-0 xl:max-h-[calc(100dvh-10rem)] xl:flex-col xl:flex-nowrap xl:items-stretch xl:gap-0.5 xl:self-start xl:overflow-y-auto"
+    >
+      <span className="mr-1 text-caption text-muted-foreground xl:mr-0 xl:mb-1 xl:px-3">{o.label}:</span>
       {parts.map((part) => (
         <button
           key={part.id}
           type="button"
+          aria-current={current === part.id ? 'location' : undefined}
           onClick={() => {
+            choose(part.id);
             const heading = document.getElementById(part.id);
             heading?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
             heading?.closest('section')?.querySelector<HTMLElement>('input, button, a')?.focus({ preventScroll: true });
           }}
-          className="h-8 cursor-pointer rounded-full border border-border px-3 text-caption font-medium text-muted-foreground hover:border-border-strong hover:text-foreground"
+          className={cx(
+            'h-8 shrink-0 cursor-pointer rounded-full border border-border px-3 text-caption font-medium text-muted-foreground hover:border-border-strong hover:text-foreground',
+            'xl:h-auto xl:min-h-8 xl:py-1.5 xl:rounded-md xl:border-transparent xl:text-left xl:text-sm xl:hover:border-transparent xl:hover:bg-muted',
+            'aria-[current=location]:xl:bg-muted aria-[current=location]:xl:text-foreground',
+          )}
         >
           {part.label}
         </button>
       ))}
     </nav>
   );
+}
+
+/**
+ * A parte da página que está na tela agora: a última cujo título já passou do
+ * alto da área que rola (com uma folga), ou a primeira, antes de rolar. A
+ * parte escolhida no índice fica marcada até a pessoa rolar por conta própria:
+ * perto do fim, ou em duas colunas, o título dela pode não chegar ao alto.
+ */
+function useCurrentPart(ids: readonly string[]): [string | null, (id: string) => void] {
+  const [current, setCurrent] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  useEffect(() => {
+    if (!chosen) return;
+    const release = (): void => setChosen(null);
+    const events = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
+    // O clique que escolheu já passou; o próximo gesto devolve a marcação à rolagem.
+    const timer = window.setTimeout(() => events.forEach((name) => window.addEventListener(name, release, { passive: true, once: true })), 0);
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((name) => window.removeEventListener(name, release));
+    };
+  }, [chosen]);
+  const key = ids.join(' ');
+  useEffect(() => {
+    const scroller = document.querySelector<HTMLElement>('[data-screen-scroller]');
+    if (!scroller) return;
+    const list = key.split(' ');
+    let frame = 0;
+    const update = (): void => {
+      frame = 0;
+      const top = scroller.getBoundingClientRect().top + 120;
+      let found: string | null = list[0] ?? null;
+      let best = -Infinity;
+      for (const id of list) {
+        const at = document.getElementById(id)?.getBoundingClientRect().top;
+        // Em duas colunas, a ordem na tela não é a da lista: vale o título mais perto do alto, já passado.
+        if (at !== undefined && at <= top && at > best) {
+          best = at;
+          found = id;
+        }
+      }
+      // No fim da página, a última parte pode nunca chegar ao alto.
+      if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) found = list.at(-1) ?? found;
+      setCurrent(found);
+    };
+    const onScroll = (): void => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      scroller.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [key]);
+  return [chosen ?? current, setChosen];
 }
 
 /**
@@ -227,8 +303,10 @@ function AutomaticPanel(): ReactNode {
   }
 
   return (
-    <Panel aria-labelledby="automatic-title" className="max-w-3xl">
-      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 pt-4">
+    // Na tela larga, a chave fica à esquerda e o gasto de hoje à direita: uma faixa baixa, em vez de um cartão comprido.
+    <Panel aria-labelledby="automatic-title" className="@container">
+      <div className="grid gap-x-10 @[52rem]:grid-cols-2 @[52rem]:py-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 pt-4 @[52rem]:items-start @[52rem]:pb-4">
         <div className="min-w-0 flex-1 basis-64">
           <h2 id="automatic-title" className="font-sans text-[0.9375rem] font-semibold">
             {t.settings.automatic}
@@ -237,7 +315,7 @@ function AutomaticPanel(): ReactNode {
         </div>
         <Switch checked={snapshot.settings.automatic} onChange={(automatic) => void api.saveSettings({ automatic })} labelledBy="automatic-title" />
       </div>
-      <div className="flex flex-col gap-3 px-5 pt-3 pb-4">
+      <div className="flex flex-col gap-3 px-5 pt-3 pb-4 @[52rem]:pt-4">
         {status}
         <Disclosure summary={t.settings.automaticSends}>
           <ul className="flex list-disc flex-col gap-1 pl-5">
@@ -247,6 +325,7 @@ function AutomaticPanel(): ReactNode {
           </ul>
           <p className="mt-2 text-muted-foreground">{t.settings.automaticStays}</p>
         </Disclosure>
+      </div>
       </div>
     </Panel>
   );
@@ -707,6 +786,11 @@ function GeneralSettings(): ReactNode {
     <>
       <AutomaticPanel />
       <QuestionsPanel />
+      {/*
+        O resto em duas colunas quando cabe (CSS columns): cada cartão logo
+        abaixo do anterior, de cima para baixo, e as duas colunas terminam juntas.
+      */}
+      <div className="gap-5 *:mb-5 *:max-w-none *:break-inside-avoid @[62rem]:columns-2">
       <CurrentTaskPanel />
       <DoneListsPanel />
       <BrainPanel />
@@ -791,6 +875,7 @@ function GeneralSettings(): ReactNode {
       <SettingsTransferPanel />
       <TeamKitPanel />
       <AppUpdatePanel />
+      </div>
     </>
   );
 }
