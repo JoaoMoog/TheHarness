@@ -4,7 +4,7 @@ import type { MaestroApi } from '@shared/contracts/api';
 import { isScreenAvailable } from '@shared/domain/connections/features';
 import { isScreenHidden } from '@shared/domain/settings/functions';
 import { useHiddenFunctions } from '@/lib/functions';
-import { HOME, hashFor, parseHash, placeOf } from '@shared/contracts/routes';
+import { HOME, hashFor, modalLinkOf, parseHash, placeOf } from '@shared/contracts/routes';
 import type { Route } from '@shared/contracts/routes';
 import { Shell, availableTabs } from '@/components/shell';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -22,8 +22,6 @@ import { AgentsScreen } from '@/screens/agents';
 import { BrainScreen } from '@/screens/brain';
 import { CostsScreen } from '@/screens/costs';
 import { LearningScreen } from '@/screens/learning';
-import { FirstDayScreen } from '@/screens/first-day';
-import { WeekPlanScreen } from '@/screens/week-plan';
 import { ConnectionsScreen } from '@/screens/connections';
 import { ControlRoomScreen } from '@/screens/control';
 import { PipelinesScreen } from '@/screens/pipelines';
@@ -31,7 +29,6 @@ import { PromotionsScreen } from '@/screens/promotions';
 import { EnvironmentsScreen } from '@/screens/environments';
 import { SettingsScreen } from '@/screens/settings';
 import { TaskScreen } from '@/screens/task';
-import { IncidentScreen } from '@/screens/incident';
 
 function Screen({ route }: { route: Route }): ReactNode {
   switch (route.screen) {
@@ -53,22 +50,16 @@ function Screen({ route }: { route: Route }): ReactNode {
       return <CostsScreen />;
     case 'learning':
       return <LearningScreen />;
-    case 'plan':
-      return <WeekPlanScreen />;
-    case 'firstDay':
-      return <FirstDayScreen />;
     case 'connections':
       return <ConnectionsScreen />;
     case 'settings':
       return <SettingsScreen part={route.part} />;
-    case 'incident':
-      return <IncidentScreen incidentId={route.id} />;
   }
 }
 
 function Root(): ReactNode {
   const asked = useRoute();
-  const { features } = useApp();
+  const { features, open } = useApp();
   const hidden = useHiddenFunctions();
   // O endereço de uma tela que precisa de conexão (um link antigo, um endereço digitado) leva a outra
   // aba do mesmo lugar que funcione (Inteligência sem Agentes abre o Cérebro), ou ao início.
@@ -79,6 +70,18 @@ function Root(): ReactNode {
   useEffect(() => {
     if (!available) navigate(parseHash(target));
   }, [available, target]);
+  // Um endereço antigo do que virou modal (#planejar, #primeiro-dia, #incidente-…): a tela de baixo, com o modal aberto.
+  useEffect(() => {
+    const follow = (): void => {
+      const link = modalLinkOf(window.location.hash);
+      if (!link) return;
+      navigate(link.under);
+      open(link.modal);
+    };
+    follow();
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, [open]);
   // Depois de uma atualização, as novidades desta versão aparecem uma vez.
   useWhatsNewOnUpdate();
   // A tela e a rolagem ficam guardadas para o app voltar aqui na próxima vez; o tamanho escolhido vale já.

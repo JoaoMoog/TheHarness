@@ -75,7 +75,7 @@ export function availableTabs(id: PlaceId, features: Features, hidden: readonly 
 /** O nome de uma aba dentro do lugar dela. */
 export function tabLabel(tab: Route): string {
   if (tab.screen === 'settings') return tab.part === 'advanced' ? t.nav.advanced : tab.part === 'functions' ? t.nav.functions : t.nav.general;
-  if (tab.screen === 'task' || tab.screen === 'incident') return t.nav.control;
+  if (tab.screen === 'task') return t.nav.control;
   return t.nav[tab.screen];
 }
 
@@ -90,7 +90,7 @@ export function PlaceTabs({ route, inStrip = false }: { route: Route; inStrip?: 
   const hidden = useHiddenFunctions();
   const id = placeOf(route);
   const tabs = availableTabs(id, features, hidden);
-  if (tabs.length < 2 || route.screen === 'task' || route.screen === 'incident') return null;
+  if (tabs.length < 2 || route.screen === 'task') return null;
   return (
     <nav aria-label={t.nav.inside(t.nav.place[id])} className={inStrip ? 'flex min-w-0 items-center' : '-mt-2 border-b border-border'}>
       <ul className={cx('flex items-center gap-0.5', !inStrip && 'flex-wrap gap-1')}>
@@ -260,7 +260,7 @@ function Tabs({ route }: { route: Route }): ReactNode {
       />
     );
   };
-  const inside = availableTabs(current, features, hidden).length > 1 && route.screen !== 'task' && route.screen !== 'incident';
+  const inside = availableTabs(current, features, hidden).length > 1 && route.screen !== 'task';
   return (
     <div className="gutter flex h-11 items-center gap-3 overflow-x-auto border-b border-border bg-card [scrollbar-width:none]">
       <nav aria-label={t.nav.label} data-tour="places" className="flex shrink-0 items-center">

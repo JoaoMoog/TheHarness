@@ -146,8 +146,12 @@ const SCREEN_NEEDS: Partial<Record<ScreenId, FeatureId>> = {
   brain: 'brain',
   // Sem IA conectada não há gasto para mostrar.
   costs: 'ai',
-  plan: 'cards',
-  firstDay: 'brain',
+};
+
+/** Os modais que só fazem sentido com algum recurso ligado: o Plano da semana lê os cards do time; o Primeiro dia, o Cérebro. */
+export const MODAL_NEEDS: Readonly<Record<'week-plan' | 'first-day', FeatureId>> = {
+  'week-plan': 'cards',
+  'first-day': 'brain',
 };
 
 /** Se uma tela tem algo para mostrar agora. */

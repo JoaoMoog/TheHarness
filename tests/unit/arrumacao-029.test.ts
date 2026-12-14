@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLACES, hashFor, isSameTab, parseHash, placeOf } from '../../src/shared/contracts/routes';
+import { PLACES, hashFor, isSameTab, modalLinkOf, parseHash, placeOf } from '../../src/shared/contracts/routes';
 import type { Route } from '../../src/shared/contracts/routes';
 import { APP_FUNCTIONS, isBlockHidden, isScreenHidden, normalizeHidden, shownBlocks, toggleFunction } from '../../src/shared/domain/settings/functions';
 import { ROOM_BLOCKS } from '../../src/shared/domain/control/layout';
@@ -9,25 +9,28 @@ const tabsOf = (id: string): string[] =>
   (PLACES.find((place) => place.id === id)?.tabs ?? []).map((tab) => (tab.screen === 'settings' && tab.part ? `settings:${tab.part}` : tab.screen));
 
 describe('o menu revisto (0.29.0)', () => {
-  it('Sala tem o Plano da semana; Entregas só o que sobe; Inteligência com 4 abas; Ajustes com Funções', () => {
-    expect(tabsOf('room')).toEqual(['control', 'plan']);
+  it('Sala é uma tela só (o Plano da semana virou modal, 0.43.0); Entregas só o que sobe; Inteligência com 4 abas; Ajustes com Funções', () => {
+    expect(tabsOf('room')).toEqual(['control']);
     expect(tabsOf('delivery')).toEqual(['promotions', 'environments', 'pipelines']);
     expect(tabsOf('intelligence')).toEqual(['agents', 'brain', 'costs', 'learning']);
     expect(tabsOf('settings')).toEqual(['settings', 'connections', 'settings:functions', 'settings:advanced']);
   });
 
-  it('o Primeiro dia mora dentro do Cérebro: a aba do Cérebro fica acesa', () => {
-    expect(placeOf({ screen: 'firstDay' })).toBe('intelligence');
-    expect(isSameTab({ screen: 'brain' }, { screen: 'firstDay' })).toBe(true);
-    expect(placeOf({ screen: 'plan' })).toBe('room');
+  it('o Plano da semana, o Primeiro dia e a sala de guerra viraram modais: o endereço antigo abre a tela de baixo com o modal', () => {
+    expect(modalLinkOf('#planejar')).toEqual({ under: { screen: 'control' }, modal: { kind: 'week-plan' } });
+    expect(modalLinkOf('#primeiro-dia')).toEqual({ under: { screen: 'brain' }, modal: { kind: 'first-day' } });
+    expect(modalLinkOf('#incidente-inc-1')).toEqual({ under: { screen: 'control' }, modal: { kind: 'incident', incidentId: 'inc-1' } });
+    expect(modalLinkOf('#incidente-')).toBeNull();
+    expect(modalLinkOf('#sala')).toBeNull();
+    expect(placeOf({ screen: 'brain' })).toBe('intelligence');
   });
 
   it('os links antigos continuam abrindo o lugar certo', () => {
     expect(parseHash('#aprender')).toEqual({ screen: 'learning' });
     expect(parseHash('#qualidade')).toEqual({ screen: 'learning' });
     expect(hashFor({ screen: 'learning' })).toBe('#qualidade');
-    expect(parseHash('#planejar')).toEqual({ screen: 'plan' });
-    expect(parseHash('#primeiro-dia')).toEqual({ screen: 'firstDay' });
+    expect(parseHash('#planejar')).toEqual({ screen: 'control' });
+    expect(parseHash('#primeiro-dia')).toEqual({ screen: 'brain' });
     expect(parseHash('#custos')).toEqual({ screen: 'costs' });
     expect(parseHash('#ajustes-avancado')).toEqual({ screen: 'settings', part: 'advanced' });
   });
@@ -64,8 +67,9 @@ describe('Funções: esconder o que não usa', () => {
     expect(toggleFunction(hidden, 'costs', true)).toEqual([]);
   });
 
-  it('esconder o Cérebro esconde também o Primeiro dia, que mora nele', () => {
-    expect(isScreenHidden('firstDay', ['brain'])).toBe(true);
+  it('o Plano da semana e o Primeiro dia são funções com modal próprio: aparecem na lista de "O que eu vejo"', () => {
+    expect(APP_FUNCTIONS.find((fn) => fn.id === 'plan')?.window).toBe(true);
+    expect(APP_FUNCTIONS.find((fn) => fn.id === 'firstDay')?.window).toBe(true);
   });
 
   it('o que veio guardado de outra versão é limpo', () => {

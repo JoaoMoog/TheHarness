@@ -10,6 +10,7 @@ import type { Features } from '@shared/domain/connections/features';
 import type { RoomTarget } from '@shared/domain/control/room';
 import type { GlossaryTermId } from '@shared/domain/help/help';
 import { t } from '@shared/presentation/textos';
+import type { ModalLink } from '@shared/contracts/routes';
 import { rehearsalError, rehearsalText } from '@/lib/rehearsal';
 import { workTasks } from '@shared/domain/tasks/card-tree';
 
@@ -71,7 +72,9 @@ export type Overlay =
   | { kind: 'slices'; taskId: string }
   | { kind: 'pr-env-settings' }
   /** O check-in, como um chat por cima da tela em que a pessoa está. */
-  | { kind: 'checkin' };
+  | { kind: 'checkin' }
+  /** O Plano da semana, o Primeiro dia e a sala de guerra de um incidente: modais, sem tela própria. */
+  | ModalLink;
 
 export interface Toast {
   id: number;

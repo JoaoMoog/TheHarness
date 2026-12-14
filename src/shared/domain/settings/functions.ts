@@ -35,7 +35,7 @@ export interface AppFunction {
   screens: readonly ScreenId[];
   /** Os blocos que somem da Sala. */
   blocks: readonly RoomBlockId[];
-  /** Tem uma janela própria, que abre por cima de qualquer tela (o check-in): conta como uma função com tela. */
+  /** Tem um modal próprio, que abre por cima de uma tela (o check-in, o Plano da semana, o Primeiro dia): conta como uma função com tela. */
   window?: true;
 }
 
@@ -44,9 +44,9 @@ const ownsPlace = (fn: AppFunction): boolean => fn.screens.length > 0 || fn.wind
 
 /** A lista, na ordem em que aparece nos Ajustes: o que é tela primeiro, depois os blocos da Sala. */
 export const APP_FUNCTIONS: readonly AppFunction[] = [
-  { id: 'plan', screens: ['plan'], blocks: [] },
-  { id: 'brain', screens: ['brain', 'firstDay'], blocks: [] },
-  { id: 'firstDay', screens: ['firstDay'], blocks: [] },
+  { id: 'plan', screens: [], blocks: [], window: true },
+  { id: 'brain', screens: ['brain'], blocks: [] },
+  { id: 'firstDay', screens: [], blocks: [], window: true },
   { id: 'costs', screens: ['costs'], blocks: ['awsCost'] },
   { id: 'quality', screens: ['learning'], blocks: [] },
   { id: 'environments', screens: ['environments'], blocks: [] },

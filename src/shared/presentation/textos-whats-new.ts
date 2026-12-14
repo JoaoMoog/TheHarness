@@ -12,11 +12,21 @@ import type { VersionNews } from '../domain/help/whats-new';
 export interface NewsItem {
   title: string;
   text: string;
-  /** Onde ver: uma tela do app, ou o glossário. */
-  go?: { label: string; to: Route | 'glossary' };
+  /** Onde ver: uma tela do app, o glossário ou um modal (o Plano da semana e o Primeiro dia não têm tela). */
+  go?: { label: string; to: Route | 'glossary' | { modal: 'week-plan' | 'first-day' } };
 }
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
+  {
+    version: '0.43.0',
+    items: [
+      {
+        title: 'Plano da semana, Primeiro dia e sala de guerra em modal',
+        text: 'Os três abrem por cima da tela, sem trocar de lugar: o Plano da semana fica em "Mais ações" e no Ctrl K, o Primeiro dia no botão do alto do Cérebro e a sala de guerra no erro em produção, dentro do "Agora". Fechar o modal volta para onde você estava.',
+        go: { label: 'Ver o plano', to: { modal: 'week-plan' } },
+      },
+    ],
+  },
   {
     version: '0.42.0',
     items: [
@@ -403,13 +413,13 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: 'Plano da semana',
-        text: 'Em Entregas › Planejar, o Maestro olha os cards abertos do time e sugere quem pega cada um e o que pode andar junto sem esbarrar na mesma pasta. Um card só passa para alguém quando você clica.',
-        go: { label: 'Ver o plano', to: { screen: 'plan' } },
+        text: 'No Plano da semana, o Maestro olha os cards abertos do time e sugere quem pega cada um e o que pode andar junto sem esbarrar na mesma pasta. Um card só passa para alguém quando você clica.',
+        go: { label: 'Ver o plano', to: { modal: 'week-plan' } },
       },
       {
         title: 'Primeiro dia de quem chega',
-        text: 'Em Inteligência › Primeiro dia, monte um roteiro para quem acabou de chegar: como rodar o sistema, onde fica cada coisa, regras, quem sabe o quê e uma primeira tarefa pequena.',
-        go: { label: 'Ver o guia', to: { screen: 'firstDay' } },
+        text: 'No Primeiro dia (botão no alto do Cérebro), monte um roteiro para quem acabou de chegar: como rodar o sistema, onde fica cada coisa, regras, quem sabe o quê e uma primeira tarefa pequena.',
+        go: { label: 'Ver o guia', to: { modal: 'first-day' } },
       },
     ],
   },

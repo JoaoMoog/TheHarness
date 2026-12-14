@@ -20,18 +20,19 @@ export type Route =
   | { screen: 'costs' }
   /** Aprender: onde o trabalho espera, os bugs que voltaram e as regras que a revisão aprendeu. */
   | { screen: 'learning' }
-  /** O plano de quem faz o quê na semana (Entregas). */
-  | { screen: 'plan' }
-  /** O primeiro dia de quem chega no time (Inteligência). */
-  | { screen: 'firstDay' }
   | { screen: 'connections' }
   /**
    * `part` 'advanced' é o "Avançado" dos Ajustes: as variáveis cruas, escondidas das perguntas.
    * 'functions' é "Funções": as chaves para esconder o que a pessoa não usa.
    */
-  | { screen: 'settings'; part?: SettingsPart }
-  /** A sala de guerra de um erro em produção. Fica na Sala, como a tarefa fica no Trabalho. */
-  | { screen: 'incident'; id: string };
+  | { screen: 'settings'; part?: SettingsPart };
+
+/**
+ * O que abre num modal por cima de uma tela, e não tem tela própria: o Plano da semana,
+ * o Primeiro dia e a sala de guerra de um incidente (0.43.0). Os endereços antigos
+ * (#planejar, #primeiro-dia, #incidente-…) levam à tela de baixo com o modal aberto.
+ */
+export type ModalLink = { kind: 'week-plan' } | { kind: 'first-day' } | { kind: 'incident'; incidentId: string };
 
 export type ScreenId = Route['screen'];
 
@@ -47,8 +48,6 @@ const NAMES = {
   brain: 'cerebro',
   costs: 'custos',
   learning: 'qualidade',
-  plan: 'planejar',
-  firstDay: 'primeiro-dia',
   connections: 'conexoes',
   settings: 'ajustes',
 } as const;
@@ -87,7 +86,6 @@ export const HOME: Route = { screen: 'control' };
 
 export function hashFor(route: Route): string {
   if (route.screen === 'task') return `#${TASK_PREFIX}${route.ref}`;
-  if (route.screen === 'incident') return `#${INCIDENT_PREFIX}${route.id}`;
   if (route.screen === 'pipelines' && route.pipelineId) return `#${PIPELINE_PREFIX}${route.pipelineId}`;
   if (route.screen === 'settings' && route.part) return `#${SETTINGS_PARTS[route.part]}`;
   return `#${NAMES[route.screen]}`;
@@ -100,10 +98,8 @@ export function parseHash(hash: string): Route {
     const ref = name.slice(TASK_PREFIX.length);
     return /^[a-z0-9][a-z0-9-]*$/.test(ref) ? { screen: 'task', ref } : HOME;
   }
-  if (name.startsWith(INCIDENT_PREFIX)) {
-    const id = name.slice(INCIDENT_PREFIX.length);
-    return /^[a-z0-9][a-z0-9-]*$/i.test(id) ? { screen: 'incident', id } : HOME;
-  }
+  const modal = modalLinkOf(hash);
+  if (modal) return modal.under;
   if (name.startsWith(PIPELINE_PREFIX)) {
     const pipelineId = name.slice(PIPELINE_PREFIX.length);
     return pipelineId ? { screen: 'pipelines', pipelineId } : { screen: 'pipelines' };
@@ -123,14 +119,24 @@ export function taskRoute(task: Pick<Task, 'id' | 'cardId'>): Route {
   return { screen: 'task', ref: taskRef(task) };
 }
 
-/** Onde fica a sala de guerra de um erro em produção. */
-export function incidentRoute(id: string): Route {
-  return { screen: 'incident', id };
+/**
+ * Um endereço antigo de algo que virou modal: a tela que fica embaixo e o modal que abre por cima.
+ * O Primeiro dia fica no Cérebro; o Plano da semana e a sala de guerra, na Sala.
+ */
+export function modalLinkOf(hash: string): { under: Route; modal: ModalLink } | null {
+  const name = hash.replace(/^#/, '');
+  if (name === 'planejar') return { under: HOME, modal: { kind: 'week-plan' } };
+  if (name === 'primeiro-dia') return { under: { screen: 'brain' }, modal: { kind: 'first-day' } };
+  if (name.startsWith(INCIDENT_PREFIX)) {
+    const id = name.slice(INCIDENT_PREFIX.length);
+    return /^[a-z0-9][a-z0-9-]*$/i.test(id) ? { under: HOME, modal: { kind: 'incident', incidentId: id } } : null;
+  }
+  return null;
 }
 
-/** A tela a que uma rota pertence: uma tarefa e a sala de guerra de um incidente ficam dentro da Sala. */
-export function sectionOf(route: Route): Exclude<ScreenId, 'task' | 'incident'> {
-  return route.screen === 'task' || route.screen === 'incident' ? 'control' : route.screen;
+/** A tela a que uma rota pertence: uma tarefa fica dentro da Sala. */
+export function sectionOf(route: Route): Exclude<ScreenId, 'task'> {
+  return route.screen === 'task' ? 'control' : route.screen;
 }
 
 /**
@@ -152,13 +158,13 @@ export interface Place {
 }
 
 export const PLACES: readonly Place[] = [
-  { id: 'room', tabs: [{ screen: 'control' }, { screen: 'plan' }] },
+  { id: 'room', tabs: [{ screen: 'control' }] },
   { id: 'delivery', tabs: [{ screen: 'promotions' }, { screen: 'environments' }, { screen: 'pipelines' }] },
   { id: 'intelligence', tabs: [{ screen: 'agents' }, { screen: 'brain' }, { screen: 'costs' }, { screen: 'learning' }] },
   { id: 'settings', tabs: [{ screen: 'settings' }, { screen: 'connections' }, { screen: 'settings', part: 'functions' }, { screen: 'settings', part: 'advanced' }] },
 ];
 
-const PLACE_OF: Readonly<Record<Exclude<ScreenId, 'task' | 'incident'>, PlaceId>> = {
+const PLACE_OF: Readonly<Record<Exclude<ScreenId, 'task'>, PlaceId>> = {
   control: 'room',
   promotions: 'delivery',
   environments: 'delivery',
@@ -167,19 +173,13 @@ const PLACE_OF: Readonly<Record<Exclude<ScreenId, 'task' | 'incident'>, PlaceId>
   brain: 'intelligence',
   costs: 'intelligence',
   learning: 'intelligence',
-  plan: 'room',
-  firstDay: 'intelligence',
   settings: 'settings',
   connections: 'settings',
 };
 
-/** Telas que não têm aba própria e aparecem dentro de outra: o Primeiro dia fica dentro do Cérebro. */
-const INSIDE_TAB: Partial<Record<ScreenId, ScreenId>> = { firstDay: 'brain' };
-
 /** A tela cuja aba fica acesa quando esta rota está aberta. */
 export function tabSectionOf(route: Route): ScreenId {
-  const section = sectionOf(route);
-  return INSIDE_TAB[section] ?? section;
+  return sectionOf(route);
 }
 
 /** O lugar do menu a que uma rota pertence: uma tarefa e o check-in ficam na Sala. */

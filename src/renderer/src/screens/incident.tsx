@@ -1,12 +1,12 @@
 import { ClipboardCopy, FileText, GitBranch, History as HistoryIcon, ListChecks, MessageSquareText, RotateCcw, Siren, Wrench } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { ProductionIncident } from '@shared/domain/model';
 import { NOTE_MAX, incidentTimeline, isWarOpen, reportText, revertibleSuspect, statusDue, statusEveryMinutes, statusMessage } from '@shared/domain/delivery/war-room';
 import type { TimelineEntry, TimelineKind } from '@shared/domain/delivery/war-room';
 import { taskRoute } from '@shared/contracts/routes';
 import { pageOf } from '@shared/kernel/page';
-import { Button, Code, Disclosure, Field, Panel, Pill, ScreenHeader, Tag, TextArea, cx } from '@/components/kit';
+import { Button, Code, Disclosure, Field, Modal, Panel, Pill, Tag, TextArea, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { Pager } from '@/components/pager';
 import { useApp } from '@/lib/app';
@@ -512,21 +512,28 @@ function Facts({ incident }: { incident: ProductionIncident }): ReactNode {
 }
 
 /**
- * A sala de guerra de um erro em produção: o que fazer agora (reverter,
+ * A sala de guerra de um erro em produção, num modal por cima da Sala: o que fazer agora (reverter,
  * hotfix), a linha do tempo, a mensagem para o time e, ao fechar, o relatório.
- * Abrir a tela abre a sala, quando ela ainda não está aberta.
+ * "Abrir a sala de guerra" abre a sala, quando ela ainda não está aberta. Ir para uma tarefa daqui fecha o modal.
  */
-export function IncidentScreen({ incidentId }: { incidentId: string }): ReactNode {
-  const { api, snapshot, now, notify } = useApp();
+export function IncidentDialog({ incidentId }: { incidentId: string }): ReactNode {
+  const { close, snapshot } = useApp();
   const incident = (snapshot.incidents ?? []).find((each) => each.id === incidentId);
-  const [opening, setOpening] = useState(false);
-
-  const back = (
-    <a href={hrefFor({ screen: 'control' })} className="mb-2 inline-block text-sm font-medium text-primary hover:underline">
-      ← {w.back}
-    </a>
+  useEffect(() => {
+    window.addEventListener('hashchange', close);
+    return () => window.removeEventListener('hashchange', close);
+  }, [close]);
+  return (
+    <Modal title={incident ? w.screenTitle(incident.alarm) : w.title} onClose={close} width="xl">
+      {incident ? <WarRoom incident={incident} /> : <p className="text-muted-foreground">{w.notFound}</p>}
+    </Modal>
   );
-  if (!incident) return <ScreenHeader title={w.title} intro={w.notFound} eyebrow={back} />;
+}
+
+function WarRoom({ incident }: { incident: ProductionIncident }): ReactNode {
+  const { api, snapshot, now, notify } = useApp();
+  const incidentId = incident.id;
+  const [opening, setOpening] = useState(false);
 
   const system = incident.systemId ? snapshot.systems.find((each) => each.id === incident.systemId) : undefined;
   const closed = Boolean(incident.war?.closedAt);
@@ -537,7 +544,7 @@ export function IncidentScreen({ incidentId }: { incidentId: string }): ReactNod
     setOpening(true);
     try {
       await api.openWarRoom(incidentId);
-      notify(w.opened(incident!.alarm));
+      notify(w.opened(incident.alarm));
     } catch (error) {
       notify(error instanceof Error ? error.message : String(error));
     } finally {
@@ -546,27 +553,21 @@ export function IncidentScreen({ incidentId }: { incidentId: string }): ReactNod
   }
 
   return (
-    <>
-      <ScreenHeader
-        eyebrow={back}
-        title={w.screenTitle(incident.alarm)}
-        intro={
-          <span className="flex flex-wrap items-center gap-2">
-            <Pill tone={closed ? 'ok' : 'danger'}>{closed ? w.state.closed : w.state.open}</Pill>
-            <span className="rounded-sm border border-border px-1.5 text-caption text-muted-foreground">{t.incidents.source[incident.source ?? 'cloudwatch']}</span>
-            {system ? <Tag>{system.name}</Tag> : null}
-            <span className="text-sm text-muted-foreground">{end ? w.lasted(minutes) : w.inAlarm(minutes)}</span>
-            {incident.clearedAt && !closed ? <Pill tone="ok">{t.incidents.cleared(incident.clearedAt)}</Pill> : null}
-          </span>
-        }
-        actions={
-          !incident.war ? (
-            <Button variant="primary" busy={opening} onClick={() => void openRoom()}>
-              {w.open}
-            </Button>
-          ) : null
-        }
-      />
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="flex flex-wrap items-center gap-2">
+          <Pill tone={closed ? 'ok' : 'danger'}>{closed ? w.state.closed : w.state.open}</Pill>
+          <span className="rounded-sm border border-border px-1.5 text-caption text-muted-foreground">{t.incidents.source[incident.source ?? 'cloudwatch']}</span>
+          {system ? <Tag>{system.name}</Tag> : null}
+          <span className="text-sm text-muted-foreground">{end ? w.lasted(minutes) : w.inAlarm(minutes)}</span>
+          {incident.clearedAt && !closed ? <Pill tone="ok">{t.incidents.cleared(incident.clearedAt)}</Pill> : null}
+        </span>
+        {!incident.war ? (
+          <Button variant="primary" busy={opening} onClick={() => void openRoom()}>
+            {w.open}
+          </Button>
+        ) : null}
+      </div>
       {!incident.war ? <p className="text-sm text-muted-foreground">{w.hint}</p> : null}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
@@ -579,6 +580,6 @@ export function IncidentScreen({ incidentId }: { incidentId: string }): ReactNod
           {incident.war && (!closed || !incident.war.report) ? <ClosePanel incident={incident} /> : null}
         </div>
       </div>
-    </>
+    </div>
   );
 }

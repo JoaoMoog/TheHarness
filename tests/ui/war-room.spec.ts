@@ -8,9 +8,10 @@ test.describe('Produção: sala de guerra, hotfix e custo da AWS', () => {
     await page.goto('/#sala');
     const panel = page.getByRole('region', { name: 'Erros em produção' });
     await panel.getByRole('button', { name: 'Criar card e chamar o agente: prod-portal-api-5xx' }).click();
-    await panel.getByRole('link', { name: 'Abrir a sala de guerra de prod-portal-api-5xx' }).first().click();
+    await panel.getByRole('button', { name: 'Abrir a sala de guerra de prod-portal-api-5xx' }).first().click();
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Incidente: prod-portal-api-5xx' })).toBeVisible();
+    // A sala de guerra é um modal por cima da Sala (0.43.0).
+    await expect(page.getByRole('dialog', { name: 'Incidente: prod-portal-api-5xx' })).toBeVisible();
     const timeline = page.getByRole('region', { name: 'Linha do tempo' });
     await expect(timeline.getByText('Sala de guerra aberta.')).toBeVisible();
     await timeline.getByLabel('Anotar na linha do tempo').fill('Reiniciei o serviço de boletos');
@@ -38,7 +39,7 @@ test.describe('Produção: sala de guerra, hotfix e custo da AWS', () => {
     await page.goto('/#sala');
     const panel = page.getByRole('region', { name: 'Erros em produção' });
     await panel.getByRole('button', { name: 'Criar card e chamar o agente: prod-portal-api-5xx' }).click();
-    await panel.getByRole('link', { name: 'Abrir a sala de guerra de prod-portal-api-5xx' }).first().click();
+    await panel.getByRole('button', { name: 'Abrir a sala de guerra de prod-portal-api-5xx' }).first().click();
     await page.getByRole('button', { name: 'Começar hotfix' }).click();
     await expect(page.getByRole('heading', { level: 1, name: /Erro em produção:/ })).toBeVisible();
     // O agente de bug começa sozinho e a tarefa abre nos Agentes: o hotfix fica no Resumo.

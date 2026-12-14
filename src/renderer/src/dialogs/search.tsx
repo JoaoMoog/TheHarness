@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { isScreenAvailable } from '@shared/domain/connections/features';
 import { isScreenHidden } from '@shared/domain/settings/functions';
-import { useHiddenFunctions } from '@/lib/functions';
+import { useHiddenFunctions, useModalShown } from '@/lib/functions';
 import { taskRoute } from '@shared/contracts/routes';
 import type { Route } from '@shared/contracts/routes';
 import { parseCommand } from '@shared/domain/control/command';
@@ -51,6 +51,8 @@ function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
   const { snapshot, features, now, open } = useApp();
   const hidden = useHiddenFunctions();
   const checkIn = useOpenCheckIn();
+  const planShown = useModalShown('week-plan');
+  const firstDayShown = useModalShown('first-day');
   const toggleFocus = useToggleFocus();
   const { density, setDensity } = useDensity();
   const { task: current } = useNow();
@@ -73,9 +75,11 @@ function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
       features.pipelines && { id: 'action-demo', group: a.group, label: t.people.demo.searchLabel, run: () => open({ kind: 'demo-script' }) },
       { id: 'action-density', group: a.group, label: a.density, run: after(() => setDensity(density === 'compact' ? 'comfortable' : 'compact')) },
       { id: 'action-keys', group: a.group, label: a.keys, keys: ACTION_KEY.keys, run: after(openShortcuts) },
+      planShown && { id: 'action-plan', group: t.search.screens, label: t.nav.plan, run: () => open({ kind: 'week-plan' }) },
+      firstDayShown && { id: 'action-first-day', group: t.search.screens, label: t.nav.firstDay, run: () => open({ kind: 'first-day' }) },
     ];
     return list.filter((each): each is Result => each !== false);
-  }, [features.pipelines, current, open, checkIn, toggleFocus, density, setDensity]);
+  }, [features.pipelines, current, open, checkIn, toggleFocus, density, setDensity, planShown, firstDayShown]);
 
   const everything = useMemo<Result[]>(
     () => [
@@ -83,13 +87,11 @@ function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
       ...(
         [
           ['control', t.control.nav],
-          ['plan', t.nav.plan],
           ['environments', t.nav.environments],
           ['promotions', t.nav.promotions],
           ['pipelines', t.nav.pipelines],
           ['agents', t.nav.agents],
           ['brain', t.nav.brain],
-          ['firstDay', t.nav.firstDay],
           ['costs', t.nav.costs],
           ['learning', t.nav.learning],
           ['connections', t.nav.connections],

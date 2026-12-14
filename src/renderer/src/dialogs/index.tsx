@@ -4,6 +4,9 @@ import type { ReactNode } from 'react';
 import { useApp } from '@/lib/app';
 import { PromoteDialog, RunDialog } from './delivery';
 import { CheckInDialog } from './check-in';
+import { WeekPlanDialog } from '@/screens/week-plan';
+import { FirstDayDialog } from '@/screens/first-day';
+import { IncidentDialog } from '@/screens/incident';
 import { ConsentDialog, ReleaseDialog, RescheduleReleaseDialog, ScheduleReleaseDialog } from './release';
 import { PeekDialog, PeekListDialog, PickPipelineDialog } from './control';
 import { AttachDialog, ImageDialog } from './pending';
@@ -104,5 +107,11 @@ export function Overlays(): ReactNode {
       return <PrEnvSettingsDialog />;
     case 'checkin':
       return <CheckInDialog />;
+    case 'week-plan':
+      return <WeekPlanDialog />;
+    case 'first-day':
+      return <FirstDayDialog />;
+    case 'incident':
+      return <IncidentDialog key={overlay.incidentId} incidentId={overlay.incidentId} />;
   }
 }

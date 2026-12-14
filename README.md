@@ -21,10 +21,14 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.42.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.43.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.43.0
+
+- **Plano da semana, Primeiro dia e sala de guerra em modal.** Os três abrem por cima da tela, sem trocar de lugar: o Plano da semana fica em "Mais ações" e no Ctrl K, o Primeiro dia no botão do alto do Cérebro e a sala de guerra no erro em produção, dentro do "Agora". Fechar o modal volta para onde você estava.
 
 ### 0.42.0
 
@@ -141,8 +145,8 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 - **Vários agentes ao mesmo tempo.** Antes, um agente automático trabalhava por vez. Agora até 3 (você escolhe de 1 a 6) trabalham juntos, cada um na sua cópia do repositório. Em Agentes › Agora dá para ver quem está trabalhando e quem espera vaga.
 - **Ambiente de teste por PR, com o custo à vista.** Em Entregas › Ambientes, ligue um ambiente temporário para testar um PR. Quem cria é a pipeline do seu time; o Maestro mostra quanto está custando no mês e desliga sozinho o que ficou sem uso, passou do tempo, teve o PR fechado ou chegou no fim do dia.
 - **Fatiar o card grande.** Numa tarefa grande, "Propor as partes" divide o card em partes que sobem sozinhas, com a ordem entre elas. Você revisa e cria os cards filhos no Azure com um clique.
-- **Plano da semana.** Em Entregas › Planejar, o Maestro olha os cards abertos do time e sugere quem pega cada um e o que pode andar junto sem esbarrar na mesma pasta. Um card só passa para alguém quando você clica.
-- **Primeiro dia de quem chega.** Em Inteligência › Primeiro dia, monte um roteiro para quem acabou de chegar: como rodar o sistema, onde fica cada coisa, regras, quem sabe o quê e uma primeira tarefa pequena.
+- **Plano da semana.** No Plano da semana, o Maestro olha os cards abertos do time e sugere quem pega cada um e o que pode andar junto sem esbarrar na mesma pasta. Um card só passa para alguém quando você clica.
+- **Primeiro dia de quem chega.** No Primeiro dia (botão no alto do Cérebro), monte um roteiro para quem acabou de chegar: como rodar o sistema, onde fica cada coisa, regras, quem sabe o quê e uma primeira tarefa pequena.
 
 ### 0.26.0
 

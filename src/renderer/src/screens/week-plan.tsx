@@ -5,7 +5,7 @@ import { planWaves, weekPlanText } from '@shared/domain/delivery/week-plan';
 import type { PlanCard, PlanItem, WeekPlan } from '@shared/domain/delivery/week-plan';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { matches, pageOf } from '@shared/kernel/page';
-import { Avatar, Button, Panel, PanelHeader, Pill, ScreenHeader, Segmented, Tag, cx } from '@/components/kit';
+import { Avatar, Button, Modal, Panel, PanelHeader, Pill, Segmented, Tag, cx } from '@/components/kit';
 import { HelpTip } from '@/components/help';
 import { ListSearch, Pager } from '@/components/pager';
 import { useApp } from '@/lib/app';
@@ -202,11 +202,11 @@ function PlanView({ plan }: { plan: WeekPlan }): ReactNode {
 }
 
 /**
- * Entregas › Planejar: o plano de quem faz o quê na semana. Os cards abertos
+ * O Plano da semana, num modal por cima da Sala: quem faz o quê na semana. Os cards abertos
  * do time, em levas (o que anda junto), com a pessoa sugerida e o porquê.
  */
-export function WeekPlanScreen(): ReactNode {
-  const { api, snapshot, notify } = useApp();
+export function WeekPlanDialog(): ReactNode {
+  const { api, snapshot, notify, close } = useApp();
   const plan = snapshot.weekPlan;
   const [busy, setBusy] = useState(false);
   const make = async (): Promise<void> => {
@@ -223,26 +223,35 @@ export function WeekPlanScreen(): ReactNode {
     notify(ok ? c.copied : c.offline);
   };
   return (
-    <>
-      <ScreenHeader
-        title={p.title}
-        help={<HelpTip topic="weekPlan" />}
-        intro={p.intro}
-        actions={
-          <>
-            {plan ? (
-              <Button icon={<Copy aria-hidden className="size-4" />} onClick={() => void copy()}>
-                {c.copy}
-              </Button>
-            ) : null}
-            <Button variant="primary" busy={busy} icon={<CalendarRange aria-hidden className="size-4" />} onClick={() => void make()}>
-              {plan ? p.again : p.make}
+    <Modal
+      title={p.title}
+      onClose={close}
+      width="xl"
+      footer={
+        <>
+          {plan ? (
+            <Button icon={<Copy aria-hidden className="size-4" />} onClick={() => void copy()}>
+              {c.copy}
             </Button>
-          </>
-        }
-      />
-      {busy && !plan ? <p className="text-muted-foreground" role="status">{p.making}</p> : null}
-      {plan ? <PlanView plan={plan} /> : busy ? null : <p className="rounded-lg border border-dashed border-border px-5 py-8 text-center text-muted-foreground">{p.empty}</p>}
-    </>
+          ) : null}
+          <Button variant="primary" busy={busy} icon={<CalendarRange aria-hidden className="size-4" />} onClick={() => void make()}>
+            {plan ? p.again : p.make}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-5">
+        <p className="flex items-start gap-1 text-sm text-muted-foreground">
+          <span>{p.intro}</span>
+          <HelpTip topic="weekPlan" />
+        </p>
+        {busy && !plan ? (
+          <p className="text-muted-foreground" role="status">
+            {p.making}
+          </p>
+        ) : null}
+        {plan ? <PlanView plan={plan} /> : busy ? null : <p className="rounded-lg border border-dashed border-border px-5 py-8 text-center text-muted-foreground">{p.empty}</p>}
+      </div>
+    </Modal>
   );
 }

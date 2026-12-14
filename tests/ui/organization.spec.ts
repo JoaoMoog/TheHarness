@@ -17,8 +17,11 @@ test.describe('o menu com quatro lugares', () => {
     // O menu revisto (0.29.0): Aprender virou Qualidade, e o Primeiro dia mora dentro do Cérebro.
     await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link')).toHaveText(['Agentes', 'Cérebro', 'Custos', 'Qualidade']);
     await page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Cérebro' }).click();
-    await page.getByRole('link', { name: 'Primeiro dia' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Primeiro dia' })).toBeVisible();
+    // O Primeiro dia abre num modal por cima do Cérebro (0.43.0).
+    await page.getByRole('button', { name: 'Primeiro dia' }).click();
+    await expect(page.getByRole('dialog', { name: 'Primeiro dia' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { level: 1, name: 'Cérebro' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Cérebro' })).toHaveAttribute('aria-current', 'page');
 
     await nav(page).getByRole('link', { name: 'Ajustes' }).click();
@@ -26,10 +29,13 @@ test.describe('o menu com quatro lugares', () => {
     await expect(settings.getByRole('link')).toHaveText(['Geral', 'Conexões', 'O que eu vejo', 'Avançado']);
     await expect(settings.getByRole('link', { name: 'Geral' })).toHaveAttribute('aria-current', 'page');
 
-    // A Sala tem o Plano da semana ao lado.
+    // A Sala é uma tela só: o Plano da semana abre num modal, por "Mais ações".
     await nav(page).getByRole('link', { name: /^Sala/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Partes de Sala' }).getByRole('link')).toHaveText(['Sala de controle', 'Plano da semana']);
+    await expect(page.getByRole('navigation', { name: 'Partes de Sala' })).toHaveCount(0);
+    await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Mais ações' }).click();
+    await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: 'Plano da semana' }).click();
+    await expect(page.getByRole('dialog', { name: 'Plano da semana' })).toBeVisible();
   });
 
   test('os endereços antigos e os novos chegam no lugar certo', async ({ page }) => {
@@ -48,6 +54,15 @@ test.describe('o menu com quatro lugares', () => {
       await page.goto(`/${hash}`);
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
       await expect(nav(page).getByRole('link', { name: place })).toHaveAttribute('aria-current', 'page');
+    }
+    // O que virou modal: a tela de baixo, com o modal aberto por cima.
+    for (const [hash, modal, under] of [
+      ['#planejar', 'Plano da semana', /#sala$/],
+      ['#primeiro-dia', 'Primeiro dia', /#cerebro$/],
+    ] as const) {
+      await page.goto(`/${hash}`);
+      await expect(page.getByRole('dialog', { name: modal })).toBeVisible();
+      await expect(page).toHaveURL(under);
     }
   });
 });

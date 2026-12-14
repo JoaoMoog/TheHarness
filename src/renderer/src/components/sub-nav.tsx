@@ -1,12 +1,11 @@
 import { ArrowLeft, BookOpen } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { buttonVariants } from '@/components/ui/button';
 import { isScreenHidden } from '@shared/domain/settings/functions';
 import { isScreenAvailable } from '@shared/domain/connections/features';
 import type { Route } from '@shared/contracts/routes';
-import { cx } from '@/components/kit';
+import { Button, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
-import { useHiddenFunctions } from '@/lib/functions';
+import { useHiddenFunctions, useModalShown } from '@/lib/functions';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 
@@ -46,24 +45,17 @@ export function SubNav({ label, current, parts }: { label: string; current: Rout
   );
 }
 
-/** O Primeiro dia pode funcionar agora e não foi escondido em Ajustes › Funções. */
-function useFirstDayShown(): boolean {
-  const { features } = useApp();
-  const hidden = useHiddenFunctions();
-  return isScreenAvailable('firstDay', features) && !isScreenHidden('firstDay', hidden);
-}
-
 /**
  * O Primeiro dia mora dentro do Cérebro: no alto do Cérebro, um botão que leva
  * a ele (no lugar de um terceiro nível de abas); no Primeiro dia, a volta.
  */
 export function FirstDayLink(): ReactNode {
-  if (!useFirstDayShown()) return null;
+  const { open } = useApp();
+  if (!useModalShown('first-day')) return null;
   return (
-    <a href={hrefFor({ screen: 'firstDay' })} className={buttonVariants({ variant: 'outline' })}>
-      <BookOpen aria-hidden className="size-4" />
+    <Button icon={<BookOpen aria-hidden className="size-4" />} onClick={() => open({ kind: 'first-day' })}>
       {t.nav.firstDay}
-    </a>
+    </Button>
   );
 }
 

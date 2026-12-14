@@ -1,6 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { normalizeHidden } from '@shared/domain/settings/functions';
 import type { AppFunctionId } from '@shared/domain/settings/functions';
+import { MODAL_NEEDS } from '@shared/domain/connections/features';
+import { useApp } from '@/lib/app';
 
 /**
  * As funções que a pessoa escondeu (Ajustes › Funções), guardadas neste
@@ -66,4 +68,15 @@ export const currentHiddenFunctions = (): readonly AppFunctionId[] => read();
 /** Põe a lista que veio de outro computador (o que não servir sai). */
 export function replaceHiddenFunctions(value: unknown): void {
   write(normalizeHidden(value));
+}
+
+/**
+ * Se um modal que precisa de um recurso (o Plano da semana, o Primeiro dia) pode abrir agora:
+ * o recurso está ligado e a pessoa não o escondeu em "O que eu vejo".
+ */
+export function useModalShown(kind: keyof typeof MODAL_NEEDS): boolean {
+  const { features } = useApp();
+  const hidden = useHiddenFunctions();
+  const fn: AppFunctionId = kind === 'week-plan' ? 'plan' : 'firstDay';
+  return features[MODAL_NEEDS[kind]] && !hidden.includes(fn) && (kind !== 'first-day' || !hidden.includes('brain'));
 }

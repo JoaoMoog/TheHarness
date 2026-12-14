@@ -3,7 +3,7 @@ import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ProductionIncident } from '@shared/domain/model';
 import { incidentConfig } from '@shared/domain/delivery/incident';
-import { incidentRoute, taskRoute } from '@shared/contracts/routes';
+import { taskRoute } from '@shared/contracts/routes';
 import { pageOf } from '@shared/kernel/page';
 import { Button, Code, Disclosure, Panel, Pill, cx } from '@/components/kit';
 import { HelpTip } from '@/components/help';
@@ -21,7 +21,7 @@ const STATUS_TONE: Record<ProductionIncident['status'], Tone> = { new: 'danger',
 const ORDER: Record<ProductionIncident['status'], number> = { new: 0, failed: 1, working: 2, started: 3, ignored: 4 };
 
 function IncidentItem({ incident }: { incident: ProductionIncident }): ReactNode {
-  const { api, snapshot, notify } = useApp();
+  const { api, snapshot, notify, open } = useApp();
   const i = t.incidents;
   const [busy, setBusy] = useState<'make' | 'ignore' | null>(null);
   const task = incident.taskId ? snapshot.tasks.find((each) => each.id === incident.taskId) : undefined;
@@ -106,9 +106,14 @@ function IncidentItem({ incident }: { incident: ProductionIncident }): ReactNode
           </>
         ) : null}
         {!quiet ? (
-          <a href={hrefFor(incidentRoute(incident.id))} aria-label={t.warRoom.openNamed(incident.alarm)} className="text-sm font-medium underline underline-offset-2">
+          <button
+            type="button"
+            onClick={() => open({ kind: 'incident', incidentId: incident.id })}
+            aria-label={t.warRoom.openNamed(incident.alarm)}
+            className="cursor-pointer text-sm font-medium underline underline-offset-2"
+          >
             {incident.war ? t.warRoom.goTo : t.warRoom.open}
-          </a>
+          </button>
         ) : null}
         {task ? (
           <a href={hrefFor(taskRoute(task))} className="text-sm font-medium underline underline-offset-2">

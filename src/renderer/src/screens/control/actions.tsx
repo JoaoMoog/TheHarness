@@ -1,4 +1,4 @@
-import { ArrowUpFromLine, CalendarClock, ClipboardCheck, Lock, NotebookPen, Play, Ellipsis, Keyboard } from 'lucide-react';
+import { ArrowUpFromLine, CalendarClock, CalendarRange, ClipboardCheck, Lock, NotebookPen, Play, Ellipsis, Keyboard } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { roomStats } from '@shared/domain/control/room';
@@ -13,7 +13,7 @@ import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { openShortcuts, useOpenCheckIn } from '@/components/shortcuts';
-import { useHiddenFunctions } from '@/lib/functions';
+import { useHiddenFunctions, useModalShown } from '@/lib/functions';
 import { KIND_DOT, c } from './shared';
 import { AskBox } from './now';
 import type { Kind } from './shared';
@@ -71,6 +71,7 @@ function MoreActions(): ReactNode {
   const { task } = useNow();
   const { on: focusing } = useFocusMode();
   const [shown, setShown] = useState(false);
+  const planShown = useModalShown('week-plan');
   const r = t.organize.room;
   const item = 'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted disabled:cursor-not-allowed disabled:opacity-50';
   const pick = (action: () => void) => () => {
@@ -121,6 +122,14 @@ function MoreActions(): ReactNode {
               <button type="button" className={item} onClick={pick(() => open({ kind: 'homolog-notice' }))}>
                 <Lock aria-hidden className="size-4 text-muted-foreground" />
                 {t.team.notice.create}
+              </button>
+            </li>
+          ) : null}
+          {planShown ? (
+            <li>
+              <button type="button" className={item} onClick={pick(() => open({ kind: 'week-plan' }))}>
+                <CalendarRange aria-hidden className="size-4 text-muted-foreground" />
+                {t.nav.plan}
               </button>
             </li>
           ) : null}

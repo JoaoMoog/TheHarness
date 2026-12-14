@@ -4,9 +4,8 @@ import type { ReactNode } from 'react';
 import { firstDayMarkdown } from '@shared/domain/brain/first-day';
 import type { FirstDayGuide } from '@shared/domain/brain/first-day';
 import { timeAgo } from '@shared/presentation/format/dates';
-import { Avatar, Button, Code, Panel, PanelHeader, Pill, ScreenHeader, Select, Tag, TextInput } from '@/components/kit';
+import { Avatar, Button, Code, Modal, Panel, PanelHeader, Pill, Select, Tag, TextInput } from '@/components/kit';
 import { HelpTip } from '@/components/help';
-import { BackToBrain } from '@/components/sub-nav';
 import { useApp } from '@/lib/app';
 import { downloadFile } from '@/lib/download';
 import { t } from '@/textos';
@@ -153,8 +152,8 @@ function GuideView({ guide }: { guide: FirstDayGuide }): ReactNode {
  * Inteligência › Cérebro › Primeiro dia: o guia de quem chega no time, montado a partir
  * do Cérebro e do que o time mexeu, para copiar ou baixar e mandar à pessoa.
  */
-export function FirstDayScreen(): ReactNode {
-  const { api, snapshot, notify } = useApp();
+export function FirstDayDialog(): ReactNode {
+  const { api, snapshot, notify, close } = useApp();
   const guide = snapshot.firstDay;
   const systemId = useId();
   const nameId = useId();
@@ -173,25 +172,28 @@ export function FirstDayScreen(): ReactNode {
     }
   };
   return (
-    <>
-      <BackToBrain />
-      <ScreenHeader
-        title={f.title}
-        help={<HelpTip topic="firstDay" />}
-        intro={f.intro}
-        actions={
-          guide ? (
-            <>
-              <Button icon={<Copy aria-hidden className="size-4" />} onClick={() => void copyText(markdown(guide)).then((ok) => notify(ok ? c.copied : c.offline))}>
-                {f.copy}
-              </Button>
-              <Button icon={<Download aria-hidden className="size-4" />} onClick={() => downloadFile(`primeiro-dia-${guide.systemId}.md`, [markdown(guide)], 'text/markdown;charset=utf-8')}>
-                {c.download}
-              </Button>
-            </>
-          ) : null
-        }
-      />
+    <Modal
+      title={f.title}
+      onClose={close}
+      width="xl"
+      footer={
+        guide ? (
+          <>
+            <Button icon={<Copy aria-hidden className="size-4" />} onClick={() => void copyText(markdown(guide)).then((ok) => notify(ok ? c.copied : c.offline))}>
+              {f.copy}
+            </Button>
+            <Button icon={<Download aria-hidden className="size-4" />} onClick={() => downloadFile(`primeiro-dia-${guide.systemId}.md`, [markdown(guide)], 'text/markdown;charset=utf-8')}>
+              {c.download}
+            </Button>
+          </>
+        ) : undefined
+      }
+    >
+      <div className="flex flex-col gap-5">
+      <p className="flex items-start gap-1 text-sm text-muted-foreground">
+        <span>{f.intro}</span>
+        <HelpTip topic="firstDay" />
+      </p>
       <Panel className="flex flex-wrap items-end gap-4 p-5" aria-labelledby="first-day-form">
         <h2 id="first-day-form" className="sr-only">
           {f.make}
@@ -227,6 +229,7 @@ export function FirstDayScreen(): ReactNode {
         </p>
       ) : null}
       {guide ? <GuideView guide={guide} /> : busy ? null : <p className="rounded-lg border border-dashed border-border px-5 py-8 text-center text-muted-foreground">{f.empty}</p>}
-    </>
+      </div>
+    </Modal>
   );
 }
