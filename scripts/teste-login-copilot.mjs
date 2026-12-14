@@ -1,11 +1,11 @@
 // Teste do login novo do GitHub Copilot, fora do app.
 //
-// O app está preso no SDK 2.0.11 porque a 2.0.12 tirou o login que ele usa
-// (session.rpc.accounts.login) e pôs outro no lugar (account.authenticate).
-// Este script instala a versão pedida numa pasta temporária, faz o login novo
-// pelo navegador, como o app faria, e diz o que o motor achou depois: se a
-// conta entrou, se ficou ativa sozinha e se os modelos aparecem. Não imprime
-// token nenhum e não mexe no app nem nas pastas dele.
+// Desde a 0.38.0 o app usa o login novo do SDK (account.authenticate, 2.0.12+),
+// que trocou o antigo (session.rpc.accounts.login). Este script testa uma
+// versão do SDK fora do app: instala numa pasta temporária, faz o login pelo
+// navegador, como o app faz, e diz o que o motor achou depois: se a conta
+// entrou, se ficou ativa sozinha e se os modelos aparecem. Serve para conferir
+// uma versão nova antes de subir. Não imprime token nenhum e não mexe no app.
 //
 // Uso (no PowerShell, na pasta do TheHarness):
 //   node scripts/teste-login-copilot.mjs            (a versão 2.0.12)

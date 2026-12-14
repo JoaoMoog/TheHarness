@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.38.0',
+    items: [
+      {
+        title: 'Login do GitHub Copilot pelo jeito novo',
+        text: 'O motor do Copilot subiu para a versão 2.0.12, que mudou o jeito de entrar no GitHub. Se o Copilot pedir para conectar de novo, clique em Conectar: a página do GitHub abre como antes. O login continua guardado só no Gerenciador de Credenciais do Windows.',
+        go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
+      },
+    ],
+  },
+  {
     version: '0.37.0',
     items: [
       {

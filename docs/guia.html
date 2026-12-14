@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.37.0</title>
+<title>Guia do Maestro 0.38.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -206,6 +206,10 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.38.0</h3>
+<ul class="news">
+<li><b>Login do GitHub Copilot pelo jeito novo.</b> O motor do Copilot subiu para a versão 2.0.12, que mudou o jeito de entrar no GitHub. Se o Copilot pedir para conectar de novo, clique em Conectar: a página do GitHub abre como antes. O login continua guardado só no Gerenciador de Credenciais do Windows.</li>
+</ul>
 <h3>0.37.0</h3>
 <ul class="news">
 <li><b>Peça ao Maestro entende dias da semana.</b> &quot;Agenda a Subida do #4521 sexta às 22h&quot;, &quot;amanhã&quot;, &quot;depois de amanhã&quot; e datas como 20/12 agora funcionam. Quando a regra fixa não entende o pedido, o botão &quot;Pedir ao Copilot para entender&quot; usa o modelo barato do seu Copilot e mostra o que entendeu antes de fazer.</li>
@@ -242,13 +246,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>O que o agente aprende vira nota do Cérebro, com a sua aprovação.</b> O agente pode anotar até 3 aprendizados por trabalho. Eles passam pelo mesmo filtro do Cérebro (sem segredos, sem dados pessoais) e esperam na revisão do Cérebro com os botões Aprovar e Descartar. Nada entra sem alguém aprovar.</li>
 <li><b>Ferramentas só quando precisa.</b> Quando o agente tem muitas ferramentas ligadas (Datadog, banco, AWS), ele só carrega a descrição das que vai usar. A conversa fica menor e mais barata, sem mudar o que ele pode fazer.</li>
 <li><b>O Copilot do VS Code pode consultar o Maestro.</b> Ligue &quot;O Copilot do VS Code consulta o Maestro&quot; em Ajustes › Avançado e copie a configuração. O Copilot do VS Code passa a ver suas tarefas, o que sobe e as notas do Cérebro, só para consulta. Fica desligado até você ligar e só responde no seu próprio computador, com uma chave.</li>
-</ul>
-<h3>0.33.0</h3>
-<ul class="news">
-<li><b>Uma linha só de navegação.</b> Os lugares (Sala, Entregas, Inteligência, Ajustes) e as abas de dentro do lugar aberto agora ficam na mesma faixa, no alto. O conteúdo começa mais perto do topo. No celular, as abas continuam em cima da tela.</li>
-<li><b>Erros em produção dentro do &quot;Agora&quot;.</b> Os alarmes de produção deixaram de ser um bloco à parte: ficam no alto do cartão &quot;Agora&quot;, com os mesmos botões (criar card e chamar o agente, não é nada, sala de guerra). O mesmo problema não aparece mais em dois lugares.</li>
-<li><b>Primeiro dia direto do Cérebro.</b> O Cérebro não tem mais uma terceira fileira de abas: o &quot;Primeiro dia&quot; virou um botão no alto do Cérebro, e de lá um link volta.</li>
-<li><b>Um só botão principal na tarefa.</b> No Resumo da tarefa, só o botão do próximo passo fica escuro. As outras respostas (de onde veio o bug, tentar de novo depois de um segredo) viraram botões comuns.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -365,7 +362,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.37.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.38.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

@@ -45,47 +45,49 @@ import type { Meter, ModelBilling, SdkTokenPrices, TokenPriceUnit, TokenUse, Usa
 
 /* --------------------------------------------------- as partes do SDK usadas */
 
+/**
+ * Um passo do login (`account.authenticate` do SDK 2.0.12+). `open-url`: o app
+ * abre a página do GitHub; `device-code`: a pessoa digita o código; o login da
+ * Microsoft (Entra) abre a própria janela e só responde no fim.
+ */
 export type LoginStep =
   | { kind: 'open-url'; url: string }
-  | { kind: 'input-required'; prompt: string }
-  | { kind: 'awaiting' }
-  | { kind: 'needs-interaction' }
-  | { kind: 'completed'; result: { status: string; login?: string; accounts?: LoginAccount[] } }
-  | { kind: 'error'; message: string }
-  | { kind: 'device-code'; userCode: string; verificationUri: string; expiresIn: number; interval: number };
+  | { kind: 'device-code'; userCode: string; verificationUri: string; expiresIn: number; interval: number }
+  | { kind: 'plaintext-consent-required' }
+  | { kind: 'completed'; account: LoginAccount }
+  | { kind: 'failed'; reason: string; message: string };
 
-/** Uma conta oferecida para escolher no fim do login; o Microsoft 365 vem primeiro. */
+/** A conta salva no fim do login (o `Account` do SDK), só o que o app usa. */
 export interface LoginAccount {
-  selectionId: string;
+  accountId: string;
   login: string;
   kind?: string;
+  host?: string;
 }
 
 /** Como a pessoa entra no GitHub: github.com (pessoal, ou da empresa com SSO), o GitHub da empresa com domínio próprio, ou a conta gerenciada (EMU) pelo login da Microsoft. */
 export type GithubLogin = 'github' | 'ghe' | 'entra';
 
-/**
- * A conta do GitHub para escolher depois do login: a do GitHub (a EMU derivada
- * do Entra, ou a do github.com/ghe.com), nunca a de inferência do Microsoft 365.
- */
-export function pickAccount(accounts: readonly LoginAccount[]): LoginAccount | undefined {
-  return (
-    accounts.find((account) => account.kind === 'entraEmu') ??
-    accounts.find((account) => account.kind === 'gitHub' || account.kind === 'gitHubEnterpriseCloud') ??
-    accounts.find((account) => account.kind !== 'microsoft365Copilot' && account.kind !== 'entra') ??
-    accounts[0]
-  );
+/** O que o login pede ao motor para começar. A conta gerenciada (EMU) vem em dois passos: primeiro a Microsoft, depois a conta do GitHub derivada dela. */
+export type LoginBegin =
+  | { kind: 'gitHub'; method?: 'web' | 'device-code' }
+  | { kind: 'gitHubEnterpriseCloud'; host: string; method?: 'web' | 'device-code' }
+  | { kind: 'entra' }
+  | { kind: 'entraEmu'; baseAccountId: string };
+
+export interface LoginApi {
+  begin(params: LoginBegin): Promise<{ flowId: string }>;
+  advance(params: { flowId: string; allowPlaintext?: boolean }): Promise<LoginStep>;
+  cancel(params: { flowId: string }): Promise<void>;
 }
 
 export interface SessionLike {
   readonly sessionId: string;
   rpc: {
-    accounts: {
-      login: {
-        begin(params: { kind: 'gitHub' | 'gitHubEnterpriseCloud' | 'entra'; method: 'web' | 'device-code' }): Promise<{ flowId: string; step: LoginStep }>;
-        advance(params: { flowId: string; input?: string }): Promise<LoginStep>;
-        cancel(params: { flowId: string }): Promise<void>;
-      };
+    /** A conta desta sessão (experimental no SDK). */
+    account?: {
+      getActive(): Promise<{ accountId: string; login?: string } | null>;
+      setActive(params: { accountId: string }): Promise<void>;
     };
     ui?: {
       handlePendingSessionLimitsExhausted(params: { requestId: string; response: { action: 'cancel' } }): Promise<unknown>;
@@ -138,7 +140,11 @@ export interface ClientLike {
       listTokenPriceUnits?(params?: Record<string, unknown>): Promise<{ units?: Array<{ modelId: string; unit: TokenPriceUnit }> }>;
     };
     /** A cota da conta (experimental no SDK): as requisições premium, por tipo. Motores antigos não têm. */
-    account?: { getQuota(params: Record<string, unknown>): Promise<{ quotaSnapshots: Record<string, QuotaSnapshot | undefined> }> };
+    account?: {
+      getQuota(params: Record<string, unknown>): Promise<{ quotaSnapshots: Record<string, QuotaSnapshot | undefined> }>;
+      /** O login pelo navegador, por código ou pela Microsoft (SDK 2.0.12+): salva a conta no cofre do sistema. */
+      authenticate?: LoginApi;
+    };
   };
   createSession(config: Record<string, unknown>): Promise<SessionLike>;
   deleteSession?(sessionId: string): Promise<void>;
@@ -570,14 +576,19 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     return client.createSession({ ...quietSession(folder), ...extra });
   }
 
-  /** O login do próprio GitHub: uma página no navegador, ou um código para digitar lá. */
+  /**
+   * O login do próprio GitHub (`account.authenticate`, SDK 2.0.12+): uma
+   * página no navegador, um código para digitar lá, ou o login da Microsoft da
+   * empresa (EMU), que salva primeiro a conta da Microsoft e depois a do GitHub
+   * derivada dela. O login nunca é guardado em texto puro.
+   */
   async function logIn(client: ClientLike, step: StepReporter, signal: AbortSignal, deviceCode: boolean): Promise<void> {
-    const session = await quiet(client);
+    const login = client.rpc?.account?.authenticate;
+    if (!login) throw new ConnectError('github-login-failed', 'this engine has no account.authenticate');
     const host = options.githubHost();
     const how: GithubLogin = options.githubLogin?.() ?? (host ? 'ghe' : 'github');
-    const login = session.rpc.accounts.login;
     let flowId: string | null = null;
-    // Parado pela pessoa, ou abandonado depois de um tempo: nos dois casos o GitHub fica sabendo, e nada espera mais.
+    // Parado pela pessoa, ou abandonado depois de um tempo: nos dois casos o motor fica sabendo, e nada espera mais.
     const stopped = AbortSignal.any([signal, AbortSignal.timeout(LOGIN_TIMEOUT_MS)]);
     const onStop = (): void => {
       if (flowId) void login.cancel({ flowId }).catch(() => undefined);
@@ -604,60 +615,84 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
           },
         );
       });
-    try {
-      // O login da Microsoft (EMU) abre o próprio navegador e não tem código para digitar.
-      const kind = how === 'entra' ? 'entra' : how === 'ghe' && host ? 'gitHubEnterpriseCloud' : 'gitHub';
-      note('github sign-in started', { kind });
-      const begun = await until(login.begin({ kind, method: deviceCode && kind !== 'entra' ? 'device-code' : 'web' }));
-      flowId = begun.flowId;
-      const advance = (input?: string): Promise<LoginStep> => until(login.advance({ flowId: begun.flowId, ...(input === undefined ? {} : { input }) }));
-      let next: LoginStep = begun.step;
+
+    /** Um login do começo ao fim: devolve a conta salva. */
+    async function flow(begin: LoginBegin): Promise<LoginAccount> {
+      note('github sign-in started', { kind: begin.kind });
+      flowId = (await until(login!.begin(begin))).flowId;
+      const id = flowId;
+      // A Microsoft abre a própria janela e só responde quando a pessoa termina.
+      if (begin.kind === 'entra' || begin.kind === 'entraEmu') step({ kind: 'waiting-login' });
+      let next = await until(login!.advance({ flowId: id }));
       for (let turns = 0; turns < 12; turns++) {
         switch (next.kind) {
           case 'open-url':
             note('github sign-in opened in the browser');
             options.openUrl(next.url);
             step({ kind: 'waiting-browser', url: next.url });
-            next = await advance();
+            next = await until(login!.advance({ flowId: id }));
             break;
           case 'device-code':
             note('github sign-in with a code');
             step({ kind: 'device-code', code: next.userCode, url: next.verificationUri });
-            next = await advance();
+            next = await until(login!.advance({ flowId: id }));
             break;
-          case 'input-required':
-            next = await advance(host ? new URL(host).host : '');
-            break;
-          case 'needs-interaction':
-            // O próprio motor abriu o login da Microsoft da empresa.
-            step({ kind: 'waiting-login' });
-            next = await advance();
-            break;
-          case 'awaiting':
-            next = await advance();
-            break;
-          case 'completed': {
-            const { status, accounts } = next.result;
-            note('github sign-in ended', { status });
-            if (status === 'completed') return;
-            const chosen = status === 'needs-account-selection' ? pickAccount(accounts ?? []) : undefined;
-            if (chosen) {
-              next = await advance(chosen.selectionId);
-              break;
-            }
+          case 'plaintext-consent-required':
             // O Gerenciador de Credenciais do Windows não estava lá para guardar o login, e o app não o guarda em texto puro.
-            throw new ConnectError('github-login-failed', status);
-          }
-          case 'error':
-            throw new ConnectError('github-login-failed', next.message.slice(0, 300));
+            note('github sign-in refused plaintext storage');
+            next = await until(login!.advance({ flowId: id, allowPlaintext: false }));
+            break;
+          case 'completed':
+            note('github sign-in ended', { status: 'completed', kind: next.account.kind ?? '' });
+            flowId = null;
+            return next.account;
+          case 'failed':
+            flowId = null;
+            note('github sign-in ended', { status: next.reason });
+            throw new ConnectError('github-login-failed', `${next.reason}: ${next.message}`.slice(0, 300));
         }
       }
       throw new ConnectError('github-login-failed', 'the sign-in did not finish');
+    }
+
+    try {
+      const method = deviceCode ? 'device-code' : 'web';
+      let account: LoginAccount;
+      if (how === 'entra') {
+        // A conta gerenciada (EMU): a Microsoft primeiro, depois a conta do GitHub derivada dela (nunca a do Microsoft 365).
+        const base = await flow({ kind: 'entra' });
+        account = await flow({ kind: 'entraEmu', baseAccountId: base.accountId });
+      } else if (how === 'ghe' && host) {
+        account = await flow({ kind: 'gitHubEnterpriseCloud', host, method });
+      } else {
+        account = await flow({ kind: 'gitHub', method });
+      }
+      await activate(client, account);
     } catch (error) {
       if (signal.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
       throw error instanceof ConnectError ? error : new ConnectError('github-login-failed', String((error as Error)?.message ?? error).slice(0, 300));
     } finally {
       stopped.removeEventListener('abort', onStop);
+    }
+  }
+
+  /**
+   * O motor salva a conta do login sem "ativá-la". Se ele ainda não a vê como
+   * o login de agora, o app a escolhe numa sessão quieta (o `setActive`, o
+   * único que o SDK oferece) e anota o que aconteceu, para o diagnóstico.
+   */
+  async function activate(client: ClientLike, account: LoginAccount): Promise<void> {
+    const status = await client.getAuthStatus();
+    note('github sign-in account saved', { active: status.isAuthenticated, kind: account.kind ?? '' });
+    if (status.isAuthenticated) return;
+    const session = await quiet(client);
+    try {
+      const active = await session.rpc.account?.getActive().catch(() => null);
+      if (!active) await session.rpc.account?.setActive({ accountId: account.accountId });
+      note('github sign-in account chosen in a session', { hadOne: Boolean(active) });
+    } catch (error) {
+      note('github sign-in could not choose the account', { error: String((error as Error)?.message ?? error).slice(0, 200) });
+    } finally {
       await session.disconnect().catch(() => undefined);
     }
   }

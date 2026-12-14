@@ -8,7 +8,7 @@ import { memoryTool } from '../../src/main/adapters/ai/agent-support';
 import { describe, expect, it } from 'vitest';
 import type { ConnectionStep } from '@shared/domain/model';
 import type { ConversationInput, OrganizeInput, PrevalidationInput } from '@shared/application/ports';
-import { catalogOf, createCopilotService, engineEnv, copilotProblem, makeSdkClient, methodOf, modelOptions, pickAccount } from '../../src/main/adapters/ai/copilot';
+import { catalogOf, createCopilotService, engineEnv, copilotProblem, makeSdkClient, methodOf, modelOptions } from '../../src/main/adapters/ai/copilot';
 import type { ClientLike, ClientSettings, GithubLogin, LoginStep, SessionLike } from '../../src/main/adapters/ai/copilot';
 import type { TokenUse } from '../../src/main/adapters/ai/copilot-tokens';
 
@@ -19,6 +19,8 @@ interface Script {
   modelsFail?: string;
   /** Os passos por que passa o login do GitHub, depois do primeiro. */
   login?: LoginStep[];
+  /** O motor salva a conta do login, mas só a vê como o login de agora depois de uma sessão escolhê-la (setActive). */
+  savedNotActive?: boolean;
   answer?: string;
   /** A pergunta nunca é respondida, até mandarem a sessão parar. */
   hang?: boolean;
@@ -37,8 +39,9 @@ function scripted(script: Script) {
   const seen = {
     settings: [] as ClientSettings[],
     sessions: [] as Array<Record<string, unknown>>,
-    begun: [] as Array<{ kind: string; method: string }>,
-    inputs: [] as Array<string | undefined>,
+    begun: [] as Array<Record<string, unknown>>,
+    advanced: [] as Array<{ flowId: string; allowPlaintext?: boolean }>,
+    chosen: [] as string[],
     cancelled: 0,
     disconnected: 0,
     sent: [] as Array<{ prompt: string; responseSchema?: Record<string, unknown> }>,
@@ -51,6 +54,10 @@ function scripted(script: Script) {
     midway: [] as Array<{ prompt: string; source?: string; mode?: string }>,
   };
   let authenticated = Boolean(script.signedIn);
+  const steps = [...(script.login ?? [])];
+  /** O primeiro passo de cada login, que vem do jeito de entrar. */
+  let first: LoginStep | null = null;
+  let saved: string | null = null;
   const make = async (settings: ClientSettings): Promise<ClientLike> => {
     seen.settings.push(settings);
     return {
@@ -70,6 +77,41 @@ function scripted(script: Script) {
         if (script.modelsFail) throw new Error(script.modelsFail);
         return [{ id: 'gpt-5.5-mini' }];
       },
+      rpc: {
+        account: {
+          async getQuota() {
+            return { quotaSnapshots: {} };
+          },
+          authenticate: {
+            async begin(params) {
+              seen.begun.push(params as Record<string, unknown>);
+              first =
+                params.kind === 'entra' || params.kind === 'entraEmu'
+                  ? null
+                  : params.kind === 'gitHubEnterpriseCloud'
+                    ? { kind: 'open-url', url: `${params.host}/login/oauth/authorize` }
+                    : params.method === 'device-code'
+                      ? { kind: 'device-code', userCode: 'B7F4-29QK', verificationUri: 'https://github.com/login/device', expiresIn: 900, interval: 5 }
+                      : { kind: 'open-url', url: 'https://github.com/login/oauth/authorize?client_id=x' };
+              return { flowId: `f-${seen.begun.length}` };
+            },
+            async advance(params) {
+              seen.advanced.push(params);
+              const next = first ?? steps.shift();
+              first = null;
+              if (!next) return new Promise<LoginStep>(() => undefined);
+              if (next.kind === 'completed') {
+                saved = next.account.accountId;
+                if (!script.savedNotActive && next.account.kind !== 'entra') authenticated = true;
+              }
+              return next;
+            },
+            async cancel() {
+              seen.cancelled++;
+            },
+          },
+        },
+      },
       async deleteSession(sessionId) {
         seen.deleted.push(sessionId);
       },
@@ -81,36 +123,16 @@ function scripted(script: Script) {
         const emit = (type: string, data: unknown): void => {
           for (const handler of listeners.get(type) ?? []) handler({ data });
         };
-        const steps = [...(script.login ?? [])];
         const session: SessionLike = {
           sessionId: `s-${seen.sessions.length}`,
           rpc: {
-            accounts: {
-              login: {
-                async begin(params) {
-                  seen.begun.push(params);
-                  return {
-                    flowId: 'f-1',
-                    step:
-                      params.kind === 'entra'
-                        ? { kind: 'needs-interaction' }
-                        : params.kind === 'gitHubEnterpriseCloud'
-                          ? { kind: 'input-required', prompt: 'Host' }
-                          : params.method === 'device-code'
-                        ? { kind: 'device-code', userCode: 'B7F4-29QK', verificationUri: 'https://github.com/login/device', expiresIn: 900, interval: 5 }
-                        : { kind: 'open-url', url: 'https://github.com/login/oauth/authorize?client_id=x' },
-                  };
-                },
-                async advance(params) {
-                  seen.inputs.push(params.input);
-                  const next = steps.shift();
-                  if (!next) return new Promise<LoginStep>(() => undefined);
-                  if (next.kind === 'completed' && next.result.status === 'completed') authenticated = true;
-                  return next;
-                },
-                async cancel() {
-                  seen.cancelled++;
-                },
+            account: {
+              async getActive() {
+                return authenticated && saved ? { accountId: saved } : null;
+              },
+              async setActive(params) {
+                seen.chosen.push(params.accountId);
+                if (params.accountId === saved) authenticated = true;
               },
             },
             ui: {
@@ -179,7 +201,7 @@ async function service(
   return { copilot, seen, opened };
 }
 
-const DONE: LoginStep = { kind: 'completed', result: { status: 'completed', login: 'ana-souza' } };
+const DONE: LoginStep = { kind: 'completed', account: { accountId: 'acc-1', login: 'ana-souza', kind: 'gitHub' } };
 
 describe('GitHub Copilot', () => {
   it('usa o login que a pessoa já tem, sem perguntar nada', async () => {
@@ -200,9 +222,23 @@ describe('GitHub Copilot', () => {
     expect(opened).toEqual(['https://github.com/login/oauth/authorize?client_id=x']);
     expect(steps).toContainEqual({ kind: 'waiting-browser', url: 'https://github.com/login/oauth/authorize?client_id=x' });
     expect(seen.begun).toEqual([{ kind: 'gitHub', method: 'web' }]);
-    // A sessão usada para o login não podia fazer mais nada, e é fechada.
+    // A conta já valia: nenhuma sessão foi aberta só para escolhê-la.
+    expect(seen.chosen).toEqual([]);
+  });
+
+  it('se o motor salva a conta sem ativá-la, o app a escolhe numa sessão quieta', async () => {
+    const { copilot, seen } = await service({ login: [DONE], savedNotActive: true });
+    await expect(copilot.signIn({ step: () => undefined, signal: new AbortController().signal })).resolves.toEqual({ account: 'ana-souza', method: 'github' });
+    expect(seen.chosen).toEqual(['acc-1']);
+    // A sessão usada para escolher a conta não podia fazer mais nada, e é fechada.
     expect(seen.sessions[0]).toMatchObject({ tools: { availableTools: [] }, instructions: { skipCustomInstructions: true }, github: { telemetryEnabled: false } });
     expect(seen.disconnected).toBe(1);
+  });
+
+  it('nunca guarda o login em texto puro, e diz por que não entrou', async () => {
+    const { copilot, seen } = await service({ login: [{ kind: 'plaintext-consent-required' }, { kind: 'failed', reason: 'storage-declined', message: 'No secure storage' }] });
+    await expect(copilot.signIn({ step: () => undefined, signal: new AbortController().signal })).rejects.toMatchObject({ kind: 'github-login-failed' });
+    expect(seen.advanced).toContainEqual({ flowId: 'f-1', allowPlaintext: false });
   });
 
   it('mostra um código para digitar no GitHub, quando pedem um', async () => {
@@ -213,39 +249,24 @@ describe('GitHub Copilot', () => {
     expect(steps).toContainEqual({ kind: 'device-code', code: 'B7F4-29QK', url: 'https://github.com/login/device' });
   });
 
-  it('conta gerenciada pela empresa (EMU): o login da Microsoft, sem código, e escolhe a conta do GitHub, não a do Microsoft 365', async () => {
-    const choose: LoginStep = {
-      kind: 'completed',
-      result: {
-        status: 'needs-account-selection',
-        accounts: [
-          { selectionId: 'm365', login: 'ana@empresa.com', kind: 'microsoft365Copilot' },
-          { selectionId: 'emu', login: 'ana-souza_empresa', kind: 'entraEmu' },
-        ],
-      },
-    };
-    const { copilot, seen, opened } = await service({ login: [choose, DONE], signedIn: undefined }, { githubLogin: 'entra' });
+  it('conta gerenciada pela empresa (EMU): o login da Microsoft, sem código, e depois a conta do GitHub derivada dela', async () => {
+    const microsoft: LoginStep = { kind: 'completed', account: { accountId: 'entra-1', login: 'ana@empresa.com', kind: 'entra' } };
+    const emu: LoginStep = { kind: 'completed', account: { accountId: 'emu-1', login: 'ana-souza_empresa', kind: 'entraEmu' } };
+    const { copilot, seen, opened } = await service({ login: [microsoft, emu], signedIn: undefined }, { githubLogin: 'entra' });
     const steps: ConnectionStep[] = [];
     await copilot.signIn({ step: (step) => steps.push(step), signal: new AbortController().signal, deviceCode: true });
-    expect(seen.begun).toEqual([{ kind: 'entra', method: 'web' }]);
+    expect(seen.begun).toEqual([{ kind: 'entra' }, { kind: 'entraEmu', baseAccountId: 'entra-1' }]);
     expect(steps).toContainEqual({ kind: 'waiting-login' });
     expect(opened).toEqual([]);
-    expect(seen.inputs).toEqual([undefined, 'emu']);
-  });
-
-  it('GitHub da empresa com domínio próprio (ghe.com): diz o endereço quando o login pede', async () => {
-    const { copilot, seen } = await service({ login: [{ kind: 'open-url', url: 'https://empresa.ghe.com/login/oauth/authorize' }, DONE] }, { githubLogin: 'ghe', githubHost: 'https://empresa.ghe.com' });
-    await copilot.signIn({ step: () => undefined, signal: new AbortController().signal });
-    expect(seen.begun).toEqual([{ kind: 'gitHubEnterpriseCloud', method: 'web' }]);
-    expect(seen.inputs[0]).toBe('empresa.ghe.com');
-    expect(seen.settings[0]!.env['GH_HOST']).toBe('empresa.ghe.com');
-  });
-
-  it('escolhe a conta do GitHub entre as oferecidas', () => {
-    expect(pickAccount([{ selectionId: 'a', login: 'x', kind: 'microsoft365Copilot' }, { selectionId: 'b', login: 'y', kind: 'gitHub' }])?.selectionId).toBe('b');
-    expect(pickAccount([{ selectionId: 'a', login: 'x' }])?.selectionId).toBe('a');
-    expect(pickAccount([])).toBeUndefined();
     expect(methodOf('entra-emu', false)).toBe('entra');
+  });
+
+  it('GitHub da empresa com domínio próprio (ghe.com): o endereço vai no começo do login', async () => {
+    const { copilot, seen, opened } = await service({ login: [DONE] }, { githubLogin: 'ghe', githubHost: 'https://empresa.ghe.com' });
+    await copilot.signIn({ step: () => undefined, signal: new AbortController().signal });
+    expect(seen.begun).toEqual([{ kind: 'gitHubEnterpriseCloud', host: 'https://empresa.ghe.com', method: 'web' }]);
+    expect(opened).toEqual(['https://empresa.ghe.com/login/oauth/authorize']);
+    expect(seen.settings[0]!.env['GH_HOST']).toBe('empresa.ghe.com');
   });
 
   it('interrompe um login que a pessoa cancela, e avisa o GitHub', async () => {
