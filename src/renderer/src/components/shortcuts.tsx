@@ -84,6 +84,9 @@ export function KeyboardShortcuts(): ReactNode {
       switch (key.toLowerCase()) {
         case 'n':
           return run(() => open({ kind: 'capture' }));
+        case 'm':
+          // O microfone: fala e vira card, com o rascunho para conferir.
+          return run(() => open({ kind: 'spoken-card', listen: true }));
         case 'c':
           return run(checkIn);
         case 'f':
@@ -119,6 +122,7 @@ export const SHORTCUT_GROUPS: ReadonlyArray<{ title: string; items: readonly Sho
     title: k.group.actions,
     items: [
       { keys: ['N'], what: k.capture },
+      { keys: ['M'], what: t.spoken.open },
       { keys: ['C'], what: k.checkin },
       { keys: ['F'], what: k.focus },
     ],
@@ -143,7 +147,7 @@ export const SHORTCUT_GROUPS: ReadonlyArray<{ title: string; items: readonly Sho
 ];
 
 /** A tecla de uma ação, para mostrar ao lado dela (no Ctrl K e no "Mais ações"). */
-export const ACTION_KEY = { capture: 'N', checkin: 'C', focus: 'F', keys: '?' } as const;
+export const ACTION_KEY = { capture: 'N', card: 'M', checkin: 'C', focus: 'F', keys: '?' } as const;
 
 function ShortcutsDialog({ onClose }: { onClose: () => void }): ReactNode {
   return (

@@ -1,4 +1,4 @@
-import { ArrowUpFromLine, CalendarClock, CalendarRange, ClipboardCheck, Flame, History, ListChecks, Lock, NotebookPen, PartyPopper, Play, Presentation, Rewind, Ellipsis, Keyboard } from 'lucide-react';
+import { ArrowUpFromLine, CalendarClock, CalendarRange, ClipboardCheck, Flame, History, ListChecks, Lock, Mic, NotebookPen, PartyPopper, Play, Presentation, Rewind, Ellipsis, Keyboard } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { roomStats } from '@shared/domain/control/room';
@@ -36,6 +36,10 @@ export function ActionBar(): ReactNode {
       <AskBox className="w-full md:w-[26rem] xl:w-[32rem]" />
       <Button data-guide="capture" icon={<NotebookPen aria-hidden className="size-4" />} aria-keyshortcuts="N" onClick={() => open({ kind: 'capture' })}>
         {c.actions.capture}
+      </Button>
+      {/* O microfone: fala e vira card no Azure, com o rascunho para conferir antes. */}
+      <Button data-guide="spoken-card" icon={<Mic aria-hidden className="size-4" />} aria-keyshortcuts="M" onClick={() => open({ kind: 'spoken-card', listen: true })}>
+        {t.spoken.open}
       </Button>
       {checkInOff ? null : (
         <Button

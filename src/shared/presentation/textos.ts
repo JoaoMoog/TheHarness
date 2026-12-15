@@ -77,6 +77,7 @@ import { chatTexts } from './textos-chat';
 import { foraDaTelaTexts } from './textos-fora-da-tela';
 import { habitsTexts, ritualsTexts } from './textos-habitos';
 import { pensarTexts } from './textos-pensar';
+import { spokenTexts } from './textos-spoken';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -144,6 +145,8 @@ export const t = {
   rituals: ritualsTexts,
   /** IA que pensa antes e ver o tempo: especificação, pré-mortem, arquivos quentes, máquina do tempo e previsão (`textos-pensar.ts`). */
   ...pensarTexts,
+  /** "Criar card falando": o microfone que vira card no Azure (`textos-spoken.ts`). */
+  spoken: spokenTexts,
   homologGroup: homologGroupTexts,
   costs: costsTexts,
   /** Os bancos de dados (`textos-databases.ts`). */
@@ -284,6 +287,7 @@ export const t = {
       run: (pipeline: string) => `Rodar a pipeline ${pipeline}`,
       checkin: 'Começar o check-in',
       capture: (text: string) => `Anotar o pedido: "${text.length > 60 ? `${text.slice(0, 59)}…` : text}"`,
+      card: (text: string) => `Montar o card para conferir: "${text.length > 60 ? `${text.slice(0, 59)}…` : text}"`,
       open: (task: string) => `Abrir ${task}`,
       focus: (minutes: number | null) => (minutes ? `Ligar o modo foco por ${minutes} min` : 'Ligar o modo foco'),
       logDay: 'Registrar o dia',

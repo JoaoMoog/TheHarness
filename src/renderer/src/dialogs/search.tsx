@@ -65,6 +65,7 @@ function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
     const after = (action: () => void) => () => closeDialogThen(box.current, action);
     const list: Array<Result | false> = [
       { id: 'action-capture', group: a.group, label: a.capture, keys: ACTION_KEY.capture, run: () => open({ kind: 'capture' }) },
+      { id: 'action-spoken-card', group: a.group, label: t.spoken.command, keys: ACTION_KEY.card, run: () => open({ kind: 'spoken-card', listen: true }) },
       { id: 'action-checkin', group: a.group, label: a.checkin, keys: ACTION_KEY.checkin, run: after(checkIn) },
       features.pipelines && { id: 'action-schedule', group: a.group, label: a.schedule, run: () => open({ kind: 'schedule-release' }) },
       { id: 'action-focus', group: a.group, label: a.focus, keys: ACTION_KEY.focus, run: after(toggleFocus) },

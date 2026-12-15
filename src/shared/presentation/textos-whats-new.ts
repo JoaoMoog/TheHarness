@@ -18,6 +18,15 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.52.0',
+    items: [
+      {
+        title: 'Criar card falando',
+        text: 'Clique no microfone ao lado de "Anotar pedido" (ou aperte M) e fale como falaria com alguém: "registra uma atividade para mim de criação de aprovação". O Copilot monta o rascunho com tipo, título, descrição, critérios e onde o card fica na árvore (debaixo de qual Feature ou Épico); pode virar mais de um card. Você confere, muda o que quiser e só o seu clique em "Criar" manda para o Azure. A voz vira texto no seu computador; nenhum áudio sai dele.',
+      },
+    ],
+  },
+  {
     version: '0.51.0',
     items: [
       {

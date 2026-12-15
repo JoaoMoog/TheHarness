@@ -972,6 +972,19 @@ export type AssistInput =
       model: string;
     }
   | {
+      /**
+       * "Criar card falando": o que a pessoa disse vira um ou mais cards (tipo, título, descrição, critérios e onde
+       * fica na árvore). Vai só a fala, os tipos do projeto e os títulos dos cards de cima; nenhum código.
+       */
+      kind: 'spoken-cards';
+      said: string;
+      today: string;
+      system?: string;
+      types: string[];
+      parents: Array<{ id: number; type: string; title: string }>;
+      model: string;
+    }
+  | {
       /** O plano da semana: as regras já sugeriram pessoa e leva; a IA ajusta quem faz e explica. Nenhum código. */
       kind: 'week-plan';
       cards: Array<{ id: number; title: string; type: string; system?: string; areas: string[]; person?: string; clashes: number[]; wave: number }>;

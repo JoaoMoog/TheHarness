@@ -24,6 +24,7 @@ import { withDismissed } from '../../domain/control/room';
 import { cardWritingActions } from '../../application/tasks/card-writing';
 import { myDayActions } from '../../application/tasks/my-day';
 import { planningActions } from '../../application/parallel/planning';
+import { spokenCardsActions } from '../../application/tasks/spoken-cards';
 import { qualityActions } from '../../application/quality/quality';
 import { peopleActions } from '../../application/people/people';
 import { chatActions } from '../../application/chat/chat';
@@ -316,6 +317,19 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   // Avisar quem pediu, o roteiro da demo, a wiki e as perguntas ao histórico: o mesmo código do app, com a IA e o Azure de mentira.
   // Fatiar o card grande, o plano da semana e o primeiro dia de quem chega.
   const planning = planningActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  // "Criar card falando": a fala vira rascunho de cards; só o "Criar" da pessoa escreve no Azure.
+  const spokenCards = spokenCardsActions({
+    read: () => snapshot,
+    write: (next) => update(next),
+    context,
+    services,
+    async addRequest(text, systemId) {
+      const item = apply(change.addInboxItem(snapshot, { text, source: 'conversation', ...(systemId ? { systemId } : {}) }, context()));
+      automatic.received(item.id);
+      return item;
+    },
+    refreshCards: () => cards.refreshCards().finally(sendToCards),
+  });
   const prEnv = prEnvironmentsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   /** A pipeline de mentira termina na segunda conferida: confere até o ambiente parar num lugar. */
   async function pumpPrEnvironments(): Promise<void> {
@@ -671,6 +685,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     dismissLesson: learning.dismissLesson,
     dropLesson: learning.dropLesson,
     judgeBugOrigin: learning.judgeBugOrigin,
+    understandSpokenCards: spokenCards.understandSpokenCards,
+    createSpokenCards: spokenCards.createSpokenCards,
     proposeSlices: planning.proposeSlices,
     saveSlices: planning.saveSlices,
     createSlices: planning.createSlices,

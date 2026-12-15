@@ -25,7 +25,9 @@ export type RoomCommand =
   /** "registrar o dia": o check-in de fim do dia. */
   | { kind: 'log-day' }
   /** "daily": a daily pronta, para ler ou copiar. */
-  | { kind: 'daily' };
+  | { kind: 'daily' }
+  /** "registra uma atividade de criação de aprovação": o rascunho do card (ou dos cards), para conferir antes de criar. */
+  | { kind: 'card'; text: string };
 
 /** Em minúsculas e sem acentos. */
 const plain = (text: string): string =>
@@ -41,6 +43,9 @@ const CHECKIN = /^\s*(check[- ]?in|fazer check[- ]?in|bora check[- ]?in)\s*$/;
 const FOCUS = /^\s*(modo\s+|entrar\s+em\s+|ficar\s+em\s+)?foco\b/;
 const LOG_DAY = /\b(registrar|registra|registre)\s+o\s+dia\b|\bo\s+que\s+(eu\s+)?fiz\s+hoje\b/;
 const DAILY = /^\s*(ver\s+|abre\s+|abrir\s+)?(a\s+|minha\s+)?daily\b/;
+/** "registra uma atividade...", "cria um card de...", "abre uma história para...": pedir um card novo, falando ou escrevendo. */
+const CARD =
+  /^\s*(?:(?:maestro|por favor|po|oi|ei|entao)\s+)*(?:(?:voce\s+)?(?:pode|consegue)\s+)?(?:me\s+)?(?:registra|registre|registrar|cria|crie|criar|abre|abra|abrir|cadastra|cadastre|adiciona|adicione|anota|anote)\s+(?:(?:ai|la|pra mim|para mim)\s+)*(?:(?:uma|um|o|a)\s+)?(?:nov[oa]\s+)?(?:atividade|tarefa|card|cartao|historia|user story|feature|bug|demanda|epico|epic)\b/;
 const OPEN = /^\s*(abre|abrir|abra|ver)?\s*(o|a)?\s*#?\d+\s*$/;
 
 /** O texto sem as datas ("18/12/2026"), para elas não virarem hora nem número de card. */
@@ -139,6 +144,9 @@ export function parseCommand(text: string, snapshot: Pick<Snapshot, 'tasks' | 'p
     const minutes = Number(time[1]) * (time[2]!.startsWith('h') ? 60 : 1);
     return minutes >= 10 && minutes <= 240 ? { kind: 'focus', minutes } : null;
   }
+
+  // Um card novo, e não um card que já existe ("abre a tarefa 4521"): sem número de card no texto.
+  if (CARD.test(words.replace(/[,;:!.]/g, ' ').replace(/\s+/g, ' ')) && cardsOf(withoutDates(words)).length === 0) return { kind: 'card', text: text.trim() };
 
   const capture = CAPTURE.exec(words);
   if (capture) {

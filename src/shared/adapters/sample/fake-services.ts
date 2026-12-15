@@ -1,3 +1,4 @@
+import { titleFromSpeech } from '../../domain/tasks/spoken-cards';
 import type { AzureCard } from '../../domain/tasks/cards';
 import type { ForecastItem } from '../../domain/tasks/forecast';
 import type { TeamsMessage } from '../../domain/tasks/teams';
@@ -1258,6 +1259,31 @@ export function createFakeServices(options: FakeServicesOptions): Services {
               }),
             }),
             credits: 0.4,
+            model: input.model,
+          };
+        }
+        if (input.kind === 'spoken-cards') {
+          // A IA de mentira tira o começo da fala ("registra uma atividade...") e, com "e outra"/"e outro", faz mais de um card.
+          const parts = input.said.split(/\s+e\s+(?:outr[oa]|mais um[a]?)\s+(?:(?:card|atividade|tarefa)\s+)?(?:de|para|pra)?\s*/i).filter(Boolean);
+          const story = input.types.find((type) => /user story|product backlog item|requirement/i.test(type)) ?? null;
+          const bug = input.types.find((type) => /^bug$/i.test(type)) ?? null;
+          const front = input.parents.find((parent) => /feature/i.test(parent.type));
+          return {
+            answer: JSON.stringify({
+              cards: parts.slice(0, 6).map((part) => {
+                const title = titleFromSpeech(part);
+                const broken = /erro|bug|quebr|n[aã]o funciona/i.test(part);
+                return {
+                  title,
+                  summary: broken ? `Corrigir: ${title.toLowerCase()}. Quem usa hoje vê o problema.` : `Fazer ${title.toLowerCase()}, como foi pedido.`,
+                  acceptance: broken ? ['O problema não acontece mais', 'Um teste cobre o caso'] : [`${title} funcionando de ponta a ponta`],
+                  type: broken ? bug : story,
+                  parent: null,
+                  parentCard: front && /aprova/i.test(part) ? front.id : null,
+                };
+              }),
+            }),
+            credits: 0.2,
             model: input.model,
           };
         }

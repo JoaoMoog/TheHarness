@@ -62,6 +62,7 @@ import { cardActions } from './tasks/cards';
 import { reviewRequestActions } from './review/review-requests';
 import { explainActions } from './review/explain';
 import { planningActions } from './parallel/planning';
+import { spokenCardsActions } from './tasks/spoken-cards';
 import { qualityActions } from './quality/quality';
 import { peopleActions } from './people/people';
 import { chatActions } from './chat/chat';
@@ -685,6 +686,19 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const board = boardActions({ read: () => snapshot, write: update, context, services, kept: () => saving });
   /** O que estiver esperando por um card vai agora; o que não puder espera a próxima vez. */
   const sendToCards = (): void => void board.send();
+  // "Criar card falando": a fala vira rascunho de cards; só o "Criar" da pessoa escreve no Azure.
+  const spokenCards = spokenCardsActions({
+    read: () => snapshot,
+    write: update,
+    context,
+    services,
+    async addRequest(text, systemId) {
+      const item = apply(change.addInboxItem(snapshot, { text, source: 'conversation', ...(systemId ? { systemId } : {}) }, context()));
+      automatic.received(item.id);
+      return item;
+    },
+    refreshCards: () => cards.refreshCards().finally(sendToCards),
+  });
   const cardWriting = cardWritingActions({ read: () => snapshot, write: update, context, services });
   // A conversa com o Maestro: responde com os fatos do app e guarda o que pede para escrever fora, esperando aprovação.
   const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told') });
@@ -835,6 +849,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     dismissLesson: learning.dismissLesson,
     dropLesson: learning.dropLesson,
     judgeBugOrigin: learning.judgeBugOrigin,
+    understandSpokenCards: spokenCards.understandSpokenCards,
+    createSpokenCards: spokenCards.createSpokenCards,
     proposeSlices: planning.proposeSlices,
     saveSlices: planning.saveSlices,
     createSlices: planning.createSlices,

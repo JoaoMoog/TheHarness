@@ -1,0 +1,213 @@
+import { describe, expect, it } from 'vitest';
+import type { Snapshot } from '@shared/contracts/api';
+import type { Services } from '@shared/application/ports';
+import { spokenCardsActions } from '@shared/application/tasks/spoken-cards';
+import { cleanSpokenCards, parentOptions, plainSpokenCards, readSpokenAnswer, titleFromSpeech } from '@shared/domain/tasks/spoken-cards';
+import type { SpokenCard } from '@shared/domain/tasks/spoken-cards';
+import { parseCommand } from '@shared/domain/control/command';
+import { createFakeServices } from '@shared/adapters/sample/fake-services';
+import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
+
+const NOW = new Date(2026, 11, 15, 9, 30);
+
+function host(services: Services, change: (snapshot: Snapshot) => Snapshot = (snapshot) => snapshot) {
+  let snapshot = change(buildSampleSnapshot(NOW));
+  const created: Array<{ type: string; title: string; links: unknown; fields: Array<{ path: string; value: unknown }> }> = [];
+  const requests: Array<{ text: string; systemId?: string }> = [];
+  let refreshed = 0;
+  const wrapped: Services = {
+    ...services,
+    ...(services.azure
+      ? {
+          azure: {
+            ...services.azure,
+            async createCard(org, project, type, fields, options) {
+              const made = await services.azure!.createCard(org, project, type, fields, options);
+              if (!options?.validateOnly)
+                created.push({ type, title: String(fields.find((field) => field.path === '/fields/System.Title')?.value), links: options?.links, fields });
+              return made;
+            },
+          },
+        }
+      : {}),
+  };
+  let sequence = 0;
+  const actions = spokenCardsActions({
+    read: () => snapshot,
+    write: (next) => {
+      snapshot = next;
+    },
+    context: () => ({ now: NOW.toISOString(), newId: (prefix: string) => `${prefix}-${++sequence}` }),
+    services: wrapped,
+    async addRequest(text, systemId) {
+      requests.push({ text, ...(systemId ? { systemId } : {}) });
+      return { id: `in-${requests.length}` };
+    },
+    async refreshCards() {
+      refreshed += 1;
+    },
+  });
+  return { actions, get: () => snapshot, created, requests, refreshed: () => refreshed };
+}
+
+const fakes = (extra: Partial<Parameters<typeof createFakeServices>[0]> = {}): Services =>
+  createFakeServices({ delayMs: 0, projects: () => buildSampleSnapshot(NOW).azureProjects, ...extra });
+
+const card = (id: string, extra: Partial<SpokenCard> = {}): SpokenCard => ({ id, title: `Card ${id}`, summary: '', acceptance: [], type: '', ...extra });
+
+describe('a fala vira o título do card', () => {
+  it('tira o "registra uma atividade para mim de" e fica com o que é o card', () => {
+    expect(titleFromSpeech('Pô, registra uma atividade aí para mim, para criação de aprovação')).toBe('Criação de aprovação');
+    expect(titleFromSpeech('registra uma atividade para mim de criação de aprovação')).toBe('Criação de aprovação');
+    expect(titleFromSpeech('Maestro, cria um bug: o boleto não gera juros. Acontece desde ontem.')).toBe('O boleto não gera juros');
+    expect(titleFromSpeech('você pode criar uma nova história para tela de login')).toBe('Tela de login');
+    // Sem o começo de quem pede, fica como foi dito.
+    expect(titleFromSpeech('Criação da tela de login')).toBe('Criação da tela de login');
+  });
+
+  it('sem a IA, um card só, com o tipo que a fala disser quando o projeto tem', () => {
+    const types = ['Epic', 'Feature', 'User Story', 'Bug'];
+    expect(plainSpokenCards('cria um bug de juros errados no boleto', types)[0]).toMatchObject({ title: 'Juros errados no boleto', type: 'Bug' });
+    expect(plainSpokenCards('cria uma feature de aprovação', types)[0]?.type).toBe('Feature');
+    expect(plainSpokenCards('registra uma atividade de criação de aprovação', types)[0]?.type).toBe('');
+    expect(plainSpokenCards('   ', types)).toEqual([]);
+  });
+});
+
+describe('a resposta da IA', () => {
+  const types = ['Feature', 'User Story', 'Bug'];
+  const parents = [{ id: 4500, type: 'Feature', title: 'Aprovações' }];
+
+  it('só fica com tipos do projeto, pais que existem e filhos de um card de antes', () => {
+    const read = readSpokenAnswer(
+      {
+        cards: [
+          { title: 'Aprovação de pedidos', summary: 'feature', acceptance: ['a', ''], type: 'feature', parent: null, parentCard: 4500 },
+          { title: 'Tela de aprovação', summary: 'tela', acceptance: [], type: 'User Story', parent: 1, parentCard: null },
+          { title: 'Aviso por e-mail', summary: '', acceptance: [], type: 'Tarefa inventada', parent: 3, parentCard: 999 },
+          { title: '', summary: 'sem título' },
+        ],
+      },
+      types,
+      parents,
+    );
+    expect(read?.cards.map((each) => [each.id, each.type, each.parent])).toEqual([
+      ['c1', 'Feature', { kind: 'card', id: 4500 }],
+      ['c2', 'User Story', { kind: 'draft', id: 'c1' }],
+      ['c3', '', undefined],
+    ]);
+    expect(read?.cards[0]?.acceptance).toEqual(['a']);
+    expect(readSpokenAnswer({ cards: [] }, types, parents)).toBeNull();
+    expect(readSpokenAnswer('nada', types, parents)).toBeNull();
+  });
+
+  it('o rascunho conferido: sem título sai, e o filho de um card que saiu fica solto', () => {
+    const clean = cleanSpokenCards([card('c1', { title: '  ' }), card('c2', { parent: { kind: 'draft', id: 'c1' } }), card('c3', { parent: { kind: 'draft', id: 'c2' } })]);
+    expect(clean.map((each) => [each.id, each.parent])).toEqual([
+      ['c1', undefined],
+      ['c2', { kind: 'draft', id: 'c1' }],
+    ]);
+  });
+});
+
+describe('os pais possíveis', () => {
+  it('a trilha acima das tarefas abertas e as Features da pessoa, sem repetir', () => {
+    const snapshot = buildSampleSnapshot(NOW);
+    const options = parentOptions(snapshot.tasks);
+    const ids = options.map((each) => each.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const fromPaths = snapshot.tasks.filter((task) => task.stage !== 'done').flatMap((task) => task.card?.path ?? []);
+    for (const ancestor of fromPaths) expect(ids).toContain(ancestor.id);
+  });
+});
+
+describe('pedir um card pela Sala ou pela conversa', () => {
+  const snapshot = buildSampleSnapshot(NOW);
+  it('"registra uma atividade..." e "cria um card de..." pedem o rascunho; com número de card, não', () => {
+    expect(parseCommand('registra uma atividade para mim de criação de aprovação', snapshot, NOW)).toEqual({
+      kind: 'card',
+      text: 'registra uma atividade para mim de criação de aprovação',
+    });
+    expect(parseCommand('Pô, cria aí um card de tela de login', snapshot, NOW)?.kind).toBe('card');
+    expect(parseCommand('abre a tarefa 4521', snapshot, NOW)?.kind).not.toBe('card');
+    expect(parseCommand('anota pedido do Carlos', snapshot, NOW)?.kind).toBe('capture');
+  });
+});
+
+describe('criar os cards', () => {
+  it('a IA monta; criar põe cada card no Azure, o filho debaixo do pai, e lê os cards de novo', async () => {
+    const services = fakes();
+    const { actions, created, refreshed } = host(services);
+    const draft = await actions.understandSpokenCards({ text: 'registra uma atividade para mim de criação de aprovação e outra de aviso por e-mail' });
+    expect(draft.by).toBe('ai');
+    expect(draft.goes).toBe('azure');
+    expect(draft.cards.map((each) => each.title)).toEqual(['Criação de aprovação', 'Aviso por e-mail']);
+    expect(draft.types).toContain('User Story');
+
+    // A pessoa põe o segundo debaixo do primeiro antes de criar.
+    const second = draft.cards[1]!;
+    const result = await actions.createSpokenCards({ ...draft, cards: [draft.cards[0]!, { ...second, parent: { kind: 'draft', id: 'c1' } }] });
+    expect(result.problem).toBeUndefined();
+    expect(result.created).toHaveLength(2);
+    expect(created.map((each) => [each.title, each.type])).toEqual([
+      ['Criação de aprovação', 'User Story'],
+      ['Aviso por e-mail', 'User Story'],
+    ]);
+    expect(created[1]!.links).toEqual([{ kind: 'parent', id: result.created[0]!.cardId }]);
+    expect(created[0]!.fields.some((field) => field.path === '/fields/System.AreaPath')).toBe(true);
+    expect(refreshed()).toBe(1);
+  });
+
+  it('nada vai para o Azure só por entender a fala', async () => {
+    const { actions, created } = host(fakes());
+    await actions.understandSpokenCards({ text: 'cria um bug de juros errados' });
+    expect(created).toHaveLength(0);
+  });
+
+  it('sem a IA, sai pelas regras e diz por quê', async () => {
+    const { actions } = host(fakes(), (snapshot) => ({ ...snapshot, features: { ...snapshot.features, ai: false } }));
+    const draft = await actions.understandSpokenCards({ text: 'registra uma atividade de criação de aprovação' });
+    expect(draft).toMatchObject({ by: 'rules', noAi: 'no-ai' });
+    expect(draft.cards[0]?.title).toBe('Criação de aprovação');
+  });
+
+  it('a IA que falha também cai nas regras', async () => {
+    const { actions } = host(fakes({ fail: { ai: 'offline' } }));
+    const draft = await actions.understandSpokenCards({ text: 'registra uma atividade de criação de aprovação' });
+    expect(draft).toMatchObject({ by: 'rules', noAi: 'failed' });
+  });
+
+  it('sem o Azure, os cards viram pedidos em "Minhas tarefas", com o pai no texto', async () => {
+    const { actions, requests, created } = host(fakes(), (snapshot) => ({ ...snapshot, features: { ...snapshot.features, cardsCreate: false } }));
+    const draft = await actions.understandSpokenCards({ text: 'registra uma atividade de criação de aprovação' });
+    expect(draft.goes).toBe('inbox');
+    const result = await actions.createSpokenCards({ ...draft, cards: [draft.cards[0]!, card('c2', { title: 'Aviso', parent: { kind: 'draft', id: 'c1' } })] });
+    expect(created).toHaveLength(0);
+    expect(result.created.map((each) => each.inboxId)).toEqual(['in-1', 'in-2']);
+    expect(requests[1]!.text).toContain('(dentro de: Criação de aprovação)');
+  });
+
+  it('um card recusado pelo Azure para os seguintes e diz o que o Azure disse', async () => {
+    const services = fakes();
+    let calls = 0;
+    const refusing: Services = {
+      ...services,
+      azure: {
+        ...services.azure!,
+        async createCard(...args) {
+          calls += 1;
+          if (calls === 2) {
+            const { CardRefusedError } = await import('@shared/application/ports');
+            throw new CardRefusedError('TF401320: o campo Área é obrigatório');
+          }
+          return services.azure!.createCard(...args);
+        },
+      },
+    };
+    const { actions } = host(refusing);
+    const draft = await actions.understandSpokenCards({ text: 'registra uma atividade de A' });
+    const result = await actions.createSpokenCards({ ...draft, cards: [card('c1'), card('c2'), card('c3')] });
+    expect(result.created).toHaveLength(1);
+    expect(result.problem).toContain('TF401320');
+  });
+});

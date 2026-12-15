@@ -40,6 +40,8 @@ export function commandLabel(command: RoomCommand, snapshot: Pick<Snapshot, 'tas
       return s.logDay;
     case 'daily':
       return s.daily;
+    case 'card':
+      return s.card(command.text);
   }
 }
 
@@ -56,6 +58,7 @@ export function commandHow(command: RoomCommand): CommandHow {
     case 'promote':
     case 'run':
     case 'capture':
+    case 'card':
       return 'confirm';
     case 'open':
     case 'daily':
@@ -99,6 +102,9 @@ export function useObey(): (order: RoomCommand, from?: Element | null) => void {
           return;
         case 'daily':
           open({ kind: 'daily' });
+          return;
+        case 'card':
+          open({ kind: 'spoken-card', text: order.text });
           return;
         case 'focus':
           closeDialogThen(from, () =>

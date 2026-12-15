@@ -75,6 +75,8 @@ export type Overlay =
   | { kind: 'pr-env-settings' }
   /** O check-in, como um chat por cima da tela em que a pessoa está. */
   | { kind: 'checkin' }
+  /** "Criar card falando": `listen` começa a ouvir na hora (aberto pelo microfone); `text` já vem dito (da conversa). */
+  | { kind: 'spoken-card'; listen?: boolean; text?: string }
   /** O caminho do trabalho, do pedido à produção, em sete passos: o app inteiro numa figura. */
   | { kind: 'work-map' }
   /** A lupa (Ctrl Alt M): o que o Maestro sabe sobre o texto copiado em qualquer programa. */

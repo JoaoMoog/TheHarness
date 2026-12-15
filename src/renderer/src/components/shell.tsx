@@ -12,6 +12,7 @@ import {
   Menu,
   MessageCircle,
   Moon,
+  Mic,
   NotebookPen,
   Search,
   SlidersHorizontal,
@@ -620,6 +621,11 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
     </Button>
   );
 
+  // "Criar card falando": o microfone, ao lado de "Anotar pedido"; só o ícone, para caber em qualquer tela.
+  const spoken = (
+    <Button icon={<Mic aria-hidden className="size-4" />} onClick={() => open({ kind: 'spoken-card', listen: true })} aria-label={t.spoken.open} aria-keyshortcuts="M" className="w-9 px-0" />
+  );
+
   // O check-in: aberto aqui, no cartão "Agora", pelo atalho ou pela bandeja; nunca sozinho.
   const talking = (
     <Button
@@ -717,6 +723,12 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         <FocusModeBadge />
         {isWide ? <NowBar compact={false} /> : null}
         {room || checkInOff ? null : isWide ? talking : <Tooltip label={t.topbar.talk}>{talking}</Tooltip>}
+        {/* Num celular não cabe no alto: lá, o microfone fica na Sala e no Ctrl K. */}
+        {room ? null : (
+          <span className="contents max-sm:hidden">
+            <Tooltip label={t.spoken.open}>{spoken}</Tooltip>
+          </span>
+        )}
         {room ? null : isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
         {/* A caixa de avisos: em toda tela, a Sala inclusive. */}
         <UpdateReadyButton />

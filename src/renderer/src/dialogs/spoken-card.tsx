@@ -1,0 +1,469 @@
+import { ArrowUpRight, Mic, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { MAX_SPOKEN_CARDS, cleanSpokenCards } from '@shared/domain/tasks/spoken-cards';
+import type { SpokenCard, SpokenCreated, SpokenDraft, SpokenParent } from '@shared/domain/tasks/spoken-cards';
+import { Button, CancelButton, Field, Modal, Select, TextArea, TextInput, ToneIcon, cx, useDismiss } from '@/components/kit';
+import { Spinner } from '@/components/ui/spinner';
+import { VoiceInput } from '@/components/voice-input';
+import { useApp } from '@/lib/app';
+import { t } from '@/textos';
+
+/**
+ * "Criar card falando": um modal por cima de onde a pessoa está. Ela clica no
+ * microfone e fala ("registra uma atividade para mim de criação de
+ * aprovação"); a fala vira texto aqui mesmo, no computador, e o Maestro monta
+ * o rascunho de um ou mais cards. Ela confere tipo, título, descrição e onde
+ * cada card fica na árvore, e só o clique em "Criar" manda para o Azure.
+ */
+
+const s = t.spoken;
+
+type Stage =
+  | { kind: 'say' }
+  | { kind: 'understanding' }
+  | { kind: 'review'; draft: SpokenDraft }
+  | { kind: 'done'; draft: SpokenDraft; created: SpokenCreated[]; problem?: string };
+
+/** Um modal só, que muda por dentro: dizer, conferir e o que foi criado. */
+export function SpokenCardDialog({ listen = false, text: start = '' }: { listen?: boolean; text?: string }): ReactNode {
+  const { api, close, systemId } = useApp();
+  const [stage, setStage] = useState<Stage>({ kind: 'say' });
+  const [text, setText] = useState(start);
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
+  // O rascunho como a pessoa está deixando.
+  const [cards, setCards] = useState<SpokenCard[]>([]);
+  const [chosenSystem, setChosenSystem] = useState<string | undefined>(undefined);
+  const [creating, setCreating] = useState(false);
+  const textId = useId();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  async function understand(said: string): Promise<void> {
+    const clean = said.trim();
+    if (!clean) {
+      setProblem(s.empty);
+      return;
+    }
+    setProblem(null);
+    setStage({ kind: 'understanding' });
+    const draft = await api.understandSpokenCards({ text: clean, ...(systemId ? { systemId } : {}) }).catch(() => null);
+    if (!mounted.current) return;
+    if (!draft || draft.cards.length === 0) {
+      setProblem(s.nothingUnderstood);
+      setStage({ kind: 'say' });
+      return;
+    }
+    setCards(draft.cards);
+    setChosenSystem(draft.systemId);
+    setStage({ kind: 'review', draft });
+  }
+
+  // Um texto que já chegou (da busca ou da conversa com o Maestro) é entendido na hora.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !start.trim()) return;
+    started.current = true;
+    void understand(start);
+  }, [start]);
+
+  function again(): void {
+    setText('');
+    setProblem(null);
+    setCards([]);
+    setRound((n) => n + 1);
+    setStage({ kind: 'say' });
+  }
+
+  async function create(first: SpokenDraft): Promise<void> {
+    setCreating(true);
+    setProblem(null);
+    const draft: SpokenDraft = { ...first, cards, ...(chosenSystem ? { systemId: chosenSystem } : {}) };
+    try {
+      const result = await api.createSpokenCards(draft);
+      if (!mounted.current) return;
+      if (result.created.length === 0) {
+        setProblem(result.problem ?? s.nothing);
+        return;
+      }
+      setStage({ kind: 'done', draft, created: result.created, ...(result.problem ? { problem: result.problem } : {}) });
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (mounted.current) setCreating(false);
+    }
+  }
+
+  if (stage.kind === 'review') {
+    const valid = cleanSpokenCards(cards).length;
+    const azure = stage.draft.goes === 'azure';
+    return (
+      <Modal
+        title={s.review}
+        kind="request"
+        onClose={close}
+        width="lg"
+        footer={
+          <>
+            <Button variant="ghost" disabled={creating} icon={<Mic aria-hidden className="size-4" />} onClick={again}>
+              {s.talkAgain}
+            </Button>
+            <Button variant="primary" busy={creating} disabled={creating || valid === 0} onClick={() => void create(stage.draft)}>
+              {creating ? s.creating : azure ? s.create(valid) : s.keep(valid)}
+            </Button>
+          </>
+        }
+      >
+        <Review draft={stage.draft} cards={cards} setCards={setCards} systemId={chosenSystem} setSystemId={setChosenSystem} problem={problem} />
+      </Modal>
+    );
+  }
+
+  if (stage.kind === 'done') {
+    const azure = stage.draft.goes === 'azure';
+    return (
+      <Modal
+        title={azure ? s.created(stage.created.length) : s.kept(stage.created.length)}
+        kind="request"
+        onClose={close}
+        width="lg"
+        footer={
+          <>
+            <DismissButton />
+            <Button variant="primary" icon={<Mic aria-hidden className="size-4" />} onClick={again}>
+              {s.another}
+            </Button>
+          </>
+        }
+      >
+        <Done draft={stage.draft} created={stage.created} problem={stage.problem} />
+      </Modal>
+    );
+  }
+
+  const understanding = stage.kind === 'understanding';
+  return (
+    <Modal
+      title={s.title}
+      kind="request"
+      onClose={close}
+      width="lg"
+      footer={
+        <>
+          <CancelButton />
+          <Button
+            variant="primary"
+            icon={<Sparkles aria-hidden className="size-4" />}
+            busy={understanding}
+            disabled={understanding || voiceBusy || !text.trim()}
+            onClick={() => void understand(text)}
+          >
+            {understanding ? s.understanding : s.understand}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4" data-testid="spoken-card">
+        <p className="text-muted-foreground">{s.intro}</p>
+        {understanding ? (
+          <p role="status" className="inline-flex items-center gap-2 text-sm">
+            <Spinner />
+            {s.understanding}
+          </p>
+        ) : (
+          <VoiceInput
+            key={round}
+            label={s.talk}
+            autoStart={listen || round > 0}
+            onWorking={setVoiceBusy}
+            onHeard={(heard) => {
+              const said = text.trim() ? `${text.trim()} ${heard.text}` : heard.text;
+              setText(said);
+              // Ouvido é entendido na hora: a pessoa falou para criar, não para revisar o texto.
+              void understand(said);
+            }}
+          />
+        )}
+        <Field label={s.saidLabel} htmlFor={textId}>
+          <TextArea
+            id={textId}
+            grow
+            disabled={understanding}
+            placeholder={s.saidPlaceholder}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              void understand(text);
+            }}
+            className="min-h-[calc(3lh+1rem+2px)]"
+          />
+        </Field>
+        <p className="text-caption text-muted-foreground">{s.example}</p>
+        {problem ? (
+          <p role="alert" className="flex items-start gap-2 text-sm">
+            <ToneIcon tone="warn" className="mt-0.5 shrink-0" />
+            <span>{problem}</span>
+          </p>
+        ) : null}
+      </div>
+    </Modal>
+  );
+}
+
+/** "Fechar" no rodapé: de dentro do modal, para fechar com a animação e devolver o foco. */
+function DismissButton(): ReactNode {
+  const dismiss = useDismiss();
+  return (
+    <Button variant="ghost" onClick={() => dismiss()}>
+      {s.close}
+    </Button>
+  );
+}
+
+/* ------------------------------------------------------------- o rascunho */
+
+/** Para o `<select>`: "d:c1" é um card do rascunho, "c:4521" um card que já existe. */
+const parentValue = (parent: SpokenParent | undefined): string => (!parent ? '' : parent.kind === 'draft' ? `d:${parent.id}` : `c:${parent.id}`);
+function parentOf(value: string): SpokenParent | undefined {
+  if (value.startsWith('d:')) return { kind: 'draft', id: value.slice(2) };
+  if (value.startsWith('c:')) return { kind: 'card', id: Number(value.slice(2)) };
+  return undefined;
+}
+
+function Review({
+  draft: first,
+  cards,
+  setCards,
+  systemId,
+  setSystemId,
+  problem,
+}: {
+  draft: SpokenDraft;
+  cards: SpokenCard[];
+  setCards: (change: (current: SpokenCard[]) => SpokenCard[]) => void;
+  systemId: string | undefined;
+  setSystemId: (id: string) => void;
+  problem: string | null;
+}): ReactNode {
+  const { snapshot } = useApp();
+  const systemFieldId = useId();
+  const system = snapshot.systems.find((each) => each.id === systemId) ?? (first.goes === 'azure' && !systemId ? snapshot.systems[0] : undefined);
+  const cardSystems = snapshot.systems.filter((each) => each.cards.azureProject);
+
+  const change = (index: number, next: SpokenCard): void => setCards((current) => current.map((card, position) => (position === index ? next : card)));
+  // Os ids seguem a posição; um pai que saiu deixa o filho solto.
+  const renumber = (list: readonly SpokenCard[]): SpokenCard[] => {
+    const ids = new Map(list.map((card, index) => [card.id, `c${index + 1}`]));
+    return list.map((card, index) => {
+      const { parent, ...rest } = card;
+      const id = `c${index + 1}`;
+      if (parent?.kind !== 'draft') return parent ? { ...rest, id, parent } : { ...rest, id };
+      const to = ids.get(parent.id);
+      return to && Number(to.slice(1)) - 1 < index ? { ...rest, id, parent: { kind: 'draft', id: to } } : { ...rest, id };
+    });
+  };
+  const remove = (index: number): void => setCards((current) => renumber(current.filter((_, position) => position !== index)));
+  const add = (): void => setCards((current) => [...current, { id: `c${current.length + 1}`, title: s.newTitle, summary: '', acceptance: [], type: '' }]);
+
+  const azure = first.goes === 'azure';
+  return (
+    <div className="flex flex-col gap-4" data-testid="spoken-review">
+      <div className="flex flex-col gap-1">
+        <p className="text-sm">{s.saidQuote(first.said)}</p>
+        <p className="inline-flex items-center gap-1.5 text-caption text-muted-foreground">
+          {first.by === 'ai' ? <Sparkles aria-hidden className="size-3.5 shrink-0" /> : null}
+          {first.by === 'ai' ? s.byAi(first.model) : s.byRules[first.noAi ?? 'no-ai']}
+        </p>
+      </div>
+      {azure && cardSystems.length > 1 ? (
+        <Field label={s.system} htmlFor={systemFieldId}>
+          <Select id={systemFieldId} value={system?.id ?? ''} onChange={(event) => setSystemId(event.target.value)} wrapperClassName="w-full sm:max-w-xs">
+            {cardSystems.map((each) => (
+              <option key={each.id} value={each.id}>
+                {each.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : null}
+      <p className="text-sm text-muted-foreground">{azure && system ? s.goesAzure(system.cards.azureProject, system.cards.board) : s.goesInbox}</p>
+      <ol className="flex flex-col gap-3">
+        {cards.map((card, index) => (
+          <CardEditor
+            key={card.id}
+            card={card}
+            index={index}
+            all={cards}
+            draft={first}
+            single={cards.length === 1}
+            onChange={(next) => change(index, next)}
+            onRemove={() => remove(index)}
+          />
+        ))}
+      </ol>
+      {cards.length < MAX_SPOKEN_CARDS ? (
+        <Button variant="secondary" icon={<Plus aria-hidden className="size-4" />} onClick={add} className="self-start">
+          {s.add}
+        </Button>
+      ) : null}
+      <p className="text-caption text-muted-foreground">{s.approval}</p>
+      {problem ? (
+        <p role="alert" className="text-sm text-destructive">
+          {problem}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Um card do rascunho: tipo, título, descrição, critérios (recolhidos) e onde fica. */
+function CardEditor({
+  card,
+  index,
+  all,
+  draft,
+  single,
+  onChange,
+  onRemove,
+}: {
+  card: SpokenCard;
+  index: number;
+  all: readonly SpokenCard[];
+  draft: SpokenDraft;
+  single: boolean;
+  onChange: (next: SpokenCard) => void;
+  onRemove: () => void;
+}): ReactNode {
+  const id = useId();
+  const before = all.slice(0, index);
+  const typeIsKnown = !card.type || draft.types.includes(card.type);
+  const withParent = (value: string): SpokenCard => {
+    const { parent: _old, ...rest } = card;
+    const parent = parentOf(value);
+    return parent ? { ...rest, parent } : rest;
+  };
+  return (
+    <li className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4" data-spoken-card={card.id}>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{single ? s.theCard : s.card(index + 1)}</h3>
+        {single ? null : <Button size="sm" variant="ghost" aria-label={`${s.remove}: ${s.card(index + 1)}`} onClick={onRemove} icon={<Trash2 aria-hidden className="size-4" />} />}
+      </div>
+      <div className={cx('grid gap-3', draft.types.length > 0 && 'sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]')}>
+        {draft.types.length > 0 ? (
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label htmlFor={`${id}-type`} className="text-sm font-medium">
+              {s.type}
+            </label>
+            <Select id={`${id}-type`} value={typeIsKnown ? card.type : ''} onChange={(event) => onChange({ ...card, type: event.target.value })} wrapperClassName="w-full">
+              <option value="">{s.typeDefault('')}</option>
+              {draft.types.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : null}
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <label htmlFor={`${id}-title`} className="text-sm font-medium">
+            {s.cardTitle}
+          </label>
+          <TextInput id={`${id}-title`} value={card.title} required onChange={(event) => onChange({ ...card, title: event.target.value })} />
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${id}-summary`} className="text-sm font-medium">
+          {s.summary}
+        </label>
+        <TextArea grow id={`${id}-summary`} className="min-h-16" value={card.summary} onChange={(event) => onChange({ ...card, summary: event.target.value })} />
+      </div>
+      <details className="group">
+        <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground">
+          {s.criteriaCount(card.acceptance.filter((line) => line.trim()).length)}
+        </summary>
+        <div className="mt-2 flex flex-col gap-1.5">
+          <label htmlFor={`${id}-criteria`} className="text-caption text-muted-foreground">
+            {s.criteriaHint}
+          </label>
+          <TextArea
+            grow
+            id={`${id}-criteria`}
+            className="min-h-16"
+            value={card.acceptance.join('\n')}
+            onChange={(event) => onChange({ ...card, acceptance: event.target.value.split('\n') })}
+          />
+        </div>
+      </details>
+      {before.length > 0 || draft.parents.length > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={`${id}-parent`} className="text-sm font-medium">
+            {s.parent}
+          </label>
+          <Select id={`${id}-parent`} value={parentValue(card.parent)} onChange={(event) => onChange(withParent(event.target.value))} wrapperClassName="w-full">
+            <option value="">{s.parentNone}</option>
+            {before.length > 0 ? (
+              <optgroup label={s.parentDraftGroup}>
+                {before.map((other, position) => (
+                  <option key={other.id} value={`d:${other.id}`}>
+                    {s.parentDraft(position + 1, other.title)}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+            {draft.parents.length > 0 ? (
+              <optgroup label={s.parentCardGroup}>
+                {draft.parents.map((parent) => (
+                  <option key={parent.id} value={`c:${parent.id}`}>
+                    {s.parentCard(parent.id, parent.type, parent.title)}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+          </Select>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/* -------------------------------------------------------------- criados */
+
+function Done({ draft, created, problem }: { draft: SpokenDraft; created: SpokenCreated[]; problem?: string }): ReactNode {
+  const azure = draft.goes === 'azure';
+  return (
+    <div className="flex flex-col gap-4" data-testid="spoken-done">
+      <ul className="flex flex-col gap-2">
+        {created.map((made) => (
+          <li key={made.draftId} className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm">
+            <ToneIcon tone="ok" className="shrink-0" />
+            {made.url ? (
+              <a href={made.url} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center gap-1 hover:underline">
+                <span className="shrink-0 text-muted-foreground">#{made.cardId}</span>
+                <span className="truncate">{made.title}</span>
+                <ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+              </a>
+            ) : (
+              <span className="truncate">{made.title}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {problem ? (
+        <div role="alert" className="flex flex-col gap-1 text-sm">
+          <span className="font-medium">{s.partial(created.length, cleanSpokenCards(draft.cards).length)}</span>
+          <span className="text-destructive">{problem}</span>
+        </div>
+      ) : null}
+      {azure ? <p className="text-caption text-muted-foreground">{s.createdNote}</p> : null}
+    </div>
+  );
+}

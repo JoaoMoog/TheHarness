@@ -21,10 +21,14 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.51.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.52.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.52.0
+
+- **Criar card falando.** Clique no microfone ao lado de "Anotar pedido" (ou aperte M) e fale como falaria com alguém: "registra uma atividade para mim de criação de aprovação". O Copilot monta o rascunho com tipo, título, descrição, critérios e onde o card fica na árvore (debaixo de qual Feature ou Épico); pode virar mais de um card. Você confere, muda o que quiser e só o seu clique em "Criar" manda para o Azure. A voz vira texto no seu computador; nenhum áudio sai dele.
 
 ### 0.51.0
 

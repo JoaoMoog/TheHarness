@@ -90,6 +90,8 @@ const LISTED_METHODS = [
   'dismissLesson',
   'dropLesson',
   'judgeBugOrigin',
+  'understandSpokenCards',
+  'createSpokenCards',
   'proposeSlices',
   'saveSlices',
   'createSlices',

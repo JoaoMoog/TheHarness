@@ -42,6 +42,7 @@ import type { Pin } from '../domain/habits/pins';
 import type { Retro, RetroMetric } from '../domain/rituals/retro';
 import type { CommandReading } from '../domain/control/command';
 import type { CardSlice } from '../domain/tasks/slicing';
+import type { SpokenCreated, SpokenDraft } from '../domain/tasks/spoken-cards';
 import type { BranchFrom } from '../domain/tasks/naming';
 import type { WeekPlan } from '../domain/delivery/week-plan';
 import type { FirstDayGuide } from '../domain/brain/first-day';
@@ -435,6 +436,13 @@ export interface MaestroApi {
   dropLesson(key: string): Promise<void>;
   /** O bug veio desta entrega (`confirmed`), não veio (`dismissed`), ou volta a ser só uma sugestão (`null`). Nada vai para o Azure. */
   judgeBugOrigin(bugTaskId: string, originTaskId: string, verdict: 'confirmed' | 'dismissed' | null): Promise<void>;
+  /** "Criar card falando": o que a pessoa disse vira o rascunho de um ou mais cards (tipo, título, descrição, onde fica na árvore). Nada vai para o Azure. */
+  understandSpokenCards(input: { text: string; systemId?: string }): Promise<SpokenDraft>;
+  /**
+   * Cria no Azure os cards do rascunho conferido, cada um debaixo do pai escolhido (ou, sem o Azure ligado, guarda
+   * como pedidos em "Minhas tarefas"). Um card recusado para os seguintes: `problem` diz o que o Azure disse.
+   */
+  createSpokenCards(draft: SpokenDraft): Promise<{ created: SpokenCreated[]; problem?: string }>;
   /** "Fatiar o card grande": a IA (ou as regras) propõe as partes. Nada vai para o Azure. */
   proposeSlices(taskId: string): Promise<void>;
   /** Guarda as partes como a pessoa deixou (título, critérios, ordem). */

@@ -1,3 +1,4 @@
+import { SpokenCardDialog } from './spoken-card';
 import { SlicesDialog } from '@/components/card-slicing';
 import { PrEnvSettingsDialog } from '@/components/pr-environments';
 import { useEffect } from 'react';
@@ -130,6 +131,8 @@ export function Overlays(): ReactNode {
       return <PrEnvSettingsDialog />;
     case 'checkin':
       return <CheckInDialog />;
+    case 'spoken-card':
+      return <SpokenCardDialog listen={overlay.listen} text={overlay.text} />;
     case 'work-map':
       return <WorkMapDialog />;
     case 'magnifier':
