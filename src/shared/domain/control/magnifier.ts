@@ -45,7 +45,7 @@ export interface MagnifierLook {
 /** Palavras que não ajudam a achar nada (as do português e as que todo log tem). */
 const IGNORE = new Set([
   'o', 'a', 'os', 'as', 'um', 'uma', 'de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na', 'que', 'e', 'eu', 'me', 'por', 'para', 'pra', 'com',
-  'se', 'ao', 'nao', 'sim', 'oi', 'ola', 'bom', 'dia', 'the', 'at', 'in', 'of', 'to', 'is', 'and', 'or', 'on', 'for', 'null', 'undefined',
+  'se', 'ao', 'nao', 'sim', 'oi', 'ola', 'bom', 'dia', 'novo', 'nova', 'de novo', 'ainda', 'mais', 'aqui', 'ali', 'isso', 'esse', 'essa', 'este', 'esta', 'the', 'at', 'in', 'of', 'to', 'is', 'and', 'or', 'on', 'for', 'null', 'undefined',
   'error', 'erro', 'exception', 'line', 'linha', 'http', 'https', 'www', 'com', 'br', 'js', 'ts', 'src', 'api', 'v1', 'v2',
 ]);
 
@@ -124,7 +124,8 @@ export function lookUp(snapshot: Snapshot, copied: string, now: Date): Magnifier
     }
     const notes = pickNotes(snapshot.brain, { text: stems.join(' '), repositoryIds: [] }, { max: 1, chars: 600 });
     for (const note of notes) {
-      if (overlap(stems, note.text) < need) continue;
+      // Uma nota do Cérebro precisa de pelo menos duas palavras em comum: com uma só, quase tudo parece parecido.
+      if (overlap(stems, note.text) < Math.max(2, need)) continue;
       scored.push({ finding: { kind: 'note', noteId: note.id, text: note.text }, points: 4 });
     }
   }
