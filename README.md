@@ -18,6 +18,10 @@ navegador.
 simples e com os prints das telas, para que o app serve, como funciona, o que
 configurar, como instalar e como testar. Abra o arquivo no navegador.
 
+Para quem usa pela primeira vez, o [tutorial em vídeo](docs/video-tutorial/index.html)
+mostra o app inteiro, passo a passo, com narração: 18 capítulos, uns 33 minutos.
+Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em texto.
+
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
@@ -1564,7 +1568,8 @@ tests/unit/       Testes das regras, do motor, do arquivo de dados e das camadas
 tests/eval/       A Prova do Cérebro e a Prova da voz, com os modelos de verdade
 tests/ui/         Testes das telas, no navegador (com exemplo e sem conexão)
 tests/desktop/    Testes que abrem o app de verdade
-docs/             O guia rápido para quem vai usar (guia.html) e os prints das telas
+docs/             O guia rápido para quem vai usar (guia.html), os prints das telas
+                  e o tutorial em vídeo (video-tutorial/, com as fontes para refazê-lo)
 ```
 
 Algumas ideias sustentam o resto:
