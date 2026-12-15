@@ -37,7 +37,7 @@ describe('Sala por papel', () => {
     const layout = normalizeLayout(JSON.parse(JSON.stringify(layoutForRole('qa'))));
     expect(layout.role).toBe('qa');
     expect(matchesRole(layout)).toBe(true);
-    const changed = toggleBlock(layout, 'feed', false);
+    const changed = toggleBlock(layout, 'health', false);
     expect(changed.role).toBe('qa');
     expect(matchesRole(changed)).toBe(false);
     expect(normalizeLayout({ mode: 'custom', order: [], hidden: [], role: 'chefe' }).role).toBeUndefined();

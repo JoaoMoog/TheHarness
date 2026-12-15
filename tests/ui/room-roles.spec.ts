@@ -17,7 +17,7 @@ test('escolher o papel de QA em "O que eu vejo" monta a Sala do QA, sem custos e
   await page.getByRole('button', { name: 'O que eu vejo' }).click();
   const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
   await expect(dialog.getByRole('radio', { name: 'QA' })).toBeChecked();
-  await dialog.getByRole('switch', { name: 'Fluxo ao vivo' }).click();
+  await dialog.getByRole('switch', { name: 'Saúde por repositório' }).click();
   await expect(dialog.getByText('Sala do QA, ajustada por você')).toBeVisible();
 });
 
@@ -33,5 +33,6 @@ test('o kit para o time baixa um arquivo com a Sala do papel escolhido e sem seg
   expect(file.suggestedFilename()).toMatch(/^maestro-kit-lider-\d{4}-\d{2}-\d{2}\.json$/);
   const bundle = JSON.parse(await readFile((await file.path())!, 'utf8')) as { parts: { room: { role: string; mode: string; hidden: string[] } } };
   expect(bundle.parts.room).toMatchObject({ role: 'lead', mode: 'custom' });
-  expect(bundle.parts.room.hidden).toContain('feed');
+  // O líder vê todos os blocos que sobraram na 0.64.0; as tarefas nunca somem.
+  expect(bundle.parts.room.hidden).not.toContain('tasks');
 });

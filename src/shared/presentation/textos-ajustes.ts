@@ -118,7 +118,6 @@ export const roomLayoutTexts = {
   } satisfies Record<RoomMode, string>,
   column: { top: 'No topo', side: 'Na coluna da esquerda', main: 'Na área principal' },
   block: {
-    stats: 'Os números de agora',
     needsMe: 'Agora · a coisa mais importante e as próximas',
     tasks: 'Minhas tarefas e pedidos',
     team: 'O time agora',
@@ -126,8 +125,6 @@ export const roomLayoutTexts = {
     incidents: 'Erros em produção',
     services: 'Serviços no Datadog',
     awsCost: 'Custo da AWS',
-    timeline: 'Linha do tempo das Subidas',
-    feed: 'Fluxo ao vivo',
     health: 'Saúde por repositório',
     forecasts: 'Projetos',
   } satisfies Record<RoomBlockId, string>,

@@ -1,12 +1,9 @@
 import type { Snapshot } from '../snapshot';
-import { buildTimeline, forecasts, healthGrid, liveFeed, needsAttention, upcomingReleases, agentBusy } from './room';
+import { forecasts, healthGrid, needsAttention } from './room';
 import { serviceNeedsAttention } from '../delivery/datadog';
 import { costConfig, costJumps } from '../delivery/aws-cost';
-import { weekReady } from '../tasks/week';
 import { BLOCK_COLUMN, ROOM_BLOCKS } from './layout';
 import type { RoomBlockId } from './layout';
-import { BLOCK_MOMENTS, MOMENT_BLOCKS, nextMomentOf } from './moment';
-import type { DayMoment } from './moment';
 
 /**
  * "Blocos que só falam quando têm algo a dizer" (0.30.0). Antes a Sala mostrava
@@ -15,45 +12,23 @@ import type { DayMoment } from './moment';
  *
  * - `speaks`: aparece, como sempre;
  * - `calm`: tem dados e está tudo bem (a saúde toda verde, nenhum serviço em
- *   alerta): vira um nome na linha "Tudo certo", no pé da Sala;
- * - `later`: é de outra hora do dia (o Meu dia, fora da manhã e do fim do dia): vira um nome na
- *   linha "Para depois", dizendo quando volta.
+ *   alerta): vira um nome na linha "Tudo certo", no pé da Sala.
+ *
+ * A linha "Para depois" (blocos de outra hora do dia) saiu na 0.64.0, junto com o momento do dia.
  *
  * Um bloco vazio porque falta conectar algo continua falando: a tela vazia
  * ensina o que fazer. Os números, a caixa, as tarefas e os erros em produção
  * sempre falam. Qualquer nome nas linhas abre o bloco com um clique.
  */
 
-export type BlockVoice = { kind: 'speaks' } | { kind: 'calm' } | { kind: 'later'; back: DayMoment };
+export type BlockVoice = { kind: 'speaks' } | { kind: 'calm' };
 
 const SPEAKS: BlockVoice = { kind: 'speaks' };
 const CALM: BlockVoice = { kind: 'calm' };
 
-/** O fluxo ao vivo fala quando algo aconteceu nas últimas horas. */
-export const FEED_RECENT_HOURS = 3;
-
 export interface VoiceContext {
   now: Date;
   systemId: string | null;
-  /** O momento do dia, quando a Sala acompanha o dia; sem ele, os blocos de hora falam sempre. */
-  moment?: DayMoment;
-}
-
-function feedVoice(snapshot: Snapshot, { now, systemId }: VoiceContext): BlockVoice {
-  const events = liveFeed(snapshot, now, systemId);
-  if (events.length === 0) return SPEAKS;
-  if (snapshot.tasks.some(agentBusy)) return SPEAKS;
-  const since = now.getTime() - FEED_RECENT_HOURS * 3_600_000;
-  return events.some((event) => new Date(event.at).getTime() >= since || event.kind === 'run-failed') ? SPEAKS : CALM;
-}
-
-function timelineVoice(snapshot: Snapshot, { now, systemId }: VoiceContext): BlockVoice {
-  // Sem nada conectado, a linha do tempo vazia ensina o que conectar.
-  if (snapshot.pipelines.length === 0 && snapshot.repositories.length === 0) return SPEAKS;
-  const today = buildTimeline(snapshot, now, systemId, 'day');
-  if (today.marks.length > 0) return SPEAKS;
-  // Sem nada hoje, mas com Subida marcada: a linha do tempo é onde ela aparece.
-  return upcomingReleases(snapshot, now).length > 0 ? SPEAKS : CALM;
 }
 
 function healthVoice(snapshot: Snapshot, { now, systemId }: VoiceContext): BlockVoice {
@@ -81,27 +56,16 @@ function forecastsVoice(snapshot: Snapshot, { now, systemId }: VoiceContext): Bl
   return items.some((item) => item.status !== 'on-track') ? SPEAKS : CALM;
 }
 
-/** O Meu dia fala de manhã e no fim do dia (quando as horas esperam ir ao card) e na sexta à tarde (a semana). */
-function myDayVoice(snapshot: Snapshot, { now, moment }: VoiceContext): BlockVoice {
-  if (!moment || BLOCK_MOMENTS.myDay!.includes(moment)) return SPEAKS;
-  if (weekReady(now, snapshot.settings.workday)) return SPEAKS;
-  return { kind: 'later', back: nextMomentOf('myDay', moment)! };
-}
-
 const RULES: Partial<Record<RoomBlockId, (snapshot: Snapshot, context: VoiceContext) => BlockVoice>> = {
-  feed: feedVoice,
-  timeline: timelineVoice,
   health: healthVoice,
   services: (snapshot) => servicesVoice(snapshot),
   awsCost: awsCostVoice,
   forecasts: forecastsVoice,
-  myDay: myDayVoice,
 };
 
-/** Se o bloco tem algo a dizer agora. Os blocos que sobem no momento do dia sempre falam. */
+/** Se o bloco tem algo a dizer agora. */
 export function blockVoice(block: RoomBlockId, snapshot: Snapshot, context: VoiceContext): BlockVoice {
   if (BLOCK_COLUMN[block] !== 'main') return SPEAKS;
-  if (context.moment && MOMENT_BLOCKS[context.moment].includes(block)) return SPEAKS;
   const rule = RULES[block];
   return rule ? rule(snapshot, context) : SPEAKS;
 }
@@ -112,25 +76,19 @@ export function roomVoices(snapshot: Snapshot, context: VoiceContext): Record<Ro
 }
 
 /**
- * A área principal arrumada: o que sobe no momento do dia primeiro, depois os
- * outros que falam, na ordem de sempre; os calmos e os de outra hora vão para
- * as linhas do pé. `opened` são os que a pessoa abriu pelas linhas: falam.
+ * A área principal arrumada: os que falam, na ordem de sempre; os calmos vão
+ * para a linha "Tudo certo". `opened` são os que a pessoa abriu pela linha: falam.
  */
 export function arrangeMain(
   blocks: readonly RoomBlockId[],
   voices: Readonly<Record<RoomBlockId, BlockVoice>>,
-  { moment, opened = [] }: { moment?: DayMoment; opened?: readonly RoomBlockId[] } = {},
-): { shown: RoomBlockId[]; calm: RoomBlockId[]; later: Array<{ block: RoomBlockId; back: DayMoment }> } {
-  const first = moment ? MOMENT_BLOCKS[moment].filter((block) => blocks.includes(block)) : [];
-  const ordered = [...first, ...blocks.filter((block) => !first.includes(block))];
+  { opened = [] }: { opened?: readonly RoomBlockId[] } = {},
+): { shown: RoomBlockId[]; calm: RoomBlockId[] } {
   const shown: RoomBlockId[] = [];
   const calm: RoomBlockId[] = [];
-  const later: Array<{ block: RoomBlockId; back: DayMoment }> = [];
-  for (const block of ordered) {
-    const voice = voices[block];
-    if (voice.kind === 'speaks' || opened.includes(block)) shown.push(block);
-    else if (voice.kind === 'calm') calm.push(block);
-    else later.push({ block, back: voice.back });
+  for (const block of blocks) {
+    if (voices[block].kind === 'speaks' || opened.includes(block)) shown.push(block);
+    else calm.push(block);
   }
-  return { shown, calm, later };
+  return { shown, calm };
 }

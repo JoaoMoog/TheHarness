@@ -14,8 +14,6 @@ export type HelpTopicId =
   | 'team'
   | 'myDay'
   | 'incidents'
-  | 'timeline'
-  | 'feed'
   | 'health'
   | 'services'
   | 'awsCost'
@@ -101,8 +99,6 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   followUps: ['pedido', 'card'],
   myDay: ['onde-parei', 'card'],
   incidents: ['card', 'subida', 'agente'],
-  timeline: ['subida', 'pipeline', 'pedido'],
-  feed: ['pipeline', 'divergencia', 'pedido'],
   health: ['homologacao', 'divergencia', 'subida'],
   services: ['card', 'agente'],
   awsCost: ['subida'],

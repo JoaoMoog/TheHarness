@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.63.0</title>
+<title>Guia do Maestro 0.64.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -157,8 +157,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <tr><td>Parado e prazos</td><td>As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado.</td><td>Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência.</td></tr>
 <tr><td>Meu dia</td><td>A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app.</td><td>Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo.</td></tr>
 <tr><td>Erros em produção</td><td>Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um.</td><td>Crie o card de bug com um clique, ou deixe o Maestro criar e começar a investigação sozinho (Ajustes).</td></tr>
-<tr><td>Linha do tempo</td><td>O dia ou a semana em raias coloridas por tipo: pipelines, Subidas, PRs, cards, pedidos e agentes. A linha do &quot;agora&quot; mostra onde você está.</td><td>Clique num bloco para ver o detalhe. Use as setas para ir a outro dia ou semana.</td></tr>
-<tr><td>Fluxo ao vivo</td><td>Tudo o que acaba de acontecer, o mais novo primeiro: pipelines, pedidos, PRs, Subidas.</td><td>Quando algo pede uma ação, o botão aparece na própria linha.</td></tr>
 <tr><td>Saúde por repositório</td><td>Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou divergente.</td><td>O que tem problema vem primeiro. Clique numa célula para ver o log ou levar um commit de volta para a dev.</td></tr>
 <tr><td>Serviços no Datadog</td><td>Cada serviço que o Datadog olha, com o pior estado dos monitores dele e os erros nos logs da última hora. Os que pedem atenção vêm primeiro. Só aparece com o Datadog conectado.</td><td>Clique em &quot;Ver erros no Datadog&quot; para abrir os logs do serviço. Um monitor em alerta também aparece em &quot;Erros em produção&quot; e pode virar card de bug.</td></tr>
 <tr><td>Custo da AWS</td><td>Quanto cada sistema custou na AWS na última semana, comparado com a semana anterior, lido do Cost Explorer pela tag de custo dos recursos. Um aumento grande logo depois de uma Subida aparece em destaque e vira aviso.</td><td>Defina a tag (AWS_CUSTO_TAG) e o quanto a mais vira aviso (AWS_CUSTO_ALERTA) em Ajustes › Avançado. Cada leitura custa US$ 0,01; o Maestro lê no máximo a cada 6 horas.</td></tr>
@@ -205,6 +203,11 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.64.0</h3>
+<ul class="news">
+<li><b>Saíram três coisas repetidas da Sala.</b> Os seis números do alto, o Fluxo ao vivo e a Linha do tempo saíram: repetiam o sino e o &quot;Agora&quot;. &quot;PRs para revisar&quot; e &quot;Agentes trabalhando&quot; agora ficam em &quot;Mais ações&quot;.</li>
+<li><b>A Sala fica no mesmo lugar o dia todo.</b> A Sala não troca mais blocos de lugar conforme a hora, e a linha &quot;Para depois&quot; saiu. De manhã, a daily continua aparecendo no &quot;Agora&quot;.</li>
+</ul>
 <h3>0.63.0</h3>
 <ul class="news">
 <li><b>O projeto que guarda os cards.</b> Se no seu Azure um projeto existe só para os cards de todos, diga qual é em Conexões › Sistemas (ou ao conectar o Azure). Os cards de cada sistema passam a ser lidos e criados nele, cada um no time de mesmo nome, e ele fica de fora de pipelines, pull requests, saúde, Subidas e divergência.</li>
@@ -226,12 +229,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>Um número só para o que espera você.</b> O sino, o número &quot;Precisa de você&quot; e o menu agora contam a mesma coisa: o que espera você (aprovar, revisar, prazos, avisos não lidos). Clicar em qualquer um abre a mesma caixa.</li>
 <li><b>Blocos juntos na Sala.</b> O Fluxo ao vivo e a Linha do tempo viraram um bloco só, &quot;O que aconteceu&quot;, com a troca entre Lista e Linha do tempo no cabeçalho. Os serviços do Datadog entraram na Saúde: troque entre Repositórios e Datadog. A Sala lembra a sua escolha.</li>
 <li><b>&quot;Novo pedido ou card&quot;.</b> O botão &quot;Anotar pedido&quot; agora se chama &quot;Novo pedido ou card&quot;: escreva ou fale, e escolha se vira um pedido para lembrar ou um card no Azure.</li>
-</ul>
-<h3>0.59.0</h3>
-<ul class="news">
-<li><b>Sala de controle mais compacta.</b> O &quot;Agora&quot; ficou com metade da altura: no monitor grande, os erros em produção ficam ao lado do que fazer agora, e cada aviso cabe numa linha, com um selo que diz de onde veio (Pipelines, Saúde de produção...). A saúde por repositório, o Fluxo ao vivo, a linha do tempo e os números também encolheram; o texto inteiro aparece ao passar o mouse.</li>
-<li><b>Cada coisa no seu lugar.</b> &quot;Mais ações&quot; agora separa as ações por assunto: Subir e pipelines, Seu tempo, Para o time e Olhar e entender. Cada bloco da Sala ganhou um ícone. E anotar pedido tem um lugar só: o botão &quot;Anotar pedido&quot; no alto (tecla N); a caixa repetida dentro de Minhas tarefas saiu.</li>
-<li><b>Linha do tempo que não cresce sem fim.</b> Com muitos PRs ou pipelines no dia, cada raia para em três linhas e mostra &quot;+N&quot; ao lado do nome. Um clique abre a raia inteira.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -347,7 +344,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.63.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.64.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

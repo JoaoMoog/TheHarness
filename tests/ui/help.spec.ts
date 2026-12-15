@@ -7,7 +7,7 @@ test.describe('a ajuda de cada bloco', () => {
   test('o "?" de um bloco da Sala explica o bloco e leva à palavra no glossário', async ({ page }) => {
     await page.goto('/');
     await showQuietBlocks(page);
-    for (const block of ['Minhas tarefas', 'Meu dia', 'Fluxo ao vivo', 'Saúde por repositório', 'Agora e Precisa de mim', 'Projetos']) {
+    for (const block of ['Minhas tarefas', 'Meu dia', 'Saúde por repositório', 'Agora e Precisa de mim', 'Projetos']) {
       await expect(page.getByRole('button', { name: `O que é ${block}?` })).toBeVisible();
     }
     await openSideTab(page, 'O time');
@@ -28,9 +28,9 @@ test.describe('a ajuda de cada bloco', () => {
 
   test('o "?" fecha com Esc e devolve o foco ao botão', async ({ page }) => {
     await page.goto('/');
-    const button = page.getByRole('button', { name: 'O que é Fluxo ao vivo?' });
+    const button = page.getByRole('button', { name: 'O que é Minhas tarefas?' });
     await button.click();
-    await expect(page.getByRole('dialog', { name: 'Fluxo ao vivo' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Minhas tarefas' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(button).toBeFocused();

@@ -1,10 +1,9 @@
-import { Bell, ChevronRight, CircleCheck, Clock3, Compass, ListChecks, MessageSquareText, Moon, PartyPopper, RotateCcw, Sparkles, Sun, Sunrise, Undo2 } from 'lucide-react';
+import { Bell, ChevronRight, CircleCheck, Clock3, Compass, ListChecks, MessageSquareText, PartyPopper, RotateCcw, Sparkles, Sun, Sunrise, Undo2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { nowQueue, withoutSkipped } from '@shared/domain/control/now-queue';
 import type { NowItem } from '@shared/domain/control/now-queue';
 import type { DayMoment } from '@shared/domain/control/moment';
-import { followsDay } from '@shared/domain/control/layout';
 import type { RoomBlockId } from '@shared/domain/control/layout';
 import { routeOptionsOf } from '@shared/domain/tasks/route';
 import { suggestNext } from '@shared/domain/tasks/next';
@@ -24,7 +23,6 @@ import { useApp, useStartTask } from '@/lib/app';
 import { useHiddenFunctions } from '@/lib/functions';
 import { ProductionIncidents } from '@/components/production-incidents';
 import { isBlockHidden } from '@shared/domain/settings/functions';
-import { useRoomLayout } from '@/lib/room-layout';
 import { useDayMoment, useOpenedBlocks, useSkippedNow } from '@/lib/room-day';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -43,11 +41,9 @@ export const NEXT_SHOWN = 3;
 
 const TONE: Record<NowItem['tone'], Tone> = { danger: 'danger', warn: 'warn', info: 'info' };
 
-/** O momento do dia que a Sala usa: o que a pessoa está vendo, ou nenhum quando a Sala fica sempre igual. */
-export function useRoomMoment(): DayMoment | undefined {
-  const [layout] = useRoomLayout();
-  const moment = useDayMoment();
-  return followsDay(layout) ? moment.shown : undefined;
+/** O momento do dia, para o "Agora" (a daily de manhã) e a conversa. A Sala não muda de lugar por ele (0.64.0). */
+export function useRoomMoment(): DayMoment {
+  return useDayMoment().shown;
 }
 
 /** A fila do "Agora", com a sugestão de "Por onde começo?" do mesmo jeito que o resto do app calcula. */
@@ -520,38 +516,15 @@ export function NowCard(): ReactNode {
   );
 }
 
-/* ---------------------------------------------------- o momento do dia */
-
-const MOMENT_ICON: Record<DayMoment, typeof Sun> = { morning: Sunrise, day: Sun, evening: Moon };
+/* ------------------------------------------------------------ Tudo certo */
 
 /**
- * O momento do dia num selo pequeno, ao lado do relógio (0.46.0): a faixa inteira saiu da Sala
- * para sobrar menos coisa à vista. O porquê fica na dica; desligar, em "O que eu vejo".
+ * O pé da Sala calma: os blocos sem nada a dizer ("Tudo certo"), cada um um
+ * botão que abre o bloco agora. A linha "Para depois" saiu com o momento do dia (0.64.0).
  */
-export function MomentChip(): ReactNode {
-  const [layout] = useRoomLayout();
-  const moment = useDayMoment();
-  if (!followsDay(layout)) return null;
-  const Icon = MOMENT_ICON[moment.shown];
-  const why = s.moment.why[moment.shown];
-  return (
-    <span data-moment={moment.shown} title={why} className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-caption text-muted-foreground">
-      <Icon aria-hidden className="size-3.5 text-primary" />
-      {s.moment.names[moment.shown]}
-      <span className="sr-only"> · {why}</span>
-    </span>
-  );
-}
-
-/* ------------------------------------------------ Tudo certo e Para depois */
-
-/**
- * O pé da Sala calma: os blocos sem nada a dizer ("Tudo certo") e os de outra
- * hora do dia ("Para depois"), cada um um botão que abre o bloco agora.
- */
-export function CalmLines({ calm, later }: { calm: readonly RoomBlockId[]; later: ReadonlyArray<{ block: RoomBlockId; back: DayMoment }> }): ReactNode {
+export function CalmLines({ calm }: { calm: readonly RoomBlockId[] }): ReactNode {
   const [, openBlock] = useOpenedBlocks();
-  if (calm.length === 0 && later.length === 0) return null;
+  if (calm.length === 0) return null;
   const name = (block: RoomBlockId): string => t.roomLayout.block[block].split(' · ')[0]!;
   const chip = 'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background px-2.5 text-caption font-medium hover:border-border-strong hover:bg-muted';
   return (
@@ -573,26 +546,8 @@ export function CalmLines({ calm, later }: { calm: readonly RoomBlockId[]; later
           </ul>
         </div>
       ) : null}
-      {later.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground" title={s.calm.laterHint}>
-            <Clock3 aria-hidden className="size-4" />
-            {s.calm.later}
-          </span>
-          <ul className="flex flex-wrap gap-1.5">
-            {later.map(({ block, back }) => (
-              <li key={block}>
-                <button type="button" className={chip} aria-label={`${s.calm.show(name(block))} · ${s.calm.back[back]}`} onClick={() => openBlock(block)}>
-                  {name(block)}
-                  <span className="text-muted-foreground">· {s.calm.back[back]}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
       <div>
-        <Button size="sm" variant="ghost" onClick={() => openBlock('all', [...calm, ...later.map((each) => each.block)])}>
+        <Button size="sm" variant="ghost" onClick={() => openBlock('all', calm)}>
           {s.calm.showAll}
         </Button>
       </div>

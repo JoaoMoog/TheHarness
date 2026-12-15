@@ -25,10 +25,15 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.63.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.64.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.64.0
+
+- **Saíram três coisas repetidas da Sala.** Os seis números do alto, o Fluxo ao vivo e a Linha do tempo saíram: repetiam o sino e o "Agora". "PRs para revisar" e "Agentes trabalhando" agora ficam em "Mais ações".
+- **A Sala fica no mesmo lugar o dia todo.** A Sala não troca mais blocos de lugar conforme a hora, e a linha "Para depois" saiu. De manhã, a daily continua aparecendo no "Agora".
 
 ### 0.63.0
 
@@ -358,8 +363,6 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 | Parado e prazos | As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado. | Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência. |
 | Meu dia | A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app. | Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo. |
 | Erros em produção | Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um. | Crie o card de bug com um clique, ou deixe o Maestro criar e começar a investigação sozinho (Ajustes). |
-| Linha do tempo | O dia ou a semana em raias coloridas por tipo: pipelines, Subidas, PRs, cards, pedidos e agentes. A linha do "agora" mostra onde você está. | Clique num bloco para ver o detalhe. Use as setas para ir a outro dia ou semana. |
-| Fluxo ao vivo | Tudo o que acaba de acontecer, o mais novo primeiro: pipelines, pedidos, PRs, Subidas. | Quando algo pede uma ação, o botão aparece na própria linha. |
 | Saúde por repositório | Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou divergente. | O que tem problema vem primeiro. Clique numa célula para ver o log ou levar um commit de volta para a dev. |
 | Serviços no Datadog | Cada serviço que o Datadog olha, com o pior estado dos monitores dele e os erros nos logs da última hora. Os que pedem atenção vêm primeiro. Só aparece com o Datadog conectado. | Clique em "Ver erros no Datadog" para abrir os logs do serviço. Um monitor em alerta também aparece em "Erros em produção" e pode virar card de bug. |
 | Custo da AWS | Quanto cada sistema custou na AWS na última semana, comparado com a semana anterior, lido do Cost Explorer pela tag de custo dos recursos. Um aumento grande logo depois de uma Subida aparece em destaque e vira aviso. | Defina a tag (AWS_CUSTO_TAG) e o quanto a mais vira aviso (AWS_CUSTO_ALERTA) em Ajustes › Avançado. Cada leitura custa US$ 0,01; o Maestro lê no máximo a cada 6 horas. |

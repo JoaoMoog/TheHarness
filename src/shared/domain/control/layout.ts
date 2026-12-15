@@ -26,12 +26,11 @@ export const isRoomRole = (value: unknown): value is RoomRole => typeof value ==
 export const INSIDE_NOW: readonly RoomBlockId[] = ['incidents'];
 
 /**
- * Blocos que viraram parte de outro (0.60.0), sem repetir a mesma coisa em dois lugares: a linha
- * do tempo é um jeito de ver o Fluxo ao vivo (Lista ou Linha do tempo), e os serviços do Datadog
- * são uma aba da Saúde. Só somem quando o bloco de quem eles fazem parte está na lista; sozinhos,
- * continuam aparecendo (e mostram o mesmo bloco junto).
+ * Blocos que viraram parte de outro (0.60.0), sem repetir a mesma coisa em dois lugares: os serviços
+ * do Datadog são uma aba da Saúde. Só somem quando o bloco de quem eles fazem parte está na lista;
+ * sozinhos, continuam aparecendo (e mostram o mesmo bloco junto).
  */
-export const PART_OF: Readonly<Partial<Record<RoomBlockId, RoomBlockId>>> = { timeline: 'feed', services: 'health' };
+export const PART_OF: Readonly<Partial<Record<RoomBlockId, RoomBlockId>>> = { services: 'health' };
 
 /** Tira da lista só os blocos que moram dentro do "Agora": a lista de "O que eu vejo" continua com todos os outros. */
 export const withoutNowParts = (blocks: readonly RoomBlockId[]): RoomBlockId[] => blocks.filter((block) => !INSIDE_NOW.includes(block));
@@ -44,7 +43,7 @@ export const ownBlocks = (blocks: readonly RoomBlockId[]): RoomBlockId[] =>
     return !host || !blocks.includes(host);
   });
 
-export const ALWAYS_OPEN: readonly RoomBlockId[] = ['needsMe', 'stats', 'incidents'];
+export const ALWAYS_OPEN: readonly RoomBlockId[] = ['needsMe', 'incidents'];
 
 /** Se um bloco pode ser recolhido na Sala: os da coluna da esquerda viram abas, os fixos nunca. */
 export function canCollapse(block: RoomBlockId): boolean {
@@ -56,23 +55,22 @@ export function canCollapse(block: RoomBlockId): boolean {
  * viraram um bloco só, "Precisa de mim" (`needsMe`): os primeiros da caixa do
  * sino, onde cada um desses continua inteiro, como um filtro.
  */
-export type RoomBlockId = 'stats' | 'needsMe' | 'tasks' | 'team' | 'myDay' | 'incidents' | 'timeline' | 'feed' | 'health' | 'services' | 'awsCost' | 'forecasts';
+// Na 0.64.0 saíram os números da Sala ('stats'), o Fluxo ao vivo ('feed') e a Linha do tempo ('timeline'):
+// repetiam o sino e o "Agora". Um jeito guardado com eles só os perde (`readLayout`).
+export type RoomBlockId = 'needsMe' | 'tasks' | 'team' | 'myDay' | 'incidents' | 'health' | 'services' | 'awsCost' | 'forecasts';
 export type RoomColumn = 'top' | 'side' | 'main';
 export type RoomMode = 'simple' | 'complete' | 'custom';
 
-export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'needsMe', 'stats', 'tasks', 'team', 'timeline', 'myDay', 'feed', 'health', 'services', 'awsCost', 'forecasts'];
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'needsMe', 'tasks', 'team', 'myDay', 'health', 'services', 'awsCost', 'forecasts'];
 export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
 
 export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
-  stats: 'top',
   needsMe: 'top',
   tasks: 'side',
   team: 'side',
   // O Meu dia fica à direita: a coluna da esquerda é das tarefas, em abas (Sala equilibrada).
   myDay: 'main',
   incidents: 'top',
-  timeline: 'main',
-  feed: 'main',
   health: 'main',
   services: 'main',
   awsCost: 'main',
@@ -100,14 +98,10 @@ export interface RoomLayout {
    * Sem o campo, a Sala é calma: o que está bem vira uma linha "Tudo certo".
    */
   quiet?: false;
-  /** `false`: a Sala fica igual o dia todo (`domain/control/moment`). Sem o campo, ela acompanha o dia. */
-  followDay?: false;
 }
 
 /** Se a Sala esconde o que não tem nada a dizer (o padrão). */
 export const isQuiet = (layout: Pick<RoomLayout, 'quiet'>): boolean => layout.quiet !== false;
-/** Se a Sala acompanha o momento do dia (o padrão). */
-export const followsDay = (layout: Pick<RoomLayout, 'followDay'>): boolean => layout.followDay !== false;
 
 /** Liga ou desliga a Sala calma, guardando só o que difere do padrão. */
 export function setQuiet(layout: RoomLayout, quiet: boolean): RoomLayout {
@@ -115,11 +109,6 @@ export function setQuiet(layout: RoomLayout, quiet: boolean): RoomLayout {
   return quiet ? rest : { ...rest, quiet: false };
 }
 
-/** Liga ou desliga a Sala que acompanha o dia, guardando só o que difere do padrão. */
-export function setFollowDay(layout: RoomLayout, follow: boolean): RoomLayout {
-  const { followDay: _followDay, ...rest } = layout;
-  return follow ? rest : { ...rest, followDay: false };
-}
 
 /**
  * Quem abre o Maestro pela primeira vez começa no Simples (0.46.0): pouca coisa à vista, e o resto
@@ -145,8 +134,9 @@ export function normalizeLayout(stored: unknown): RoomLayout {
   const order = [...new Set(kept)];
   for (const block of ROOM_BLOCKS) if (!order.includes(block)) order.push(block);
   const hidden = Array.isArray(raw.hidden) ? [...new Set(raw.hidden.filter(isBlock))] : [];
-  const { role, quiet, followDay } = stored as { role?: unknown; quiet?: unknown; followDay?: unknown };
-  return { mode, order, hidden, ...(isRoomRole(role) ? { role } : {}), ...(quiet === false ? { quiet: false as const } : {}), ...(followDay === false ? { followDay: false as const } : {}) };
+  // O "acompanhar o momento do dia" saiu na 0.64.0: um `followDay` guardado é ignorado.
+  const { role, quiet } = stored as { role?: unknown; quiet?: unknown };
+  return { mode, order, hidden, ...(isRoomRole(role) ? { role } : {}), ...(quiet === false ? { quiet: false as const } : {}) };
 }
 
 /** Os blocos que aparecem, em ordem, num lugar da Sala. */

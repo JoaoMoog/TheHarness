@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { openMoreActions, openSchedule, showQuietBlocks, showTimeline, openAsk, openComment } from './tabs';
+import { openMoreActions, openSchedule, showQuietBlocks, openAsk, openComment } from './tabs';
 
 /** A Sala de controle: a tela inicial, com tudo numa tela só. */
 
 test.describe('a Sala de controle', () => {
-  test('é a tela inicial e mostra as ações, os números e cada parte da tela', async ({ page }) => {
+  test('é a tela inicial e mostra as ações e cada parte da tela', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(String(error)));
     await page.goto('/');
@@ -18,45 +18,23 @@ test.describe('a Sala de controle', () => {
     await expect(actions.getByRole('button', { name: 'Rodar pipeline' })).toHaveCount(0);
     await openMoreActions(page);
     const more = page.getByRole('dialog', { name: 'Mais ações' });
-    for (const name of ['Agendar Subida', 'Rodar pipeline', 'Subir para homolog', 'Avisar homologação', 'Ver atalhos de teclado']) await expect(more.getByRole('button', { name })).toBeVisible();
+    for (const name of ['Agendar Subida', 'Rodar pipeline', 'Subir para homolog', 'Avisar homologação', 'PRs para revisar', 'Agentes trabalhando', 'Ver atalhos de teclado']) await expect(more.getByRole('button', { name })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(more).toHaveCount(0);
 
-    const stats = page.getByRole('list', { name: 'Os números de agora' });
-    await expect(stats.getByRole('listitem')).toHaveCount(6);
+    // Os números, o Fluxo ao vivo e a Linha do tempo saíram (0.64.0): repetiam o sino e o "Agora".
+    await expect(page.getByRole('list', { name: 'Os números de agora' })).toHaveCount(0);
 
     await showQuietBlocks(page);
-    for (const name of ['Minhas tarefas', 'Fluxo ao vivo', 'Saúde por repositório', 'Agora', 'Projetos']) {
+    for (const name of ['Minhas tarefas', 'Saúde por repositório', 'Agora', 'Projetos']) {
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     }
-    // A Linha do tempo é o outro jeito de ver o Fluxo ao vivo, no mesmo bloco (0.60.0).
-    await showTimeline(page);
-    await expect(page.getByRole('heading', { name: 'Linha do tempo', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Fluxo ao vivo', exact: true })).toHaveCount(0);
+    for (const name of ['Fluxo ao vivo', 'Linha do tempo']) await expect(page.getByRole('heading', { name, exact: true })).toHaveCount(0);
     // A tarefa atual, com o "onde parei" e o campo para comentar no card.
     await expect(page.getByText('Você está em', { exact: true })).toBeVisible();
     // Comentar no card fica em "Mais" da tarefa (0.61.0).
     await expect(await openComment(page)).toBeVisible();
     expect(errors).toEqual([]);
-  });
-
-  test('a linha do tempo mostra a semana e anda para trás e para a frente', async ({ page }) => {
-    await page.goto('/');
-    await showTimeline(page);
-    const timeline = page.getByRole('region', { name: 'Linha do tempo' });
-    await expect(timeline.getByText(/^Hoje, \d{2}\/\d{2}$/)).toBeVisible();
-    await timeline.getByRole('button', { name: 'Dia anterior' }).click();
-    await expect(timeline.getByText(/^Ontem, \d{2}\/\d{2}$/)).toBeVisible();
-    await timeline.getByRole('button', { name: 'Voltar para agora' }).click();
-    await expect(timeline.getByText(/^Hoje, /)).toBeVisible();
-
-    await timeline.getByText('Semana', { exact: true }).click();
-    await expect(timeline.getByText(/^Esta semana · \d{2}\/\d{2} a \d{2}\/\d{2}$/)).toBeVisible();
-    await expect(timeline.getByRole('button', { name: /^Pipelines: / }).first()).toBeVisible();
-    await timeline.getByRole('button', { name: 'Semana anterior' }).click();
-    await expect(timeline.getByText(/^Semana passada · /)).toBeVisible();
-    await timeline.getByRole('button', { name: 'Próxima semana' }).click();
-    await expect(timeline.getByText(/^Esta semana · /)).toBeVisible();
   });
 
   test('a saúde põe primeiro o que pede atenção, sem busca nem páginas quando são poucos repositórios', async ({ page }) => {
@@ -67,17 +45,13 @@ test.describe('a Sala de controle', () => {
     await expect(health.getByRole('button', { name: 'Próxima página' })).toHaveCount(0);
   });
 
-  test('um número abre a lista dele numa janela por cima', async ({ page }) => {
+  test('o sino é o único número do que espera você, e abre a caixa', async ({ page }) => {
     await page.goto('/');
-    // "Precisa de você" tem o mesmo número do sino e abre a mesma caixa (0.60.0).
-    const bell = await page.locator('[data-alerts-button]').first().getAttribute('aria-label');
-    await page.getByRole('button', { name: /^Precisa de você/ }).click();
-    const dialog = page.getByRole('dialog', { name: 'Caixa do Maestro' });
-    await expect(dialog).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    expect(bell).toMatch(/\d+/);
-    await expect(page.getByRole('button', { name: /^Precisa de você/ })).toContainText(bell!.match(/\d+/)![0]);
+    const bell = page.locator('[data-alerts-button]').first();
+    expect(await bell.getAttribute('aria-label')).toMatch(/\d+/);
+    await expect(page.getByRole('button', { name: /^Precisa de você/ })).toHaveCount(0);
+    await bell.click();
+    await expect(page.getByRole('dialog', { name: 'Caixa do Maestro' })).toBeVisible();
   });
 
   test('comentar no card manda o comentário e limpa o campo', async ({ page }) => {
@@ -115,8 +89,9 @@ test.describe('a Sala de controle', () => {
     await target.getByText('Produção').click();
     await confirm.click();
     await expect(page.getByRole('status')).toContainText('Subida agendada para');
-    // A próxima Subida aparece no número do alto.
-    await expect(page.getByRole('button', { name: /^Próxima Subida/ })).not.toContainText('nenhuma marcada');
+    // A próxima Subida aparece em "Mais ações" (0.64.0).
+    await openMoreActions(page);
+    await expect(page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: /^Próxima Subida/ })).toBeVisible();
   });
 
   test('a busca recebe ordens: "sobe o #4467 amanhã 10h" abre o agendamento', async ({ page }) => {

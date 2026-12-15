@@ -62,11 +62,8 @@ test.describe('a Sala mais clara', () => {
     await expect(glossary.getByRole('list', { name: 'As cores do Maestro' }).getByRole('listitem')).toHaveCount(7);
   });
 
-  test('cores que ensinam: o mesmo ícone colorido nos números e no alto do modal', async ({ page }) => {
+  test('cores que ensinam: o mesmo ícone colorido no alto do modal', async ({ page }) => {
     await page.goto('/');
-    const stats = page.locator('[data-tour="stats"]');
-    await expect(stats.locator('svg[data-kind="pipeline"]')).toHaveCount(1);
-    await expect(stats.locator('svg[data-kind="release"]')).toHaveCount(1);
     await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Novo pedido ou card' }).click();
     const capture = page.locator('[data-slot="dialog-content"][data-kind="request"]');
     await expect(capture).toBeVisible();

@@ -25,7 +25,6 @@ export type AppFunctionId =
   | 'team'
   | 'myDay'
   | 'voice'
-  | 'feed'
   | 'forecasts';
 
 export interface AppFunction {
@@ -55,7 +54,6 @@ export const APP_FUNCTIONS: readonly AppFunction[] = [
   { id: 'team', screens: [], blocks: ['team'] },
   { id: 'myDay', screens: [], blocks: ['myDay'] },
   { id: 'voice', screens: [], blocks: [] },
-  { id: 'feed', screens: [], blocks: ['feed'] },
   { id: 'forecasts', screens: [], blocks: ['forecasts'] },
 ];
 

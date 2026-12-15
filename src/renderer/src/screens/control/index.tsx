@@ -20,17 +20,16 @@ import { t } from '@/textos';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { readRemembered, useRemembered, useRememberedFlag } from '@/lib/remembered';
 import { c } from './shared';
-import { ActionBar, LiveClock, Stats } from './actions';
+import { ActionBar, LiveClock } from './actions';
 import { CurrentTask, MyTasks } from './my-tasks';
 import { Forecasts } from './forecasts';
-import { ActivityBlock, HealthBlock } from './merged';
+import { HealthBlock } from './merged';
 import { DaySentenceLine } from './day-sentence';
 import { CleanupSuggestion } from './cleanup';
 import { markBlockUsed } from '@/lib/usage';
-import { CalmLines, NowCard, useRoomMoment } from './now';
+import { CalmLines, NowCard } from './now';
 import { arrangeMain, roomVoices } from '@shared/domain/control/calm';
 import type { BlockVoice } from '@shared/domain/control/calm';
-import { MOMENT_BLOCKS } from '@shared/domain/control/moment';
 import { ROOM_BLOCKS, isQuiet } from '@shared/domain/control/layout';
 import { useOpenedBlocks } from '@/lib/room-day';
 import { useMemo, useState } from 'react';
@@ -39,18 +38,15 @@ export { MyTasksDialog } from './my-tasks';
 
 /* --------------------------------------------------------------------- a tela */
 
-/** Cada bloco recebe os outros blocos que estão na Sala: o Fluxo ao vivo só oferece a Linha do tempo se ela também foi escolhida. */
+/** Cada bloco recebe os outros blocos que estão na Sala: a Saúde só oferece a aba do Datadog se ela também foi escolhida. */
 const ROOM_BLOCK_VIEW: Record<RoomBlockId, (props: { shown: readonly RoomBlockId[] }) => ReactNode> = {
-  stats: Stats,
   needsMe: NowCard,
   tasks: MyTasks,
   team: TeamPanel,
   myDay: MyDayPanel,
   // Mora dentro do "Agora" (NowCard): veja INSIDE_NOW.
   incidents: () => null,
-  // A linha do tempo e o fluxo são um bloco só, com Lista e Linha do tempo; a saúde e os serviços do Datadog também (0.60.0).
-  timeline: ({ shown }) => <ActivityBlock start="timeline" both={shown.includes('feed')} />,
-  feed: ({ shown }) => <ActivityBlock start="feed" both={shown.includes('timeline')} />,
+  // A saúde e os serviços do Datadog são um bloco só, com Repositórios e Datadog (0.60.0).
   health: ({ shown }) => <HealthBlock start="health" both={shown.includes('services')} />,
   services: ({ shown }) => <HealthBlock start="services" both={shown.includes('health')} />,
   awsCost: AwsCostPanel,
@@ -58,7 +54,7 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, (props: { shown: readonly RoomBlockId
 };
 
 /** Os blocos da área principal que precisam da largura toda. */
-const WIDE_BLOCKS: readonly RoomBlockId[] = ['timeline', 'feed', 'health', 'services'];
+const WIDE_BLOCKS: readonly RoomBlockId[] = ['health', 'services'];
 
 /** O botão "O que eu vejo", ao lado das ações, com o que está valendo: a Sala do papel e quantos blocos estão desligados. */
 function WhatISeeBar(): ReactNode {
@@ -102,7 +98,7 @@ function RoleQuestion(): ReactNode {
             key={role}
             type="button"
             onClick={() => {
-              change((current) => ({ ...layoutForRole(role), ...(current.quiet === false ? { quiet: false as const } : {}), ...(current.followDay === false ? { followDay: false as const } : {}) }));
+              change((current) => ({ ...layoutForRole(role), ...(current.quiet === false ? { quiet: false as const } : {}) }));
               dismiss(true);
               notify(t.roles.applied(role));
             }}
@@ -240,18 +236,15 @@ export function ControlRoomScreen(): ReactNode {
   const top = ownBlocks(shownBlocks(visibleBlocks(layout, 'top'), off));
   const side = ownBlocks(shownBlocks(visibleBlocks(layout, 'side'), off));
   const { snapshot, now, systemId } = useApp();
-  const moment = useRoomMoment();
   const quiet = isQuiet(layout);
   const [opened] = useOpenedBlocks();
-  // No Simples, o que é do momento do dia (a daily de manhã, as horas no fim) entra também; no "Do meu jeito", só se a pessoa não escondeu.
   const chosen = visibleBlocks(layout, 'main');
-  const extra = moment && layout.mode === 'simple' ? MOMENT_BLOCKS[moment].filter((block) => !chosen.includes(block)) : [];
-  const candidates = ownBlocks(shownBlocks([...chosen, ...extra], off));
+  const candidates = ownBlocks(shownBlocks(chosen, off));
   const voices = useMemo(
-    () => (quiet ? roomVoices(snapshot, { now, systemId, ...(moment ? { moment } : {}) }) : (Object.fromEntries(ROOM_BLOCKS.map((block) => [block, { kind: 'speaks' }])) as Record<RoomBlockId, BlockVoice>)),
-    [quiet, snapshot, now, systemId, moment],
+    () => (quiet ? roomVoices(snapshot, { now, systemId }) : (Object.fromEntries(ROOM_BLOCKS.map((block) => [block, { kind: 'speaks' }])) as Record<RoomBlockId, BlockVoice>)),
+    [quiet, snapshot, now, systemId],
   );
-  const arranged = arrangeMain(candidates, voices, { ...(moment ? { moment } : {}), opened });
+  const arranged = arrangeMain(candidates, voices, { opened });
   const mainAll = arranged.shown;
   const { on: focusing } = useFocusMode();
   const { task } = useNow();
@@ -259,7 +252,7 @@ export function ControlRoomScreen(): ReactNode {
   const starting = emptyCause(['azure'], snapshot.connections).kind === 'connect';
   const main = starting ? [] : mainAll;
   // Os blocos escolhidos antes de juntar os que viraram um só: o Fluxo ao vivo sabe se a Linha do tempo também foi escolhida.
-  const allShown = shownBlocks([...chosen, ...extra], off);
+  const allShown = shownBlocks(chosen, off);
   // Um bloco estreito sem par ao lado deixaria um buraco na direita: ele ocupa a largura toda.
   const narrow = main.filter((block) => !WIDE_BLOCKS.includes(block));
   const orphan = narrow.length % 2 === 1 ? narrow[narrow.length - 1] : undefined;
@@ -314,7 +307,7 @@ export function ControlRoomScreen(): ReactNode {
               ) : null}
             </div>
           ) : null}
-          {starting ? null : <CalmLines calm={arranged.calm} later={arranged.later} />}
+          {starting ? null : <CalmLines calm={arranged.calm} />}
           {starting ? null : <CleanupSuggestion roomBlocks={[...top, ...side, ...candidates]} />}
         </>
       )}

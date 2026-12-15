@@ -1,14 +1,9 @@
 import type { Settings } from '../model';
-import type { RoomBlockId } from './layout';
 
 /**
- * "A Sala acompanha o dia" (0.30.0): o mesmo lugar, com o que importa em cada
- * hora no alto. De manhã, a daily e por onde começar; durante o dia, a tarefa
- * e os agentes; no fim do dia, as horas e passar o bastão.
- *
- * A Sala nunca muda sem dizer: uma linha no alto diz em que momento ela está,
- * o que subiu por causa disso, e deixa ver os outros momentos ou desligar.
- * Nada some; o que é de outra hora fica a um clique, na linha "Para depois".
+ * O momento do dia (manhã, durante o dia, fim do dia), pelo expediente da pessoa.
+ * Desde a 0.64.0 a Sala não troca blocos de lugar por causa dele: só o "Agora"
+ * e a conversa usam o momento (a daily de manhã, as horas no fim do dia).
  */
 
 export type DayMoment = 'morning' | 'day' | 'evening';
@@ -41,30 +36,4 @@ export function dayMoment(settings: Pick<Settings, 'workday'>, now: Date): DayMo
   if (minute < day) return 'morning';
   if (minute < evening) return 'day';
   return 'evening';
-}
-
-/**
- * O que sobe para o alto da área principal em cada momento, nesta ordem. Durante o dia
- * nada entra a mais (0.61.0): o Fluxo ao vivo repetia o que o "Agora" já mostra.
- */
-export const MOMENT_BLOCKS: Readonly<Record<DayMoment, readonly RoomBlockId[]>> = {
-  morning: ['myDay'],
-  day: [],
-  evening: ['myDay'],
-};
-
-/**
- * Os blocos que são de uma hora do dia: fora dela, e sem nada a dizer, eles
- * esperam na linha "Para depois" (o Meu dia, da manhã e do fim do dia).
- */
-export const BLOCK_MOMENTS: Readonly<Partial<Record<RoomBlockId, readonly DayMoment[]>>> = {
-  myDay: ['morning', 'evening'],
-};
-
-/** O próximo momento em que um bloco "de hora" volta: para dizer "volta no fim do dia". */
-export function nextMomentOf(block: RoomBlockId, moment: DayMoment): DayMoment | undefined {
-  const moments = BLOCK_MOMENTS[block];
-  if (!moments) return undefined;
-  const at = DAY_MOMENTS.indexOf(moment);
-  return [...DAY_MOMENTS.slice(at + 1), ...DAY_MOMENTS.slice(0, at + 1)].find((each) => moments.includes(each));
 }

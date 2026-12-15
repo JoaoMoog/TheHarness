@@ -18,7 +18,8 @@ import { EmptyState } from '@/components/help';
 import { t } from '@/textos';
 import { KIND_DOT, RoomHeader, c, cardRef } from './shared';
 import type { Kind } from './shared';
-import { When } from './live-feed';
+import { isSameDay } from '@shared/kernel/time';
+import { clock as clockOf, dayLabel } from '@shared/presentation/format/dates';
 
 /* ----------------------------------------------------- para aprovar (IA) */
 
@@ -326,5 +327,16 @@ export function Approvals(): ReactNode {
         </>
       )}
     </Panel>
+  );
+}
+
+/** A hora de algo que aconteceu: só a hora, e o dia quando não foi hoje. */
+function When({ iso, now }: { iso: string; now: Date }): ReactNode {
+  const at = new Date(iso);
+  return (
+    <time dateTime={iso} className="flex w-12 shrink-0 flex-col pt-0.5 font-mono text-caption leading-tight text-muted-foreground tabular-nums">
+      {clockOf(at)}
+      {isSameDay(at, now) ? null : <span className="text-[0.6875rem]">{dayLabel(at, now)}</span>}
+    </time>
   );
 }

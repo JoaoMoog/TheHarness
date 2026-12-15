@@ -82,16 +82,6 @@ export const helpTexts = {
       what: 'Quanto cada sistema custou na AWS na última semana, comparado com a semana anterior, lido do Cost Explorer pela tag de custo dos recursos. Um aumento grande logo depois de uma Subida aparece em destaque e vira aviso.',
       todo: 'Defina a tag (AWS_CUSTO_TAG) e o quanto a mais vira aviso (AWS_CUSTO_ALERTA) em Ajustes › Avançado. Cada leitura custa US$ 0,01; o Maestro lê no máximo a cada 6 horas.',
     },
-    timeline: {
-      title: 'Linha do tempo',
-      what: 'O dia ou a semana em raias coloridas por tipo: pipelines, Subidas, PRs, cards, pedidos e agentes. A linha do "agora" mostra onde você está.',
-      todo: 'Clique num bloco para ver o detalhe. Use as setas para ir a outro dia ou semana.',
-    },
-    feed: {
-      title: 'Fluxo ao vivo',
-      what: 'Tudo o que acaba de acontecer, o mais novo primeiro: pipelines, pedidos, PRs, Subidas.',
-      todo: 'Quando algo pede uma ação, o botão aparece na própria linha.',
-    },
     health: {
       title: 'Saúde por repositório',
       what: 'Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou divergente.',
@@ -333,8 +323,6 @@ export const helpTexts = {
     /** Por que cada bloco fica vazio quando falta a conexão dele: o que apareceria ali. */
     blocks: {
       tasks: 'Com ele, os seus cards aparecem aqui em árvore. Enquanto isso, anote os pedidos que chegam: eles viram tarefas neste computador.',
-      timeline: 'Com ele, as pipelines, Subidas, PRs e prazos do dia aparecem aqui, cada um na sua raia.',
-      feed: 'Com ele, cada pipeline que roda, cada PR que pede você e cada Subida aparece aqui na hora.',
       health: 'Com ele, cada repositório aparece aqui em desenvolvimento, homologação e produção.',
       approvals: 'Com ela, os agentes deixam aqui correções, respostas a revisões e cards prontos para o seu ok.',
       forecasts: 'Com ele, cada projeto aparece aqui com quanto falta e se está no prazo.',
@@ -343,8 +331,6 @@ export const helpTexts = {
     /** Quando está tudo conectado e só não há nada: o que vai aparecer e como fazer aparecer. */
     quiet: {
       tasks: 'Nada mais na sua fila. Um pedido anotado acima, ou um card novo seu no Azure, aparece aqui.',
-      timeline: 'Nada hoje ainda. Quando uma pipeline rodar ou uma Subida for marcada, aparece na raia dela.',
-      feed: 'Nada novo nas últimas horas. Pipelines, PRs e pedidos aparecem aqui assim que acontecem.',
       health: 'Nenhum sistema com repositórios ainda. Escolha os repositórios de cada projeto em Conexões.',
       approvals: 'Nada esperando você. Quando um agente deixar algo pronto, aparece aqui.',
       forecasts: 'Nenhum projeto com tarefas ainda. Quando um card seu tiver prazo, o projeto dele aparece aqui.',

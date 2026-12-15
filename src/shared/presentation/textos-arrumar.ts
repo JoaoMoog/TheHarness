@@ -30,7 +30,6 @@ export const functionsTexts = {
     team: 'O time agora',
     myDay: 'Meu dia',
     voice: 'Voz (falar em vez de digitar)',
-    feed: 'Fluxo ao vivo',
     forecasts: 'Previsão de prazo',
   } satisfies Record<AppFunctionId, string>,
   does: {
@@ -46,7 +45,6 @@ export const functionsTexts = {
     team: 'As branches dos colegas, na coluna da Sala.',
     myDay: 'Daily pronta, horas e passagem de bastão, na Sala.',
     voice: 'O botão de microfone nas caixas de texto.',
-    feed: 'O que acabou de acontecer, na Sala.',
     forecasts: 'Se cada entrega chega no prazo, na Sala.',
   } satisfies Record<AppFunctionId, string>,
   group: {
@@ -62,7 +60,6 @@ export const functionsTexts = {
     team: 'room',
     myDay: 'room',
     voice: 'other',
-    feed: 'room',
     forecasts: 'room',
   } satisfies Record<AppFunctionId, 'screens' | 'room' | 'other'>,
 };

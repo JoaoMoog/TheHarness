@@ -18,7 +18,7 @@ test.describe('Sala equilibrada', () => {
 
     await openSideTab(page, 'O time');
     await expect(page.getByRole('region', { name: 'Minhas tarefas' })).toHaveCount(0);
-    // O Meu dia continua na tela, do lado direito (fora da manhã e do fim do dia, guardado em "Para depois").
+    // O Meu dia continua na tela, do lado direito.
     await showQuietBlocks(page);
     await expect(page.getByRole('heading', { name: 'Meu dia' })).toBeVisible();
 
@@ -29,17 +29,17 @@ test.describe('Sala equilibrada', () => {
 
   test('um bloco recolhe com um clique, e o app lembra', async ({ page }) => {
     await page.goto('/#sala');
-    await page.getByRole('button', { name: 'Recolher Fluxo ao vivo' }).click();
-    await expect(page.locator('[data-room-block="feed"]')).toHaveCount(0);
-    const collapsed = page.getByRole('region', { name: 'Fluxo ao vivo' });
+    await page.getByRole('button', { name: 'Recolher Meu dia' }).click();
+    await expect(page.locator('[data-room-block="myDay"]')).toHaveCount(0);
+    const collapsed = page.getByRole('region', { name: 'Meu dia' });
     await expect(collapsed).toContainText('Recolhido');
 
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Mostrar Fluxo ao vivo' })).toBeVisible();
-    await page.getByRole('button', { name: 'Mostrar Fluxo ao vivo' }).click();
-    await expect(page.locator('[data-room-block="feed"]')).toBeVisible();
-    // Os números e os erros em produção nunca recolhem.
-    await expect(page.getByRole('button', { name: /^Recolher Os números/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Mostrar Meu dia' })).toBeVisible();
+    await page.getByRole('button', { name: 'Mostrar Meu dia' }).click();
+    await expect(page.locator('[data-room-block="myDay"]')).toBeVisible();
+    // O "Agora" e os erros em produção nunca recolhem.
+    await expect(page.getByRole('button', { name: /^Recolher Agora/ })).toHaveCount(0);
   });
 
   test('o alto da Sala tem três ações e o resto em "Mais ações"', async ({ page }) => {

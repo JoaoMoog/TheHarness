@@ -18,6 +18,19 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.64.0',
+    items: [
+      {
+        title: 'Saíram três coisas repetidas da Sala',
+        text: 'Os seis números do alto, o Fluxo ao vivo e a Linha do tempo saíram: repetiam o sino e o "Agora". "PRs para revisar" e "Agentes trabalhando" agora ficam em "Mais ações".',
+      },
+      {
+        title: 'A Sala fica no mesmo lugar o dia todo',
+        text: 'A Sala não troca mais blocos de lugar conforme a hora, e a linha "Para depois" saiu. De manhã, a daily continua aparecendo no "Agora".',
+      },
+    ],
+  },
+  {
     version: '0.63.0',
     items: [
       {

@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp, Eye } from 'lucide-react';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import { BLOCK_COLUMN, ROOM_COLUMNS, blocksIn, followsDay, isQuiet, moveBlock, withoutNowParts, setFollowDay, setQuiet, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
+import { BLOCK_COLUMN, ROOM_COLUMNS, blocksIn, isQuiet, moveBlock, withoutNowParts, setQuiet, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
 import type { RoomBlockId, RoomLayout } from '@shared/domain/control/layout';
 import { DEFAULT_LAYOUT } from '@shared/domain/control/layout';
 import { layoutForRole } from '@shared/domain/control/roles';
@@ -28,10 +28,10 @@ import { t } from '@/textos';
 const w = t.whatISee;
 const l = t.roomLayout;
 
-/** A Sala do papel (ou a de fábrica), guardando como a pessoa deixou a Sala calma e a que acompanha o dia. */
+/** A Sala do papel (ou a de fábrica), guardando como a pessoa deixou a Sala calma. */
 export function roleLayout(current: RoomLayout): RoomLayout {
   const base = current.role ? layoutForRole(current.role) : DEFAULT_LAYOUT;
-  return { ...base, ...(current.quiet === false ? { quiet: false as const } : {}), ...(current.followDay === false ? { followDay: false as const } : {}) };
+  return { ...base, ...(current.quiet === false ? { quiet: false as const } : {}) };
 }
 
 function BlockRows({ layout, off, onToggle, onMove }: { layout: RoomLayout; off: readonly AppFunctionId[]; onToggle: (block: RoomBlockId, show: boolean) => void; onMove: (block: RoomBlockId, direction: -1 | 1) => void }): ReactNode {
@@ -183,15 +183,6 @@ export function WhatISee(): ReactNode {
               <span className="text-caption text-muted-foreground">{t.sala.settings.quietHint}</span>
             </span>
             <Switch checked={isQuiet(layout)} onChange={(on) => changeLayout((current) => setQuiet(current, on))} labelledBy={`${headingId}-quiet`} />
-          </li>
-          <li className="flex items-start gap-3 px-3 py-2.5">
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span id={`${headingId}-follow`} className="text-sm">
-                {t.sala.settings.followDay}
-              </span>
-              <span className="text-caption text-muted-foreground">{t.sala.settings.followDayHint}</span>
-            </span>
-            <Switch checked={followsDay(layout)} onChange={(on) => changeLayout((current) => setFollowDay(current, on))} labelledBy={`${headingId}-follow`} />
           </li>
         </ul>
       </Disclosure>

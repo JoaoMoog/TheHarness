@@ -83,13 +83,7 @@ export async function openAsk(page: Page): Promise<Locator> {
   return dialog.getByRole('combobox');
 }
 
-/**
- * Blocos que viraram um só (0.60.0): o Fluxo ao vivo e a Linha do tempo, a Saúde e os
- * Serviços no Datadog. Escolhe o jeito de ver no seletor do canto do bloco.
- */
-export async function showTimeline(page: Page): Promise<void> {
-  await page.getByRole('group', { name: 'Ver o que aconteceu como' }).getByText('Linha do tempo', { exact: true }).click();
-}
+/** A Saúde e os Serviços no Datadog são um bloco só (0.60.0): escolhe o jeito de ver no seletor do canto. */
 export async function showServices(page: Page): Promise<void> {
   await page.getByRole('group', { name: 'Ver a saúde por' }).getByText(/^Datadog/).click();
 }
@@ -107,4 +101,19 @@ export async function openComment(page: Page): Promise<Locator> {
   await page.locator('[data-next-step]').getByRole('button', { name: /^Mais/ }).first().click();
   await page.getByRole('button', { name: 'Comentar no card' }).click();
   return page.getByLabel('Comentar no card');
+}
+
+/** "PRs para revisar" mora em "Mais ações" desde que os números da Sala saíram (0.64.0). */
+export async function openReviews(page: Page): Promise<Locator> {
+  await openMoreActions(page);
+  await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: 'PRs para revisar' }).click();
+  const dialog = page.getByRole('dialog', { name: 'PRs para revisar' });
+  await dialog.waitFor();
+  return dialog;
+}
+
+/** "O que sobe" da próxima Subida: em "Mais ações", desde que os números da Sala saíram (0.64.0). */
+export async function openNextRelease(page: Page): Promise<void> {
+  await openMoreActions(page);
+  await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: /^Próxima Subida/ }).click();
 }

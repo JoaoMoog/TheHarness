@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openTab } from './tabs';
+import { openTab, openReviews } from './tabs';
 import type { Page } from '@playwright/test';
 
 const section = (page: Page, title: string) =>
@@ -47,10 +47,9 @@ test.describe('a primeira tela de relance', () => {
 });
 
 test.describe('pull requests para revisar', () => {
-  test('o número "PRs para revisar" abre os pull requests de colegas, o que a IA achou, e lê um novo com um clique', async ({ page }) => {
+  test('"PRs para revisar" (em Mais ações) abre os pull requests de colegas, o que a IA achou, e lê um novo com um clique', async ({ page }) => {
     await page.goto('/#sala');
-    await page.getByRole('button', { name: /^PRs para revisar/ }).click();
-    const reviews = page.getByRole('dialog', { name: 'PRs para revisar' });
+    const reviews = await openReviews(page);
     await expect(reviews.getByRole('heading', { level: 3 })).toHaveText(['Tela de comprovante com QR code', 'Aprovação por alçada de valor']);
 
     const read = reviews.getByRole('article').filter({ hasText: 'Tela de comprovante com QR code' });

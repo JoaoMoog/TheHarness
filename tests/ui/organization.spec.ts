@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { showQuietBlocks } from './tabs';
 
 /**
  * A organização do app: o menu com quatro lugares (e as abas de dentro de cada
@@ -126,26 +127,27 @@ test.describe('O que eu vejo (0.36.0)', () => {
     await page.goto('/#sala');
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
     const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
-    await dialog.getByRole('switch', { name: 'Fluxo ao vivo' }).click();
-    // Até o topo: passa o Fluxo ao vivo (escondido), o Meu dia e a Linha do tempo.
-    for (let times = 0; times < 3; times += 1) await dialog.getByRole('button', { name: 'Subir: Saúde por repositório' }).click();
+    await dialog.getByRole('switch', { name: 'Projetos' }).click();
+    // Até o topo: passa o Meu dia.
+    await dialog.getByRole('button', { name: 'Subir: Saúde por repositório' }).click();
     await expect(dialog.getByRole('button', { name: 'Subir: Saúde por repositório' })).toBeDisabled();
     await dialog.getByRole('button', { name: 'Pronto' }).click();
     await expect(dialog).toBeHidden();
 
-    await expect(page.getByRole('heading', { name: 'Fluxo ao vivo' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Projetos', exact: true })).toHaveCount(0);
     const titles = await page.getByRole('main').getByRole('heading', { level: 2 }).allTextContents();
     const health = titles.findIndex((title) => title.includes('Saúde por repositório'));
-    const timeline = titles.findIndex((title) => title.includes('Linha do tempo'));
+    const myDay = titles.findIndex((title) => title.includes('Meu dia'));
     expect(health).toBeGreaterThanOrEqual(0);
-    expect(health).toBeLessThan(timeline);
+    expect(health).toBeLessThan(myDay);
 
-    // "Voltar ao padrão" mostra tudo de novo (o Fluxo ao vivo, que era a função inteira, também volta).
+    // "Voltar ao padrão" mostra tudo de novo (Projetos, que era a função inteira, também volta).
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
     await dialog.getByRole('button', { name: 'Voltar ao padrão' }).click();
     await dialog.getByRole('button', { name: 'Mostrar tudo' }).click();
     await dialog.getByRole('button', { name: 'Pronto' }).click();
-    await expect(page.getByRole('heading', { name: 'Fluxo ao vivo' })).toBeVisible();
+    await showQuietBlocks(page);
+    await expect(page.getByRole('heading', { name: 'Projetos', exact: true })).toBeVisible();
   });
 
   test('em Ajustes, a mesma lista: esconder uma tela tira ela do menu; "Mostrar tudo" devolve', async ({ page }) => {
@@ -154,7 +156,7 @@ test.describe('O que eu vejo (0.36.0)', () => {
     await page.getByRole('switch', { name: 'Custos' }).click();
     // O custo da AWS vem com Custos: a chave dele espera Custos voltar.
     await expect(page.getByRole('switch', { name: 'Custo da AWS' })).toBeDisabled();
-    await page.getByRole('switch', { name: 'Fluxo ao vivo' }).click();
+    await page.getByRole('switch', { name: 'Projetos' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'desligad' })).toHaveText('2 blocos desligados e 1 tela ou função desligada.');
 
     await page.goto('/#agentes');
@@ -163,12 +165,14 @@ test.describe('O que eu vejo (0.36.0)', () => {
     await page.goto('/#custos');
     await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
     await page.goto('/#sala');
-    await expect(page.getByRole('heading', { name: 'Fluxo ao vivo', exact: true })).toHaveCount(0);
+    await showQuietBlocks(page);
+    await expect(page.getByRole('heading', { name: 'Projetos', exact: true })).toHaveCount(0);
 
     await page.goto('/#ajustes-funcoes');
     await page.getByRole('button', { name: 'Mostrar tudo' }).click();
     await page.goto('/#sala');
-    await expect(page.getByRole('heading', { name: 'Fluxo ao vivo', exact: true })).toBeVisible();
+    await showQuietBlocks(page);
+    await expect(page.getByRole('heading', { name: 'Projetos', exact: true })).toBeVisible();
   });
 
   test('na primeira vez, "Qual é o seu papel?" monta a Sala; "Agora não" deixa tudo', async ({ page }) => {

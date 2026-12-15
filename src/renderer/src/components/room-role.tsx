@@ -48,7 +48,7 @@ export function RolePicker({ name = 'room-role', quietTitle = false }: { name?: 
                 checked={active === role}
                 onChange={() => {
                   // O papel muda os blocos; a Sala calma e a que acompanha o dia continuam como a pessoa deixou.
-                  change((current) => ({ ...layoutForRole(role), ...(current.quiet === false ? { quiet: false as const } : {}), ...(current.followDay === false ? { followDay: false as const } : {}) }));
+                  change((current) => ({ ...layoutForRole(role), ...(current.quiet === false ? { quiet: false as const } : {}) }));
                   notify(r.applied(role));
                 }}
                 className="size-4 accent-primary"

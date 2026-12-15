@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openSchedule } from './tabs';
+import { openSchedule, openNextRelease } from './tabs';
 
 /** "O que sobe": clicar na Subida agendada mostra tudo o que vai para produção, anotado. */
 
@@ -22,7 +22,7 @@ async function scheduleRelease(page: Page): Promise<void> {
 test.describe('o que sobe na Subida agendada', () => {
   test('cada script de banco pede o script que desfaz; a IA sugere e a pessoa salva', async ({ page }) => {
     await scheduleRelease(page);
-    await page.getByRole('button', { name: /^Próxima Subida/ }).click();
+    await openNextRelease(page);
     const dialog = page.getByRole('dialog', { name: 'O que sobe' });
     const back = dialog.getByRole('region', { name: 'Volta do banco' });
     await expect(back.getByText('Falta o script que desfaz')).toBeVisible();
@@ -38,7 +38,7 @@ test.describe('o que sobe na Subida agendada', () => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(String(error)));
     await scheduleRelease(page);
-    await page.getByRole('button', { name: /^Próxima Subida/ }).click();
+    await openNextRelease(page);
     const dialog = page.getByRole('dialog', { name: 'O que sobe' });
     await expect(dialog.getByText(/^release\//).first()).toBeVisible();
     await expect(dialog.getByText(/^Sobe /)).toBeVisible();

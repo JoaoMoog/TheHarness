@@ -178,7 +178,6 @@ export const chatTexts = {
     team: 'O time agora',
     myDay: 'Meu dia',
     voice: 'Voz',
-    feed: 'Fluxo ao vivo',
     forecasts: 'Previsões',
   } satisfies Record<AppFunctionId, string>,
   guide: {

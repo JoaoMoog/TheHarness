@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { openReviews } from './tabs';
 
 test.describe('"explica pra mim"', () => {
   test('um pull request de colega é explicado em linguagem simples, com o impacto', async ({ page }) => {
     await page.goto('/#sala');
-    // Os PRs de colegas ficam atrás do número "PRs para revisar", com a revisão da IA e o "Explica pra mim".
-    await page.getByRole('button', { name: /^PRs para revisar/ }).click();
-    const reviews = page.getByRole('dialog', { name: 'PRs para revisar' });
+    // Os PRs de colegas ficam em "Mais ações › PRs para revisar", com a revisão da IA e o "Explica pra mim".
+    const reviews = await openReviews(page);
     const read = reviews.getByRole('article').filter({ hasText: 'Tela de comprovante com QR code' });
     await read.getByRole('button', { name: 'Explica pra mim o pull request: Tela de comprovante com QR code' }).click();
     const card = read.getByRole('region', { name: 'Em linguagem simples' });

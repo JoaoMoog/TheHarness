@@ -1,10 +1,9 @@
-import { ArrowUpFromLine, CalendarClock, CalendarRange, Flame, History, ListChecks, Lock, NotebookPen, PartyPopper, Play, Presentation, Rewind, Ellipsis, Keyboard } from 'lucide-react';
+import { ArrowUpFromLine, Bot, CalendarClock, CalendarRange, Flame, GitPullRequest, History, ListChecks, Lock, NotebookPen, PartyPopper, Play, Presentation, Rewind, Rocket, Ellipsis, Keyboard } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { dayAndTime, longDate } from '@shared/presentation/format/dates';
 import { roomStats } from '@shared/domain/control/room';
-import { dollarsOf } from '@shared/domain/tasks/cost';
-import { dayAndTime, longDate, timeAgo } from '@shared/presentation/format/dates';
-import { Button, cx } from '@/components/kit';
+import { Button } from '@/components/kit';
 import { Kbd } from '@/components/ui/kbd';
 import { useNow } from '@/components/now';
 import { useApp } from '@/lib/app';
@@ -15,10 +14,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { openShortcuts } from '@/components/shortcuts';
 import { useModalShown } from '@/lib/functions';
 import { c } from './shared';
-import { KindIcon } from '@/components/kind';
-import { useNeedsMe } from '@/components/needs-me';
-import { SlideNumber } from '@/components/motion';
-import type { Kind } from './shared';
 
 /**
  * As ações do alto da Sala: "Novo pedido ou card" à vista e o resto em "Mais
@@ -44,7 +39,8 @@ function openRecipes(): void {
 
 /** "Mais ações": o que não cabe à vista no alto da Sala, num balão, com a tecla ao lado quando há uma. */
 function MoreActions(): ReactNode {
-  const { open, features } = useApp();
+  const { open, features, snapshot, now, systemId } = useApp();
+  const next = useMemo(() => roomStats(snapshot, now, systemId).nextRelease, [snapshot, now, systemId]);
   const { task } = useNow();
   const { on: focusing } = useFocusMode();
   const [shown, setShown] = useState(false);
@@ -69,6 +65,18 @@ function MoreActions(): ReactNode {
           <div className="flex min-w-0 flex-col">
             {features.pipelines ? (
               <MoreGroup title={r.moreGroups.release}>
+                {/* "O que sobe" da próxima Subida: antes era o número "Próxima Subida" (saiu na 0.64.0). */}
+                {next ? (
+                  <li>
+                    <button type="button" className={item} onClick={pick(() => open({ kind: 'peek', target: { kind: 'release', releaseId: next.releaseId } }))}>
+                      <Rocket aria-hidden className="size-4 text-kind-release" />
+                      <span className="min-w-0 truncate">
+                        {c.stats.release}
+                        <span className="text-muted-foreground"> · {dayAndTime(next.at, now).toLowerCase()}</span>
+                      </span>
+                    </button>
+                  </li>
+                ) : null}
                 <li>
                   <button type="button" data-guide="schedule-release" className={item} onClick={pick(() => open({ kind: 'schedule-release' }))}>
                     <CalendarClock aria-hidden className="size-4 text-kind-release" />
@@ -149,6 +157,21 @@ function MoreActions(): ReactNode {
               </li>
             </MoreGroup>
             <MoreGroup title={r.moreGroups.look}>
+              {/* Os números da Sala saíram (0.64.0); as duas listas que só eles abriam moram aqui. */}
+              {features.repos ? (
+                <li>
+                  <button type="button" className={item} onClick={pick(() => open({ kind: 'peek-list', list: 'reviews' }))}>
+                    <GitPullRequest aria-hidden className="size-4 text-kind-pr" />
+                    {c.stats.reviews}
+                  </button>
+                </li>
+              ) : null}
+              <li>
+                <button type="button" className={item} onClick={pick(() => open({ kind: 'peek-list', list: 'agents' }))}>
+                  <Bot aria-hidden className="size-4 text-kind-agent" />
+                  {c.stats.agents}
+                </button>
+              </li>
               <li>
                 <button type="button" className={item} onClick={pick(() => open({ kind: 'time-machine' }))} data-time-machine-open>
                   <Rewind aria-hidden className="size-4 text-muted-foreground" />
@@ -206,64 +229,3 @@ export function LiveClock(): ReactNode {
   );
 }
 
-/* ----------------------------------------------------------------- os números */
-
-function Stat({ label, value, sub, kind, alarm = false, onOpen }: { label: string; value: ReactNode; sub: string; kind: Kind; alarm?: boolean; onOpen: () => void }): ReactNode {
-  // O número fica na cor do texto: a cor só aparece quando ele pede ação (alarm). O tipo de coisa vem num ponto ao lado do nome.
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        title={c.stats.open(label)}
-        className={cx(
-          'flex h-full w-full cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-border bg-card px-3.5 py-2 text-left shadow-xs hover:border-border-strong hover:bg-accent/40',
-          alarm && 'border-l-4 border-l-destructive',
-        )}
-      >
-        <span className="inline-flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
-          <KindIcon kind={kind} />
-          {label}
-        </span>
-        {/* O número e o que ele quer dizer na mesma linha: o bloco fica baixo e se lê de uma vez. */}
-        <span className="flex w-full min-w-0 items-baseline gap-2">
-          <span className={cx('font-heading text-2xl leading-8 font-semibold tabular-nums', alarm ? 'text-destructive' : 'text-foreground')}>
-            <SlideNumber value={value} />
-          </span>
-          <span className="min-w-0 truncate text-caption text-muted-foreground" title={sub}>
-            {sub}
-          </span>
-        </span>
-      </button>
-    </li>
-  );
-}
-
-export function Stats(): ReactNode {
-  const { snapshot, now, systemId, open } = useApp();
-  const stats = useMemo(() => roomStats(snapshot, now, systemId), [snapshot, now, systemId]);
-  const needs = useNeedsMe();
-  const urgent = needs.filter((each) => each.tone === 'danger').length;
-  const s = c.stats;
-  const next = stats.nextRelease;
-  const left = next ? Math.max(0, new Date(next.at).getTime() - now.getTime()) : 0;
-  const hours = Math.floor(left / 3_600_000);
-  const nextValue = next ? (hours < 24 ? s.releaseSoon(hours, Math.floor((left % 3_600_000) / 60_000)) : dayAndTime(next.at, now).split(' ')[0]!) : '—';
-  return (
-    <ul aria-label={s.label} data-tour="stats" className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
-      {/* O mesmo número do sino, do "Agora" e do menu (0.60.0): tudo o que espera você, num lugar só. */}
-      <Stat label={s.attention} value={needs.length} sub={s.attentionSub(urgent)} kind="danger" alarm={urgent > 0} onOpen={() => open({ kind: 'alerts', tab: 'needs' })} />
-      <Stat label={s.tasks} value={stats.tasks.count} sub={s.tasksSub(stats.tasks.dueSoon)} kind="card" onOpen={() => open({ kind: 'my-tasks' })} />
-      <Stat label={s.pipelines} value={stats.pipelines.running} sub={s.pipelinesSub(stats.pipelines.failedToday)} kind="pipeline" alarm={stats.pipelines.failedToday > 0} onOpen={() => navigate({ screen: 'pipelines' })} />
-      <Stat
-        label={s.release}
-        value={nextValue}
-        sub={next ? s.releaseSub(dayAndTime(next.at, now).toLowerCase(), next.tasks) : s.releaseNone}
-        kind="release"
-        onOpen={() => (next ? open({ kind: 'peek', target: { kind: 'release', releaseId: next.releaseId } }) : open({ kind: 'schedule-release' }))}
-      />
-      <Stat label={s.reviews} value={stats.reviews.count} sub={s.reviewsSub(stats.reviews.oldest ? timeAgo(stats.reviews.oldest, now).replace(/^há /, '') : null)} kind="pr" onOpen={() => open({ kind: 'peek-list', list: 'reviews' })} />
-      <Stat label={s.agents} value={stats.agents.busy} sub={s.agentsSub(t.cost.money(dollarsOf(stats.agents.creditsToday)))} kind="agent" onOpen={() => open({ kind: 'peek-list', list: 'agents' })} />
-    </ul>
-  );
-}

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openSchedule } from './tabs';
+import { openSchedule, openNextRelease } from './tabs';
 
 /**
  * Da homologação à Subida (15/12): o de acordo de quem testou vira a "Subida
@@ -71,7 +71,7 @@ test.describe('da homologação à Subida, passo a passo', () => {
     await expect(page.getByRole('status')).toContainText('Subida agendada para');
 
     // A Subida agendada mostra o passo a passo, com o que é de quem.
-    await page.getByRole('button', { name: /^Próxima Subida/ }).click();
+    await openNextRelease(page);
     const detail = page.getByRole('dialog', { name: 'O que sobe' });
     const view = detail.locator('[data-runbook-view]');
     await expect(view).toContainText('Ligar a chave do boleto novo');

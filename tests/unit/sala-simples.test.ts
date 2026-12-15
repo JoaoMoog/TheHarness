@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildSampleSnapshot } from '../../src/shared/adapters/sample/snapshot';
-import { dayMoment, momentStarts, nextMomentOf } from '../../src/shared/domain/control/moment';
+import { dayMoment, momentStarts } from '../../src/shared/domain/control/moment';
 import { arrangeMain, blockVoice, roomVoices } from '../../src/shared/domain/control/calm';
 import type { BlockVoice } from '../../src/shared/domain/control/calm';
 import { NOW_WEIGHT, nowQueue, withoutSkipped } from '../../src/shared/domain/control/now-queue';
 import { needsMe } from '../../src/shared/domain/control/needs-me';
 import { parseCommand } from '../../src/shared/domain/control/command';
-import { DEFAULT_LAYOUT, followsDay, isQuiet, normalizeLayout, setFollowDay, setQuiet } from '../../src/shared/domain/control/layout';
+import { DEFAULT_LAYOUT, isQuiet, normalizeLayout, setQuiet } from '../../src/shared/domain/control/layout';
 import type { RoomBlockId } from '../../src/shared/domain/control/layout';
 import type { Snapshot } from '../../src/shared/domain/snapshot';
 
@@ -33,11 +33,7 @@ describe('o momento do dia', () => {
     expect(dayMoment(early, at('15:00'))).toBe('evening');
   });
 
-  it('diz quando um bloco de hora volta', () => {
-    expect(nextMomentOf('myDay', 'day')).toBe('evening');
-    expect(nextMomentOf('myDay', 'evening')).toBe('morning');
-    expect(nextMomentOf('health', 'day')).toBeUndefined();
-  });
+
 });
 
 describe('blocos que só falam quando têm algo a dizer', () => {
@@ -45,18 +41,9 @@ describe('blocos que só falam quando têm algo a dizer', () => {
   const sample = buildSampleSnapshot(now);
 
   it('os do alto e as tarefas sempre falam', () => {
-    for (const block of ['stats', 'needsMe', 'tasks', 'team', 'incidents'] as RoomBlockId[]) {
-      expect(blockVoice(block, sample, { now, systemId: null, moment: 'day' })).toEqual({ kind: 'speaks' });
+    for (const block of ['needsMe', 'tasks', 'team', 'incidents', 'myDay'] as RoomBlockId[]) {
+      expect(blockVoice(block, sample, { now, systemId: null })).toEqual({ kind: 'speaks' });
     }
-  });
-
-  it('o Meu dia fica para depois durante o dia; de manhã e no fim do dia, sobe e fala', () => {
-    const monday = at('14:00');
-    const calm = buildSampleSnapshot(monday);
-    expect(blockVoice('myDay', calm, { now: monday, systemId: null, moment: 'day' })).toEqual({ kind: 'later', back: 'evening' });
-    expect(blockVoice('myDay', calm, { now: monday, systemId: null, moment: 'evening' })).toEqual({ kind: 'speaks' });
-    // Sem acompanhar o dia, os blocos de hora falam sempre.
-    expect(blockVoice('myDay', calm, { now: monday, systemId: null })).toEqual({ kind: 'speaks' });
   });
 
   it('a saúde toda verde é calma; um vermelho fala', () => {
@@ -71,24 +58,13 @@ describe('blocos que só falam quando têm algo a dizer', () => {
     expect(blockVoice('forecasts', empty, { now, systemId: null })).toEqual({ kind: 'speaks' });
   });
 
-  it('arruma a área principal: o do momento primeiro, os calmos e os de outra hora no pé, os abertos voltam', () => {
-    const voices = Object.fromEntries(
-      (['timeline', 'myDay', 'feed', 'health', 'awsCost'] as RoomBlockId[]).map((block) => [block, { kind: 'speaks' }]),
-    ) as Record<RoomBlockId, BlockVoice>;
+  it('arruma a área principal: os calmos no pé, os abertos voltam (0.64.0: sem momento do dia)', () => {
+    const blocks: RoomBlockId[] = ['myDay', 'health', 'awsCost'];
+    const voices = Object.fromEntries(blocks.map((block) => [block, { kind: 'speaks' }])) as Record<RoomBlockId, BlockVoice>;
     voices.health = { kind: 'calm' };
-    voices.myDay = { kind: 'later', back: 'evening' };
-    const blocks: RoomBlockId[] = ['timeline', 'myDay', 'feed', 'health', 'awsCost'];
-    expect(arrangeMain(blocks, voices, { moment: 'day' })).toEqual({
-      shown: ['feed', 'timeline', 'awsCost'],
-      calm: ['health'],
-      later: [{ block: 'myDay', back: 'evening' }],
-    });
-    expect(arrangeMain(blocks, voices, { moment: 'day', opened: ['health'] }).shown).toContain('health');
-  });
-
-  it('o que sobe no momento fala mesmo calmo', () => {
-    const voices = roomVoices(sample, { now, systemId: null, moment: 'day' });
-    expect(voices.feed).toEqual({ kind: 'speaks' });
+    expect(arrangeMain(blocks, voices)).toEqual({ shown: ['myDay', 'awsCost'], calm: ['health'] });
+    expect(arrangeMain(blocks, voices, { opened: ['health'] }).shown).toContain('health');
+    expect(roomVoices(sample, { now, systemId: null }).needsMe).toEqual({ kind: 'speaks' });
   });
 });
 
@@ -141,12 +117,11 @@ describe('pedidos escritos', () => {
 });
 
 describe('como a Sala se arruma, guardado', () => {
-  it('calma e acompanhando o dia por padrão; guarda só o que difere', () => {
+  it('calma por padrão; guarda só o que difere; um "acompanhar o dia" antigo é ignorado (0.64.0)', () => {
     expect(isQuiet(DEFAULT_LAYOUT)).toBe(true);
-    expect(followsDay(DEFAULT_LAYOUT)).toBe(true);
-    const off = setFollowDay(setQuiet(DEFAULT_LAYOUT, false), false);
-    expect(off).toMatchObject({ quiet: false, followDay: false });
-    expect(normalizeLayout(JSON.parse(JSON.stringify(off)))).toMatchObject({ quiet: false, followDay: false });
+    const off = setQuiet(DEFAULT_LAYOUT, false);
+    expect(off).toMatchObject({ quiet: false });
+    expect(normalizeLayout({ ...JSON.parse(JSON.stringify(off)), followDay: false })).toEqual({ ...off });
     expect(setQuiet(off, true)).not.toHaveProperty('quiet');
     expect(normalizeLayout({ mode: 'complete', quiet: 'sim' })).not.toHaveProperty('quiet');
   });

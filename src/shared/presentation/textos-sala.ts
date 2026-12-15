@@ -65,8 +65,6 @@ export const salaTexts = {
     title: 'Como a Sala se arruma',
     quiet: 'Esconder o que não tem nada a dizer',
     quietHint: 'Um bloco sem novidade vira um nome na linha "Tudo certo", no pé da Sala. Um clique abre.',
-    followDay: 'Acompanhar o momento do dia',
-    followDayHint: 'De manhã, a daily no alto; durante o dia, sua tarefa e os agentes; no fim do dia, as horas e passar o bastão.',
   },
 
   trail: {

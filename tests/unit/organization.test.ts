@@ -150,12 +150,12 @@ describe('Sala do meu jeito', () => {
   });
 
   it('esconder um bloco passa para "Do meu jeito", partindo do que se via', () => {
-    const fromSimple = toggleBlock(setMode(COMPLETE_LAYOUT, 'simple'), 'timeline', false);
+    const fromSimple = toggleBlock(setMode(COMPLETE_LAYOUT, 'simple'), 'health', false);
     expect(fromSimple.mode).toBe('custom');
     expect(visibleBlocks(fromSimple, 'side')).toEqual(['tasks']);
     expect(visibleBlocks(fromSimple, 'main')).toEqual([]);
-    const shownAgain = toggleBlock(fromSimple, 'feed', true);
-    expect(visibleBlocks(shownAgain, 'main')).toEqual(['feed']);
+    const shownAgain = toggleBlock(fromSimple, 'forecasts', true);
+    expect(visibleBlocks(shownAgain, 'main')).toEqual(['forecasts']);
   });
 
   it('reordena dentro do lugar do bloco, e para nas pontas', () => {
@@ -166,7 +166,7 @@ describe('Sala do meu jeito', () => {
     expect(moveBlock(COMPLETE_LAYOUT, 'tasks', -1)).toBe(COMPLETE_LAYOUT);
     expect(moveBlock(COMPLETE_LAYOUT, 'forecasts', 1)).toBe(COMPLETE_LAYOUT);
     const upTwice = moveBlock(moveBlock(COMPLETE_LAYOUT, 'health', -1), 'health', -1);
-    expect(visibleBlocks(upTwice, 'main')).toEqual(['timeline', 'health', 'myDay', 'feed', 'services', 'awsCost', 'forecasts']);
+    expect(visibleBlocks(upTwice, 'main')).toEqual(['health', 'myDay', 'services', 'awsCost', 'forecasts']);
   });
 
   it('voltar a "Do meu jeito" recupera o que foi escolhido', () => {
@@ -177,18 +177,19 @@ describe('Sala do meu jeito', () => {
 
   it('Sala equilibrada: à esquerda só as abas das tarefas; o Meu dia à direita, e só os fixos não recolhem', () => {
     expect(visibleBlocks(COMPLETE_LAYOUT, 'side')).toEqual(['tasks', 'team']);
-    expect(visibleBlocks(COMPLETE_LAYOUT, 'main').slice(0, 2)).toEqual(['timeline', 'myDay']);
-    expect(canCollapse('timeline')).toBe(true);
+    expect(visibleBlocks(COMPLETE_LAYOUT, 'main').slice(0, 2)).toEqual(['myDay', 'health']);
+    expect(canCollapse('health')).toBe(true);
     expect(canCollapse('myDay')).toBe(true);
     expect(canCollapse('tasks')).toBe(false);
-    expect(canCollapse('stats')).toBe(false);
+    expect(canCollapse('needsMe')).toBe(false);
     expect(canCollapse('incidents')).toBe(false);
   });
 
   it('lê o que foi guardado sem perder blocos: os desconhecidos saem, os que faltam entram', () => {
-    const read = normalizeLayout({ mode: 'custom', order: ['feed', 'nada', 'tasks', 'feed'], hidden: ['team', 'nada'] });
+    // 'feed', 'timeline' e 'stats' saíram da Sala na 0.64.0: um jeito guardado com eles só os perde.
+    const read = normalizeLayout({ mode: 'custom', order: ['health', 'nada', 'feed', 'tasks', 'health', 'stats'], hidden: ['team', 'nada', 'timeline'] });
     expect(read.mode).toBe('custom');
-    expect(read.order[0]).toBe('feed');
+    expect(read.order[0]).toBe('health');
     expect(new Set(read.order)).toEqual(new Set(ROOM_BLOCKS));
     expect(read.order).toHaveLength(ROOM_BLOCKS.length);
     expect(read.hidden).toEqual(['team']);
