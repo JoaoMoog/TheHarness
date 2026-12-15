@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { approvalKeyOf, forApproval } from '@shared/domain/control/room';
 import type { Task } from '@shared/domain/model';
 import type { Approval } from '@shared/domain/control/room';
+import type { ChatRequest } from '@shared/domain/chat/model';
+import type { Snapshot } from '@shared/domain/snapshot';
 import { dayAndTime } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
 import { Button, Panel, cx } from '@/components/kit';
@@ -24,6 +26,7 @@ export function approvalKind(item: Approval): Kind {
   if (item.kind === 'flaky' || item.kind === 'pr-env-off') return 'release';
   if (item.kind === 'drift-back' || item.kind === 'hotfix-back') return 'pr';
   if (item.kind === 'homolog-post' || item.kind === 'card-sync' || item.kind === 'incident') return 'card';
+  if (item.kind === 'chat-request') return item.request.kind === 'teams-message' ? 'request' : 'card';
   return item.kind === 'request' ? 'request' : item.kind === 'teams-card' ? 'card' : item.kind === 'release-plan' ? 'release' : item.kind === 'fix' ? 'agent' : item.kind === 'pr-replies' ? 'pr' : 'card';
 }
 
@@ -69,6 +72,8 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
         return { title: k.item.prEnvOff(item.name), detail: '', action: k.approve, run: () => api.stopPrEnvironment(item.envId) };
       case 'incident':
         return { title: k.item.incident(item.alarm), detail: '', action: k.approve, run: () => api.makeIncidentCard(item.incidentId) };
+      case 'chat-request':
+        return { title: chatRequestTitle(item.request, snapshot), detail: chatRequestDetail(item.request), action: k.approve, run: () => api.approveChatRequest(item.request.id) };
       case 'fix':
         return { title: a.fix, detail: a.fixDetail(`${cardRef(item.task)} ${item.task.title}`), action: item.url ? a.view : a.approve, run: () => (item.url ? void window.open(item.url, '_blank', 'noreferrer') : navigate(taskRoute(item.task))) };
       case 'pr-replies':
@@ -164,10 +169,26 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
         return [e.tell];
       case 'release-plan':
         return [e.releasePlan];
+      case 'chat-request':
+        return [t.chat.request.effect[item.request.kind === 'teams-message' ? 'teams' : item.request.kind === 'card-comment' ? 'comment' : 'incident']];
     }
   }
   return (item) => ({ ...lines(item), opensDialog: opensDialog(item), effect: effect(item) });
 }
+
+/** O título de um pedido da conversa: o que vai sair e para onde. */
+export function chatRequestTitle(request: ChatRequest, snapshot: Pick<Snapshot, 'tasks' | 'incidents'>): string {
+  const r = t.chat.request;
+  if (request.kind === 'teams-message') return r.teams(request.to);
+  if (request.kind === 'card-comment') {
+    const task = snapshot.tasks.find((each) => each.id === request.taskId);
+    return r.comment(task ? cardRef(task) || task.title : request.taskId);
+  }
+  return r.incident((snapshot.incidents ?? []).find((each) => each.id === request.incidentId)?.alarm ?? request.incidentId);
+}
+
+/** O texto que vai, quando há um. */
+export const chatRequestDetail = (request: ChatRequest): string => (request.kind === 'incident-card' ? '' : `"${request.text}"`);
 
 /** A chave de uma linha para aprovar, estável entre leituras. */
 export const approvalRowKey = (item: Approval): string => approvalKeyOf(item);

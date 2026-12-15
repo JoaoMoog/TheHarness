@@ -78,18 +78,16 @@ test.describe('roteiro da demo', () => {
 });
 
 test.describe('pergunte ao histórico', () => {
-  test('no Ctrl K, uma pergunta vira "Perguntar ao histórico" e a resposta vem com as fontes', async ({ page }) => {
+  test('no Ctrl K, uma pergunta continua na conversa, e a resposta vem com as fontes', async ({ page }) => {
     await clockAt(page);
     await page.goto('/');
     await page.keyboard.press('Control+k');
     const search = page.getByRole('dialog', { name: 'Buscar' });
     await search.getByRole('combobox').fill('quando mexemos no cálculo de juros?');
-    await expect(search.getByRole('option', { name: /Perguntar ao histórico/ })).toBeVisible();
+    await expect(search.getByRole('option', { name: /Continuar na conversa/ })).toBeVisible();
     await page.keyboard.press('Enter');
-    const answer = search.getByTestId('history-answer');
-    await expect(answer).toContainText('Pergunte ao histórico');
-    await expect(answer).toContainText('Ajuste no cálculo de juros', { timeout: 15_000 });
-    await answer.getByRole('button', { name: 'Abrir' }).first().click();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/juros/i);
+    await expect(search).toBeHidden();
+    const answer = page.locator('[data-chat-panel] [data-chat-maestro]').last();
+    await expect(answer.locator('[data-chat-sources]')).toContainText('Tirei de:', { timeout: 15_000 });
   });
 });

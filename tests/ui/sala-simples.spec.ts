@@ -85,7 +85,7 @@ test.describe('a Sala mais simples', () => {
     await expect(page.locator('[data-trail]').nth(1)).toBeVisible();
   });
 
-  test('"Peça ao Maestro" mostra o que vai fazer antes de fazer, e o que não é pedido vira busca', async ({ page }) => {
+  test('"Peça ao Maestro" mostra o que vai fazer antes de fazer, e o que não é pedido vai para a conversa', async ({ page }) => {
     await page.goto('/');
     const field = page.getByRole('textbox', { name: 'Peça ao Maestro' });
     await field.click();
@@ -104,10 +104,10 @@ test.describe('a Sala mais simples', () => {
     await expect(page.getByRole('dialog').first()).toBeVisible();
     await page.keyboard.press('Escape');
 
+    // O que não é pedido vai para a conversa com o Maestro, ao lado.
     await field.fill('boletos');
-    await expect(preview).toContainText('Não reconheci um pedido.');
+    await expect(preview).toContainText('Perguntar ao Maestro');
     await field.press('Enter');
-    const search = page.getByRole('dialog', { name: 'Buscar' });
-    await expect(search.getByRole('combobox')).toHaveValue('boletos');
+    await expect(page.locator('[data-chat-panel] [data-chat-me]').last()).toContainText('boletos');
   });
 });

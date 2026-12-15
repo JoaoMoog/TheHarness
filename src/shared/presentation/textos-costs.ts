@@ -133,6 +133,7 @@ export const costsTexts = {
     brain: 'Cérebro lendo repositórios',
     people: 'Histórico, wiki e avisos',
     'connection-test': 'Testar conexão',
+    chat: 'Conversa com o Maestro',
     analysis: 'Análise no banco',
     'cloud-check': 'Conferir CloudFormation',
   } satisfies Record<SpendArea, string>,

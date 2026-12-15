@@ -12,6 +12,8 @@ import { deliveredToTell, liveAtOf } from '../delivery/tell-requester';
 import { wikiCandidates } from '../brain/wiki';
 import { proposals } from './proposals';
 import type { Proposal } from './proposals';
+import type { ChatRequest } from '../chat/model';
+import { waitingChatRequests } from '../chat/requests';
 
 /**
  * A Sala de controle: tudo o que o app sabe, numa tela só. Daqui saem os
@@ -392,6 +394,8 @@ export type Approval =
   | { kind: 'tell-requester'; at: string; task: Task; who: string }
   /** A wiki do sistema pode ganhar esta entrega: `ready` quando a proposta da IA já está escrita. */
   | { kind: 'wiki'; at: string; task: Task; ready: boolean }
+  /** Um pedido da conversa com o Maestro para escrever fora do app (`domain/chat/requests`). */
+  | { kind: 'chat-request'; at: string; request: ChatRequest }
   /** O que o Maestro faria sozinho e espera o ok (`domain/control/proposals`). */
   | Proposal;
 
@@ -417,6 +421,8 @@ export function approvalKeyOf(item: Approval): string {
       return `pr-env-off:${item.envId}`;
     case 'incident':
       return `incident:${item.incidentId}`;
+    case 'chat-request':
+      return `chat-request:${item.request.id}`;
     default:
       return `${item.kind}:${item.task.id}`;
   }
@@ -467,6 +473,8 @@ export function forApproval(snapshot: Snapshot, now: Date, systemId: string | nu
   const plan = planRelease(snapshot, now, systemId);
   if (plan && plan.taskIds.length > 0) items.push({ kind: 'release-plan', at: now.toISOString(), taskIds: plan.taskIds, ...(plan.scheduledFor ? { scheduledFor: plan.scheduledFor } : {}) });
   items.push(...proposals(snapshot, now, systemId));
+  // O que a conversa com o Maestro pediu vale em qualquer sistema: foi a pessoa que pediu.
+  for (const request of waitingChatRequests(snapshot.chatRequests)) items.push({ kind: 'chat-request', at: request.at, request });
   // O que a pessoa recusou não volta, até mudar (`dismissKeyOf`).
   const dismissed = new Set(snapshot.settings.dismissedApprovals ?? []);
   return items.filter((item) => !dismissed.has(dismissKeyOf(item))).sort((a, b) => b.at.localeCompare(a.at));

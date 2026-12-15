@@ -26,6 +26,7 @@ import { myDayActions } from '../../application/tasks/my-day';
 import { planningActions } from '../../application/parallel/planning';
 import { qualityActions } from '../../application/quality/quality';
 import { peopleActions } from '../../application/people/people';
+import { chatActions } from '../../application/chat/chat';
 import { learningActions } from '../../application/learning/learning';
 import { localAiActions, localAiRound } from '../../application/ai/local-ai';
 import { voiceActions } from '../../application/checkin/voice';
@@ -342,6 +343,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     createCard: (taskId) => cards.createCard(taskId),
     runBugFlow: (taskId) => flows.runAgentFlow(taskId, 'bug'),
   });
+  const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId) });
   // A sala de guerra, o hotfix, a volta do banco e o custo da AWS: o mesmo código do app, com a AWS e o Azure de mentira.
   const warRoom = warRoomActions({ read: () => snapshot, write: (next) => update(next), context, services, createCard: (taskId) => cards.createCard(taskId) });
   const hotfix = hotfixActions({ read: () => snapshot, write: (next) => update(next), context, services, createCard: (taskId) => cards.createCard(taskId) });
@@ -624,6 +626,11 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     dismissWiki: people.dismissWiki,
     askHistory: people.askHistory,
     understandCommand: people.understandCommand,
+    chatAsk: chat.chatAsk,
+    requestFromChat: chat.requestFromChat,
+    editChatRequest: chat.editChatRequest,
+    approveChatRequest: chat.approveChatRequest,
+    refuseChatRequest: chat.refuseChatRequest,
     async bringBackArchived(taskId) {
       // O app de exemplo não tem arquivo em disco: a tarefa só volta a estar inteira.
       update({ tasks: snapshot.tasks.map((task) => (task.id === taskId && task.archivedAt ? bringBack(task, {}, new Date()) : task)) });
@@ -655,7 +662,11 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       await homolog.sendCardNotes(taskId);
     },
     async dismissApprovals(keys) {
-      update(withDismissed(snapshot, keys));
+      for (const key of keys) {
+        const id = /^chat-request:(.+)@/.exec(key)?.[1];
+        if (id) await chat.refuseChatRequest(id);
+      }
+      update(withDismissed(snapshot, keys.filter((key) => !key.startsWith('chat-request:'))));
     },
 
     requestReview: codeReview.requestReview,

@@ -7,6 +7,7 @@ import { clock, dayLabel, timeAgo } from '@shared/presentation/format/dates';
 import { Button, Panel, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { EmptyState } from '@/components/help';
+import { askData } from '@/components/chat/ask-about';
 import { t } from '@/textos';
 import { KindIcon } from '@/components/kind';
 import { useArrivals } from '@/components/motion';
@@ -105,7 +106,11 @@ export function LiveFeed(): ReactNode {
             const lines = feedLines(event, now);
             const kind = feedKind(event);
             return (
-              <li key={`${keyOf(event)}-${index}`} data-arrived={arrived(keyOf(event)) || undefined} className={cx('flex items-start gap-3 px-4 py-2.5', arrived(keyOf(event)) && 'arrived')}>
+              <li
+                key={`${keyOf(event)}-${index}`}
+                data-arrived={arrived(keyOf(event)) || undefined}
+                data-ask={askData({ kind: 'feed', label: lines.title, ...(lines.detail ? { detail: lines.detail } : {}) })}
+                className={cx('flex items-start gap-3 px-4 py-2.5', arrived(keyOf(event)) && 'arrived')}>
                 <When iso={event.at} now={now} />
                 <KindIcon kind={kind} className="mt-1" />
                 <button type="button" onClick={() => event.target && peek(event.target)} className="min-w-0 flex-1 cursor-pointer text-left">

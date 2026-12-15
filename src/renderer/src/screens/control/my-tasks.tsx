@@ -31,6 +31,7 @@ import { EmptyState } from '@/components/help';
 import { AgentWorking, RefreshCards, TaskAlerts, UrgentMark, useTaskAlerts } from '@/components/task-signals';
 import type { Alert } from '@/components/task-signals';
 import { CardChangedPill } from '@/components/card-change';
+import { askData } from '@/components/chat/ask-about';
 import { t } from '@/textos';
 import { TASK_ROW_ATTRIBUTE } from '@/components/shortcuts';
 import { RoomHeader, c } from './shared';
@@ -439,7 +440,11 @@ function TaskRow({
             ? { label: n.open, run: () => navigate(taskRoute(task)) }
             : null;
   return (
-    <li className="relative flex items-center gap-3 py-2.5 pr-4" style={indentOf(depth, collapsed !== undefined)}>
+    <li
+      className="relative flex items-center gap-3 py-2.5 pr-4"
+      style={indentOf(depth, collapsed !== undefined)}
+      data-ask={askData({ kind: 'task', id: task.id, label: `${task.cardId === undefined ? '' : `#${task.cardId} `}${task.title}` })}
+    >
       <TreeGuides depth={depth} toggles={collapsed !== undefined} />
       <TreeToggle rowKey={rowKey ?? task.id} title={task.title} inside={inside} collapsed={collapsed} />
       <span aria-hidden className={cx('size-2 shrink-0 rounded-full', days !== undefined && days <= 1 ? 'bg-destructive' : task.stage === 'doing' ? 'bg-kind-card' : 'bg-border-strong')} />

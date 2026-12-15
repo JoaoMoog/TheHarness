@@ -5,7 +5,11 @@ import type { Page } from '@playwright/test';
 
 /** O Playwright se anuncia como robô, e o passeio não abre sozinho para robôs: aqui ele finge ser uma pessoa. */
 async function asPerson(page: Page): Promise<void> {
-  await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'webdriver', { get: () => false });
+    // Quem já respondeu as perguntas do começo (0.48.0) vê o passeio; a primeira vez de verdade está em chat.spec.ts.
+    localStorage.setItem('maestro-primeiro-dia-conversado', 'visto');
+  });
 }
 
 test.describe('o passeio da primeira vez', () => {

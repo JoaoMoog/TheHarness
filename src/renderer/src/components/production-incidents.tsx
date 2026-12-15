@@ -13,6 +13,7 @@ import type { Tone } from '@/components/kit';
 import { Pager } from '@/components/pager';
 import { useApp, useCloseOnNavigation } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
+import { askData } from '@/components/chat/ask-about';
 import { t } from '@/textos';
 
 /** Quantas linhas cabem no "Agora": o resto fica em "Ver todos", num modal. */
@@ -58,7 +59,10 @@ function IncidentRow({ group }: { group: IncidentGroup }): ReactNode {
   }
 
   return (
-    <li className={cx('flex flex-col gap-x-3 gap-y-1.5 px-4 py-2 sm:flex-row sm:items-center', !group.active && 'text-muted-foreground')}>
+    <li
+      data-ask={askData({ kind: 'incident', id: incident.id, label: incident.alarm, detail: [incident.reason, facts].filter(Boolean).join(' · ') })}
+      className={cx('flex flex-col gap-x-3 gap-y-1.5 px-4 py-2 sm:flex-row sm:items-center', !group.active && 'text-muted-foreground')}
+    >
       <div className="flex min-w-0 flex-1 items-start gap-2">
         <span aria-hidden className={cx('mt-1.5 size-2 shrink-0 rounded-full', incident.status === 'new' && group.active ? 'bg-destructive' : 'bg-muted-foreground/40')} />
         <div className="flex min-w-0 flex-1 flex-col">

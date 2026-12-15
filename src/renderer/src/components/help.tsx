@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CircleCheck, CircleHelp, Plug, X } from 'lucide-react';
+import { ArrowRight, BookOpen, CircleCheck, CircleHelp, MessageCircle, Plug, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { GLOSSARY_ORDER, TOPIC_TERMS, searchGlossary } from '@shared/domain/help/help';
@@ -9,6 +9,7 @@ import { Button, Modal, cx } from '@/components/kit';
 import { ListSearch } from '@/components/pager';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useApp } from '@/lib/app';
+import { openChat } from '@/lib/chat';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 import { KindLegend } from '@/components/kind';
@@ -85,6 +86,17 @@ export function HelpTip({ topic, className }: { topic: HelpTopicId; className?: 
             >
               <BookOpen aria-hidden className="size-3.5" />
               {h.openGlossary}
+            </button>
+          </PopoverClose>
+          <PopoverClose asChild>
+            <button
+              type="button"
+              data-help-ask={topic}
+              onClick={() => openChat({ subject: { kind: 'help', id: topic, label: text.title, detail: `${text.what} ${text.todo}` } })}
+              className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-sm text-caption font-medium text-primary underline-offset-2 hover:underline"
+            >
+              <MessageCircle aria-hidden className="size-3.5" />
+              {t.chat.askAbout.help}
             </button>
           </PopoverClose>
         </div>

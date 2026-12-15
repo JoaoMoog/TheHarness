@@ -122,7 +122,7 @@ export function inboxInputOf(batch: TeamsBatch): Omit<InboxItem, 'id' | 'receive
     source: 'teams',
     receivedAt: batch.at,
     messageIds: batch.messageIds,
-    chat: { name: batch.chatName, ...(batch.chatUrl ? { url: batch.chatUrl } : {}) },
+    chat: { name: batch.chatName, id: batch.chatId, ...(batch.chatUrl ? { url: batch.chatUrl } : {}) },
   };
 }
 

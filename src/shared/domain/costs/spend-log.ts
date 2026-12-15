@@ -42,9 +42,11 @@ export type SpendArea =
   /** As perguntas ao histórico, a wiki, avisar quem pediu. */
   | 'people'
   /** O teste de uma conexão de IA. */
-  | 'connection-test';
+  | 'connection-test'
+  /** A conversa com o Maestro (o chat flutuante). */
+  | 'chat';
 
-export const OUTSIDE_TASK_AREAS = ['organize', 'teams', 'news', 'explain', 'pr-review', 'checkin', 'brain', 'people', 'connection-test'] as const satisfies readonly SpendArea[];
+export const OUTSIDE_TASK_AREAS = ['organize', 'teams', 'news', 'explain', 'pr-review', 'checkin', 'brain', 'people', 'connection-test', 'chat'] as const satisfies readonly SpendArea[];
 
 /** Um dia do livro. As chaves dos registros só existem quando houve gasto. */
 export interface SpendDay {

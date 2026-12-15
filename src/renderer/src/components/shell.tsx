@@ -10,6 +10,7 @@ import {
   Route as RouteIcon,
   HardDrive,
   Menu,
+  MessageCircle,
   Moon,
   NotebookPen,
   Search,
@@ -45,6 +46,10 @@ import { isDark, useThemeChoice } from '@/lib/theme';
 import { hrefFor, navigate } from '@/lib/router';
 import { replayTour } from '@/lib/tour';
 import { markScreenUsed } from '@/lib/usage';
+import { ChatDock } from '@/components/chat/chat-panel';
+import { AskAboutMenu } from '@/components/chat/ask-about';
+import { openChat, toggleChat, useChat } from '@/lib/chat';
+import { startFirstDayChat } from '@/components/chat/first-day-chat';
 import { t } from '@/textos';
 import { FocusNoticeInPage, NowBar } from '@/components/now';
 import { AlertsButton } from '@/components/alerts';
@@ -108,6 +113,7 @@ export function PlaceTabs({ route, inStrip = false }: { route: Route; inStrip?: 
             <li key={hrefFor(tab)}>
               <a
                 href={hrefFor(tab)}
+                data-guide-tab={tab.screen === 'settings' && tab.part ? `settings:${tab.part}` : tab.screen}
                 aria-current={active ? 'page' : undefined}
                 className={cx(
                   'relative flex items-center rounded-md text-sm whitespace-nowrap',
@@ -162,6 +168,7 @@ function PlaceLink({
     <li>
       <a
         href={href}
+        data-guide-place={place.id}
         aria-current={active ? 'page' : undefined}
         onClick={onNavigate}
         className={cx(
@@ -245,6 +252,7 @@ function SideNav({ route }: { route: Route }): ReactNode {
     const link = (
       <a
         href={hrefFor(first)}
+        data-guide-place={id}
         aria-current={active ? 'page' : undefined}
         aria-label={narrow ? p.label : undefined}
         className={cx(
@@ -280,6 +288,7 @@ function SideNav({ route }: { route: Route }): ReactNode {
                   <li key={hrefFor(tab)}>
                     <a
                       href={hrefFor(tab)}
+                      data-guide-tab={tab.screen === 'settings' && tab.part ? `settings:${tab.part}` : tab.screen}
                       aria-current={on ? 'page' : undefined}
                       className={cx('flex h-8 items-center rounded-md px-2.5 text-sm', on ? 'bg-sidebar-accent/70 font-medium text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}
                     >
@@ -530,6 +539,21 @@ function TourButton(): ReactNode {
             </button>
           </li>
           <li>
+            <button type="button" className={item} onClick={pick(() => openChat())} data-help-chat>
+              <MessageCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+              <span className="flex flex-col">
+                <span className="font-medium">{t.chat.helpMenu.chat}</span>
+                <span className="text-caption text-muted-foreground">{t.chat.helpMenu.chatHint}</span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className={item} onClick={pick(startFirstDayChat)}>
+              <Sparkles aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              {t.chat.helpMenu.firstDay}
+            </button>
+          </li>
+          <li>
             <button type="button" className={item} onClick={pick(replayTour)}>
               <Footprints aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               {h.tour}
@@ -563,6 +587,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
       type="button"
       onClick={() => open({ kind: 'search' })}
       aria-label={t.topbar.search}
+      data-guide="search"
       aria-keyshortcuts="Control+K"
       className={cx(
         'h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-border bg-background text-muted-foreground shadow-xs hover:border-border-strong hover:text-foreground',
@@ -586,6 +611,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
       icon={<NotebookPen aria-hidden className="size-4" />}
       onClick={() => open({ kind: 'capture' })}
       aria-label={t.topbar.capture}
+      data-guide="capture"
       className={isWide ? undefined : 'w-9 px-0'}
     >
       {isWide ? t.topbar.capture : null}
@@ -598,6 +624,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
       icon={<ClipboardCheck aria-hidden className="size-4" />}
       onClick={talk}
       aria-label={t.topbar.talk}
+      data-guide="checkin"
       className={isWide ? undefined : 'w-9 px-0'}
     >
       {isWide ? t.topbar.talk : null}
@@ -619,7 +646,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
           >
             <SheetTrigger asChild>
               {/* Num celular, só o ícone: o espaço vai para o sistema escolhido. */}
-              <Button icon={<Menu aria-hidden className="size-4" />} className="max-sm:w-9 max-sm:px-0">
+              <Button data-guide="menu" icon={<Menu aria-hidden className="size-4" />} className="max-sm:w-9 max-sm:px-0">
                 <span className="max-sm:sr-only">{t.nav.menu}</span>
               </Button>
             </SheetTrigger>
@@ -678,8 +705,8 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         </>
       )}
 
-      {/* Na Sala de controle, a busca, o check-in e o anotar ficam na própria tela, com as outras ações. */}
-      {room ? null : <Tooltip label={t.topbar.search}>{search}</Tooltip>}
+      {/* A busca fica em todas as telas (na Sala, a caixa "Peça ao Maestro" é da conversa); o check-in e o anotar, na Sala, ficam na própria tela. */}
+      <Tooltip label={t.topbar.search}>{search}</Tooltip>
 
       {/* Na tela larga, a tarefa atual pode encolher para caber; na estreita, ela não está aqui e os botões mantêm o tamanho. */}
       <div className={cx('ml-auto flex items-center gap-2', isWide && 'min-w-0')}>
@@ -704,10 +731,17 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
 }
 
 /** O canto da tela: o aviso de uma mensagem que acabou de ser pega, e confirmações curtas embaixo dele. */
-function Corner(): ReactNode {
+function Corner({ isWide }: { isWide: boolean }): ReactNode {
   const { toasts } = useApp();
+  const chat = useChat();
   return (
-    <div className="pointer-events-none fixed right-0 bottom-0 z-50 flex max-w-full flex-col items-end gap-2 p-4 pr-[var(--gutter-end)] pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
+    <div
+      className={cx(
+        'pointer-events-none fixed bottom-0 z-50 flex max-w-full flex-col items-end gap-2 p-4 pr-[var(--gutter-end)]',
+        // Os avisos ficam em cima do botão da conversa, ou ao lado dela quando ela está aberta.
+        chat.open && isWide ? 'right-[clamp(22rem,30vw,30rem)] pb-[calc(1rem+env(safe-area-inset-bottom,0px))]' : 'right-0 pb-[calc(5rem+env(safe-area-inset-bottom,0px))]',
+      )}
+    >
       <PickedNotice />
       <FocusNoticeInPage />
       <div role="status" aria-live="polite" className="flex max-w-[26rem] flex-col gap-2">
@@ -795,6 +829,10 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         open({ kind: 'search' });
+      } else if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'j') {
+        // A conversa com o Maestro abre e fecha de qualquer tela.
+        event.preventDefault();
+        toggleChat();
       } else if (matchesShortcut(event, captureShortcut)) {
         // Dentro do app os atalhos já funcionam; com o app instalado, funcionam de qualquer janela.
         event.preventDefault();
@@ -844,7 +882,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         </main>
       </div>
 
-      <Corner />
+      <ChatDock wide={isWide} />
+      <AskAboutMenu />
+      <Corner isWide={isWide} />
     </div>
   );
 }

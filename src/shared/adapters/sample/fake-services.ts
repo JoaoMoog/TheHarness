@@ -1324,6 +1324,20 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           else if (card) Object.assign(answer, { kind: 'open', cards: [card.card] });
           return { answer: JSON.stringify(answer), credits: 0.05, model: input.model };
         }
+        if (input.kind === 'chat') {
+          // A IA de mentira: responde com o primeiro fato que não é a tela, e mostra os que têm cartão.
+          const useful = input.facts.filter((fact) => fact.id !== 'screen');
+          const first = useful[0] ?? input.facts[0];
+          return {
+            answer: JSON.stringify({
+              answer: first ? `Pelo que o app sabe: ${first.text.replace(/\s+/g, ' ').slice(0, 280)}` : 'Não achei isso no app. Tente com o número do card.',
+              sources: useful.slice(0, 3).map((fact) => fact.id),
+              show: useful.filter((fact) => /^(task|release|pipeline|incident|card):/.test(fact.id)).slice(0, 2).map((fact) => fact.id),
+            }),
+            credits: 0.1,
+            model: input.model,
+          };
+        }
         if (input.kind === 'history') {
           const facts = input.facts.slice(0, 3);
           return {

@@ -135,6 +135,7 @@ export const SHORTCUT_GROUPS: ReadonlyArray<{ title: string; items: readonly Sho
     title: k.group.app,
     items: [
       { keys: ['Ctrl', 'K'], what: k.search },
+      { keys: ['Ctrl', 'J'], what: t.chat.open },
       { keys: ['?'], what: k.help },
       { keys: ['Esc'], what: k.close },
     ],

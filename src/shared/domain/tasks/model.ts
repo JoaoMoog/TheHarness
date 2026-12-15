@@ -803,7 +803,7 @@ export interface InboxItem {
   /** As mensagens do chat de que ele foi feito, quando o leitor as reconheceu. */
   messageIds?: string[];
   /** Teams: a conversa de onde ele veio ("Marina Duarte", "Time de Boletos") e o endereço para abri-la no Teams. */
-  chat?: { name: string; url?: string };
+  chat?: { name: string; url?: string; /** O id da conversa no Teams, para a conversa com o Maestro poder responder nela (com aprovação). */ id?: string };
   /** Presente enquanto o app o transforma numa tarefa, ou quando decidiu não fazer isso. */
   auto?: InboxAuto;
 }

@@ -21,6 +21,7 @@ import type { Tone } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { EmptyState, HelpTip } from '@/components/help';
+import { askData } from '@/components/chat/ask-about';
 import { t } from '@/textos';
 import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -285,7 +286,7 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
   const canRollback = release.status === 'live' && (!rollback || rollback.status === 'failed');
   const worse = release.health?.worst === 'bad';
   return (
-    <li className="flex flex-col gap-2 px-5 py-3.5">
+    <li className="flex flex-col gap-2 px-5 py-3.5" data-ask={askData({ kind: 'release', id: release.id, label: release.name })}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <Code>{release.name}</Code>
         <Pill tone={RELEASE_TONE[release.status]}>{r.status[release.status]}</Pill>

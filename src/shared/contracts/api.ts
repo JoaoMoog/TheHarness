@@ -36,6 +36,7 @@ import type { CloudAsk } from '../domain/cloudformation/model';
 import type { RehearsalTarget } from '../domain/proof/model';
 import type { DemoRequest, DemoScript } from '../domain/delivery/demo-script';
 import type { HistoryAnswer } from '../domain/control/history';
+import type { ChatContext, ChatReply, ChatRequest, ChatRequestDraft, ChatTurn } from '../domain/chat/model';
 import type { CommandReading } from '../domain/control/command';
 import type { CardSlice } from '../domain/tasks/slicing';
 import type { BranchFrom } from '../domain/tasks/naming';
@@ -358,6 +359,18 @@ export interface MaestroApi {
   dismissWiki(taskId: string): Promise<void>;
   /** "Pergunte ao histórico": a resposta, só com o que o app guarda, e os registros de onde ela saiu. */
   askHistory(question: string): Promise<HistoryAnswer>;
+  /* A conversa com o Maestro (`application/chat`). */
+
+  /** Uma pergunta no chat: a resposta só com os fatos do app (pelo Copilot, modelo básico; sem ele, pelas regras), dizendo de onde saiu. Nada muda. */
+  chatAsk(input: { text: string; context: ChatContext; recent?: ChatTurn[] }): Promise<ChatReply>;
+  /** O chat pediu para escrever fora do app: o pedido fica esperando o "Aprovar" (no chat e no sino). Nada é enviado. */
+  requestFromChat(draft: ChatRequestDraft, asked: string): Promise<ChatRequest>;
+  /** Muda o texto de um pedido do chat que ainda espera aprovação. */
+  editChatRequest(id: string, text: string): Promise<void>;
+  /** "Aprovar e enviar": o pedido do chat vai (a mensagem no Teams, o comentário no card, o card do erro). O que der errado volta como erro e fica no pedido. */
+  approveChatRequest(id: string): Promise<void>;
+  /** "Não enviar": o pedido do chat sai da fila, sem enviar nada. */
+  refuseChatRequest(id: string): Promise<void>;
   /** "Peça ao Maestro", quando a regra fixa não entende: o Copilot (modelo barato) lê o pedido; o app confere a ordem antes de mostrar. Nada acontece sem a pessoa confirmar. */
   understandCommand(text: string): Promise<CommandReading>;
   /** Uma tarefa concluída há muito tempo: traz de volta do arquivo o que os agentes fizeram nela. */

@@ -21,10 +21,18 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.47.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.48.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.48.0
+
+- **Converse com o Maestro.** O botão redondo do canto (ou Ctrl J) abre uma conversa ao lado, em qualquer tela. Ela sabe a tela em que você está, responde com o que o app sabe e diz de onde tirou. Usa o modelo básico do seu Copilot, e o custo entra no orçamento.
+- **Ela pede, você aprova.** Pediu para avisar alguém no Teams ou comentar num card? A conversa prepara e o pedido espera em "Para aprovar", ali mesmo e no sino. No banco de dados ela só consulta.
+- **Pergunte sobre o que está vendo.** No "?" de cada bloco e no botão direito de uma tarefa, pipeline, erro ou linha do Fluxo ao vivo: "Perguntar ao Maestro sobre isto". "Explica pra mim" ganhou "Perguntar mais".
+- **Me mostra onde.** Pergunte "onde agendo uma Subida?" e o Maestro acende o lugar na tela, passo a passo. Ajustes também mudam por conversa ("lembra de registrar o dia às 17h30"), com Desfazer.
+- **Uma porta só.** A caixa "Peça ao Maestro" e as perguntas do Ctrl K continuam na conversa. O Ctrl K fica para buscar. Cada resposta tem "Ouvir".
 
 ### 0.47.0
 

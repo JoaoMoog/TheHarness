@@ -73,6 +73,7 @@ import { agentListTexts, resumeTexts } from './textos-resume';
 import { proofTexts } from './textos-proof';
 import { consentTexts } from './textos-consent';
 import { clarezaTexts } from './textos-clareza';
+import { chatTexts } from './textos-chat';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -132,6 +133,8 @@ export const t = {
   proof: proofTexts,
   consent: consentTexts,
   clareza: clarezaTexts,
+  /** A conversa com o Maestro: o chat flutuante, os pedidos para aprovar, ajustes e "Me mostra onde" (`textos-chat.ts`). */
+  chat: chatTexts,
   homologGroup: homologGroupTexts,
   costs: costsTexts,
   /** Os bancos de dados (`textos-databases.ts`). */
@@ -263,7 +266,7 @@ export const t = {
     tasks: 'Tarefas',
     pipelines: 'Pipelines',
     empty: 'Nada encontrado.',
-    hint: 'Enter abre o primeiro resultado. Dá para mandar: "sobe o #4521 hoje às 22h", "manda o #4563 para homolog", "roda a pipeline do boletos", "anota: …", "check-in". Ou pergunte ao histórico: "o que subiu na quinta?".',
+    hint: 'Enter abre o primeiro resultado. Dá para mandar: "sobe o #4521 hoje às 22h", "manda o #4563 para homolog", "roda a pipeline do boletos", "anota: …", "check-in". Uma pergunta ("o que subiu na quinta?") continua na conversa com o Maestro (Ctrl J).',
     /** "Busca que recebe ordens": a ordem abre a janela certa, já preenchida. */
     command: {
       label: 'Fazer',

@@ -34,11 +34,12 @@ export function ActionBar(): ReactNode {
   return (
     <div role="group" aria-label={c.actions.label} data-tour="actions" className="flex flex-wrap items-center gap-2">
       <AskBox className="w-full md:w-[26rem] xl:w-[32rem]" />
-      <Button icon={<NotebookPen aria-hidden className="size-4" />} aria-keyshortcuts="N" onClick={() => open({ kind: 'capture' })}>
+      <Button data-guide="capture" icon={<NotebookPen aria-hidden className="size-4" />} aria-keyshortcuts="N" onClick={() => open({ kind: 'capture' })}>
         {c.actions.capture}
       </Button>
       {checkInOff ? null : (
         <Button
+          data-guide="checkin"
           icon={<ClipboardCheck aria-hidden className="size-4" />}
           aria-keyshortcuts="C"
           title={waiting ? t.conversation.continue : undefined}
@@ -75,7 +76,7 @@ function MoreActions(): ReactNode {
   return (
     <Popover open={shown} onOpenChange={setShown}>
       <PopoverTrigger asChild>
-        <Button icon={<Ellipsis aria-hidden className="size-4" />} aria-label={r.more} title={r.moreHint}>
+        <Button data-guide="more-actions" icon={<Ellipsis aria-hidden className="size-4" />} aria-label={r.more} title={r.moreHint}>
           <span className="max-sm:sr-only">{r.more}</span>
         </Button>
       </PopoverTrigger>
@@ -91,7 +92,7 @@ function MoreActions(): ReactNode {
         <ul className="flex flex-col">
           {features.pipelines ? (
             <li>
-              <button type="button" className={item} onClick={pick(() => open({ kind: 'schedule-release' }))}>
+              <button type="button" data-guide="schedule-release" className={item} onClick={pick(() => open({ kind: 'schedule-release' }))}>
                 <CalendarClock aria-hidden className="size-4 text-kind-release" />
                 {c.actions.schedule}
               </button>

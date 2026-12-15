@@ -63,6 +63,7 @@ import { explainActions } from './review/explain';
 import { planningActions } from './parallel/planning';
 import { qualityActions } from './quality/quality';
 import { peopleActions } from './people/people';
+import { chatActions } from './chat/chat';
 import { learningActions } from './learning/learning';
 import { newsActions } from './tasks/news';
 import { freshnessActions } from './tasks/freshness';
@@ -653,6 +654,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   /** O que estiver esperando por um card vai agora; o que não puder espera a próxima vez. */
   const sendToCards = (): void => void board.send();
   const cardWriting = cardWritingActions({ read: () => snapshot, write: update, context, services });
+  // A conversa com o Maestro: responde com os fatos do app e guarda o que pede para escrever fora, esperando aprovação.
+  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId) });
   // A caixa de avisos e o "Desfazer" do que os agentes fizeram sozinhos.
   const inbox = inboxActions({ read: () => snapshot, write: update, context, services, undoTask: (taskId) => automatic.undoTask(taskId), sendToCards });
   // "Meu dia": as horas no card e a passagem de bastão.
@@ -770,6 +773,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     dismissWiki: people.dismissWiki,
     askHistory: people.askHistory,
     understandCommand: people.understandCommand,
+    chatAsk: chat.chatAsk,
+    requestFromChat: chat.requestFromChat,
+    editChatRequest: chat.editChatRequest,
+    approveChatRequest: chat.approveChatRequest,
+    refuseChatRequest: chat.refuseChatRequest,
     adoptLesson: learning.adoptLesson,
     dismissLesson: learning.dismissLesson,
     dropLesson: learning.dropLesson,
@@ -791,7 +799,12 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       await homolog.sendCardNotes(taskId);
     },
     async dismissApprovals(keys) {
-      update(withDismissed(snapshot, keys));
+      // Recusar um pedido da conversa no sino é o mesmo que "Não enviar" no chat: os dois lugares mostram igual.
+      for (const key of keys) {
+        const id = /^chat-request:(.+)@/.exec(key)?.[1];
+        if (id) await chat.refuseChatRequest(id);
+      }
+      update(withDismissed(snapshot, keys.filter((key) => !key.startsWith('chat-request:'))));
     },
     async promote(input) {
       await promotion.promote(input);

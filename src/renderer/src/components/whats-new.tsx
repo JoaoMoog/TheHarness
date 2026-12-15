@@ -13,6 +13,7 @@ import type { NewsItem } from '@shared/presentation/textos-whats-new';
 import { Button, Modal, closeDialogThen } from '@/components/kit';
 import { tabLabel } from '@/components/shell';
 import { useApp } from '@/lib/app';
+import { openChat } from '@/lib/chat';
 import { useHiddenFunctions } from '@/lib/functions';
 import { navigate } from '@/lib/router';
 import { endNewsWalk, markNewsSeen, startNewsWalk, unseen, useNewsWalk } from '@/lib/whats-new';
@@ -37,7 +38,7 @@ const PER_GROUP = 3;
 /** O lugar de uma nota, se ele está ligado e disponível agora. */
 function routeOf(item: NewsItem, features: Features, hidden: readonly AppFunctionId[]): Route | null {
   const to = item.go?.to;
-  if (!to || to === 'glossary' || 'modal' in to) return null;
+  if (!to || to === 'glossary' || to === 'chat' || 'modal' in to) return null;
   if (!isScreenAvailable(to.screen, features) || isScreenHidden(to.screen, hidden)) return null;
   return to;
 }
@@ -66,7 +67,7 @@ export function WhatsNewDialog({ all = false }: { all?: boolean }): ReactNode {
     markNewsSeen();
     const to = item.go?.to;
     if (!to) return;
-    closeDialogThen(element, () => (to === 'glossary' ? open({ kind: 'glossary' }) : 'modal' in to ? open({ kind: to.modal }) : navigate(to)));
+    closeDialogThen(element, () => (to === 'glossary' ? open({ kind: 'glossary' }) : to === 'chat' ? openChat() : 'modal' in to ? open({ kind: to.modal }) : navigate(to)));
   }
 
   const several = !all && summary.versions.length > 1;

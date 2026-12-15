@@ -111,6 +111,8 @@ import type { CloudCheck } from '../domain/cloudformation/model';
 import { RESUME_KINDS } from '../domain/ai/resume';
 import { readProof } from '../domain/proof/proof-state';
 import { CONSENT_VERSION, readAlone, withConsentMigrated } from '../domain/control/consent';
+import { keptChatRequests, readChatRequests } from '../domain/chat/requests';
+import type { ChatRequest } from '../domain/chat/model';
 
 /**
  * O que o app guarda de um dia para o outro: só o que a pessoa fez. Todo o
@@ -206,6 +208,8 @@ export interface PersistedState {
   databaseLog?: DatabaseQueryLog[];
   /** Os ambientes de teste por PR (os ligados e os do mês). */
   prEnvironments?: PrEnvironment[];
+  /** O que a conversa com o Maestro pediu para fazer lá fora, esperando (ou depois de) aprovação. */
+  chatRequests?: ChatRequest[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -320,7 +324,7 @@ const effort = (value: unknown): TaskEffort | undefined => (value === 'quick' ||
 function chatOf(value: unknown): InboxItem['chat'] {
   if (!isRecord(value) || typeof value['name'] !== 'string') return undefined;
   const url = optionalText(value['url']);
-  return compact({ name: value['name'], url: url && /^https:\/\/teams\.(microsoft|cloud\.microsoft)\.com\//.test(url) ? url : undefined });
+  return compact({ name: value['name'], id: optionalText(value['id']), url: url && /^https:\/\/teams\.(microsoft|cloud\.microsoft)\.com\//.test(url) ? url : undefined });
 }
 
 function request(entry: unknown): InboxItem[] {
@@ -1364,6 +1368,7 @@ const KNOWN_KEYS = new Set([
   'databases',
   'databaseLog',
   'prEnvironments',
+  'chatRequests',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1437,6 +1442,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('firstDay', readFirstDay(raw['firstDay'])),
     ...present('databases', nonEmpty(list(raw['databases']).flatMap(databaseKept))),
     ...present('databaseLog', nonEmpty(list(raw['databaseLog']).flatMap(databaseLogEntry).slice(0, QUERY_LOG_KEEP))),
+    ...present('chatRequests', nonEmpty(readChatRequests(raw['chatRequests']))),
     ...present('prEnvironments', readPrEnvironments(raw['prEnvironments'])),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
@@ -1646,6 +1652,7 @@ export function toSnapshot(
     ...present('databases', state.databases?.map((each) => ({ ...each, passwordKept: secrets.has(databasePasswordName(each.id)), ...(each.ssh ? { ssh: { ...each.ssh, secretKept: secrets.has(databaseSshSecretName(each.id)) } } : {}) }))),
     ...present('databaseLog', state.databaseLog),
     ...present('prEnvironments', state.prEnvironments),
+    ...present('chatRequests', state.chatRequests),
   };
 }
 
@@ -1717,6 +1724,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ...present('databases', nonEmpty(snapshot.databases ?? [])),
     ...present('databaseLog', nonEmpty((snapshot.databaseLog ?? []).slice(0, QUERY_LOG_KEEP))),
     ...present('prEnvironments', snapshot.prEnvironments),
+    ...present('chatRequests', nonEmpty(keptChatRequests(snapshot.chatRequests ?? []))),
   };
 }
 

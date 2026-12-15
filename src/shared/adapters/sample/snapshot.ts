@@ -1015,7 +1015,7 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
         source: 'teams',
         receivedAt: minutesAgo(now, 40),
         systemId: PORTAL,
-        chat: { name: 'Marina Duarte', url: 'https://teams.microsoft.com/l/chat/19%3Amarina/0' },
+        chat: { name: 'Marina Duarte', id: '19:marina', url: 'https://teams.microsoft.com/l/chat/19%3Amarina/0' },
         suggestion: {
           cardType: 'Bug',
           effort: 'quick',

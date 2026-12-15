@@ -876,6 +876,18 @@ export type AssistInput =
       model: string;
     }
   | {
+      /** A conversa com o Maestro: a pergunta, as últimas mensagens e os fatos do app que podem responder. Nenhum código. */
+      kind: 'chat';
+      question: string;
+      /** Agora, em ISO, para "hoje" e "ontem". */
+      today: string;
+      /** A tela em que a pessoa está. */
+      screen: string;
+      recent: Array<{ role: 'me' | 'maestro'; text: string }>;
+      facts: Array<{ id: string; text: string }>;
+      model: string;
+    }
+  | {
       /** O relatório pós-incidente: os fatos que o app já tem do incidente (alarme, causa provável, linha do tempo). Nenhum código. */
       kind: 'postmortem';
       alarm: string;

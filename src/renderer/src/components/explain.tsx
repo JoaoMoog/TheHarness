@@ -1,4 +1,4 @@
-import { LoaderCircle, MessageCircleQuestion, RefreshCw, X } from 'lucide-react';
+import { LoaderCircle, MessageCircle, MessageCircleQuestion, RefreshCw, X } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ExplainLevel, ExplainTarget, Explanation } from '@shared/domain/model';
@@ -6,6 +6,7 @@ import { explainKey } from '@shared/domain/review/explain';
 import { Button, Pill, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { useApp } from '@/lib/app';
+import { openChat } from '@/lib/chat';
 import { t } from '@/textos';
 
 /**
@@ -59,13 +60,13 @@ export function Explain({ target, className }: { target: ExplainTarget; classNam
         {t.explain.button}
       </Button>
       {open && explanation ? (
-        <ExplanationCard explanation={explanation} onAgain={() => void api.explain(target)} onClose={() => setOpen(false)} />
+        <ExplanationCard explanation={explanation} name={nameOf(target, pipelineName)} onAgain={() => void api.explain(target)} onClose={() => setOpen(false)} />
       ) : null}
     </>
   );
 }
 
-function ExplanationCard({ explanation, onAgain, onClose }: { explanation: Explanation; onAgain: () => void; onClose: () => void }): ReactNode {
+function ExplanationCard({ explanation, name, onAgain, onClose }: { explanation: Explanation; name: string; onAgain: () => void; onClose: () => void }): ReactNode {
   const e = t.explain;
   const failure = explanation.target.kind === 'failure';
   return (
@@ -124,7 +125,23 @@ function ExplanationCard({ explanation, onAgain, onClose }: { explanation: Expla
               </ul>
             </div>
           ) : null}
-          <div>
+          <div className="flex flex-wrap gap-1">
+            {/* Ficou dúvida: a conversa com o Maestro continua daqui, com a explicação junto. */}
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-caption"
+              icon={<MessageCircle aria-hidden className="size-3.5" />}
+              data-explain-more
+              onClick={() =>
+                openChat({
+                  subject: { kind: 'explain', id: explanation.key, label: name, detail: [explanation.summary, ...(explanation.changes ?? []), explanation.impact ?? '', ...(explanation.watch ?? [])].filter(Boolean).join(' ') },
+                  ask: t.chat.askAbout.explainQuestion,
+                })
+              }
+            >
+              {t.chat.askAbout.more}
+            </Button>
             <Button size="sm" variant="ghost" className="h-7 px-2 text-caption" icon={<RefreshCw aria-hidden className="size-3.5" />} onClick={onAgain}>
               {e.again}
             </Button>

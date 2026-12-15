@@ -13,10 +13,36 @@ export interface NewsItem {
   title: string;
   text: string;
   /** Onde ver: uma tela do app, o glossário ou um modal (o Plano da semana e o Primeiro dia não têm tela). */
-  go?: { label: string; to: Route | 'glossary' | { modal: 'week-plan' | 'first-day' } };
+  go?: { label: string; to: Route | 'glossary' | 'chat' | { modal: 'week-plan' | 'first-day' } };
 }
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
+  {
+    version: '0.48.0',
+    items: [
+      {
+        title: 'Converse com o Maestro',
+        text: 'O botão redondo do canto (ou Ctrl J) abre uma conversa ao lado, em qualquer tela. Ela sabe a tela em que você está, responde com o que o app sabe e diz de onde tirou. Usa o modelo básico do seu Copilot, e o custo entra no orçamento.',
+        go: { label: 'Abrir a conversa', to: 'chat' },
+      },
+      {
+        title: 'Ela pede, você aprova',
+        text: 'Pediu para avisar alguém no Teams ou comentar num card? A conversa prepara e o pedido espera em "Para aprovar", ali mesmo e no sino. No banco de dados ela só consulta.',
+      },
+      {
+        title: 'Pergunte sobre o que está vendo',
+        text: 'No "?" de cada bloco e no botão direito de uma tarefa, pipeline, erro ou linha do Fluxo ao vivo: "Perguntar ao Maestro sobre isto". "Explica pra mim" ganhou "Perguntar mais".',
+      },
+      {
+        title: 'Me mostra onde',
+        text: 'Pergunte "onde agendo uma Subida?" e o Maestro acende o lugar na tela, passo a passo. Ajustes também mudam por conversa ("lembra de registrar o dia às 17h30"), com Desfazer.',
+      },
+      {
+        title: 'Uma porta só',
+        text: 'A caixa "Peça ao Maestro" e as perguntas do Ctrl K continuam na conversa. O Ctrl K fica para buscar. Cada resposta tem "Ouvir".',
+      },
+    ],
+  },
   {
     version: '0.47.0',
     items: [

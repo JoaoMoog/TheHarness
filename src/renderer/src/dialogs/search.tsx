@@ -9,12 +9,12 @@ import { parseCommand } from '@shared/domain/control/command';
 import { commandLabel, useObey } from '@/lib/room-command';
 import { looksLikeQuestion } from '@shared/domain/control/history';
 import type { RoomCommand } from '@shared/domain/control/command';
-import { History as HistoryIcon } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
 import { Code, Modal, closeDialogThen } from '@/components/kit';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { HistoryAnswerView } from '@/components/people';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
+import { openChat } from '@/lib/chat';
 import { t } from '@/textos';
 import { Kbd } from '@/components/ui/kbd';
 import { ACTION_KEY, openShortcuts, useOpenCheckIn } from '@/components/shortcuts';
@@ -123,9 +123,9 @@ function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
   );
 
   const command = useMemo(() => parseCommand(query, snapshot, now), [query, snapshot, now]);
-  // Uma pergunta sobre o passado ("o que subiu na quinta?"): o histórico responde, aqui mesmo.
+  // Uma pergunta ("o que subiu na quinta?"): a busca só acha; quem responde é a conversa com o Maestro.
   const question = !command && looksLikeQuestion(query);
-  const [asking, setAsking] = useState<string | null>(null);
+  const typed = query.trim().length > 0;
   const wanted = plain(query.trim());
   // Sem nada digitado, a lista mostra todas as ações e as telas; digitando, os melhores resultados.
   const results = wanted
@@ -135,13 +135,13 @@ function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
   // O primeiro resultado é o que o Enter abre, seja qual for o escolhido antes de a lista mudar.
   const [chosen, setChosen] = useState('');
   const selected =
-    (command && chosen === COMMAND) || (question && chosen === QUESTION) || results.some((result) => result.id === chosen)
+    (command && chosen === COMMAND) || (typed && !command && chosen === QUESTION) || results.some((result) => result.id === chosen)
       ? chosen
       : command
         ? COMMAND
         : question
           ? QUESTION
-          : (results[0]?.id ?? '');
+          : (results[0]?.id ?? (typed ? QUESTION : ''));
 
   /** A ordem abre a janela certa, já preenchida: a pessoa confirma lá. */
   const obeyIn = useObey();
@@ -157,13 +157,20 @@ function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
     if (to) closeDialogThen(box.current, () => navigate(to));
   }
 
-  if (asking !== null) {
-    return (
-      <div ref={box}>
-        <HistoryAnswerView question={asking} onBack={() => setAsking(null)} go={(then) => closeDialogThen(box.current, then)} />
-      </div>
-    );
-  }
+  /** Leva o que foi digitado para a conversa com o Maestro, que responde e diz de onde tirou. */
+  const toChat = (): void => {
+    const asked = query.trim();
+    closeDialogThen(box.current, () => openChat({ ask: asked }));
+  };
+  const chatItem = (
+    <CommandItem value={QUESTION} onSelect={toChat} className={question ? 'border-b border-border' : 'border-t border-border'} data-continue-chat>
+      <span className="flex shrink-0 items-center gap-1 rounded-sm bg-primary/15 px-1.5 py-0.5 text-caption font-semibold text-primary">
+        <MessageCircle aria-hidden className="size-3" />
+        {t.chat.askAbout.continue}
+      </span>
+      <span className="min-w-0 flex-1 truncate font-medium">{query.trim()}</span>
+    </CommandItem>
+  );
 
   return (
     <Command ref={box} label={t.search.title} shouldFilter={false} loop vimBindings={false} value={selected} onValueChange={setChosen}>
@@ -177,16 +184,8 @@ function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
         }}
       />
       <CommandList aria-label={t.search.title}>
-        {command || question ? null : <CommandEmpty>{t.search.empty}</CommandEmpty>}
-        {question ? (
-          <CommandItem value={QUESTION} onSelect={() => setAsking(query.trim())} className="border-b border-border">
-            <span className="flex shrink-0 items-center gap-1 rounded-sm bg-kind-agent/15 px-1.5 py-0.5 text-caption font-semibold text-kind-agent">
-              <HistoryIcon aria-hidden className="size-3" />
-              {t.people.history.askBadge}
-            </span>
-            <span className="min-w-0 flex-1 truncate font-medium">{t.people.history.ask(query.trim())}</span>
-          </CommandItem>
-        ) : null}
+        {command || typed ? null : <CommandEmpty>{t.search.empty}</CommandEmpty>}
+        {question ? chatItem : null}
         {command ? (
           <CommandItem value={COMMAND} onSelect={() => obey(command)} className="border-b border-border">
             <span className="shrink-0 rounded-sm bg-kind-release/15 px-1.5 py-0.5 text-caption font-semibold text-kind-release">{t.search.command.label}</span>
@@ -201,6 +200,8 @@ function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
             <span className="shrink-0 text-caption text-muted-foreground">{result.group}</span>
           </CommandItem>
         ))}
+        {/* Digitou algo que não é pedido nem pergunta: dá para perguntar ao Maestro também. */}
+        {typed && !command && !question ? chatItem : null}
       </CommandList>
       <p className="border-t border-border bg-muted/50 px-4 py-2.5 text-caption text-muted-foreground">{t.search.hint}</p>
     </Command>

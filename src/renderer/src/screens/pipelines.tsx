@@ -9,6 +9,7 @@ import { Button, Code, EmptyNote, Panel, PanelHeader, ScreenHeader, Select, Tag,
 import { useApp, useSystemFilter } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { HelpTip } from '@/components/help';
+import { askData } from '@/components/chat/ask-about';
 import { t } from '@/textos';
 import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -28,7 +29,7 @@ function PipelineList({ pipelines, selectedId }: { pipelines: Pipeline[]; select
           const system = snapshot.systems.find((candidate) => candidate.id === pipeline.systemId);
           const selected = pipeline.id === selectedId;
           return (
-            <li key={pipeline.id}>
+            <li key={pipeline.id} data-ask={askData({ kind: 'pipeline', id: pipeline.id, label: pipeline.name })}>
               <a
                 href={hrefFor({ screen: 'pipelines', pipelineId: pipeline.id })}
                 aria-current={selected ? 'true' : undefined}
@@ -202,7 +203,7 @@ function Detail({ pipeline }: { pipeline: Pipeline }): ReactNode {
         ) : (
           <ul className="divide-y divide-border pb-2">
             {runs.map((run) => (
-              <li key={run.id}>
+              <li key={run.id} data-ask={askData({ kind: 'run', id: run.id, label: `${pipeline.name} · ${run.branch}`, ...(run.failure?.summary ? { detail: run.failure.summary } : {}) })}>
                 <RunRow run={run} pipeline={pipeline} now={now} />
               </li>
             ))}
