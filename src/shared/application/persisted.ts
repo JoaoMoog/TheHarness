@@ -1,3 +1,4 @@
+import { MAGNIFIER_SHORTCUT } from '../domain/settings/outside';
 import { readParallelAgents } from '../domain/ai/parallel';
 import { readSlicing } from '../domain/tasks/slicing';
 import { readWeekPlan } from '../domain/delivery/week-plan';
@@ -1177,7 +1178,9 @@ export function readSettings(value: unknown): Settings {
 }
 
 /** O próprio app: a atualização automática (ligada, a não ser que a pessoa desligue) e quando vence cada token. */
-function appSettings(value: Record<string, unknown>): Pick<Settings, 'autoUpdate' | 'tokenExpiry' | 'paceOnBattery' | 'agentHelper' | 'agentMemory' | 'mcpServer'> {
+function appSettings(
+  value: Record<string, unknown>,
+): Pick<Settings, 'autoUpdate' | 'tokenExpiry' | 'paceOnBattery' | 'agentHelper' | 'agentMemory' | 'mcpServer' | 'magnifierShortcut' | 'morningVoice'> {
   const given = isRecord(value['tokenExpiry']) ? value['tokenExpiry'] : {};
   const tokenExpiry = Object.fromEntries(Object.entries(given).filter(([name, day]) => /^[A-Z][A-Z0-9_]{1,60}$/.test(name) && typeof day === 'string' && DAY.test(day)));
   return {
@@ -1186,6 +1189,10 @@ function appSettings(value: Record<string, unknown>): Pick<Settings, 'autoUpdate
     ...(value['agentHelper'] === false ? { agentHelper: false } : {}),
     ...(value['agentMemory'] === false ? { agentMemory: false } : {}),
     ...(value['mcpServer'] === true ? { mcpServer: true } : {}),
+    ...(typeof value['magnifierShortcut'] === 'string' && value['magnifierShortcut'].trim() && value['magnifierShortcut'] !== MAGNIFIER_SHORTCUT
+      ? { magnifierShortcut: value['magnifierShortcut'].trim().slice(0, 40) }
+      : {}),
+    ...(value['morningVoice'] === false ? { morningVoice: false } : {}),
     ...(Object.keys(tokenExpiry).length > 0 ? { tokenExpiry: tokenExpiry as Record<string, string> } : {}),
   };
 }

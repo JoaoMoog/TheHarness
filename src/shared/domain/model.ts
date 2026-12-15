@@ -77,7 +77,7 @@ export interface SystemDef {
 
 /** Algo errado com o próprio app que a pessoa precisa saber. */
 export type AppProblem =
-  | { kind: 'shortcut-taken'; shortcut: 'capture' | 'pause' }
+  | { kind: 'shortcut-taken'; shortcut: 'capture' | 'pause' | 'magnifier' }
   /** Não deu para ler o arquivo de dados; foi usada uma cópia anterior, então as últimas mudanças podem faltar. */
   | { kind: 'data-restored' }
   /** Não deu para ler o arquivo de dados e não havia cópia; o app começou vazio. O arquivo foi posto de lado. */
@@ -167,6 +167,10 @@ export interface Settings {
   agentMemory?: boolean;
   /** O Copilot do VS Code pode consultar o Maestro (cards, Subidas, Cérebro), só lendo, por um endereço deste computador. Ausente: desligado. */
   mcpServer?: boolean;
+  /** A lupa: o atalho que vale no sistema todo e mostra o que o Maestro sabe sobre o texto copiado. Ausente: Ctrl + Alt + M. */
+  magnifierShortcut?: string;
+  /** O bom dia falado na primeira abertura do dia (`domain/control/morning`). Ausente: ligado. */
+  morningVoice?: boolean;
 }
 
 /** O congelamento de produção, nos dias de Brasília. */

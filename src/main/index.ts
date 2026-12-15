@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain, nativeTheme, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, nativeTheme, safeStorage, shell } from 'electron';
 import { CHANNELS } from '@shared/contracts/desktop';
 import type { AppCommand } from '@shared/contracts/desktop';
 import { tasksCheckedOut } from '@shared/domain/delivery/branches';
@@ -30,6 +30,10 @@ import { followBranches } from './jobs/branches';
 import { configureDataLocation } from './platform/paths';
 import { keepShortcutsAlive, registerShortcut, releaseShortcuts, unregisterShortcut } from './platform/shortcuts';
 import { createTray, removeTray, sayStillHere, setTrayTitle } from './platform/tray';
+import { forgetTaskbar, showOnTaskbar } from './platform/taskbar';
+import { taskbarState } from '@shared/domain/control/taskbar';
+import { MAGNIFIER_MAX_CHARS } from '@shared/domain/control/magnifier';
+import { magnifierKeys } from '@shared/domain/settings/outside';
 import { mayQuit, stopWatchingReleases, watchScheduledReleases } from './jobs/releases';
 
 guardWindows();
@@ -232,7 +236,9 @@ let calledFrom: 'hidden' | 'minimized' | null = null;
  */
 function summon(window: BrowserWindow, command: AppCommand): void {
   if (window.isDestroyed()) return;
-  calledFrom = command !== 'capture' ? null : !window.isVisible() ? 'hidden' : window.isMinimized() ? 'minimized' : null;
+  // "Anotar pedido" e a lupa voltam para onde a pessoa estava quando fecham; o resto fica.
+  const returns = command === 'capture' || (typeof command === 'object' && command.kind === 'magnifier');
+  calledFrom = !returns ? null : !window.isVisible() ? 'hidden' : window.isMinimized() ? 'minimized' : null;
   bringUp(window);
   window.webContents.send(CHANNELS.appCommand, command);
 }
@@ -243,6 +249,7 @@ function summon(window: BrowserWindow, command: AppCommand): void {
 const shortcuts = {
   capture: { keys: '', registered: false },
   pause: { keys: '', registered: false },
+  magnifier: { keys: '', registered: false },
 };
 
 /** Uma reunião começa: os avisos esperam, sem som, até ela acabar. Nada pergunta coisa alguma à pessoa. */
@@ -299,11 +306,16 @@ function keepShortcutsInStep(window: BrowserWindow): void {
     capture: (): void => summon(window, 'capture'),
     // O atalho de pausa mantém o nome nos ajustes; ele abre o check-in.
     pause: (): void => summon(window, 'talk'),
+    // A lupa: o que está copiado, de qualquer programa, vai para o modal "O que eu sei sobre isso".
+    magnifier: (): void =>
+      void Promise.resolve(clipboard.readText())
+        .catch(() => '')
+        .then((text) => summon(window, { kind: 'magnifier', text: text.slice(0, MAGNIFIER_MAX_CHARS) })),
   };
   const sync = (): void => {
-    const { captureShortcut, pauseShortcut } = data().getSnapshot().settings;
-    const wanted = { capture: captureShortcut, pause: pauseShortcut };
-    for (const name of ['capture', 'pause'] as const) {
+    const { settings } = data().getSnapshot();
+    const wanted = { capture: settings.captureShortcut, pause: settings.pauseShortcut, magnifier: magnifierKeys(settings) };
+    for (const name of ['capture', 'pause', 'magnifier'] as const) {
       const held = shortcuts[name];
       if (held.keys === wanted[name]) continue;
       if (held.keys) unregisterShortcut(held.keys);
@@ -314,6 +326,36 @@ function keepShortcutsInStep(window: BrowserWindow): void {
   sync();
   data().subscribe(sync);
   keepShortcutsAlive();
+}
+
+/**
+ * O ícone na barra de tarefas mostra como está o dia (0.49.0): a cada mudança
+ * nos dados e a cada minuto (o dia muda com a hora, sem mudar nos dados).
+ */
+function keepTaskbarInStep(window: BrowserWindow): void {
+  const actions = {
+    approve: (): void => {
+      if (window.isDestroyed()) return;
+      calledFrom = null;
+      bringUp(window);
+      window.webContents.send(CHANNELS.appCommand, { kind: 'open-approvals' } satisfies AppCommand);
+    },
+    checkIn: (): void => summon(window, 'talk'),
+    focus: (): void => void (focusModeOn(data().getSnapshot(), new Date()) ? data().endFocusMode() : data().startFocusMode()),
+  };
+  const draw = (): void => {
+    if (window.isDestroyed()) return;
+    showOnTaskbar(window, taskbarState(data().getSnapshot(), new Date()), actions);
+  };
+  draw();
+  data().subscribe(draw);
+  const timer = setInterval(draw, 60_000);
+  window.on('closed', () => clearInterval(timer));
+  // O Windows esquece os botões da miniatura quando a janela some e volta.
+  window.on('show', () => {
+    forgetTaskbar();
+    draw();
+  });
 }
 
 /**
@@ -504,6 +546,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     if (!isSmokeRun && !isTestRun) {
       keepShortcutsInStep(window);
+      keepTaskbarInStep(window);
       keepLoginItemInStep();
       // Os cards da pessoa, a cada poucos minutos: um teste os pede por conta própria.
       keepCardsFresh();

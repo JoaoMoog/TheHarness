@@ -74,6 +74,7 @@ import { proofTexts } from './textos-proof';
 import { consentTexts } from './textos-consent';
 import { clarezaTexts } from './textos-clareza';
 import { chatTexts } from './textos-chat';
+import { foraDaTelaTexts } from './textos-fora-da-tela';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -135,6 +136,8 @@ export const t = {
   clareza: clarezaTexts,
   /** A conversa com o Maestro: o chat flutuante, os pedidos para aprovar, ajustes e "Me mostra onde" (`textos-chat.ts`). */
   chat: chatTexts,
+  /** O Maestro fora da tela: barra de tarefas, lupa (Ctrl Alt M) e bom dia falado (`textos-fora-da-tela.ts`). */
+  foraDaTela: foraDaTelaTexts,
   homologGroup: homologGroupTexts,
   costs: costsTexts,
   /** Os bancos de dados (`textos-databases.ts`). */
@@ -2129,7 +2132,7 @@ export const t = {
       `Não consegui ler ${files.length === 1 ? `a nota ${files[0]}` : `${files.length} notas (${files.join(', ')})`} na pasta do Cérebro. Elas ficam como estão até você consertar o cabeçalho ou apagar o arquivo.`,
     shortcutTaken: (name: string, keys: string) =>
       `O atalho ${keys} (${name}) já está em uso por outro programa. Use o botão do app.`,
-    shortcutName: { capture: 'Anotar pedido', pause: 'Check-in' },
+    shortcutName: { capture: 'Anotar pedido', pause: 'Check-in', magnifier: 'Lupa' },
   },
 
   /** As palavras do app enquanto nada está conectado: tudo fica neste computador. */
@@ -3539,6 +3542,7 @@ export const t = {
     changeNamed: (name: string) => `Trocar: ${name}`,
     recording: 'Aperte a nova combinação… (Esc cancela)',
     needsModifier: 'Use Ctrl ou Alt junto com uma letra, um número ou F1 a F12.',
+    takenBy: (keys: string, name: string) => `${keys} já é de "${name}" no Maestro. Escolha outra combinação.`,
     limit: 'Tarefas ao mesmo tempo',
     limitHint: 'O app avisa quando você passa desse número.',
     decrease: 'Diminuir',

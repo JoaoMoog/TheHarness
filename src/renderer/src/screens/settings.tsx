@@ -1,4 +1,5 @@
 import { CircleHelp, Copy, FolderOpen, Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
+import { magnifierKeys, morningVoiceOn } from '@shared/domain/settings/outside';
 import { useEffect, useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { LocalAiChoice, LocalAiModel, LocalAiPurpose, Settings } from '@shared/domain/model';
@@ -60,9 +61,21 @@ function Row({
  * Um atalho e o jeito de mudá-lo: aperte "Trocar" e depois as teclas novas.
  * Ele é gravado pelo próprio botão, então não é preciso digitar em nenhum campo.
  */
-function Shortcut({ name, keys, onChange }: { name: string; keys: string; onChange: (keys: string) => void }): ReactNode {
+/** Os três atalhos que valem no sistema todo: um não pode ser igual ao outro. */
+function useShortcutsInUse(): Array<{ id: 'capture' | 'pause' | 'magnifier'; name: string; keys: string }> {
+  const { snapshot } = useApp();
+  const { settings } = snapshot;
+  return [
+    { id: 'capture', name: t.settings.capture, keys: settings.captureShortcut },
+    { id: 'pause', name: t.conversation.settings.shortcut, keys: settings.pauseShortcut },
+    { id: 'magnifier', name: t.foraDaTela.magnifier.shortcut, keys: magnifierKeys(settings) },
+  ];
+}
+
+function Shortcut({ id, name, keys, onChange }: { id: 'capture' | 'pause' | 'magnifier'; name: string; keys: string; onChange: (keys: string) => void }): ReactNode {
   const [recording, setRecording] = useState(false);
-  const [refused, setRefused] = useState(false);
+  const [refused, setRefused] = useState<string | false>(false);
+  const others = useShortcutsInUse().filter((each) => each.id !== id);
 
   function stop(): void {
     setRecording(false);
@@ -78,7 +91,10 @@ function Shortcut({ name, keys, onChange }: { name: string; keys: string; onChan
     // Ainda só Ctrl, Alt ou Shift apertados: a tecla em si vem depois.
     if (['Control', 'Alt', 'Shift', 'Meta', 'AltGraph'].includes(event.key)) return;
     const pressed = shortcutFromPress(event);
-    if (!pressed) return setRefused(true);
+    if (!pressed) return setRefused(t.settings.needsModifier);
+    // Dois atalhos iguais: o sistema daria a combinação a um só, e o outro pararia de funcionar sem aviso.
+    const owner = others.find((each) => each.keys === pressed);
+    if (owner) return setRefused(t.settings.takenBy(pressed, owner.name));
     stop();
     if (pressed !== keys) onChange(pressed);
   }
@@ -100,7 +116,7 @@ function Shortcut({ name, keys, onChange }: { name: string; keys: string; onChan
       </div>
       {/* Sempre na página, para o que ele diz ser lido em voz alta quando muda. */}
       <p aria-live="polite" className="text-caption text-muted-foreground empty:hidden">
-        {recording ? (refused ? t.settings.needsModifier : t.settings.recording) : null}
+        {recording ? (refused || t.settings.recording) : null}
       </p>
     </div>
   );
@@ -764,7 +780,10 @@ function ConversationPanel(): ReactNode {
       </Row>
       {/* A chave dele nas configurações ainda é a do atalho de pausa: as mesmas teclas, que agora abrem a Conversa. */}
       <Row title={s.shortcut} hint={s.shortcutHint}>
-        <Shortcut name={s.shortcut} keys={settings.pauseShortcut} onChange={(pauseShortcut) => void api.saveSettings({ pauseShortcut })} />
+        <Shortcut id="pause" name={s.shortcut} keys={settings.pauseShortcut} onChange={(pauseShortcut) => void api.saveSettings({ pauseShortcut })} />
+      </Row>
+      <Row title={t.foraDaTela.morning.setting} hint={t.foraDaTela.morning.settingHint} titleId="ajuste-bom-dia">
+        <Switch checked={morningVoiceOn(settings)} onChange={(morningVoice) => void api.saveSettings({ morningVoice })} labelledBy="ajuste-bom-dia" />
       </Row>
     </Panel>
   );
@@ -835,7 +854,11 @@ function GeneralSettings(): ReactNode {
         </Row>
 
         <Row title={t.settings.capture} hint={t.settings.captureHint}>
-          <Shortcut name={t.settings.capture} keys={settings.captureShortcut} onChange={(captureShortcut) => save({ captureShortcut })} />
+          <Shortcut id="capture" name={t.settings.capture} keys={settings.captureShortcut} onChange={(captureShortcut) => save({ captureShortcut })} />
+        </Row>
+
+        <Row title={t.foraDaTela.magnifier.shortcut} hint={t.foraDaTela.magnifier.shortcutHint}>
+          <Shortcut id="magnifier" name={t.foraDaTela.magnifier.shortcut} keys={magnifierKeys(settings)} onChange={(magnifierShortcut) => save({ magnifierShortcut })} />
         </Row>
 
         <Row title={t.settings.startup} hint={t.settings.startupHint} titleId={startupId}>

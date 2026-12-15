@@ -748,19 +748,22 @@ test.describe('configuração', () => {
     // Uma letra sozinha seria tirada de tudo o mais que se digita neste computador.
     await page.keyboard.press('m');
     await expect(page.getByText('Use Ctrl ou Alt junto com uma letra, um número ou F1 a F12.')).toBeVisible();
+    // Uma combinação que já é de outro atalho do Maestro (a lupa) é recusada.
     await page.keyboard.press('Control+Alt+m');
-    await expect(page.getByText('Ctrl + Alt + M', { exact: true })).toBeVisible();
+    await expect(page.getByText('Ctrl + Alt + M já é de "Lupa sobre o texto copiado" no Maestro. Escolha outra combinação.')).toBeVisible();
+    await page.keyboard.press('Control+Alt+j');
+    await expect(page.getByText('Ctrl + Alt + J', { exact: true })).toBeVisible();
     await expect(page.getByText('Ctrl + Alt + A', { exact: true })).toHaveCount(0);
 
     // Esc deixa como estava.
     await change.click();
     await page.keyboard.press('Escape');
     await expect(page.getByText('Aperte a nova combinação')).toHaveCount(0);
-    await expect(page.getByText('Ctrl + Alt + M', { exact: true })).toBeVisible();
+    await expect(page.getByText('Ctrl + Alt + J', { exact: true })).toBeVisible();
 
     // O atalho novo abre o "Anotar pedido".
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
-    await page.keyboard.press('Control+Alt+m');
+    await page.keyboard.press('Control+Alt+j');
     await expect(page.getByRole('dialog', { name: 'Anotar pedido' })).toBeVisible();
   });
 

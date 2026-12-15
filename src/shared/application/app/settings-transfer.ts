@@ -40,6 +40,8 @@ const GENERAL_KEYS = [
   'dayLog',
   'mutedAlerts',
   'askFlowOnFocus',
+  'magnifierShortcut',
+  'morningVoice',
 ] as const satisfies ReadonlyArray<keyof Settings>;
 const AGENT_KEYS = ['agents', 'agentGuides', 'agentModels', 'agentLevels', 'agentHelper', 'agentMemory'] as const satisfies ReadonlyArray<keyof Settings>;
 const FREEZE_KEYS = ['releaseFreeze', 'releaseScheduler'] as const satisfies ReadonlyArray<keyof Settings>;

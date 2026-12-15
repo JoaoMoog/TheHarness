@@ -29,6 +29,8 @@ import type { AppFunctionId } from '@shared/domain/settings/functions';
 import { useHiddenFunctions } from '@/lib/functions';
 import { buildOverview } from '@shared/domain/tasks/overview';
 import { matchesShortcut } from '@shared/kernel/shortcut';
+import { magnifierKeys } from '@shared/domain/settings/outside';
+import { followedMagnifier } from '@/components/magnifier';
 import { PLACES, isSameTab, placeOf, taskRoute } from '@shared/contracts/routes';
 import type { PlaceId, Route } from '@shared/contracts/routes';
 import type { Features } from '@shared/domain/connections/features';
@@ -759,12 +761,22 @@ function Corner({ isWide }: { isWide: boolean }): ReactNode {
   );
 }
 
+/** O que está copiado, quando a página pode ler (o app em primeiro plano); senão, nada, e a lupa abre para colar. */
+async function readClipboard(): Promise<string> {
+  try {
+    return (await navigator.clipboard.readText()).slice(0, 4000);
+  } catch {
+    return '';
+  }
+}
+
 export function Shell({ route, children }: { route: Route; children: ReactNode }): ReactNode {
   const { api, open, overlay, snapshot } = useApp();
   const talk = useTalk();
   const dayLog = useDayLog();
   const isWide = useMediaQuery('(min-width: 64rem)');
   const { captureShortcut, pauseShortcut: talkShortcut } = snapshot.settings;
+  const lensShortcut = magnifierKeys(snapshot.settings);
 
   // Abrir uma tela conta como uso da função dela (a limpeza sugerida, 0.47.0).
   useEffect(() => markScreenUsed(route.screen), [route.screen]);
@@ -788,7 +800,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   // "Anotar pedido" chamado de fora da janela (o atalho que vale no sistema todo, a bandeja):
   // abre e avisa quando fecha de novo, para o app poder voltar para onde estava.
   // A Conversa, chamada do mesmo jeito, abre na própria tela, e o app continua aberto.
-  const summoned = useRef(false);
+  const summoned = useRef<'capture' | 'magnifier' | null>(null);
   useEffect(
     () =>
       window.desktop?.onCommand((command) => {
@@ -796,6 +808,17 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           // "Abrir tarefa" no aviso do canto.
           const task = api.getSnapshot().tasks.find((candidate) => candidate.id === command.taskId);
           if (task) navigate(taskRoute(task));
+          return;
+        }
+        if (typeof command === 'object' && command.kind === 'open-approvals') {
+          // O botão "Aprovar" da miniatura na barra de tarefas: a lista, para a pessoa aprovar um por um.
+          open({ kind: 'alerts', tab: 'approve' });
+          return;
+        }
+        if (typeof command === 'object' && command.kind === 'magnifier') {
+          // A lupa, chamada de outro programa: quando fecha sem ir a lugar nenhum, o app volta para onde estava.
+          summoned.current = 'magnifier';
+          open({ kind: 'magnifier', text: command.text });
           return;
         }
         if (typeof command === 'object' && command.kind === 'open-releases') {
@@ -813,15 +836,18 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           return;
         }
         if (command !== 'capture') return;
-        summoned.current = true;
+        summoned.current = 'capture';
         open({ kind: 'capture' });
       }),
     [api, open, talk, dayLog],
   );
   useEffect(() => {
     if (overlay !== null || !summoned.current) return;
-    summoned.current = false;
-    window.desktop?.commandDone('capture');
+    const was = summoned.current;
+    summoned.current = null;
+    // A lupa que levou a pessoa a um card (ou à conversa) deixa o app aberto.
+    if (was === 'magnifier' && followedMagnifier()) return;
+    window.desktop?.commandDone(was === 'capture' ? 'capture' : { kind: 'magnifier', text: '' });
   }, [overlay]);
 
   useEffect(() => {
@@ -840,11 +866,15 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       } else if (matchesShortcut(event, talkShortcut)) {
         event.preventDefault();
         talk();
+      } else if (matchesShortcut(event, lensShortcut)) {
+        // Dentro do app a lupa lê a área de transferência pela página (quando o sistema deixa); senão, abre para colar.
+        event.preventDefault();
+        void readClipboard().then((text) => open({ kind: 'magnifier', text }));
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, talk, captureShortcut, talkShortcut]);
+  }, [open, talk, captureShortcut, talkShortcut, lensShortcut]);
 
   return (
     <div className="flex h-full">

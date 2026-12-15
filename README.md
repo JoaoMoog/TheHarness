@@ -21,10 +21,16 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.48.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.49.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.49.0
+
+- **O dia no ícone da barra de tarefas.** No Windows, o ícone do Maestro ganhou uma bolinha: verde tudo certo, amarela algo espera você, vermelha erro em produção ou pipeline que falhou. Enquanto uma pipeline roda, o próprio ícone enche como um download. Passe o mouse para ver a frase do dia e os botões Aprovar, Check-in e Foco. "Aprovar" só abre a lista: cada aprovação continua sendo um clique seu.
+- **Lupa em qualquer programa (Ctrl Alt M).** Copie um erro do navegador, uma mensagem do Teams ou um log e aperte Ctrl Alt M: um modal diz o que o Maestro já sabe sobre aquilo (erro em produção, card, pipeline, Subida, histórico, Cérebro), sem gastar Copilot. Parece um pedido? "Virar pedido". Nada achado? "Perguntar na conversa". O atalho muda em Ajustes.
+- **Bom dia falado.** Na primeira vez que você abre o Maestro no dia, ele oferece um minuto de áudio com o que mudou, o que está mal, o que sobe hoje, o que espera você e a próxima reunião. A voz é a do Amazon Polly; o texto aparece junto para ler. Também pela busca (Ctrl K) em "Ouvir o resumo do dia". Desliga em Ajustes › Check-in.
 
 ### 0.48.0
 

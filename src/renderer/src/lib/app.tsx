@@ -77,6 +77,10 @@ export type Overlay =
   | { kind: 'checkin' }
   /** O caminho do trabalho, do pedido à produção, em sete passos: o app inteiro numa figura. */
   | { kind: 'work-map' }
+  /** A lupa (Ctrl Alt M): o que o Maestro sabe sobre o texto copiado em qualquer programa. */
+  | { kind: 'magnifier'; text: string }
+  /** O bom dia falado: um minuto com o resumo do dia. */
+  | { kind: 'morning' }
   /** O Plano da semana, o Primeiro dia e a sala de guerra de um incidente: modais, sem tela própria. */
   | ModalLink;
 

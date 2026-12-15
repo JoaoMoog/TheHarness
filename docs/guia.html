@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.48.0</title>
+<title>Guia do Maestro 0.49.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -206,6 +206,12 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.49.0</h3>
+<ul class="news">
+<li><b>O dia no ícone da barra de tarefas.</b> No Windows, o ícone do Maestro ganhou uma bolinha: verde tudo certo, amarela algo espera você, vermelha erro em produção ou pipeline que falhou. Enquanto uma pipeline roda, o próprio ícone enche como um download. Passe o mouse para ver a frase do dia e os botões Aprovar, Check-in e Foco. &quot;Aprovar&quot; só abre a lista: cada aprovação continua sendo um clique seu.</li>
+<li><b>Lupa em qualquer programa (Ctrl Alt M).</b> Copie um erro do navegador, uma mensagem do Teams ou um log e aperte Ctrl Alt M: um modal diz o que o Maestro já sabe sobre aquilo (erro em produção, card, pipeline, Subida, histórico, Cérebro), sem gastar Copilot. Parece um pedido? &quot;Virar pedido&quot;. Nada achado? &quot;Perguntar na conversa&quot;. O atalho muda em Ajustes.</li>
+<li><b>Bom dia falado.</b> Na primeira vez que você abre o Maestro no dia, ele oferece um minuto de áudio com o que mudou, o que está mal, o que sobe hoje, o que espera você e a próxima reunião. A voz é a do Amazon Polly; o texto aparece junto para ler. Também pela busca (Ctrl K) em &quot;Ouvir o resumo do dia&quot;. Desliga em Ajustes › Check-in.</li>
+</ul>
 <h3>0.48.0</h3>
 <ul class="news">
 <li><b>Converse com o Maestro.</b> O botão redondo do canto (ou Ctrl J) abre uma conversa ao lado, em qualquer tela. Ela sabe a tela em que você está, responde com o que o app sabe e diz de onde tirou. Usa o modelo básico do seu Copilot, e o custo entra no orçamento.</li>
@@ -229,11 +235,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <h3>0.45.0</h3>
 <ul class="news">
 <li><b>Erros em produção mais curtos.</b> Cada erro do Datadog ou do CloudWatch virou uma linha só, e o mesmo monitor que dispara de novo fica junto (2×, 3×). O &quot;Agora&quot; mostra os três que pedem atenção; o resto fica em &quot;Ver todos&quot;, num modal. Clique no nome para ver a causa e os erros dos logs.</li>
-</ul>
-<h3>0.44.0</h3>
-<ul class="news">
-<li><b>Nada sai do Maestro sem o seu ok.</b> Abrir PR, criar ou mudar card, comentar, postar no Teams, rodar pipeline: o que o Maestro faria sozinho agora espera você na aba &quot;Para aprovar&quot; do sino. Cada linha diz o que vai acontecer; aprove ou recuse uma a uma, ou marque várias e decida de uma vez. O &quot;fazer sozinho&quot; que vinha ligado de antes foi desligado.</li>
-<li><b>Deixar rodar sozinho, só se você quiser.</b> No fim da aba &quot;Para aprovar&quot;, &quot;Deixar rodar sozinho&quot; lista cada tipo de ação com uma chave. Tudo vem desligado; ligue só o que você confia que pode acontecer sem você olhar.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -350,7 +351,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.48.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.49.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>
