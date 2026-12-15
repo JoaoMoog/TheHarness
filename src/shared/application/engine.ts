@@ -710,6 +710,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       return item;
     },
     refreshCards: () => cards.refreshCards().finally(sendToCards),
+    linkCard: (taskId, cardId) => cards.linkCard(taskId, cardId),
   });
   const cardWriting = cardWritingActions({ read: () => snapshot, write: update, context, services });
   // A conversa com o Maestro: responde com os fatos do app e guarda o que pede para escrever fora, esperando aprovação.

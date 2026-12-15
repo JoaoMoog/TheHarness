@@ -78,6 +78,7 @@ import { foraDaTelaTexts } from './textos-fora-da-tela';
 import { habitsTexts, ritualsTexts } from './textos-habitos';
 import { pensarTexts } from './textos-pensar';
 import { spokenTexts } from './textos-spoken';
+import { cardRequiredTexts, deleteTaskTexts } from './textos-card-required';
 import { roteiroTexts } from './textos-roteiro';
 import { doraTexts, dossierTexts, logSecretTexts, screenTestTexts, securityTexts } from './textos-dezembro';
 import { dezembroTexts } from './textos-dezembro-ia';
@@ -150,6 +151,9 @@ export const t = {
   ...pensarTexts,
   /** "Criar card falando": o microfone que vira card no Azure (`textos-spoken.ts`). */
   spoken: spokenTexts,
+  /** Tarefa sempre no Azure e excluir tarefa (`textos-card-required.ts`). */
+  cardRequired: cardRequiredTexts,
+  deleteTask: deleteTaskTexts,
   /** O roteiro da Subida e a ponte da homologação até ela (`textos-roteiro.ts`). */
   ...roteiroTexts,
   logSecrets: logSecretTexts,

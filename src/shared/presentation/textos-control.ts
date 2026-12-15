@@ -79,7 +79,8 @@ export const controlTexts = {
     overLimit: (limit: number) => `Acima do seu limite de ${limit} ao mesmo tempo`,
     others: 'As outras',
     loose: 'Pedidos soltos',
-    makeCard: 'Criar card',
+    /** Sem o Azure: o pedido vira tarefa neste computador (com o Azure, o botão é "Criar card no Azure"). */
+    makeCard: 'Virar tarefa',
     noOthers: 'Nada mais na sua fila.',
     /** O botão que abre a árvore numa janela maior. */
     expand: 'Ver maior',

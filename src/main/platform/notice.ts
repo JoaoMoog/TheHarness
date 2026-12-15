@@ -36,6 +36,8 @@ let shown: { id: string; display: Display; already?: string; focus?: FocusSeed }
 
 /** O que abre o app numa tarefa; a janela do app não é assunto deste arquivo. */
 let openTask: (taskId: string) => void = () => undefined;
+/** O que abre no app o rascunho do card de um pedido. */
+let openCardDraft: (inboxId: string) => void = () => undefined;
 let pushTimer: NodeJS.Timeout | null = null;
 let lastPush = 0;
 
@@ -169,6 +171,12 @@ function listen(): void {
   });
   act(CHANNELS.noticeMakeTask, async (id, _argument, state) => {
     if (state?.stage !== 'saved' && state?.stage !== 'not-a-request') return;
+    // Com o Azure ligado, o pedido vira card: o rascunho abre no app, para conferir tipo e lugar na árvore antes de criar.
+    if (state.asCard) {
+      hideNotice();
+      openCardDraft(String(id));
+      return;
+    }
     await data().makeTask(id);
     push();
   });
@@ -260,8 +268,9 @@ function create(): BrowserWindow {
  * está, quando o Automático termina de ler o código de uma tarefa enquanto a
  * pessoa não está olhando o app.
  */
-export function followAutomatic({ open, looking }: { open: (taskId: string) => void; looking: () => boolean }): void {
+export function followAutomatic({ open, cardDraft, looking }: { open: (taskId: string) => void; cardDraft: (inboxId: string) => void; looking: () => boolean }): void {
   openTask = open;
+  openCardDraft = cardDraft;
   let before: Snapshot = data().getSnapshot();
   data().subscribe(() => {
     const after = data().getSnapshot();

@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ClipboardEvent, FormEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
 import type { InboxSource } from '@shared/domain/model';
 import { parsePastedRequest } from '@shared/domain/tasks/request';
+import { cardRequired } from '@shared/domain/tasks/card-required';
 import { Button, Field, TextArea, closeDialogThen, cx, intentOf, submitWith } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { VoiceInput } from '@/components/voice-input';
@@ -125,7 +126,8 @@ export function useCapture(pasted?: string): Capture {
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const intent = intentOf(event);
-    if (intent === AS_CARD) {
+    // Com o Azure ligado, uma tarefa nasce como card: "Virar tarefa" leva ao rascunho do card, nunca a uma tarefa só daqui.
+    if (intent === AS_CARD || (intent === THEN_CONVERT && cardRequired(api.getSnapshot()))) {
       const said = text.trim();
       if (!said) {
         field.current?.focus();
@@ -168,9 +170,10 @@ export function RecognizedNote({ capture, className }: { capture: Capture; class
 
 /** "Virar tarefa": guarda o pedido do formulário e já o transforma em tarefa. */
 export function ConvertButton({ formId, size = 'sm', variant }: { formId: string; size?: 'sm'; variant?: 'ghost' }): ReactNode {
+  const { features } = useApp();
   return (
     <Button size={size} variant={variant} onClick={() => submitWith(formId, THEN_CONVERT)}>
-      {t.capture.saveAndConvert}
+      {features.cardsCreate ? t.cardRequired.makeCard : t.capture.saveAndConvert}
     </Button>
   );
 }

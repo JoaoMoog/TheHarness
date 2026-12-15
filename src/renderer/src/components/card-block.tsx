@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { CardPreview } from '@shared/contracts/api';
 import type { Task } from '@shared/domain/model';
-import { Button, Disclosure, Panel, PanelHeader, TextInput } from '@/components/kit';
+import { Button, Disclosure, Panel, PanelHeader, TextInput, ToneIcon } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -135,7 +135,14 @@ export function CardBlock({ task }: { task: Task }): ReactNode {
             {t.cardBlock.checking}
           </p>
         ) : (
-          <p className="text-sm text-muted-foreground">{t.cardBlock.intro}</p>
+          <>
+            {/* Toda tarefa fica registrada no Azure: esta ainda não está. */}
+            <p className="flex items-start gap-2 rounded-md bg-warning-soft px-3.5 py-2.5 text-sm" data-testid="no-card-warning">
+              <ToneIcon tone="warn" className="mt-0.5 shrink-0" />
+              <span>{t.cardRequired.taskWarning}</span>
+            </p>
+            <p className="text-sm text-muted-foreground">{t.cardBlock.intro}</p>
+          </>
         )}
         {problem ? (
           <p className="rounded-md bg-destructive-soft px-3.5 py-2.5 text-sm" role="alert">

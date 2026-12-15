@@ -40,7 +40,8 @@ export interface SpokenDraft {
   said: string;
   systemId?: string;
   cards: SpokenCard[];
-  by: 'ai' | 'rules';
+  /** `kept`: o card veio pronto do que a tarefa (ou o pedido entendido) já dizia, sem perguntar à IA. */
+  by: 'ai' | 'rules' | 'kept';
   /** Por que a IA não ajudou (sem IA, sem orçamento, não respondeu), quando foi pelas regras. */
   noAi?: 'no-ai' | 'budget' | 'failed';
   /** Para onde os cards vão: o board do Azure, ou só "Minhas tarefas" quando o Azure não está ligado. */
@@ -51,6 +52,16 @@ export interface SpokenDraft {
   parents: ParentOption[];
   credits?: number;
   model?: string;
+  /**
+   * O pedido de "Minhas tarefas" que está virando card: criado o card (ou os
+   * cards), o pedido sai, porque agora ele vive no Azure.
+   */
+  inboxId?: string;
+  /**
+   * A tarefa que existe só no Maestro e ganha agora o seu card: o primeiro card
+   * criado passa a ser o dela, em vez de virar uma tarefa nova.
+   */
+  taskId?: string;
 }
 
 /** O que foi criado: um por card do rascunho, na mesma ordem. */

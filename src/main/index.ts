@@ -566,6 +566,13 @@ if (!app.requestSingleInstanceLock()) {
         bringUp(window);
         window.webContents.send(CHANNELS.appCommand, { kind: 'open-task', taskId } satisfies AppCommand);
       },
+      // "Criar card no Azure" no canto: o app aparece com o rascunho do card daquele pedido.
+      cardDraft: (inboxId) => {
+        if (window.isDestroyed()) return;
+        calledFrom = null;
+        bringUp(window);
+        window.webContents.send(CHANNELS.appCommand, { kind: 'card-draft', inboxId } satisfies AppCommand);
+      },
       looking: () => !window.isDestroyed() && window.isVisible() && window.isFocused(),
     });
     ipcMain.on(CHANNELS.appCommandDone, (event) => {

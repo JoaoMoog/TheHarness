@@ -7,6 +7,7 @@ import { firstStepText, whyText } from '../../presentation/format/next';
 import { canUndo } from './auto';
 import { suggestNext } from './next';
 import { tasksToOffer } from './pending';
+import { cardRequired } from './card-required';
 
 /**
  * O que o aviso diz sobre um pedido que acabou de ser pego, para onde quer que
@@ -46,12 +47,13 @@ export function noticeStateOf(snapshot: Snapshot, requestId: string): NoticeStat
       canUndo: false,
     };
     if (step === 'queued' || step === 'organizing') return { ...shown, stage: 'working', tasks: [] };
-    if (step === 'not-a-request') return { ...shown, stage: 'not-a-request', tasks: [], why: request.auto?.why };
+    if (step === 'not-a-request') return { ...shown, stage: 'not-a-request', tasks: [], why: request.auto?.why, ...(cardRequired(snapshot) ? { asCard: true } : {}) };
     return {
       ...shown,
       stage: 'saved',
       tasks: tasksToOffer(snapshot, request.from).map(({ id, title }) => ({ id, title })),
       ...(step === 'failed' ? { why: request.auto?.why } : {}),
+      ...(cardRequired(snapshot) ? { asCard: true } : {}),
     };
   }
 

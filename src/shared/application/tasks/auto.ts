@@ -11,6 +11,7 @@ import * as connected from '../../domain/connections/connected-state';
 import * as change from '../../domain/tasks/transitions';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { recordDone } from '../../domain/control/done';
+import { cardRequired } from '../../domain/tasks/card-required';
 import { t } from '../../presentation/textos';
 import { CONNECTION_PROBLEMS, ORGANIZE_TIMEOUT_MS } from '../connections/connected';
 import type { ConnectedActions } from '../connections/connected';
@@ -181,6 +182,19 @@ export function autoActions(host: AutoHost): AutoActions {
     }
 
     const draft = organized?.kind === 'new' ? organized.draft : (still.suggestion ?? rulesDraft(still, latest, now()));
+    if (automatic && cardRequired(latest)) {
+      // Tarefa sempre no Azure: sozinho, o Automático só deixa o pedido entendido. O card (e a tarefa) esperam o
+      // clique da pessoa em "Criar card no Azure", com o rascunho para conferir; o pedido aparece em "Para aprovar".
+      const from = still.from ?? (organized?.kind === 'new' ? organized.requestedBy : undefined);
+      write(
+        auto.setRequestStep(
+          { ...latest, inbox: latest.inbox.map((each) => (each.id === inboxId ? { ...each, suggestion: draft, ...(from ? { from } : {}) } : each)) },
+          inboxId,
+          undefined,
+        ),
+      );
+      return null;
+    }
     const made = auto.createTaskFromRequest(
       auto.setRequestStep(latest, inboxId, undefined),
       inboxId,

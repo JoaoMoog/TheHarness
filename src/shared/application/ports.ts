@@ -284,6 +284,11 @@ export interface AzureService {
    * como Test Case), com os campos de cada um. Lido uma vez e guardado.
    */
   cardTypes?(org: string, project: string): Promise<CardTypeInfo[]>;
+  /**
+   * Exclui um card. No Azure DevOps ele vai para a Lixeira do projeto (Boards ›
+   * Work items › Lixeira), de onde pode ser restaurado; nada é destruído de vez.
+   */
+  deleteCard?(org: string, project: string, id: number): Promise<void>;
   /** Os cards que a pessoa criou desde ontem com este título: para achar um cuja criação foi interrompida. */
   findCreated(org: string, project: string, title: string): Promise<number[]>;
   /**

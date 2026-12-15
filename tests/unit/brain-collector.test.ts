@@ -39,9 +39,11 @@ async function open({ before, ai }: { before?: (state: PersistedState) => void; 
   state.settings = { ...state.settings, automatic: true };
   // As notas do exemplo, guardadas do jeito que o app as guarda antes de passá-las para arquivos próprios.
   state.oldBrain = buildSampleSnapshot(NOW).brain;
+  // Sem o Azure: o Automático escreve a tarefa aqui (com o Azure, ela nasceria como card, com o clique da pessoa).
+  state.connections = state.connections.map((connection) => (connection.id === 'azure' ? { ...connection, status: 'disconnected' } : connection)) as PersistedState['connections'];
   before?.(state);
   const fakes = createFakeServices({ delayMs: 0, projects: () => PROJECTS });
-  const services: Services = { ...fakes, ai: ai ? ai(fakes.ai!) : fakes.ai };
+  const services: Services = { ...fakes, azure: undefined, ai: ai ? ai(fakes.ai!) : fakes.ai };
   let sequence = 0;
   // Nunca um dos ids do próprio exemplo (nt-1, nt-2…), como no app.
   return createEngine({ store: createMemoryStore(state), now: () => NOW, newId: (prefix) => `${prefix}-new-${++sequence}`, services });

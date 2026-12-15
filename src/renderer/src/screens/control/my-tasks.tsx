@@ -1,5 +1,5 @@
 import { CertaintyChip } from '@/components/certainty';
-import { ArrowUpFromLine, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, Ellipsis, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, TriangleAlert, ListTodo } from 'lucide-react';
+import { ArrowUpFromLine, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, Ellipsis, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, SquareKanban, Trash2, TriangleAlert, ListTodo } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { CardAncestor, InboxItem, Task } from '@shared/domain/model';
@@ -23,6 +23,8 @@ import { Today } from '@/components/day';
 import { FromTeams, TaskKind } from '@/components/task-kind';
 import { CardTypeBadge } from '@/components/card-tree';
 import { useApp, useStartTask } from '@/lib/app';
+import { useCardFirst } from '@/lib/card-first';
+import { tasksWithoutCard, withoutCard } from '@shared/domain/tasks/card-required';
 import { useCollapsed } from '@/lib/collapsed';
 import type { Collapsed } from '@/lib/collapsed';
 import { GuessedDue, WaitingChip, WaitingPanel } from '@/components/follow-ups';
@@ -143,6 +145,8 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
   const system = useApp().snapshot.systems.find((each) => each.id === task.systemId);
   const alerts = useTaskAlerts();
   const pendingNow = openPendingCount(useApp().snapshot, task.id);
+  const cardFirst = useCardFirst();
+  const noCard = cardFirst.required && withoutCard(task);
   return (
     <section aria-label={`${c.tasks.youAreIn}: ${task.title}`} data-tour="startTask" className="flex flex-col gap-3 rounded-lg border border-kind-card/50 bg-kind-card/[0.07] p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -155,6 +159,12 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
           {task.title}
         </a>
         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-muted-foreground">
+          {noCard ? (
+            <span title={t.cardRequired.badgeHint} className="inline-flex shrink-0 items-center gap-1 rounded bg-warning-soft px-1.5 text-[0.6875rem] font-medium text-warning">
+              <TriangleAlert aria-hidden className="size-3" />
+              {t.cardRequired.badge}
+            </span>
+          ) : null}
           {task.card?.type ?? task.cardType ? <CardTypeBadge type={(task.card?.type ?? task.cardType)!} /> : null}
           <span>{[system?.name, task.dueOn ? c.tasks.detail.due(dueInfo(task.dueOn, new Date()).day) : null].filter(Boolean).join(' · ')}</span>
           {task.priority === 1 ? <UrgentMark /> : null}
@@ -243,6 +253,20 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
                 <button type="button" className={MENU_ITEM} aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
                   <Compass aria-hidden className="size-4 text-muted-foreground" />
                   {t.now.suggestTitle}
+                </button>
+              </li>
+              {noCard ? (
+                <li>
+                  <button type="button" className={MENU_ITEM} onClick={() => cardFirst.forTask(task)}>
+                    <SquareKanban aria-hidden className="size-4 text-muted-foreground" />
+                    {t.cardRequired.makeCard}
+                  </button>
+                </li>
+              ) : null}
+              <li>
+                <button type="button" className={cx(MENU_ITEM, 'text-destructive')} onClick={() => open({ kind: 'delete-task', taskId: task.id })}>
+                  <Trash2 aria-hidden className="size-4" />
+                  {t.deleteTask.action}
                 </button>
               </li>
             </ul>
@@ -385,8 +409,11 @@ function TaskRow({
   collapsed?: Collapsed;
   alerts?: readonly Alert[];
 }): ReactNode {
-  const { api, now, snapshot, features } = useApp();
+  const { api, now, snapshot, features, open } = useApp();
   const start = useStartTask();
+  const cardFirst = useCardFirst();
+  // Uma tarefa só do Maestro, com o Azure ligado: o que falta é o card (ou excluir).
+  const noCard = cardFirst.required && withoutCard(task);
   const n = c.tasks.next;
   const days = daysToDue(task, now);
   const system = snapshot.systems.find((each) => each.id === task.systemId);
@@ -399,8 +426,9 @@ function TaskRow({
   // uma em andamento que não é a de agora vira a de agora; as outras mostram o próximo passo do caminho até a produção.
   const step = nextAction(task, routeOptionsOf(features));
   const current = snapshot.focus?.taskId === task.id;
-  const simple =
-    inside > 0 || (task.stage === 'ready' && inRelease)
+  const simple = noCard
+    ? { label: t.cardRequired.makeCard, run: () => cardFirst.forTask(task) }
+    : inside > 0 || (task.stage === 'ready' && inRelease)
       ? { label: n.open, run: () => navigate(taskRoute(task)) }
       : task.stage === 'todo'
         ? { label: n.start, run: () => start(task) }
@@ -425,6 +453,12 @@ function TaskRow({
           {task.title}
         </a>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-muted-foreground">
+          {noCard ? (
+            <span title={t.cardRequired.badgeHint} className="inline-flex shrink-0 items-center gap-1 rounded bg-warning-soft px-1.5 text-[0.6875rem] font-medium text-warning" data-testid="no-card-badge">
+              <TriangleAlert aria-hidden className="size-3" />
+              {t.cardRequired.badge}
+            </span>
+          ) : null}
           {type ? <CardTypeBadge type={type} /> : null}
           <TaskKind effort={task.effort} />
           <span>
@@ -448,7 +482,21 @@ function TaskRow({
         <AgentWorking task={task} className="mt-1" />
         <TaskAlerts task={task} alerts={alerts} className="mt-1.5" />
       </span>
-      {simple ? (
+      {noCard ? (
+        <span className="flex shrink-0 items-center gap-1">
+          <Button size="sm" className="border-kind-card/70 text-kind-card" onClick={simple!.run} aria-label={`${simple!.label}: ${task.title}`}>
+            {simple!.label}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Trash2 aria-hidden className="size-4" />}
+            aria-label={`${t.deleteTask.action}: ${task.title}`}
+            title={t.deleteTask.action}
+            onClick={() => open({ kind: 'delete-task', taskId: task.id })}
+          />
+        </span>
+      ) : simple ? (
         <Button size="sm" variant={inside > 0 ? 'ghost' : undefined} onClick={simple.run} aria-label={`${simple.label}: ${task.title}`}>
           {simple.label}
         </Button>
@@ -463,6 +511,7 @@ function TaskRow({
 
 function LooseRequest({ item }: { item: InboxItem }): ReactNode {
   const { api, setPicked, now, open } = useApp();
+  const cardFirst = useCardFirst();
   return (
     <li className="flex items-center gap-3 px-4 py-2.5">
       <span aria-hidden className="size-2 shrink-0 rounded-full bg-kind-request" />
@@ -488,13 +537,18 @@ function LooseRequest({ item }: { item: InboxItem }): ReactNode {
       <Button
         size="sm"
         className="border-kind-card/70 text-kind-card"
-        aria-label={`${c.tasks.makeCard}: ${item.text}`}
+        aria-label={`${cardFirst.required ? t.cardRequired.makeCard : c.tasks.makeCard}: ${item.text}`}
         onClick={() => {
+          // Com o Azure ligado, o pedido vira card, conferido antes de criar; sem ele, tarefa neste computador.
+          if (cardFirst.required) {
+            cardFirst.fromRequest(item);
+            return;
+          }
           setPicked(item.id);
           void api.makeTask(item.id);
         }}
       >
-        {c.tasks.makeCard}
+        {cardFirst.required ? t.cardRequired.makeCard : c.tasks.makeCard}
       </Button>
     </li>
   );
@@ -596,6 +650,25 @@ function TaskTreeList({ rows, loose, collapsed, className }: { rows: readonly Tr
   );
 }
 
+/**
+ * As tarefas que ficaram só no Maestro (de antes de "tarefa sempre no Azure",
+ * ou do Teams): uma linha que explica a marca "Só no Maestro" das linhas e o
+ * que fazer com elas. Nada é criado sozinho.
+ */
+function NoCardNotice({ className }: { className?: string }): ReactNode {
+  const { snapshot, systemId } = useApp();
+  const count = tasksWithoutCard(snapshot).filter((task) => systemId === null || task.systemId === systemId).length;
+  if (count === 0) return null;
+  return (
+    <div role="note" className={cx('flex items-start gap-2 bg-warning-soft px-4 py-2.5 text-sm', className)} data-testid="no-card-notice">
+      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+      <p className="min-w-0">
+        <span className="font-medium">{t.cardRequired.oldTitle(count)}.</span> <span className="text-muted-foreground">{t.cardRequired.oldHint}</span>
+      </p>
+    </div>
+  );
+}
+
 /** Quantos pedidos soltos cabem no painel; os outros estão em "Ver maior". */
 const LOOSE_SHOWN = 4;
 
@@ -635,6 +708,7 @@ export function MyTasks(): ReactNode {
             )}
           </div>
           <div className="min-w-0 border-t border-border @4xl:border-t-0 @4xl:border-l">
+            <NoCardNotice className="border-b border-border" />
             <TaskTreeList rows={rows} loose={loose.slice(0, LOOSE_SHOWN)} collapsed={collapsed} className="max-h-[26rem] overflow-y-auto @4xl:max-h-[32rem]" />
             {loose.length > LOOSE_SHOWN ? (
               <button type="button" onClick={() => open({ kind: 'my-tasks' })} className="w-full cursor-pointer border-t border-border px-4 py-2 text-left text-caption font-medium text-primary hover:underline">
@@ -698,6 +772,7 @@ export function MyTasksDialog(): ReactNode {
             <ExpandAllButton rows={rows} collapsed={collapsed} />
           </span>
         </div>
+        <NoCardNotice className="-mx-6" />
         <TaskTreeList rows={rows} loose={loose} collapsed={collapsed} className="-mx-6 border-y border-border" />
       </div>
     </Modal>

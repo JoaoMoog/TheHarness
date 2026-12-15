@@ -6,6 +6,7 @@ import { suggestTitle } from '@shared/domain/tasks/request';
 import { SOURCE_ICON } from '@/components/capture';
 import { Avatar, Button, Panel, Tag, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
+import { useCardFirst } from '@/lib/card-first';
 import { TriageAnswers } from '@/components/certainty';
 import { t } from '@/textos';
 
@@ -23,8 +24,14 @@ export function RequestCard({ item, compact = false }: { item: InboxItem; compac
   const [image] = item.images ?? [];
   const step = item.auto?.step;
   const reading = step === 'queued' || step === 'organizing';
+  const cardFirst = useCardFirst();
 
   function makeTask(withoutAi = false): void {
+    // Com o Azure ligado, o pedido vira card (conferido antes de criar), e não tarefa só deste computador.
+    if (cardFirst.required) {
+      cardFirst.fromRequest(item);
+      return;
+    }
     // O aviso do canto acompanha o pedido: sendo lido, virando tarefa, com "Abrir tarefa".
     setPicked(item.id);
     void api.makeTask(item.id, withoutAi ? { withoutAi } : undefined);
@@ -98,14 +105,14 @@ export function RequestCard({ item, compact = false }: { item: InboxItem; compac
 
       <footer className={cx('flex flex-wrap items-center', compact ? 'gap-1' : 'gap-2')}>
         {/* Com key, para um botão nunca virar o outro na tela. */}
-        {reading ? (
+        {reading && !cardFirst.required ? (
           <Button key="without-ai" size={compact ? 'sm' : 'md'} onClick={() => makeTask(true)}>
             {t.inbox.withoutAi}
           </Button>
         ) : (
           <>
             <Button key="make" variant="primary" size={compact ? 'sm' : 'md'} className={compact ? 'w-full' : undefined} onClick={() => makeTask()}>
-              {t.inbox.convert}
+              {cardFirst.required ? t.cardRequired.makeCard : t.inbox.convert}
             </Button>
             <Button variant={compact ? 'ghost' : 'secondary'} size={compact ? 'sm' : 'md'} icon={compact ? undefined : <ListChecks aria-hidden className="size-4" />} onClick={() => open({ kind: 'attach', inboxId: item.id })}>
               {t.pending.attach}

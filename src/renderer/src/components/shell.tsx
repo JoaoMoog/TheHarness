@@ -56,6 +56,7 @@ import { useNeedsMe } from '@/components/needs-me';
 import { UpdateReadyButton } from '@/components/app-update';
 import { FocusModeBadge } from '@/components/focus-mode';
 import { useRememberedFlag } from '@/lib/remembered';
+import { requestCardText } from '@shared/domain/tasks/card-required';
 
 interface PlaceEntry {
   id: PlaceId;
@@ -785,6 +786,15 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           // "Abrir tarefa" no aviso do canto.
           const task = api.getSnapshot().tasks.find((candidate) => candidate.id === command.taskId);
           if (task) navigate(taskRoute(task));
+          return;
+        }
+        if (typeof command === 'object' && command.kind === 'card-draft') {
+          // "Criar card no Azure" no aviso do canto: o rascunho do card daquele pedido.
+          const item = api.getSnapshot().inbox.find((each) => each.id === command.inboxId);
+          const ready = item?.suggestion
+            ? { title: item.suggestion.title, summary: item.suggestion.summary, acceptance: item.suggestion.acceptance, ...(item.suggestion.cardType ? { type: item.suggestion.cardType } : {}) }
+            : undefined;
+          if (item) open({ kind: 'spoken-card', text: requestCardText(item), inboxId: item.id, ...(item.systemId ? { systemId: item.systemId } : {}), ...(ready ? { ready } : {}) });
           return;
         }
         if (typeof command === 'object' && command.kind === 'open-approvals') {

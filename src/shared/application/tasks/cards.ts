@@ -1,6 +1,7 @@
 import type { CardPreview, MaestroApi, Snapshot } from '../../contracts/api';
 import type { Task } from '../../domain/model';
-import { cardFieldsOf, cardPreviewOf, cardProjects, cardTypeFor } from '../../domain/tasks/cards';
+import { cardFieldsOf, cardPreviewOf, cardProjects, cardTypeFor, projectOfCard } from '../../domain/tasks/cards';
+import { cardBack, removeTask } from '../../domain/tasks/card-required';
 import { cardTypesIn } from './card-types';
 import { variableValue } from '../../domain/connections/variables';
 import { applyCards } from '../../domain/tasks/cards-state';
@@ -38,7 +39,7 @@ export class CardTakenError extends Error {
   }
 }
 
-export type CardActions = Pick<MaestroApi, 'refreshCards' | 'previewCard' | 'createCard' | 'linkCard'>;
+export type CardActions = Pick<MaestroApi, 'refreshCards' | 'previewCard' | 'createCard' | 'linkCard' | 'deleteTask'>;
 
 export function cardActions(host: CardsHost): CardActions {
   const { read, write, services } = host;
@@ -246,7 +247,33 @@ export function cardActions(host: CardsHost): CardActions {
         const { card: _none, cardCreation: _gone, ...rest } = task;
         return { ...rest, cardId };
       });
-      write(applyCards(read(), [card], host.context(), { quiet: true }).snapshot);
+      write(applyCards(cardBack(read(), cardId), [card], host.context(), { quiet: true }).snapshot);
+    },
+
+    async deleteTask(taskId, how) {
+      const snapshot = read();
+      const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+      if (!task) return;
+      // Esperando uma criação do card: excluir agora deixaria um card sem tarefa no Azure.
+      if (task.cardCreation && task.cardId === undefined) throw new Error(t.deleteTask.creating);
+      if (how === 'azure' && task.cardId !== undefined) {
+        const azure = need();
+        const org = variableValue(snapshot.variables, 'AZURE_DEVOPS_ORG');
+        const project = task.card ? projectOfCard(task.card.url) : undefined;
+        if (!org || !project || !azure.deleteCard) throw new NotAvailableError('deleteCard');
+        try {
+          await azure.deleteCard(org, project, task.cardId);
+        } catch (error) {
+          // Já não estava lá (excluído por alguém, ou já na Lixeira): a tarefa sai do mesmo jeito.
+          const gone = error instanceof ConnectError && error.kind === 'no-access' && error.detail?.startsWith('404');
+          if (!gone) {
+            if (error instanceof ConnectError && error.kind === 'no-access') throw new CardRefusedError(t.deleteTask.noPermission);
+            connectionProblem(error);
+            throw error;
+          }
+        }
+      }
+      write(removeTask(read(), taskId, how));
     },
   };
 }

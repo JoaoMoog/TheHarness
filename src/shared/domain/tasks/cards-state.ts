@@ -33,6 +33,8 @@ const askedOf = (task: Pick<Task, 'title' | 'summary' | 'acceptance' | 'systemId
 export function applyCards(snapshot: Snapshot, cards: readonly AzureCard[], context: ChangeContext, { quiet }: { quiet: boolean }): AppliedCards {
   let tasks = snapshot.tasks;
   const arrived: string[] = [];
+  // Tirados do Maestro pela pessoa (o card continua no Azure): não voltam numa leitura.
+  const removed = new Set(snapshot.settings.removedCards ?? []);
 
   for (const card of cards) {
     const existing = tasks.find((task) => task.cardId === card.id);
@@ -74,6 +76,7 @@ export function applyCards(snapshot: Snapshot, cards: readonly AzureCard[], cont
 
     // Feito antes de o app chegar a vê-lo: não é trabalho para trazer.
     if (stageOfCard(card.category) === 'done') continue;
+    if (removed.has(card.id)) continue;
     const system = systemOfCard(snapshot.systems, card);
     const task: Task = {
       id: context.newId('t'),

@@ -4,14 +4,15 @@ import { openAgent, openNote } from './tabs';
 
 /**
  * O Automático no protótipo, que roda o mesmo código do app com uma IA de
- * mentira: ligado em Ajustes, um pedido vira tarefa, e o código dele é lido,
- * sem nenhum outro clique.
+ * mentira: ligado em Ajustes, um pedido é entendido sozinho. Com o Azure
+ * ligado (o exemplo), a tarefa nasce como card, com o clique da pessoa em
+ * "Criar card no Azure"; quando o card chega, o código dele é lido sozinho.
  */
 
 const section = (page: Page, title: string) =>
   page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: title, exact: true }) });
 
-test('ligado em Ajustes, um pedido escrito vira uma tarefa cujo código a IA lê, sem nenhum outro clique', async ({ page }) => {
+test('ligado em Ajustes, um pedido escrito é entendido sozinho, vira card com um clique, e o código do card é lido', async ({ page }) => {
   await page.goto('/#ajustes');
   const panel = section(page, 'Automático');
   const automatic = panel.getByRole('switch', { name: 'Automático' });
@@ -33,8 +34,18 @@ test('ligado em Ajustes, um pedido escrito vira uma tarefa cujo código a IA lê
   await box.fill('O extrato em PDF precisa mostrar o CNPJ no cabeçalho.');
   await box.press('Enter');
 
-  // Ela aparece na lista da Sala sozinha, escrita pela IA.
+  // Entendido sozinho, mas nenhuma tarefa nasce só neste computador: o card espera o clique.
+  const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
+  await expect(notice.getByRole('button', { name: 'Criar card no Azure' })).toBeVisible({ timeout: 10_000 });
   const card = page.getByRole('list', { name: 'As outras' }).getByRole('link', { name: /extrato em PDF precisa mostrar o CNPJ/ });
+  await expect(card).toHaveCount(0);
+  await notice.getByRole('button', { name: 'Criar card no Azure' }).click();
+  const draft = page.getByRole('dialog', { name: 'Confira antes de criar' });
+  await draft.getByLabel('Título').fill('O extrato em PDF precisa mostrar o CNPJ no cabeçalho');
+  await draft.getByRole('button', { name: 'Criar o card no Azure' }).click();
+  await page.getByRole('dialog', { name: 'Card criado' }).getByRole('button', { name: 'Fechar' }).first().click();
+
+  // O card chega como tarefa, e o Automático lê o código dele.
   await expect(card).toBeVisible({ timeout: 10_000 });
   await card.click();
   const prevalidation = await openAgent(page, 'prevalidator');
@@ -46,7 +57,7 @@ test('ligado em Ajustes, um pedido escrito vira uma tarefa cujo código a IA lê
   await expect(section(page, 'Automático')).toContainText(new RegExp(`Hoje: [1-9]\\d* de ${limit} créditos`));
 });
 
-test('o aviso acompanha um pedido anotado: entendido, virou tarefa, código lido; desfazer e refazer são um clique cada', async ({ page }) => {
+test('com o Azure ligado, o aviso de um pedido entendido oferece o card, não uma tarefa só daqui; fechar o rascunho não cria nada', async ({ page }) => {
   await page.goto('/#ajustes');
   await page.getByRole('switch', { name: 'Automático' }).click();
   await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
@@ -57,21 +68,17 @@ test('o aviso acompanha um pedido anotado: entendido, virou tarefa, código lido
 
   const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
   await expect(notice).toContainText('Entendendo o pedido…');
-  await expect(notice).toContainText(/Tarefa criada: No extrato em PDF, o total precisa vir em negrito/, { timeout: 10_000 });
-  await expect(notice).toContainText('Portal de Pagamentos MM');
-  // O mouse fica parado sobre ele enquanto o código é lido.
-  await notice.hover();
-  await expect(notice).toContainText('Pré-validação pronta', { timeout: 20_000 });
+  await expect(notice.getByRole('button', { name: 'Criar card no Azure' })).toBeVisible({ timeout: 10_000 });
+  await expect(notice).not.toContainText('Tarefa criada');
+  await expect(notice.getByRole('button', { name: 'Virar tarefa' })).toHaveCount(0);
 
-  // Um engano: a tarefa some, e o pedido volta para a Caixa de entrada.
-  await notice.getByRole('button', { name: 'Desfazer' }).click();
-  await expect(notice).toContainText('Guardado nos Pedidos');
-  // Um clique a faz virar tarefa de novo, e outro a abre.
-  await notice.getByRole('button', { name: 'Virar tarefa' }).click();
-  await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
-  await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /No extrato em PDF, o total precisa vir em negrito/ })).toBeVisible();
-  await expect(notice).toHaveCount(0);
+  await notice.getByRole('button', { name: 'Criar card no Azure' }).click();
+  const draft = page.getByRole('dialog', { name: 'Confira antes de criar' });
+  await expect(draft.getByTestId('spoken-from')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(draft).toHaveCount(0);
+  // Nada foi criado: o pedido continua na lista, esperando.
+  await expect(page.getByRole('list', { name: 'As outras' }).getByRole('listitem').filter({ hasText: /total precisa vir em negrito/i })).toBeVisible();
 });
 
 test('um pedido escrito com o Automático ligado recebe o mesmo aviso, não só "guardado"', async ({ page }) => {
@@ -85,5 +92,5 @@ test('um pedido escrito com o Automático ligado recebe o mesmo aviso, não só 
   await expect(notice).toContainText('Entendendo o pedido…');
   await expect(notice).toContainText('Não parece um pedido', { timeout: 10_000 });
   await expect(notice).toContainText('É só um agradecimento.');
-  await expect(notice.getByRole('button', { name: 'Virar tarefa' })).toBeVisible();
+  await expect(notice.getByRole('button', { name: 'Criar card no Azure' })).toBeVisible();
 });

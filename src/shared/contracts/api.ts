@@ -43,6 +43,7 @@ import type { Retro, RetroMetric } from '../domain/rituals/retro';
 import type { CommandReading } from '../domain/control/command';
 import type { CardSlice } from '../domain/tasks/slicing';
 import type { SpokenCreated, SpokenDraft } from '../domain/tasks/spoken-cards';
+import type { DeleteTaskHow } from '../domain/tasks/card-required';
 import type { BranchFrom } from '../domain/tasks/naming';
 import type { WeekPlan } from '../domain/delivery/week-plan';
 import type { FirstDayGuide } from '../domain/brain/first-day';
@@ -343,6 +344,12 @@ export interface MaestroApi {
   undoTask(taskId: string): Promise<void>;
   /** Uma correção feita na própria tarefa. */
   editTask(taskId: string, patch: TaskPatch): Promise<void>;
+  /**
+   * Exclui a tarefa do Maestro. Com `azure`, o card dela também é excluído no
+   * Azure DevOps (vai para a Lixeira do projeto); com `maestro`, o card fica lá
+   * e não volta para a lista.
+   */
+  deleteTask(taskId: string, how: DeleteTaskHow): Promise<void>;
 
   /** Põe um pedido dentro de uma tarefa, como algo que ainda falta fazer nela. */
   attachRequestToTask(inboxId: string, taskId: string): Promise<PendingItem>;
@@ -497,7 +504,12 @@ export interface MaestroApi {
   /** O bug veio desta entrega (`confirmed`), não veio (`dismissed`), ou volta a ser só uma sugestão (`null`). Nada vai para o Azure. */
   judgeBugOrigin(bugTaskId: string, originTaskId: string, verdict: 'confirmed' | 'dismissed' | null): Promise<void>;
   /** "Criar card falando": o que a pessoa disse vira o rascunho de um ou mais cards (tipo, título, descrição, onde fica na árvore). Nada vai para o Azure. */
-  understandSpokenCards(input: { text: string; systemId?: string }): Promise<SpokenDraft>;
+  understandSpokenCards(input: {
+    text: string;
+    systemId?: string;
+    /** O card já escrito (uma tarefa só do Maestro, um pedido que a IA já entendeu): vai como está para conferir, sem perguntar à IA. */
+    ready?: { title: string; summary: string; acceptance: string[]; type?: string };
+  }): Promise<SpokenDraft>;
   /**
    * Cria no Azure os cards do rascunho conferido, cada um debaixo do pai escolhido (ou, sem o Azure ligado, guarda
    * como pedidos em "Minhas tarefas"). Um card recusado para os seguintes: `problem` diz o que o Azure disse.

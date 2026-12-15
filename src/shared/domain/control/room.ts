@@ -21,6 +21,7 @@ import { proposals } from './proposals';
 import type { Proposal } from './proposals';
 import type { ChatRequest } from '../chat/model';
 import { waitingChatRequests } from '../chat/requests';
+import { withoutCard } from '../tasks/card-required';
 
 /**
  * A Sala de controle: tudo o que o app sabe, numa tela só. Daqui saem os
@@ -393,6 +394,8 @@ export type Approval =
   | { kind: 'test-plan'; at: string; task: Task }
   /** Uma tarefa que chegou pelo Teams e ainda não tem card no board: um clique e ele é criado, com o tipo que a IA escolheu. */
   | { kind: 'teams-card'; at: string; task: Task }
+  /** Uma tarefa que existe só no Maestro, com o Azure ligado: abre o rascunho do card dela (`domain/tasks/card-required`). */
+  | { kind: 'task-card'; at: string; task: Task }
   /** Um pedido que a IA já escreveu como card: um clique e vira tarefa. */
   | { kind: 'request'; at: string; inboxId: string; from?: string; title: string }
   /** A Subida sugerida: as tarefas aprovadas, numa boa hora. */
@@ -492,6 +495,9 @@ export function forApproval(snapshot: Snapshot, now: Date, systemId: string | nu
     }
     if (task.origin?.request.source === 'teams' && task.cardId === undefined && !task.cardCreation && task.systemId !== undefined && snapshot.features.cardsCreate) {
       items.push({ kind: 'teams-card', at: task.origin.createdAt, task });
+    } else if (snapshot.features.cardsCreate && withoutCard(task)) {
+      // Toda tarefa fica no Azure: a que ficou só aqui (de antes, ou sem sistema) espera o card, ou ser excluída.
+      items.push({ kind: 'task-card', at: task.origin?.createdAt ?? task.history.at(-1)?.at ?? task.lastActivityAt, task });
     }
   }
   for (const item of snapshot.inbox) {

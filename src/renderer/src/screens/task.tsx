@@ -3,7 +3,7 @@ import { GuessedDue, WaitingPanel } from '@/components/follow-ups';
 import { BugOriginPanel, TaskJourneyPanel } from '@/components/learning';
 import { SecretScanPanel } from '@/components/secret-scan';
 import { DossierPanel } from '@/components/dossier';
-import { Check, Database, ExternalLink, FileText, Loader2, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Undo2 } from 'lucide-react';
+import { Check, Database, ExternalLink, FileText, Loader2, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import type { DocumentKind, Task, TaskStage } from '@shared/domain/model';
@@ -59,6 +59,7 @@ import { ArchivedNotice } from '@/components/archived-task';
 import { useRemembered } from '@/lib/remembered';
 import { FLOW_AGENTS, workRunning } from '@shared/domain/ai/flows';
 import { ConcludeButton, FocusStrip } from '@/components/now';
+import { withoutCard } from '@shared/domain/tasks/card-required';
 import { CardStatusView } from '@/components/card-status';
 
 const REVIEW_TONE: Record<Task['review']['status'], Tone> = {
@@ -638,7 +639,7 @@ function Review({ task }: { task: Task }): ReactNode {
 }
 
 export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
-  const { api, snapshot, features, now } = useApp();
+  const { api, snapshot, features, now, open } = useApp();
   const task = findTask(snapshot.tasks, taskRef);
   const arrived = task?.card?.arrivedAt !== undefined;
   useEffect(() => {
@@ -689,9 +690,19 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
           </>
         }
         title={task.title}
+        actions={
+          <Button variant="ghost" size="sm" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => open({ kind: 'delete-task', taskId: task.id })}>
+            {t.deleteTask.action}
+          </Button>
+        }
         intro={
           <span className="flex flex-wrap items-center gap-2">
             <Pill tone="neutral">{t.stage[task.stage]}</Pill>
+            {features.cardsCreate && withoutCard(task) ? (
+              <span title={t.cardRequired.badgeHint}>
+                <Pill tone="warn">{t.cardRequired.badge}</Pill>
+              </span>
+            ) : null}
             {system ? <Tag>{system.name}</Tag> : null}
             {task.priority === 1 && task.stage !== 'done' ? <UrgentMark /> : null}
             {task.dueOn && task.stage !== 'done' ? <DuePill dueOn={task.dueOn} now={now} /> : null}

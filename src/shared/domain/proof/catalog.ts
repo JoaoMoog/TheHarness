@@ -90,7 +90,7 @@ export const METHOD_FEATURES: Readonly<Record<ServiceKey, Readonly<Record<string
   azure: {
     ...each('azure-read-cards', ['discover', 'check', 'myCards', 'teamCards', 'card', 'cardTarget', 'cardTypes', 'findCreated', 'finishedCards', 'statesOf', 'cardNow', 'cardStatus', 'completedWork', 'comments']),
     ...each('azure-create-card', ['createCard']),
-    ...each('azure-change-card', ['changeCard']),
+    ...each('azure-change-card', ['changeCard', 'deleteCard']),
     ...each('azure-comment', ['saveComment', 'deleteComment']),
     ...each('azure-attach', ['attachFile']),
     ...each('azure-wiki-read', ['wikis', 'wikiPage']),

@@ -319,23 +319,16 @@ test.describe('a pré-validação e o Cérebro', () => {
     await expect(page.getByRole('button', { name: /^Editar: O Approver usava uma fila do RabbitMQ/ })).toBeVisible();
   });
 
-  test('"Virar tarefa" cria a tarefa e lê o código dela com um clique, e o Copilot se oferece para fazer isso sozinho', async ({ page }) => {
+  test('"Criar card no Azure" num pedido traz a tarefa pelo card, e o Copilot se oferece para ler os pedidos sozinho', async ({ page }) => {
     await page.goto('/#sala');
     await page.getByRole('list', { name: 'As outras' }).getByRole('listitem').filter({ hasText: 'Precisamos que o aprovador veja o histórico' }).getByRole('button').first().click();
     const request = page.getByRole('dialog', { name: 'Pedidos soltos' });
-    await request.getByRole('button', { name: 'Virar tarefa' }).click();
-    await expect(request).toContainText('Entendendo o pedido…');
-    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
-    await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
-    await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
-
-    // Um clique lê o código na hora: nada para marcar, nenhuma janela.
-    const prevalidation = await openAgent(page, 'prevalidator');
-    await expect(prevalidation.getByRole('heading', { level: 3, name: 'O que entendi' })).toBeVisible({ timeout: 20_000 });
-    await openTab(page, 'Detalhes');
-    await expect(page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Pedido original' }) })).toContainText(
-      'A IA escreveu esta tarefa a partir do pedido.',
-    );
+    await request.getByRole('button', { name: 'Criar card no Azure' }).click();
+    const draft = page.getByRole('dialog', { name: 'Confira antes de criar' });
+    await draft.getByLabel('Título').fill('Histórico de aprovações na tela do aprovador');
+    await draft.getByRole('button', { name: 'Criar o card no Azure' }).click();
+    await page.getByRole('dialog', { name: 'Card criado' }).getByRole('button', { name: 'Fechar' }).first().click();
+    await expect(page.getByRole('list', { name: 'As outras' }).getByRole('link', { name: /Histórico de aprovações na tela do aprovador/ })).toBeVisible({ timeout: 10_000 });
 
     // Com a IA lá, o próximo passo é oferecido onde ela foi conectada.
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Ajustes' }).click();

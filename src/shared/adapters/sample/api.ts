@@ -1,3 +1,4 @@
+import { withSampleLocalTask } from './local-tasks';
 import type { CardPreview, MaestroApi, PromoteInput, RunPipelineInput, Snapshot } from '../../contracts/api';
 import type { AgentActivity, AgentId, PipelineRun, Promotion, PromotionReview, Task } from '../../domain/model';
 import { autoActions } from '../../application/tasks/auto';
@@ -109,7 +110,7 @@ export interface SampleApiOptions {
   stageDelayMs?: number;
   /** A versão do app: com ela, o exemplo finge que há uma versão nova para baixar. */
   appVersion?: string;
-  /** Um exemplo a mais (`?cenario=` no endereço): "entregas" traz Subidas no ar e o que a pessoa fez depois de cada uma; "volume", a Sala de um time grande. */
+  /** Um exemplo a mais (`?cenario=` no endereço): "entregas" traz Subidas no ar e o que a pessoa fez depois de cada uma; "volume", a Sala de um time grande; "sem-card", uma tarefa que ficou só no Maestro. */
   scenario?: string | null;
 }
 
@@ -155,7 +156,13 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const stageDelayMs = options.stageDelayMs ?? 1600;
 
   let snapshot: Snapshot =
-    options.scenario === 'entregas' ? withSampleDeliveries(buildSampleSnapshot(now()), now()) : options.scenario === 'volume' ? withSampleVolume(buildSampleSnapshot(now()), now()) : buildSampleSnapshot(now());
+    options.scenario === 'entregas'
+      ? withSampleDeliveries(buildSampleSnapshot(now()), now())
+      : options.scenario === 'volume'
+        ? withSampleVolume(buildSampleSnapshot(now()), now())
+        : options.scenario === 'sem-card'
+          ? withSampleLocalTask(buildSampleSnapshot(now()), now())
+          : buildSampleSnapshot(now());
   let sequence = 0;
   const listeners = new Set<() => void>();
 
@@ -343,6 +350,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       return item;
     },
     refreshCards: () => cards.refreshCards().finally(sendToCards),
+    linkCard: (taskId, cardId) => cards.linkCard(taskId, cardId),
   });
   const prEnv = prEnvironmentsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   /** A pipeline de mentira termina na segunda conferida: confere até o ambiente parar num lugar. */
@@ -977,6 +985,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
 
     refreshCards: () => cards.refreshCards().finally(sendToCards),
     linkCard: cards.linkCard,
+    deleteTask: cards.deleteTask,
 
     async setSecret(name, value) {
       // O exemplo não guarda nada: só anota que um valor foi dado.

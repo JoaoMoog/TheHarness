@@ -1227,6 +1227,9 @@ export function readSettings(value: unknown): Settings {
     ...(Array.isArray(value['dismissedApprovals'])
       ? { dismissedApprovals: value['dismissedApprovals'].filter((key): key is string => typeof key === 'string').slice(0, 300) }
       : {}),
+    ...(Array.isArray(value['removedCards'])
+      ? { removedCards: value['removedCards'].filter((id): id is number => Number.isInteger(id) && (id as number) > 0).slice(0, 500) }
+      : {}),
     ...optionalAgentSettings(value),
     ...appSettings(value),
     ...optionalQualitySettings(value),

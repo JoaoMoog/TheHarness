@@ -9,9 +9,9 @@ import { t } from '@/textos';
 
 /**
  * "Novo pedido ou card" num modal: só o texto, escrito ou falado (o microfone ao
- * lado). "Virar tarefa" cria a tarefa na hora; "Criar card no Azure" leva o
- * texto ao rascunho do card (tipo, título, onde fica na árvore), para conferir
- * antes de criar. Não há formulário para preencher.
+ * lado). "Criar card no Azure" leva o texto ao rascunho do card (tipo, título,
+ * onde fica na árvore), para conferir antes de criar; sem o Azure ligado,
+ * "Virar tarefa" cria a tarefa neste computador. Não há formulário para preencher.
  */
 export function CaptureDialog({ pasted, listen }: { pasted?: string; listen?: boolean }): ReactNode {
   const { close, features } = useApp();
@@ -31,9 +31,12 @@ export function CaptureDialog({ pasted, listen }: { pasted?: string; listen?: bo
               {t.spoken.fromCapture}
             </Button>
           ) : null}
-          <Button disabled={listening} onClick={() => submitWith(formId, 'convert')}>
-            {t.capture.saveAndConvert}
-          </Button>
+          {/* Com o Azure ligado, tarefa nasce como card: "Virar tarefa" (que a faria só neste computador) não aparece. */}
+          {features.cardsCreate ? null : (
+            <Button disabled={listening} onClick={() => submitWith(formId, 'convert')}>
+              {t.capture.saveAndConvert}
+            </Button>
+          )}
           <Button variant="primary" type="submit" form={formId} disabled={listening}>
             {t.capture.save}
           </Button>

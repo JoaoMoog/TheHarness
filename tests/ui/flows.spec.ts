@@ -26,7 +26,7 @@ const myList = (page: Page): Locator => page.getByRole('list', { name: 'As outra
 const looseRequest = (page: Page, text: string): Locator => myList(page).getByRole('listitem').filter({ hasText: text });
 /** Um pedido solto, achado pelo texto como foi escrito (a linha mostra o título que a IA sugeriu, quando há). */
 const requestRow = (page: Page, text: string): Locator =>
-  myList(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: new RegExp(`^Criar card: .*${text}`) }) });
+  myList(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: new RegExp(`^Criar card no Azure: .*${text}`) }) });
 /** Abre um pedido solto na janela dele, com tudo o que dá para fazer com ele. */
 async function openRequest(page: Page, text: string): Promise<Locator> {
   await requestRow(page, text).getByRole('button').first().click();
@@ -154,84 +154,74 @@ test.describe('pedidos', () => {
     await expect(page.getByText('Rascunho que não deve ficar')).toHaveCount(0);
   });
 
-  test('"Virar tarefa" cria a tarefa com um clique, e "Criar sem a IA" não espera pela IA', async ({ page }) => {
+  test('com o Azure ligado, o pedido vira card: o rascunho mostra tipo e lugar, e o pedido sai quando o card é criado', async ({ page }) => {
     await page.goto('/#sala');
     const request = await openRequest(page, 'Cliente pediu para exportar');
-    await request.getByRole('button', { name: 'Virar tarefa' }).click();
-    // Nenhuma outra janela: a IA o lê, e o pedido diz isso.
-    await expect(page.getByRole('dialog')).toHaveCount(1);
-    await expect(request).toContainText('Entendendo o pedido…');
-    await request.getByRole('button', { name: 'Criar sem a IA' }).click();
+    // Nenhuma tarefa só neste computador: o botão diz para onde vai.
+    await expect(request.getByRole('button', { name: 'Virar tarefa' })).toHaveCount(0);
+    await request.getByRole('button', { name: 'Criar card no Azure' }).click();
 
-    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
-    await expect(notice).toContainText('Tarefa criada: Cliente pediu para exportar a lista de pagamentos pendentes em Excel');
-    // O pedido sai da lista e a janela dele fecha sozinha.
-    await expect(request).toHaveCount(0);
-    await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Cliente pediu para exportar a lista de pagamentos pendentes em Excel' })).toBeVisible();
-    // Ela diz como foi escrita e guarda o pedido de onde veio.
-    await openTab(page, 'Detalhes');
-    const origin = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Pedido original' }) });
-    await expect(origin).toContainText('Tarefa escrita com regras simples, sem a IA.');
-    await expect(origin).toContainText('Cliente pediu para exportar a lista de pagamentos pendentes em Excel.');
+    const draft = page.getByRole('dialog', { name: 'Confira antes de criar' });
+    await expect(draft).toContainText('Vai para o board', { timeout: 10_000 });
+    await expect(draft.getByTestId('spoken-from')).toContainText('Este pedido vira card no seu board do Azure');
+    await expect(draft.getByLabel('Tipo')).toBeVisible();
+    await expect(draft.getByLabel('Fica dentro de')).toBeVisible();
+    await draft.getByRole('button', { name: 'Criar o card no Azure' }).click();
+
+    const done = page.getByRole('dialog', { name: 'Card criado' });
+    await expect(done).toBeVisible();
+    await done.getByRole('button', { name: 'Fechar' }).first().click();
+    // O pedido saiu, e o card chegou como tarefa, com o número do Azure.
+    await expect(requestRow(page, 'Cliente pediu para exportar')).toHaveCount(0);
+    await expect(myList(page).getByRole('link', { name: /^#52\d\d / })).toBeVisible({ timeout: 10_000 });
   });
 
-  test('uma tarefa é corrigida onde está, e "Não era tarefa" a manda de volta para a Caixa de entrada', async ({ page }) => {
-    await page.goto('/#sala');
-    await (await openRequest(page, 'Precisamos que o aprovador veja o histórico')).getByRole('button', { name: 'Virar tarefa' }).click();
-    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
-    await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
-    await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
+  test('uma tarefa que ficou só no Maestro avisa, vira card com um clique ou é excluída', async ({ page }) => {
+    await page.goto('/?cenario=sem-card#sala');
+    await expect(page.getByTestId('no-card-notice')).toContainText('1 tarefa só no Maestro, sem card no Azure');
+    const row = myList(page).getByRole('listitem').filter({ hasText: 'Trocar o texto do botão de pagar' });
+    await expect(row.getByTestId('no-card-badge')).toHaveText('Só no Maestro');
 
-    await openTab(page, 'Detalhes');
-    const asked = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'O que foi pedido' }) });
-    const fix = asked.getByRole('button', { name: 'Corrigir' });
-    await fix.click();
-    const title = asked.getByLabel('Título');
-    await expect(title).toBeFocused();
-    await title.fill('Histórico de aprovações na tela do aprovador');
-    await asked.getByText('Urgente', { exact: true }).click();
-    await asked.getByRole('button', { name: 'Amanhã' }).click();
-    await asked.getByRole('button', { name: 'Salvar' }).click();
-
-    await expect(page.getByRole('heading', { level: 1, name: 'Histórico de aprovações na tela do aprovador' })).toBeVisible();
-    await expect(page.getByText('Vence amanhã')).toBeVisible();
-    await expect(fix).toBeFocused();
-
-    // Esc desiste de uma correção.
-    await fix.click();
-    await asked.getByLabel('Título').fill('rascunho');
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('heading', { level: 1, name: 'Histórico de aprovações na tela do aprovador' })).toBeVisible();
-
-    // Nada foi feito com ela ainda: ela pode voltar a ser um pedido.
-    await page.getByRole('button', { name: 'Não era tarefa' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
-    await expect(page.getByRole('status')).toContainText('O pedido voltou para os Pedidos.');
-    await expect(requestRow(page, 'Precisamos que o aprovador veja o histórico')).toBeVisible();
-  });
-
-  test('o card fica pronto na tarefa e vai para o Azure com um clique', async ({ page }) => {
-    await page.goto('/#sala');
-    await (await openRequest(page, 'relatório de pagamentos do mês')).getByRole('button', { name: 'Virar tarefa' }).click();
-    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
-    await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
-    await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
-
-    // A IA ainda lê o código (a tarefa abre nos Agentes); o card a criar fica no Resumo.
-    await openTab(page, 'Resumo');
+    // A tarefa abre com o aviso e o card já montado.
+    await row.getByRole('link', { name: /Trocar o texto do botão de pagar/ }).click();
     const card = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Card no Azure' }) });
+    await expect(card.getByTestId('no-card-warning')).toContainText('Esta tarefa ainda não está no Azure DevOps');
     await expect(card).toContainText('User Story no quadro Pagamentos, projeto Gestão de Demandas.');
-    // Nada foi para o Azure ainda.
-    await expect(page.getByText('Sem card ainda')).toBeVisible();
     await card.getByRole('button', { name: 'Criar card' }).click();
-
-    await expect(page.getByRole('status')).toContainText('Card 5134 criado no Azure.');
-    await expect(page.getByText('Card 5134', { exact: true })).toBeVisible();
+    await expect(page.getByRole('status')).toContainText(/Card \d+ criado no Azure\./);
     await expect(card).toHaveCount(0);
+    await expect(page.getByText('Só no Maestro')).toHaveCount(0);
+  });
 
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
-    await expect(myList(page).getByRole('link', { name: /Relatório mensal de pagamentos/ })).toBeVisible();
+  test('excluir uma tarefa com card: só do Maestro, ou também no Azure (vai para a Lixeira)', async ({ page }) => {
+    await page.goto('/#sala');
+    await myList(page).getByRole('link', { name: /^#4498 / }).click();
+    await page.getByRole('button', { name: 'Excluir tarefa' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Excluir esta tarefa?' });
+    await expect(dialog).toContainText('ligada ao card #4498');
+    // O padrão é o que não mexe no Azure.
+    await expect(dialog.getByRole('radio', { name: /Só tirar do Maestro/ })).toBeChecked();
+    await dialog.getByRole('radio', { name: /Excluir também no Azure/ }).check();
+    await expect(dialog).toContainText('Lixeira do projeto');
+    await dialog.getByRole('button', { name: 'Excluir a tarefa e o card #4498' }).click();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('O card #4498 foi para a Lixeira do Azure DevOps.');
+    await expect(myList(page).getByRole('link', { name: /^#4498 / })).toHaveCount(0);
+  });
+
+  test('excluir uma tarefa só do Maestro: ela some e o card não volta na leitura seguinte', async ({ page }) => {
+    await page.goto('/?cenario=sem-card#sala');
+    const row = myList(page).getByRole('listitem').filter({ hasText: 'Trocar o texto do botão de pagar' });
+    await row.getByRole('button', { name: 'Excluir tarefa: Trocar o texto do botão de pagar' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Excluir esta tarefa?' });
+    await expect(dialog).toContainText('Ela existe só no Maestro');
+    await expect(dialog.getByRole('radio')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Excluir', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('Tarefa excluída.');
+    await expect(row).toHaveCount(0);
+    await expect(page.getByTestId('no-card-notice')).toHaveCount(0);
   });
 });
 
@@ -239,41 +229,30 @@ test.describe('começar uma tarefa', () => {
   test('de uma anotação a um card e ao trabalho, sem sair da primeira tela', async ({ page }) => {
     await page.goto('/#sala');
     await (await openNote(page)).fill('Oi! Incluir o CNPJ no cabeçalho do extrato. É para a auditoria.');
-    // O "Virar tarefa" de "Novo pedido ou card" guarda e já transforma em tarefa.
-    await page.getByRole('dialog', { name: 'Novo pedido ou card' }).getByRole('button', { name: 'Virar tarefa' }).click();
+    // Com o Azure ligado, "Novo pedido ou card" não cria tarefa só neste computador: o texto vira o rascunho do card.
+    const capture = page.getByRole('dialog', { name: 'Novo pedido ou card' });
+    await expect(capture.getByRole('button', { name: 'Virar tarefa' })).toHaveCount(0);
+    await capture.getByRole('button', { name: 'Criar card no Azure' }).click();
 
-    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
-    await expect(notice).toContainText('Tarefa criada: Incluir o CNPJ no cabeçalho do extrato', { timeout: 10_000 });
-    await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
+    const draft = page.getByRole('dialog', { name: 'Confira antes de criar' });
+    await expect(draft).toContainText('Vai para o board', { timeout: 10_000 });
+    const title = draft.getByLabel('Título');
+    await title.fill('Incluir o CNPJ no cabeçalho do extrato');
+    await draft.getByRole('button', { name: 'Criar o card no Azure' }).click();
+    await page.getByRole('dialog', { name: 'Card criado' }).getByRole('button', { name: 'Fechar' }).first().click();
 
-    // O que a IA errou é corrigido ali mesmo.
-    await openTab(page, 'Detalhes');
-    const asked = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'O que foi pedido' }) });
-    await asked.getByRole('button', { name: 'Corrigir' }).click();
-    await asked.getByText('Urgente', { exact: true }).click();
-    await asked.getByRole('button', { name: 'Amanhã' }).click();
-    await asked.getByLabel('Sistema').selectOption({ label: 'Approver' });
-    await asked.getByRole('button', { name: 'Salvar' }).click();
-
-    // O card a criar é o próximo passo: fica no Resumo.
-    await openTab(page, 'Resumo');
-    const card = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Card no Azure' }) });
-    await expect(card).toContainText('quadro Approver');
-    await card.getByRole('button', { name: 'Criar card' }).click();
-    await expect(page.getByRole('status')).toContainText('Card 5134 criado no Azure.');
-    await page.getByRole('button', { name: 'Começar tarefa' }).click();
+    // O card chega como tarefa, e é começada pela lista.
+    const row = myList(page).getByRole('listitem').filter({ hasText: 'Incluir o CNPJ no cabeçalho do extrato' });
+    await expect(row).toBeVisible({ timeout: 10_000 });
+    await row.getByRole('button', { name: /^Começar/ }).click();
 
     const start = page.getByRole('dialog', { name: 'Começar tarefa' });
-    await expect(start.getByLabel('Nome da branch')).toHaveValue('feature/5134-incluir-cnpj-cabecalho-extrato');
-    await start.getByRole('checkbox', { name: /approver-api/ }).check();
+    await expect(start.getByLabel('Nome da branch')).toHaveValue(/^feature\/52\d\d-incluir-cnpj-cabecalho-extrato$/);
+    await start.getByRole('checkbox').first().check();
     await start.getByRole('button', { name: 'Começar' }).click();
 
-    await expect(page).toHaveURL(/#tarefa-5134$/);
+    await expect(page).toHaveURL(/#tarefa-52\d\d$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Incluir o CNPJ no cabeçalho do extrato' })).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Caminho até produção' })).toContainText('Nenhuma alteração ainda');
-    await openTab(page, 'Detalhes');
-    await expect(page.getByText('feature/5134-incluir-cnpj-cabecalho-extrato')).toBeVisible();
-    await expect(page.getByText('Vence amanhã')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 

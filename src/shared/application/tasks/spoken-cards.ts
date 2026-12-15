@@ -10,6 +10,7 @@ import * as connected from '../../domain/connections/connected-state';
 import { jsonIn } from '../../domain/checkin/answers';
 import { redactSecrets } from '../../kernel/redact';
 import type { ChangeContext } from '../../domain/tasks/transitions';
+import { discardInboxItem } from '../../domain/tasks/transitions';
 import { t } from '../../presentation/textos';
 import { aiOf } from '../ai/ai';
 import { cardTypesIn } from './card-types';
@@ -33,6 +34,8 @@ export interface SpokenCardsHost {
   addRequest(text: string, systemId: string | undefined): Promise<{ id: string }>;
   /** Lê os cards de novo, para os recém-criados aparecerem como tarefas. */
   refreshCards(): Promise<void>;
+  /** Liga um card que acabou de ser criado a uma tarefa que só existia no Maestro. */
+  linkCard(taskId: string, cardId: number): Promise<void>;
 }
 
 export type SpokenCardsActions = Pick<MaestroApi, 'understandSpokenCards' | 'createSpokenCards'>;
@@ -61,7 +64,7 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
   }
 
   return {
-    async understandSpokenCards({ text, systemId }) {
+    async understandSpokenCards({ text, systemId, ready }) {
       const said = text.replace(/\s+/g, ' ').trim().slice(0, 2000);
       const snapshot = read();
       const system = snapshot.systems.find((each) => each.id === systemId) ?? (systemId ? undefined : snapshot.systems.length === 1 ? snapshot.systems[0] : undefined);
@@ -74,6 +77,11 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
       const ai = snapshot.features.ai ? aiOf(services, snapshot) : null;
       const month = monthAllowance(snapshot, new Date(now()));
       const rules = (noAi: NonNullable<SpokenDraft['noAi']>): SpokenDraft => ({ ...base, cards: plainSpokenCards(said, types), by: 'rules', noAi });
+      if (ready?.title.trim()) {
+        // Já escrito: o tipo só fica quando o projeto o tem; senão, o padrão do time.
+        const type = ready.type && types.includes(ready.type) ? ready.type : '';
+        return { ...base, cards: [{ id: 'c1', title: ready.title.trim(), summary: ready.summary.trim(), acceptance: ready.acceptance.filter((line) => line.trim()), type }], by: 'kept' };
+      }
       if (!said) return { ...base, cards: [], by: 'rules' };
       if (!ai?.service.assist || month?.over) return rules(month?.over && ai?.service.assist ? 'budget' : 'no-ai');
       try {
@@ -143,6 +151,17 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
           break;
         }
       }
+      // A tarefa que só existia no Maestro fica com o primeiro card criado: ela não vira duas.
+      const forTask = draft.taskId && read().tasks.some((task) => task.id === draft.taskId && task.cardId === undefined) ? created.find((made) => made.cardId !== undefined) : undefined;
+      if (forTask?.cardId !== undefined && draft.taskId) {
+        try {
+          await host.linkCard(draft.taskId, forTask.cardId);
+        } catch {
+          // O card existe no Azure; a próxima leitura o traz. A tarefa continua mostrando que falta o card.
+        }
+      }
+      // O pedido virou card: ele sai de "Minhas tarefas" (só quando tudo entrou; senão fica, para a pessoa ver o que faltou).
+      if (draft.inboxId && !problem && created.length > 0) write(discardInboxItem(read(), draft.inboxId));
       // Os cards novos são da pessoa: a próxima leitura os traz como tarefas, debaixo do pai na árvore.
       if (created.length > 0) void host.refreshCards().catch(() => undefined);
       return { created, ...(problem ? { problem } : {}) };

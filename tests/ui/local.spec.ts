@@ -117,6 +117,57 @@ test.describe('o app sem nada conectado', () => {
     await expect(page.getByRole('main')).toContainText('No extrato em PDF, o total precisa vir em negrito');
   });
 
+  test('uma tarefa é corrigida onde está, e "Não era tarefa" a manda de volta para os pedidos', async ({ page }) => {
+    await page.goto(LOCAL);
+    await note(page, 'Precisamos que o aprovador veja o histórico de aprovações.');
+    await (await openRequest(page, 'aprovador veja o histórico')).getByRole('button', { name: 'Virar tarefa' }).click();
+    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
+    await expect(notice).toContainText('Tarefa criada', { timeout: 10_000 });
+    await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
+
+    await openTab(page, 'Detalhes');
+    const asked = section(page, 'O que foi pedido');
+    const fix = asked.getByRole('button', { name: 'Corrigir' });
+    await fix.click();
+    const title = asked.getByLabel('Título');
+    await expect(title).toBeFocused();
+    await title.fill('Histórico de aprovações na tela do aprovador');
+    await asked.getByText('Urgente', { exact: true }).click();
+    await asked.getByRole('button', { name: 'Amanhã' }).click();
+    await asked.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Histórico de aprovações na tela do aprovador' })).toBeVisible();
+    await expect(page.getByText('Vence amanhã')).toBeVisible();
+
+    // Esc desiste de uma correção.
+    await fix.click();
+    await asked.getByLabel('Título').fill('rascunho');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { level: 1, name: 'Histórico de aprovações na tela do aprovador' })).toBeVisible();
+
+    // Nada foi feito com ela ainda: ela pode voltar a ser um pedido.
+    await page.getByRole('button', { name: 'Não era tarefa' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('O pedido voltou para os Pedidos.');
+    // Volta com o que a tarefa dizia (o título corrigido).
+    await expect(row(page, 'Histórico de aprovações na tela do aprovador')).toBeVisible();
+  });
+
+  test('sem o Azure, excluir tira a tarefa do Maestro: não há card para perguntar', async ({ page }) => {
+    await page.goto(LOCAL);
+    await note(page, 'Ajustar a margem do recibo.');
+    await (await openRequest(page, 'margem do recibo')).getByRole('button', { name: 'Virar tarefa' }).click();
+    const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
+    await notice.getByRole('button', { name: 'Abrir tarefa' }).click();
+    // Sem o Azure não há "Só no Maestro": é onde a tarefa mora.
+    await expect(page.getByText('Só no Maestro')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Excluir tarefa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Excluir esta tarefa?' });
+    await expect(dialog.getByRole('radio')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Excluir', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(row(page, 'margem do recibo')).toHaveCount(0);
+  });
+
   test('uma tarefa esperando na lista começa e termina com um clique cada', async ({ page }) => {
     await page.goto(LOCAL);
     await note(page, 'Trocar o texto do botão de pagar.');

@@ -4,6 +4,7 @@ import { noticeStateOf } from '@shared/domain/tasks/notice';
 import { taskRoute } from '@shared/contracts/routes';
 import { CaptureToast, NOTICE_MS, UNDO_MS } from '@/components/capture-toast';
 import { useApp } from '@/lib/app';
+import { useCardFirst } from '@/lib/card-first';
 import { navigate } from '@/lib/router';
 
 /**
@@ -29,6 +30,7 @@ function NoticeFor({ requestId }: { requestId: string }): ReactNode {
   /** A pessoa fez virar pendência com um clique: o "Desfazer" fica disponível só por pouco tempo. */
   const [filed, setFiled] = useState(false);
   const state = noticeStateOf(snapshot, requestId);
+  const cardFirst = useCardFirst();
   const dismiss = useCallback(() => setPicked(null), [setPicked]);
 
   // Cada etapa nova ganha o seu próprio tempo na tela; enquanto o app ainda está lendo o pedido, ele fica.
@@ -72,7 +74,16 @@ function NoticeFor({ requestId }: { requestId: string }): ReactNode {
         }}
         onKeep={dismiss}
         onDiscard={() => void api.discardInboxItem(requestId).then(dismiss)}
-        onMakeTask={() => void api.makeTask(requestId)}
+        onMakeTask={() => {
+          // Com o Azure ligado, o pedido vira card: o rascunho abre para conferir, e o aviso sai.
+          const item = snapshot.inbox.find((each) => each.id === requestId);
+          if (state.asCard && item) {
+            dismiss();
+            cardFirst.fromRequest(item);
+            return;
+          }
+          void api.makeTask(requestId);
+        }}
         onChooseSystem={(systemId) => task && void api.editTask(task.id, { systemId })}
         onOpenTask={() => {
           const found = snapshot.tasks.find((candidate) => candidate.id === task?.id);

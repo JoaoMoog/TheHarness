@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.66.0</title>
+<title>Guia do Maestro 0.67.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -203,6 +203,12 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.67.0</h3>
+<ul class="news">
+<li><b>Toda tarefa nasce como card no Azure.</b> Com o Azure DevOps conectado, &quot;Criar card no Azure&quot; (no pedido solto, no aviso e no Anotar pedido) abre o rascunho do card: você confere tipo, título e lugar na árvore, e só o &quot;Criar&quot; manda. A tarefa vem ligada ao card. Sem o Azure, as tarefas continuam no Maestro.</li>
+<li><b>Tarefas antigas sem card.</b> Tarefas que só existem no Maestro aparecem com &quot;Só no Maestro&quot; e um aviso em Minhas tarefas, com &quot;Criar card no Azure&quot; ou &quot;Excluir&quot;. Nada é criado sem o seu clique.</li>
+<li><b>Excluir tarefa.</b> No ícone de lixeira da tarefa (ou em &quot;Excluir tarefa&quot; na tela dela). Se ela tem card, você escolhe: só tirar do Maestro, ou excluir também no Azure (o card vai para a Lixeira do projeto e pode ser restaurado).</li>
+</ul>
 <h3>0.66.0</h3>
 <ul class="news">
 <li><b>O bom dia falado e as vozes do Polly saíram.</b> O resumo do dia em áudio e as vozes do Amazon Polly (Camila, Carolina, Vitória, Leo, Thiago) saíram. Quando o Maestro lê algo em voz alta, usa a voz deste computador, sem mandar texto para a AWS. A conexão da AWS continua para a saúde de produção, os custos e o CloudFormation.</li>
@@ -220,12 +226,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <h3>0.63.0</h3>
 <ul class="news">
 <li><b>O projeto que guarda os cards.</b> Se no seu Azure um projeto existe só para os cards de todos, diga qual é em Conexões › Sistemas (ou ao conectar o Azure). Os cards de cada sistema passam a ser lidos e criados nele, cada um no time de mesmo nome, e ele fica de fora de pipelines, pull requests, saúde, Subidas e divergência.</li>
-</ul>
-<h3>0.62.0</h3>
-<ul class="news">
-<li><b>Sala de controle limpa.</b> A Sala simples agora mostra só o &quot;Agora&quot; (com os erros em produção) e Minhas tarefas, com a tarefa atual à esquerda e a lista à direita. O Fluxo ao vivo, a saúde e os outros blocos continuam a um clique, em &quot;O que eu vejo&quot; ou na Sala completa.</li>
-<li><b>Menos repetição.</b> O número do que espera você fica só no sino. O alto da Sala mostra o título e a data, sem relógio nem selo do momento. A tarefa atual diz a Subida de hoje uma vez só, a agenda cabe numa linha, e comentar no card ficou em &quot;Mais&quot;.</li>
-<li><b>Minhas tarefas mais enxuta.</b> Filtrar rápidas e demoradas, recolher tudo, atualizar os cards do Azure e o aviso do limite de tarefas ficaram no &quot;Ver maior&quot;.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -341,7 +341,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.66.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.67.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

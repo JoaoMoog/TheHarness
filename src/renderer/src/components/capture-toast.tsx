@@ -200,7 +200,7 @@ export function CaptureToast({ state, onText, onAttach, onKeep, onDiscard, onUnd
             ) : null}
             {(stage === 'saved' || stage === 'not-a-request') && onMakeTask && !state.needsText ? (
               <button type="button" onClick={onMakeTask} className={MAIN_BUTTON}>
-                {t.notice.makeTask}
+                {state.asCard ? t.cardRequired.makeCard : t.notice.makeTask}
               </button>
             ) : null}
             {canOpen ? (

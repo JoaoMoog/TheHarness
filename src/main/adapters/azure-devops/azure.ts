@@ -754,6 +754,16 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       };
     },
 
+    async deleteCard(org, project, id) {
+      const at = base(org);
+      // destroy=false: o card vai para a Lixeira do projeto, de onde dá para restaurar.
+      await http.json<unknown>(`${at}/${encodeURIComponent(project)}/_apis/wit/workitems/${id}?destroy=false&${API}`, {
+        auth: await auth(),
+        method: 'DELETE',
+        repeat: 'change',
+      });
+    },
+
     async findCreated(org, project, title) {
       const at = base(org);
       const authorization = await auth();

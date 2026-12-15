@@ -13,6 +13,7 @@ import { Button, Panel, cx } from '@/components/kit';
 import { Pager } from '@/components/pager';
 import { pageOf } from '@shared/kernel/page';
 import { useApp } from '@/lib/app';
+import { useCardFirst } from '@/lib/card-first';
 import { navigate } from '@/lib/router';
 import { EmptyState } from '@/components/help';
 import { t } from '@/textos';
@@ -51,6 +52,7 @@ export interface ApprovalLine {
 /** O que dizer e o que fazer com cada coisa para aprovar: o bloco da Sala e a caixa "Precisa de mim" usam o mesmo. */
 export function useApprovalLine(): (item: Approval) => ApprovalLine {
   const { api, snapshot, now, open, setPicked } = useApp();
+  const cardFirst = useCardFirst();
   const a = c.approvals;
   const k = t.consent;
   const taskRef = (task: Task): string => `${cardRef(task)} ${task.title}`.trim();
@@ -121,12 +123,17 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
         return {
           title: a.request(item.from),
           detail: item.title,
-          action: a.approve,
+          action: cardFirst.required ? t.cardRequired.makeCard : a.approve,
           run: () => {
+            // Com o Azure ligado, o pedido vira card: o rascunho abre para conferir antes de criar.
+            const request = snapshot.inbox.find((each) => each.id === item.inboxId);
+            if (cardFirst.required && request) return cardFirst.fromRequest(request);
             setPicked(item.inboxId);
             return api.makeTask(item.inboxId);
           },
         };
+      case 'task-card':
+        return { title: t.cardRequired.approvalTitle, detail: taskRef(item.task), action: t.cardRequired.makeCard, run: () => cardFirst.forTask(item.task) };
       case 'teams-card':
         return {
           title: a.teamsCard(item.task.cardType),
@@ -165,7 +172,7 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
       }
     }
   }
-  const opensDialog = (item: Approval): boolean => item.kind === 'release-plan' || item.kind === 'runbook-step' || item.kind === 'fix' || item.kind === 'tell-requester' || (item.kind === 'wiki' && item.ready);
+  const opensDialog = (item: Approval): boolean => item.kind === 'task-card' || (item.kind === 'request' && cardFirst.required) || item.kind === 'release-plan' || item.kind === 'runbook-step' || item.kind === 'fix' || item.kind === 'tell-requester' || (item.kind === 'wiki' && item.ready);
   function effect(item: Approval): string[] {
     const e = k.effect;
     switch (item.kind) {
@@ -184,7 +191,9 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
       case 'screen-heal':
         return [t.screenTest.approvalEffect];
       case 'request':
-        return [e.request];
+        return [cardFirst.required ? t.cardRequired.approvalEffect : e.request];
+      case 'task-card':
+        return [t.cardRequired.approvalEffect];
       case 'teams-card':
         return [e.teamsCard];
       case 'bug-fix':

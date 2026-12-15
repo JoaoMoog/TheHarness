@@ -7,6 +7,7 @@ import { Button, CancelButton, Field, Modal, Select, TextArea, TextInput, ToneIc
 import { Spinner } from '@/components/ui/spinner';
 import { VoiceInput } from '@/components/voice-input';
 import { useApp } from '@/lib/app';
+import type { ReadyCard } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
@@ -26,8 +27,28 @@ type Stage =
   | { kind: 'done'; draft: SpokenDraft; created: SpokenCreated[]; problem?: string };
 
 /** Um modal só, que muda por dentro: dizer, conferir e o que foi criado. */
-export function SpokenCardDialog({ listen = false, text: start = '' }: { listen?: boolean; text?: string }): ReactNode {
-  const { api, close, systemId } = useApp();
+export function SpokenCardDialog({
+  listen = false,
+  text: start = '',
+  inboxId,
+  taskId,
+  systemId: forSystem,
+  ready,
+}: {
+  listen?: boolean;
+  text?: string;
+  /** O pedido anotado que vira card: sai dos pedidos depois de criado. */
+  inboxId?: string;
+  /** A tarefa só do Maestro que ganha o card. */
+  taskId?: string;
+  systemId?: string;
+  /** O card já escrito: vai como está para conferir. */
+  ready?: ReadyCard;
+}): ReactNode {
+  const { api, close, systemId: chosenOnTop } = useApp();
+  const systemId = forSystem ?? chosenOnTop;
+  // De onde veio: um pedido anotado ou uma tarefa sem card; o rascunho diz o que acontece com eles.
+  const from = taskId ? 'task' : inboxId ? 'request' : undefined;
   const [stage, setStage] = useState<Stage>({ kind: 'say' });
   const [text, setText] = useState(start);
   const [voiceBusy, setVoiceBusy] = useState(false);
@@ -54,7 +75,7 @@ export function SpokenCardDialog({ listen = false, text: start = '' }: { listen?
     }
     setProblem(null);
     setStage({ kind: 'understanding' });
-    const draft = await api.understandSpokenCards({ text: clean, ...(systemId ? { systemId } : {}) }).catch(() => null);
+    const draft = await api.understandSpokenCards({ text: clean, ...(systemId ? { systemId } : {}), ...(ready && clean === start.trim() ? { ready } : {}) }).catch(() => null);
     if (!mounted.current) return;
     if (!draft || draft.cards.length === 0) {
       setProblem(s.nothingUnderstood);
@@ -85,7 +106,7 @@ export function SpokenCardDialog({ listen = false, text: start = '' }: { listen?
   async function create(first: SpokenDraft): Promise<void> {
     setCreating(true);
     setProblem(null);
-    const draft: SpokenDraft = { ...first, cards, ...(chosenSystem ? { systemId: chosenSystem } : {}) };
+    const draft: SpokenDraft = { ...first, cards, ...(chosenSystem ? { systemId: chosenSystem } : {}), ...(inboxId ? { inboxId } : {}), ...(taskId ? { taskId } : {}) };
     try {
       const result = await api.createSpokenCards(draft);
       if (!mounted.current) return;
@@ -121,7 +142,7 @@ export function SpokenCardDialog({ listen = false, text: start = '' }: { listen?
           </>
         }
       >
-        <Review draft={stage.draft} cards={cards} setCards={setCards} systemId={chosenSystem} setSystemId={setChosenSystem} problem={problem} />
+        <Review draft={stage.draft} cards={cards} setCards={setCards} systemId={chosenSystem} setSystemId={setChosenSystem} problem={problem} from={from} />
       </Modal>
     );
   }
@@ -151,7 +172,7 @@ export function SpokenCardDialog({ listen = false, text: start = '' }: { listen?
   const understanding = stage.kind === 'understanding';
   return (
     <Modal
-      title={s.title}
+      title={from ? t.cardRequired.makeCard : s.title}
       kind="request"
       onClose={close}
       width="lg"
@@ -246,6 +267,7 @@ function Review({
   systemId,
   setSystemId,
   problem,
+  from,
 }: {
   draft: SpokenDraft;
   cards: SpokenCard[];
@@ -253,6 +275,7 @@ function Review({
   systemId: string | undefined;
   setSystemId: (id: string) => void;
   problem: string | null;
+  from?: 'task' | 'request';
 }): ReactNode {
   const { snapshot } = useApp();
   const systemFieldId = useId();
@@ -278,10 +301,10 @@ function Review({
   return (
     <div className="flex flex-col gap-4" data-testid="spoken-review">
       <div className="flex flex-col gap-1">
-        <p className="text-sm">{s.saidQuote(first.said)}</p>
+        {first.by === 'kept' ? null : <p className="text-sm">{s.saidQuote(first.said)}</p>}
         <p className="inline-flex items-center gap-1.5 text-caption text-muted-foreground">
           {first.by === 'ai' ? <Sparkles aria-hidden className="size-3.5 shrink-0" /> : null}
-          {first.by === 'ai' ? s.byAi(first.model) : s.byRules[first.noAi ?? 'no-ai']}
+          {first.by === 'ai' ? s.byAi(first.model) : first.by === 'kept' ? t.cardRequired.kept : s.byRules[first.noAi ?? 'no-ai']}
         </p>
       </div>
       {azure && cardSystems.length > 1 ? (
@@ -296,6 +319,11 @@ function Review({
         </Field>
       ) : null}
       <p className="text-sm text-muted-foreground">{azure && system ? s.goesAzure(system.cards.azureProject, system.cards.board) : s.goesInbox}</p>
+      {azure && from ? (
+        <p className="rounded-md bg-muted px-3.5 py-2.5 text-sm" data-testid="spoken-from">
+          {from === 'task' ? t.cardRequired.forTask : t.cardRequired.fromRequest}
+        </p>
+      ) : null}
       <ol className="flex flex-col gap-3">
         {cards.map((card, index) => (
           <CardEditor

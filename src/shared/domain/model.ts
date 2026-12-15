@@ -139,6 +139,8 @@ export interface Settings {
   consent?: number;
   /** O que a pessoa recusou na caixa "Para aprovar" (`domain/control/room` dismissKeyOf), os mais novos primeiro. */
   dismissedApprovals?: string[];
+  /** Os cards que a pessoa tirou do Maestro sem excluir no Azure: a leitura dos cards não os traz de volta. */
+  removedCards?: number[];
   /** O que cada agente deve e não deve fazer, e o modelo padrão de todos (`domain/ai/agent-guides`). Ausente: os textos de fábrica. */
   agentGuides?: AgentGuides;
   /** Os fluxos de agentes por tipo de trabalho (`domain/ai/flows`). Ausente: os de fábrica. */

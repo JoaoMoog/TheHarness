@@ -236,6 +236,7 @@ const LISTED_METHODS = [
   'previewCard',
   'createCard',
   'linkCard',
+  'deleteTask',
   'makeIncidentCard',
   'ignoreIncident',
   'openWarRoom',
@@ -325,7 +326,9 @@ export type AppCommand =
   /** O botão "Aprovar" da miniatura na barra de tarefas: a lista do "Para aprovar". */
   | { kind: 'open-approvals' }
   /** A lupa (Ctrl Alt M): o texto que estava na área de transferência. */
-  | { kind: 'magnifier'; text: string };
+  | { kind: 'magnifier'; text: string }
+  /** "Criar card no Azure" no aviso do canto: o rascunho do card daquele pedido, no app. */
+  | { kind: 'card-draft'; inboxId: string };
 
 /**
  * O que o Windows diz sobre o microfone para os aplicativos da área de trabalho
@@ -421,6 +424,8 @@ export interface NoticeState {
   focus?: FocusNoticeState;
   /** Um som suave quando ele aparece: a pessoa ligou isso. */
   sound?: boolean;
+  /** `saved`: com o Azure ligado, o pedido vira card (o rascunho abre no app), não tarefa só deste computador. */
+  asCard?: boolean;
 }
 
 /** O que o aviso do canto pode dizer ao app. Cada coisa se refere à mensagem que ele está mostrando. */

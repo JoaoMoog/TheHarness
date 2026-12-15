@@ -76,7 +76,13 @@ export type Overlay =
   | { kind: 'slices'; taskId: string }
   | { kind: 'pr-env-settings' }
   /** "Criar card falando": `listen` começa a ouvir na hora (aberto pelo microfone); `text` já vem dito (da conversa). */
-  | { kind: 'spoken-card'; listen?: boolean; text?: string }
+  /**
+   * `inboxId`: o pedido anotado que vira card (com o Azure ligado, "Virar tarefa" abre aqui); ele sai quando o card é criado.
+   * `taskId`: a tarefa que existe só no Maestro e ganha agora o seu card.
+   */
+  | { kind: 'spoken-card'; listen?: boolean; text?: string; inboxId?: string; taskId?: string; systemId?: string; ready?: ReadyCard }
+  /** "Excluir tarefa": só do Maestro, ou também o card no Azure. */
+  | { kind: 'delete-task'; taskId: string }
   /** O caminho do trabalho, do pedido à produção, em sete passos: o app inteiro numa figura. */
   | { kind: 'work-map' }
   /** A lupa (Ctrl Alt M): o que o Maestro sabe sobre o texto copiado em qualquer programa. */
@@ -103,6 +109,14 @@ export type Overlay =
   | { kind: 'forecast'; cardId: number; title?: string }
   /** O Plano da semana, o Primeiro dia e a sala de guerra de um incidente: modais, sem tela própria. */
   | ModalLink;
+
+/** Um card já escrito (de uma tarefa, ou de um pedido que a IA entendeu), que vai para o rascunho como está. */
+export interface ReadyCard {
+  title: string;
+  summary: string;
+  acceptance: string[];
+  type?: string;
+}
 
 export interface Toast {
   id: number;

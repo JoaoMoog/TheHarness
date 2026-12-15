@@ -25,10 +25,16 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.66.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.67.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.67.0
+
+- **Toda tarefa nasce como card no Azure.** Com o Azure DevOps conectado, "Criar card no Azure" (no pedido solto, no aviso e no Anotar pedido) abre o rascunho do card: você confere tipo, título e lugar na árvore, e só o "Criar" manda. A tarefa vem ligada ao card. Sem o Azure, as tarefas continuam no Maestro.
+- **Tarefas antigas sem card.** Tarefas que só existem no Maestro aparecem com "Só no Maestro" e um aviso em Minhas tarefas, com "Criar card no Azure" ou "Excluir". Nada é criado sem o seu clique.
+- **Excluir tarefa.** No ícone de lixeira da tarefa (ou em "Excluir tarefa" na tela dela). Se ela tem card, você escolhe: só tirar do Maestro, ou excluir também no Azure (o card vai para a Lixeira do projeto e pode ser restaurado).
 
 ### 0.66.0
 

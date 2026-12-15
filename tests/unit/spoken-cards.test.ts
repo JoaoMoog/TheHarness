@@ -32,6 +32,7 @@ function host(services: Services, change: (snapshot: Snapshot) => Snapshot = (sn
       : {}),
   };
   let sequence = 0;
+  const linked: Array<{ taskId: string; cardId: number }> = [];
   const actions = spokenCardsActions({
     read: () => snapshot,
     write: (next) => {
@@ -46,8 +47,12 @@ function host(services: Services, change: (snapshot: Snapshot) => Snapshot = (sn
     async refreshCards() {
       refreshed += 1;
     },
+    async linkCard(taskId, cardId) {
+      linked.push({ taskId, cardId });
+      snapshot = { ...snapshot, tasks: snapshot.tasks.map((task) => (task.id === taskId ? { ...task, cardId } : task)) };
+    },
   });
-  return { actions, get: () => snapshot, created, requests, refreshed: () => refreshed };
+  return { actions, get: () => snapshot, created, requests, refreshed: () => refreshed, linked };
 }
 
 const fakes = (extra: Partial<Parameters<typeof createFakeServices>[0]> = {}): Services =>
@@ -156,6 +161,29 @@ describe('criar os cards', () => {
     expect(created[1]!.links).toEqual([{ kind: 'parent', id: result.created[0]!.cardId }]);
     expect(created[0]!.fields.some((field) => field.path === '/fields/System.AreaPath')).toBe(true);
     expect(refreshed()).toBe(1);
+  });
+
+  it('o pedido que vira card sai dos pedidos; a tarefa só do Maestro fica com o card criado', async () => {
+    const services = fakes();
+    const withRequest = host(services, (snapshot) => ({ ...snapshot, inbox: [{ id: 'in-x', text: 'Precisa de filtro por data', source: 'other', receivedAt: NOW.toISOString() }, ...snapshot.inbox] }));
+    const draft = await withRequest.actions.understandSpokenCards({ text: 'Precisa de filtro por data' });
+    await withRequest.actions.createSpokenCards({ ...draft, inboxId: 'in-x' });
+    expect(withRequest.get().inbox.some((item) => item.id === 'in-x')).toBe(false);
+
+    const withTask = host(fakes(), (snapshot) => {
+      const { cardId: _c, card: _card, ...rest } = snapshot.tasks.find((task) => task.cardId !== undefined)!;
+      return { ...snapshot, tasks: [...snapshot.tasks, { ...rest, id: 't-local' }] };
+    });
+    const forTask = await withTask.actions.understandSpokenCards({ text: 'Trocar o texto do botão' });
+    const result = await withTask.actions.createSpokenCards({ ...forTask, taskId: 't-local' });
+    expect(withTask.linked).toEqual([{ taskId: 't-local', cardId: result.created[0]!.cardId }]);
+  });
+
+  it('um card já escrito (de uma tarefa) vai como está, sem perguntar à IA', async () => {
+    const { actions } = host(fakes());
+    const draft = await actions.understandSpokenCards({ text: 'qualquer', ready: { title: ' Trocar o botão ', summary: 'Diz Enviar.', acceptance: ['Diz Pagar.', ''], type: 'Bug' } });
+    expect(draft.by).toBe('kept');
+    expect(draft.cards).toEqual([{ id: 'c1', title: 'Trocar o botão', summary: 'Diz Enviar.', acceptance: ['Diz Pagar.'], type: 'Bug' }]);
   });
 
   it('nada vai para o Azure só por entender a fala', async () => {

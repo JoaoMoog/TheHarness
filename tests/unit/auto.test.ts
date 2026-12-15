@@ -79,15 +79,22 @@ interface Start {
   ai?: ((ai: Ai) => Ai) | null;
   /** Muda o que estava no disco antes de o app abrir. */
   before?: (state: PersistedState) => void;
+  /**
+   * O Azure ligado (cria cards): o Automático só deixa o pedido entendido, e a
+   * tarefa nasce como card com o clique da pessoa. Desligado (o padrão destes
+   * testes), a tarefa é criada neste computador, como sem o Azure.
+   */
+  azure?: boolean;
 }
 
 /** O app abrindo com os dados de exemplo, com o Automático ligado, a não ser que se diga outra coisa. */
-async function open({ automatic = true, delayMs = 0, ai, before }: Start = {}): Promise<Engine> {
+async function open({ automatic = true, delayMs = 0, ai, before, azure = false }: Start = {}): Promise<Engine> {
   const state = toPersisted(buildSampleSnapshot(NOW), NOW);
   state.settings = { ...state.settings, automatic };
+  if (!azure) state.connections = state.connections.map((connection) => (connection.id === 'azure' ? { ...connection, status: 'disconnected' } : connection)) as PersistedState['connections'];
   before?.(state);
   const fakes = createFakeServices({ delayMs, projects: () => PROJECTS });
-  const services: Services = { ...fakes, ai: ai === null ? undefined : ai ? ai(fakes.ai!) : fakes.ai };
+  const services: Services = { ...fakes, ...(azure ? {} : { azure: undefined }), ai: ai === null ? undefined : ai ? ai(fakes.ai!) : fakes.ai };
   let sequence = 0;
   return createEngine({ store: createMemoryStore(state), now: () => NOW, newId: (prefix) => `${prefix}-${++sequence}`, services });
 }
@@ -105,6 +112,18 @@ describe('Automático, desligado', () => {
     expect(requestOf(engine, item.id)).toEqual(item);
     expect(taskFrom(engine, item.id)).toBeUndefined();
     expect(count.organize + count.prevalidate).toBe(0);
+  });
+});
+
+describe('Automático, com o Azure ligado (tarefa sempre no Azure)', () => {
+  it('só deixa o pedido entendido: nenhuma tarefa nasce neste computador, e o pedido espera em "Para aprovar"', async () => {
+    const engine = await open({ azure: true });
+    const item = await engine.addInboxItem(REQUEST);
+    await until(() => requestOf(engine, item.id)?.suggestion !== undefined && requestOf(engine, item.id)?.auto === undefined);
+    expect(taskFrom(engine, item.id)).toBeUndefined();
+    expect(requestOf(engine, item.id)?.suggestion?.title).toBeTruthy();
+    const { forApproval } = await import('@shared/domain/control/room');
+    expect(forApproval(engine.getSnapshot(), NOW, null).some((each) => each.kind === 'request' && each.inboxId === item.id)).toBe(true);
   });
 });
 

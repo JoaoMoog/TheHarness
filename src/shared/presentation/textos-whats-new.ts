@@ -18,6 +18,24 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.67.0',
+    items: [
+      {
+        title: 'Toda tarefa nasce como card no Azure',
+        text: 'Com o Azure DevOps conectado, "Criar card no Azure" (no pedido solto, no aviso e no Anotar pedido) abre o rascunho do card: você confere tipo, título e lugar na árvore, e só o "Criar" manda. A tarefa vem ligada ao card. Sem o Azure, as tarefas continuam no Maestro.',
+        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Tarefas antigas sem card',
+        text: 'Tarefas que só existem no Maestro aparecem com "Só no Maestro" e um aviso em Minhas tarefas, com "Criar card no Azure" ou "Excluir". Nada é criado sem o seu clique.',
+      },
+      {
+        title: 'Excluir tarefa',
+        text: 'No ícone de lixeira da tarefa (ou em "Excluir tarefa" na tela dela). Se ela tem card, você escolhe: só tirar do Maestro, ou excluir também no Azure (o card vai para a Lixeira do projeto e pode ser restaurado).',
+      },
+    ],
+  },
+  {
     version: '0.66.0',
     items: [
       {

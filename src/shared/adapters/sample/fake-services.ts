@@ -326,6 +326,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   ];
   /** Os cards que o Azure de mentira criou, para numerar o próximo. */
   let created = 0;
+  /** Os cards criados nesta sessão, para a leitura seguinte trazê-los como tarefas. */
+  const madeCards = new Map<number, AzureCard>();
   /** O board de mentira: um processo Agile, como o da maioria dos clientes. */
   const STATES: CardState[] = [
     { name: 'New', category: 'proposed' },
@@ -450,6 +452,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async myCards() {
         await abortable(delay);
         return [
+          // Os criados agora pelo app (o card de um pedido, de uma tarefa só daqui): o board os mostra também.
+          ...madeCards.values(),
           {
             id: 5140,
             rev: 1,
@@ -477,6 +481,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay);
         // Do 7000 em diante, cards de outro time: o que uma tarefa pode estar esperando.
         if (id >= 7000) return otherTeamCard(id);
+        const madeNow = madeCards.get(id);
+        if (madeNow) return madeNow;
         return {
           id,
           rev: 1,
@@ -509,15 +515,36 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay);
         return { type: 'User Story', areaPath: `${project}\\${team}` };
       },
-      async createCard(_org, project, _type, _fields, options = {}) {
+      async createCard(_org, project, type, fields, options = {}) {
         await abortable(delay);
         created += options.validateOnly ? 0 : 1;
         const id = options.validateOnly ? 0 : 5200 + created;
+        if (!options.validateOnly) {
+          const field = (name: string): string => String(fields.find((each) => each.path === `/fields/${name}`)?.value ?? '');
+          madeCards.set(id, {
+            id,
+            rev: 1,
+            project,
+            area: field('System.AreaPath') || project,
+            type,
+            title: field('System.Title'),
+            description: field('System.Description'),
+            acceptance: field('Microsoft.VSTS.Common.AcceptanceCriteria'),
+            state: 'New',
+            category: 'proposed',
+            url: `https://dev.azure.com/empresa/${encodeURIComponent(project)}/_workitems/edit/${id}`,
+            changedAt: new Date().toISOString(),
+          });
+        }
         return { id, rev: 1, url: `https://dev.azure.com/empresa/${encodeURIComponent(project)}/_workitems/edit/${id}`, state: 'New', category: 'proposed' as const };
       },
       async findCreated() {
         await abortable(delay);
         return [];
+      },
+      async deleteCard(_org, _project, id) {
+        await abortable(delay);
+        madeCards.delete(id);
       },
       async finishedCards() {
         await abortable(delay * 0.3);
