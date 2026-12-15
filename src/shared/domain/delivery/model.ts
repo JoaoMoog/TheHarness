@@ -1,5 +1,6 @@
 import type { Premortem } from './premortem';
 import type { ReleaseRunbook } from './runbook';
+import type { RunLogLeak } from './log-secrets';
 /** O modelo deste contexto: a Subida, a saúde de produção, o histórico e as pipelines. O resto do modelo está em `domain/model.ts`. */
 import type { EnvironmentId } from '../model';
 
@@ -377,6 +378,8 @@ export interface PipelineRun {
   autoRetryAt?: string;
   /** Esta execução é a repetição de outra que falhou por instabilidade: ela não é repetida de novo. */
   retryOf?: string;
+  /** Senha ou chave que apareceu no log que o Maestro leu (`domain/delivery/log-secrets`). */
+  logLeak?: RunLogLeak;
 }
 
 /** De onde veio a falha de uma execução, no entender da IA. */

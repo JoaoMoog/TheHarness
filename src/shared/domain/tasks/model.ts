@@ -1,4 +1,6 @@
 import type { TaskSpec } from '../ai/spec';
+import type { TaskSecurity } from '../quality/security-alerts';
+import type { TaskDossier } from './dossier';
 import type { Slicing } from './slicing';
 /** O modelo deste contexto: tarefas, o que a pessoa está fazendo agora, a Caixa de entrada e as pendências. O resto do modelo está em `domain/model.ts`. */
 import type { EnvironmentId } from '../model';
@@ -318,6 +320,10 @@ export interface Task {
   slicing?: Slicing;
   /** A qualidade antes da homologação: critérios em testes, quem é afetado, o tamanho e a lista de pronto (`domain/quality`). */
   quality?: TaskQuality;
+  /** O dossiê anexado ao card: as versões (`domain/tasks/dossier`). */
+  dossier?: TaskDossier;
+  /** Os alertas de segurança do Azure que importam para a tarefa (`domain/quality/security-alerts`). */
+  security?: TaskSecurity;
   /** Concluída há muito tempo: o que os agentes fizeram nela foi para o arquivo (`domain/tasks/archive`). */
   archivedAt?: string;
   /** Quando a pessoa trouxe de volta do arquivo: fica inteira por um tempo. */

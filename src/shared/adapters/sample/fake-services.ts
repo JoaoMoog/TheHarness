@@ -755,6 +755,25 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         attachments.set(id, [...(attachments.get(id) ?? []), { name: file.name, size: file.data.length, comment: file.comment }]);
         return { url: `https://dev.azure.com/empresa/_apis/wit/attachments/${id}-${attachments.get(id)!.length}?fileName=${encodeURIComponent(file.name)}` };
       },
+      // A segurança avançada de mentira: ligada no Approver (web e api), desligada no resto.
+      async securityAlerts(org, project, repository) {
+        await abortable(delay / 4);
+        const page = `${org.replace(/\/+$/, '')}/${encodeURIComponent(project)}/_git/${repository}/alerts`;
+        if (repository === 'approver-web') {
+          return {
+            total: 4,
+            alerts: [
+              { id: 101, repository, type: 'code', severity: 'high', title: 'HTML montado com texto do usuário (cross-site scripting)', file: 'src/aprovacao/AprovacaoLote.tsx', line: 61, tool: 'CodeQL', url: `${page}/101` },
+              { id: 87, repository, type: 'dependency', severity: 'medium', title: 'axios 1.6.0 vulnerável a SSRF', file: 'package.json', dependency: 'axios 1.6.0', tool: 'dependency scanning', url: `${page}/87` },
+              { id: 64, repository, type: 'dependency', severity: 'low', title: 'eslint-plugin-import com expressão regular lenta', file: 'package.json', dependency: 'eslint-plugin-import 2.27.5', devOnly: true, tool: 'dependency scanning', url: `${page}/64` },
+            ],
+          };
+        }
+        if (repository === 'approver-api') {
+          return { total: 1, alerts: [{ id: 12, repository, type: 'code', severity: 'medium', title: 'Consulta SQL montada com texto do usuário', file: 'src/Approver.Api/Pedidos/BuscaRepository.cs', line: 48, tool: 'CodeQL', url: `${page}/12` }] };
+        }
+        return null;
+      },
       async saveComment(_org, _project, id, text, commentId) {
         await abortable(delay / 3);
         const list = comments.get(id) ?? [];

@@ -1,4 +1,5 @@
 import type { Snapshot } from '../snapshot';
+import { screenTestOfRun } from '../quality/screen-test';
 import type { Task } from '../model';
 import { autoModeOf, looksLikeBug } from '../ai/autopilot';
 import { buildFixModeOf, fixableFailure, latestFailureOf } from '../delivery/build-failure';
@@ -59,6 +60,8 @@ function buildFixes(snapshot: Snapshot): Proposal[] {
     if (!open(task) || task.fix?.status === 'running') continue;
     const run = latestFailureOf(snapshot.runs, task.id);
     if (!run || !fixableFailure(run) || run.autoFixAt || task.fix?.fromRunId === run.id) continue;
+    // Um teste de tela do Playwright tem o conserto próprio ("Consertar o teste de tela", `domain/quality/screen-test`).
+    if (screenTestOfRun(run)) continue;
     // Uma correção feita depois desta falha já cuida dela.
     if (task.fix && task.fix.startedAt >= run.startedAt) continue;
     const pipeline = snapshot.pipelines.find((each) => each.id === run.pipelineId)?.name ?? run.pipelineId;

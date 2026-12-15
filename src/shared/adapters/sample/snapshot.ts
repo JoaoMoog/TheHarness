@@ -1099,6 +1099,20 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
             '##[error]Bash exited with code 1.',
           ],
         },
+        // O setup dos testes imprimiu a connection string de homologação: o Maestro achou ao ler o log.
+        logLeak: {
+          at: moment(now, -1, 16, 52),
+          step: 'npm test',
+          leaks: [
+            {
+              line: 214,
+              kind: 'connection-string',
+              preview: 'Xk…(11)',
+              fingerprint: '5a1c9e07',
+              excerpt: 'DATABASE_URL=postgres://approver:Xk••••••••@db-hml.approver.interno:5432/approver',
+            },
+          ],
+        },
       },
       {
         id: 'run-3',

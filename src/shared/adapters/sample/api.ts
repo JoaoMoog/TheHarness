@@ -7,6 +7,7 @@ import { newsActions } from '../../application/tasks/news';
 import { freshnessActions } from '../../application/tasks/freshness';
 import { driftActions } from '../../application/delivery/drift';
 import { teamActions } from '../../application/delivery/team';
+import { resolveLogLeak } from '../../domain/delivery/log-secrets';
 import { noticeForTask } from '../../domain/delivery/homolog-notice';
 import { riskActions } from '../../application/delivery/risk';
 import { releaseContentsActions } from '../../application/delivery/release-contents';
@@ -25,6 +26,8 @@ import { cardWritingActions } from '../../application/tasks/card-writing';
 import { myDayActions } from '../../application/tasks/my-day';
 import { planningActions } from '../../application/parallel/planning';
 import { spokenCardsActions } from '../../application/tasks/spoken-cards';
+import { dossierActions } from '../../application/tasks/dossier';
+import { securityActions } from '../../application/quality/security';
 import { qualityActions } from '../../application/quality/quality';
 import { peopleActions } from '../../application/people/people';
 import { chatActions } from '../../application/chat/chat';
@@ -713,6 +716,11 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     },
     keepPrEnvironment: prEnv.keepPrEnvironment,
     retryFlakyRun,
+    async resolveLogLeak(runId) {
+      update(resolveLogLeak(snapshot, runId, context().now));
+    },
+    attachDossier: dossierActions({ read: () => snapshot, write: (next) => update(next), context, services }).attachDossier,
+    ...securityActions({ read: () => snapshot, write: (next) => update(next), context, services }),
     async sendCardChanges(taskId) {
       await board.send(taskId);
       await homolog.sendCardNotes(taskId);

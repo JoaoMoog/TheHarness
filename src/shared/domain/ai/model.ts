@@ -99,7 +99,11 @@ export type FixProblem =
   | 'push-failed'
   | 'pr-failed'
   /** O que o agente escreveu parece ter senha ou chave: nada foi enviado (`domain/review/secret-scan`). */
-  | 'secret-found';
+  | 'secret-found'
+  /** Teste de tela: o agente acha que a tela quebrou de verdade, não o teste (`domain/quality/screen-test`). */
+  | 'screen-broken'
+  /** Teste de tela: o agente mudou o teste, mas ele não passou neste computador. */
+  | 'screen-not-passing';
 
 /** "Validar com IA": a IA segue o cenário da tarefa pelo código e diz se ele acontece, e onde. */
 export interface Reproduction {
@@ -154,6 +158,10 @@ export interface FixWork {
   draft?: boolean;
   /** A revisão da IA do pull request da correção: vai como comentário nele, a pessoa decide. */
   review?: FixReview;
+  /** Por que a correção começou, quando não é a correção comum: um alerta de segurança, um teste de tela. */
+  why?: 'security' | 'screen-test';
+  /** No conserto de teste de tela: o que o agente achou. */
+  verdict?: 'test-outdated' | 'app-broken' | 'unsure';
 }
 
 /** A IA revisa o pull request que o agente abriu, como revisa o de uma subida. */

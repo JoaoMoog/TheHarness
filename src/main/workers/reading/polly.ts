@@ -18,7 +18,7 @@ import { SignatureV4 } from '@smithy/signature-v4';
 
 export interface PollySettings {
   region: string;
-  /** Camila, Vitória ou Thiago. */
+  /** Camila, Carolina, Vitória, Leo ou Thiago (Carolina e Leo só existem no motor generativo). */
   voice: string;
   profile?: string;
   accessKeyId?: string;
@@ -123,7 +123,7 @@ export async function signedRequest(
 ): Promise<{ url: string; init: RequestInit }> {
   const at = pollyUrl(settings.region, endpoint);
   const hostname = at.hostname;
-  const body = JSON.stringify({ Engine: engine, OutputFormat: 'pcm', SampleRate: String(SAMPLE_RATE), Text: text, TextType: 'text', VoiceId: settings.voice || DEFAULT_POLLY_VOICE, LanguageCode: 'pt-BR' });
+  const body = JSON.stringify({ Engine: engine, OutputFormat: 'pcm', SampleRate: String(SAMPLE_RATE), Text: text, TextType: 'text', VoiceId: voiceFor(settings.voice, engine), LanguageCode: 'pt-BR' });
   const signer = new SignatureV4({ credentials, region: settings.region, service: 'polly', sha256: Sha256 });
   const signed = await signer.sign({
     method: 'POST',
@@ -142,6 +142,12 @@ export async function signedRequest(
 
 /** Uma resposta que diz que esta voz não existe com este motor (ou nesta região): vale tentar o neural. */
 const engineRefused = (status: number, message: string): boolean => status === 400 && /engine|not support|voice/i.test(message);
+
+/** As vozes que só existem no motor generativo (out/2026): no neural, quem lê no lugar é a Camila. */
+export const GENERATIVE_ONLY_VOICES: ReadonlySet<string> = new Set(['Leo', 'Carolina']);
+
+/** A voz para o motor: uma só generativa vira a Camila quando o motor é o neural. */
+export const voiceFor = (voice: string, engine: Engine): string => (engine === 'neural' && GENERATIVE_ONLY_VOICES.has(voice) ? DEFAULT_POLLY_VOICE : voice || DEFAULT_POLLY_VOICE);
 
 export function createPollyVoice(options: PollyOptions): PollyVoice {
   const note = options.note ?? (() => undefined);

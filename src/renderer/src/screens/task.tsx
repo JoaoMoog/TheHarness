@@ -1,6 +1,7 @@
 import { GuessedDue, WaitingPanel } from '@/components/follow-ups';
 import { BugOriginPanel, TaskJourneyPanel } from '@/components/learning';
 import { SecretScanPanel } from '@/components/secret-scan';
+import { DossierPanel } from '@/components/dossier';
 import { Check, Database, ExternalLink, FileText, Loader2, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
@@ -812,6 +813,8 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
           </div>
           <div className="flex min-w-0 flex-col gap-6">
             {features.branches ? <Repositories task={task} /> : null}
+            {/* A especificação, o pré-mortem, as decisões e os testes numa página, anexada ao card. */}
+            <DossierPanel task={task} />
             {features.writer ? <Documents task={task} /> : null}
           </div>
         </div>

@@ -2,10 +2,10 @@ import { mkdir, realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'node:path';
 import type { ConnectionMethod } from '@shared/domain/model';
 import { ConnectError, PrevalidationError, isAbort } from '@shared/application/ports';
-import type { AiService, AiSignIn, AssistInput, PrevalidationInput, StepReporter } from '@shared/application/ports';
+import type { AiService, AiSignIn, AssistInput, FixInput, PrevalidationInput, StepReporter } from '@shared/application/ports';
 import { readFixAnswer, readReproduceAnswer } from '@shared/domain/ai/agents';
 import { readPrevalidationAnswer } from '@shared/domain/ai/prevalidation';
-import { ACCEPTANCE_SCHEMA, acceptancePrompt, cloudCheckPrompt, DATA_ANALYSIS_SCHEMA, dataAnalysisPrompt, fixSchemaFor, REPRODUCE_SCHEMA, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
+import { ACCEPTANCE_SCHEMA, acceptancePrompt, cloudCheckPrompt, DATA_ANALYSIS_SCHEMA, dataAnalysisPrompt, fixSchemaFor, REPRODUCE_SCHEMA, SCREEN_TEST_TOOL, REVIEW_SCHEMA, TEST_PLAN_SCHEMA, STUDY_SCHEMA, fixPrompt, reproducePrompt, reviewPrompt, studyPrompt, testPlanPrompt } from './agent-prompts';
 import { readStudyAnswer } from '@shared/domain/brain/study';
 import { readTestPlanAnswer } from '@shared/domain/ai/test-plan';
 import { CLOUD_CHECK_SCHEMA, readCloudCheckAnswer } from '@shared/domain/cloudformation/model';
@@ -799,12 +799,17 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       aws?: boolean;
       /** O agente que trabalha: com ele, as skills do projeto, o ajudante de leitura e a memória. */
       agent?: AgentId;
+      /** Ferramentas do app só deste trabalho (rodar o teste de tela que quebrou). */
+      extra?: ExternalTool[];
     },
     progress: (text: string) => void,
     signal: AbortSignal,
   ): Promise<{ answer: T; credits: number; model: string }> {
     const { input } = job;
-    const external = job.external && options.externalTools ? await options.externalTools({ ...(input.taskId ? { taskId: input.taskId } : {}), ...(job.databases ? { databases: job.databases } : {}), ...(job.aws ? { aws: { repositories: input.repositories } } : {}) }).catch(() => [] as ExternalTool[]) : [];
+    const external = [
+      ...(job.external && options.externalTools ? await options.externalTools({ ...(input.taskId ? { taskId: input.taskId } : {}), ...(job.databases ? { databases: job.databases } : {}), ...(job.aws ? { aws: { repositories: input.repositories } } : {}) }).catch(() => [] as ExternalTool[]) : []),
+      ...(job.extra ?? []),
+    ];
     const names = input.repositories.map((repository) => repository.name);
     if (signal.aborted) throw stopped();
     // As pastas como de fato estão no disco; uma que sumiu quer dizer que não há código para ler.
@@ -867,7 +872,7 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
           description: tool.description,
           parameters: tool.input_schema,
           skipPermission: true,
-          defer: tool.source === 'memory' ? 'never' : 'auto',
+          defer: tool.source === 'memory' || tool.source === 'tests' ? 'never' : 'auto',
           handler: async (args: unknown) => {
             progress(externalProgress(tool));
             const ran = await tool.run(args, signal);
@@ -973,6 +978,23 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       await client.deleteSession?.(session.sessionId).catch(() => undefined);
       await support?.skills?.dispose().catch(() => undefined);
     }
+  }
+
+  /** A ferramenta que roda só o teste de tela que quebrou: a IA diz o repositório, o app monta e roda o comando. */
+  function screenTestTool(test: NonNullable<FixInput['screenTest']>, names: readonly string[]): ExternalTool {
+    return {
+      name: SCREEN_TEST_TOOL,
+      description: `Roda neste computador só o teste de tela que quebrou (${test.file}) e devolve o fim da saída do Playwright. Diga em qual repositório.`,
+      input_schema: { type: 'object', properties: { repositorio: { type: 'string', enum: [...names] } }, required: ['repositorio'], additionalProperties: false },
+      source: 'tests',
+      async run(args, signal) {
+        const name = typeof (args as { repositorio?: unknown })?.repositorio === 'string' ? (args as { repositorio: string }).repositorio : names[0];
+        if (!name || !names.includes(name)) return { text: `Repositório desconhecido. Use um destes: ${names.join(', ')}.`, isError: true };
+        const ran = await test.run(name, signal);
+        const head = ran.status === 'passed' ? 'PASSOU' : ran.status === 'failed' ? 'FALHOU' : `NÃO RODOU (${ran.reason ?? 'sem motivo'})`;
+        return { text: [head, ...(ran.output ?? []).slice(-60)].join('\n'), isError: false };
+      },
+    };
   }
 
   return {
@@ -1157,7 +1179,17 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
 
     async fix(input, progress, signal) {
       const ran = await codeSession(
-        { input, prompt: fixPrompt(input), schema: fixSchemaFor(input), read: (text) => readFixAnswer(text), what: 'fixed a task', writable: true, external: true, agent: 'fixer' },
+        {
+          input,
+          prompt: fixPrompt(input),
+          schema: fixSchemaFor(input),
+          read: (text) => readFixAnswer(text),
+          what: input.screenTest ? 'healed a screen test' : 'fixed a task',
+          writable: true,
+          external: true,
+          agent: 'fixer',
+          ...(input.screenTest ? { extra: [screenTestTool(input.screenTest, input.repositories.map((repository) => repository.name))] } : {}),
+        },
         progress,
         signal,
       );

@@ -8,6 +8,7 @@ import { deliveredToTell } from '../delivery/tell-requester';
 import { attentionText } from '../../presentation/format/attention';
 import { t } from '../../presentation/textos';
 import { budgetWarning } from '../costs/dashboard';
+import { openLogLeaks } from '../delivery/log-secrets';
 
 /**
  * A caixa de avisos: tudo o que o Maestro avisou num lugar só, com lido e não
@@ -207,6 +208,19 @@ export function roomAlerts(snapshot: Snapshot, now: Date): AlertDraft[] {
       body: t.people.tell.alertBody(item.who),
       tone: 'info',
       target: { kind: 'task', taskId: item.task.id },
+    });
+  }
+  // Senha ou chave no log da pipeline: um aviso por execução, até a pessoa dizer "Já resolvi".
+  for (const run of openLogLeaks(snapshot.runs)) {
+    const leak = run.logLeak!;
+    const pipeline = snapshot.pipelines.find((each) => each.id === run.pipelineId)?.name ?? run.pipelineId;
+    drafts.push({
+      key: `log-secret:${run.id}:${leak.leaks.map((each) => each.fingerprint).join(',')}`,
+      group: 'pipelines',
+      title: t.logSecrets.alertTitle(pipeline),
+      body: t.logSecrets.alertBody(t.logSecrets.kind[leak.leaks[0]!.kind], leak.step),
+      tone: 'danger',
+      target: { kind: 'run', pipelineId: run.pipelineId, runId: run.id },
     });
   }
   const budget = budgetWarning(snapshot, now);

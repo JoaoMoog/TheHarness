@@ -1,4 +1,5 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
+import { withLogLeaks } from '../../domain/delivery/log-secrets';
 import { withOutsideSpend } from '../../domain/costs/spend-log';
 import type { ExplainTarget, Explanation, RepositoryDef, SystemDef, Task } from '../../domain/model';
 import { modelFor } from '../../domain/ai/ai-provider';
@@ -79,6 +80,7 @@ export function explainActions(host: ExplainHost): ExplainActions {
       const org = variableValue(snapshot.variables, 'AZURE_DEVOPS_ORG');
       if (log.length === 0 && services.azure?.runFailureLog && org && pipeline && run.azureRunId !== undefined) {
         const found = await services.azure.runFailureLog(org, pipeline.azureProject, run.azureRunId);
+        if (found?.leaks?.length) write(withLogLeaks(read(), run.id, found.step, found.leaks, host.context().now));
         step = found?.step ?? step;
         log = found?.lines ?? [];
       }

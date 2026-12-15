@@ -78,12 +78,67 @@ export function withSampleDeliveries(snapshot: Snapshot, now: Date): Snapshot {
       notes: '- O comprovante do PIX chega por e-mail logo depois do pagamento (#5142)\n- O extrato sai em PDF, pronto para mandar ao cliente (#4467)',
     }),
   ];
+  // Os 4 números de entrega (Aprender): o mês anterior para comparar, uma Subida que voltou (rollback) e um hotfix logo depois de outra.
+  const previous = [
+    release(now, { id: 'rel-0a', name: 'release/2026-10-22-1800', ago: 54 * DAY, taskIds: ['t-4301'] }),
+    release(now, { id: 'rel-0b', name: 'release/2026-11-05-1800', ago: 40 * DAY, taskIds: ['t-4325'] }),
+    { ...release(now, { id: 'rel-0c', name: 'release/2026-11-12-1800', ago: 33 * DAY, taskIds: ['t-4350'] }), rollback: { status: 'done', at: iso(now, 33 * DAY - 2 * HOUR), branches: [] } } as Release,
+  ];
+  const hotfix = {
+    ...release(now, { id: 'rel-4h', name: 'hotfix/2026-12-11-0930', ago: 4 * DAY - 15 * HOUR, taskIds: ['t-4412'] }),
+    hotfix: { reason: 'O boleto saía com juros em dobro depois da Subida de ontem.', by: 'Você', at: iso(now, 4 * DAY - 15 * HOUR) },
+  } as Release;
+  releases[3] = { ...releases[3]!, branches: [{ repository: 'portal-api', branch: 'release/2026-12-10-1800', base: 'main', picked: [], leftOut: [] }] };
+  hotfix.branches = [{ repository: 'portal-api', branch: 'hotfix/2026-12-11-0930', base: 'main', picked: [], leftOut: [] }];
+  releases.splice(4, 0, hotfix);
+  const coding = (taskId: string, ago: number) => ({ taskId, step: 'coding' as const, at: iso(now, ago) });
+  const flowLog = [
+    ...(snapshot.flowLog ?? []),
+    coding('t-4301', 29 * DAY),
+    coding('t-4325', 23 * DAY),
+    coding('t-4350', 15 * DAY),
+    coding('t-4412', 8 * DAY),
+    coding('t-5142', 3 * DAY),
+    coding('t-4467', 4 * DAY),
+  ];
   const steps: RecipeStepKind[] = ['cards-done', 'notes-teams', 'tell-requesters'];
   const didLog: DidMark[] = releases
     .slice(0, 4)
     .flatMap((each, index) => steps.map((step, order) => ({ at: new Date(Date.parse(each.updatedAt!) + (order + 1) * HOUR + index * 60_000).toISOString(), step, releaseId: each.id })))
     .sort((a, b) => b.at.localeCompare(a.at));
   const tasks = snapshot.tasks.map((task) => (task.id === 't-4467' ? { ...task, stage: 'ready' as const, promotions: { ...task.promotions, prod: { status: 'live' as const, updatedAt: today } } } : task));
-  const withGroup = setVariables({ ...snapshot, tasks: [...tasks, ...old, fresh], releases, didLog }, { TEAMS_TIME_GRUPO: '19:time-pagamentos@thread.v2', TEAMS_TIME_NOME: 'Time Pagamentos' }, 'you');
+  // Teste de tela que se conserta: a pipeline da web quebrou num teste do Playwright porque o botão mudou de nome.
+  const failed = snapshot.runs.find((run) => run.id === 'run-4');
+  const runs = failed
+    ? [
+        ...snapshot.runs,
+        {
+          ...failed,
+          id: 'run-6',
+          startedAt: iso(now, 3 * HOUR),
+          logLeak: undefined,
+          failure: {
+            status: 'done' as const,
+            at: iso(now, 3 * HOUR - 12 * 60_000),
+            step: 'npx playwright test',
+            cause: 'test' as const,
+            summary: 'O teste de tela "aprovar pedidos em lote" não achou o botão "Aprovar selecionados": o botão agora se chama "Aprovar".',
+            suggestion: 'Se o nome novo do botão é o certo, o teste precisa acompanhar.',
+            log: [
+              'Running 48 tests using 4 workers',
+              '  1) [chromium] › tests/aprovacao.spec.ts:31:3 › aprovação › aprovar pedidos em lote ─────────',
+              "    Error: expect(locator).toBeVisible() failed",
+              "    Locator: getByRole('button', { name: 'Aprovar selecionados' })",
+              '    Expected: visible',
+              '    Timed out 5000ms waiting for expect(locator).toBeVisible()',
+              '  1 failed',
+              '  47 passed (1.2m)',
+              '##[error]Bash exited with code 1.',
+            ],
+          },
+        },
+      ]
+    : snapshot.runs;
+  const withGroup = setVariables({ ...snapshot, runs, tasks: [...tasks, ...old, fresh], releases: [...releases, ...previous], didLog, flowLog }, { TEAMS_TIME_GRUPO: '19:time-pagamentos@thread.v2', TEAMS_TIME_NOME: 'Time Pagamentos' }, 'you');
   return withGroup;
 }

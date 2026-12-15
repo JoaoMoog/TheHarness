@@ -4,6 +4,7 @@ import type { MaestroApi, Snapshot } from '../contracts/api';
 import type { AppProblem, BrainNote, ConnectionId, NoteKind } from '../domain/model';
 import { fileOf } from '../domain/brain/brain-file';
 import { brainPages } from '../domain/brain/brain-pages';
+import { resolveLogLeak } from '../domain/delivery/log-secrets';
 import { withAudit } from '../domain/delivery/audit';
 import { seedAlerts, withRoomAlerts } from '../domain/control/alerts';
 import type { AlertDraft } from '../domain/control/alerts';
@@ -63,6 +64,8 @@ import { reviewRequestActions } from './review/review-requests';
 import { explainActions } from './review/explain';
 import { planningActions } from './parallel/planning';
 import { spokenCardsActions } from './tasks/spoken-cards';
+import { dossierActions } from './tasks/dossier';
+import { securityActions } from './quality/security';
 import { qualityActions } from './quality/quality';
 import { peopleActions } from './people/people';
 import { chatActions } from './chat/chat';
@@ -871,6 +874,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     keepPrEnvironment: prEnv.keepPrEnvironment,
     // A caixa "Para aprovar" (`domain/control/consent`): o que o Maestro faria sozinho só vai com o ok da pessoa.
     retryFlakyRun: promotion.retryFlakyRun,
+    async resolveLogLeak(runId) {
+      update(resolveLogLeak(snapshot, runId, now().toISOString()));
+    },
+    attachDossier: dossierActions({ read: () => snapshot, write: update, context, services }).attachDossier,
+    ...securityActions({ read: () => snapshot, write: update, context, services }),
     async sendCardChanges(taskId) {
       await board.send(taskId);
       await homolog.sendCardNotes(taskId);

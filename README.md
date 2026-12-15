@@ -538,7 +538,7 @@ entrada do Bedrock: chaves de acesso do IAM ou um perfil do AWS CLI; a chave só
 do Bedrock não serve para o Polly), as perguntas são lidas pela voz **Camila**
 do Polly, a generativa onde ela existe e a neural nos outros lugares. O texto
 da pergunta vai para a AWS e o som volta, sem ser guardado. Em Administração,
-`POLLY_VOZ` troca a voz (Camila, Vitória ou Thiago) e `POLLY_REGIAO` a região,
+`POLLY_VOZ` troca a voz (Camila, Carolina, Vitória, Leo ou Thiago) e `POLLY_REGIAO` a região,
 se for outra que a do Bedrock. Sem a AWS, ou se ela falhar, quem lê é a Faber;
 sem ela, a voz do Windows. O IAM precisa permitir `polly:SynthesizeSpeech`.
 

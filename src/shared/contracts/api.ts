@@ -480,6 +480,16 @@ export interface MaestroApi {
   keepPrEnvironment(id: string): Promise<void>;
   /** Roda de novo uma pipeline que quebrou por instabilidade (a pessoa aprovou na caixa "Para aprovar"). */
   retryFlakyRun(runId: string): Promise<void>;
+  /** "Já resolvi" no aviso de senha ou chave no log da pipeline: só fecha o aviso, nada muda no Azure. */
+  resolveLogLeak(runId: string): Promise<void>;
+  /** Anexa o dossiê da tarefa ao card do Azure, como uma versão nova (`domain/tasks/dossier`). */
+  attachDossier(taskId: string): Promise<void>;
+  /** Lê os alertas de segurança do Azure dos repositórios da tarefa, só lendo (`domain/quality/security-alerts`). */
+  checkSecurityAlerts(taskId: string): Promise<void>;
+  /** "Pedir correção" de um alerta: vai para "Para aprovar"; aprovado, o agente corrige pelo Copilot da pessoa. */
+  askSecurityFix(taskId: string, repository: string, alertId: number): Promise<void>;
+  /** Desiste do pedido de correção de um alerta. */
+  cancelSecurityFix(taskId: string): Promise<void>;
   /** Manda ao card da tarefa o que espera para ir: a coluna, as notas do dia e o que veio do grupo de homologação (a pessoa aprovou). */
   sendCardChanges(taskId: string): Promise<void>;
   /** Recusa coisas da caixa "Para aprovar": elas somem até mudarem (`domain/control/room` dismissKeyOf). */
@@ -581,7 +591,7 @@ export interface MaestroApi {
   validateWithAi(taskId: string): Promise<void>;
   /** "Pode iniciar": a IA corrige numa branch fix/ nova, o app grava, envia e abre o pull request ligado ao card. */
   /** A correção pela IA, numa branch própria, com o pull request (rascunho com `draft`). `why`: o que ela corrige, para a tarefa contar. */
-  startFix(taskId: string, options?: { draft?: boolean; why?: 'bug' | 'build' }): Promise<void>;
+  startFix(taskId: string, options?: { draft?: boolean; why?: 'bug' | 'build' | 'security' | 'screen-test' }): Promise<void>;
   /** "Escrever roteiro de teste": o especialista em teste lê a tarefa e o código e escreve os testes manuais. Volta na hora. */
   writeTestPlan(taskId: string): Promise<void>;
   /** Anexa a planilha do roteiro de teste ao card da tarefa no Azure, com um comentário avisando. */

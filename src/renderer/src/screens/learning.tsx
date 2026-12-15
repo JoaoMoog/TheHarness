@@ -14,6 +14,7 @@ import { dayAndTime, shortDate } from '@shared/presentation/format/dates';
 import { Button, Disclosure, Panel, PanelHeader, Pill, ScreenHeader, Segmented, TextArea, cx } from '@/components/kit';
 import { Pager } from '@/components/pager';
 import { StatTile } from '@/components/stat-tile';
+import { DeliveryNumbersPanel } from '@/components/delivery-numbers';
 import { HelpTip } from '@/components/help';
 import { KIND_BAR, KindLegend, OriginGuessRow, TaskLink, kindOf, useHoursPerDay } from '@/components/learning';
 import { useApp } from '@/lib/app';
@@ -38,6 +39,7 @@ export function LearningScreen(): ReactNode {
   return (
     <div className="flex flex-col gap-6">
       <ScreenHeader title={l.title} intro={l.intro} help={<HelpTip topic="learning" />} />
+      <DeliveryNumbersPanel />
       <ReadyPanel />
       <FlowPanel />
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-2">

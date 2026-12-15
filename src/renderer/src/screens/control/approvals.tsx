@@ -23,7 +23,7 @@ import { When } from './live-feed';
 
 export function approvalKind(item: Approval): Kind {
   if (item.kind === 'tell-requester') return 'ok';
-  if (item.kind === 'wiki' || item.kind === 'bug-fix' || item.kind === 'build-fix' || item.kind === 'branch-resolution') return 'agent';
+  if (item.kind === 'wiki' || item.kind === 'bug-fix' || item.kind === 'build-fix' || item.kind === 'branch-resolution' || item.kind === 'security-fix' || item.kind === 'screen-heal') return 'agent';
   if (item.kind === 'flaky' || item.kind === 'pr-env-off') return 'release';
   if (item.kind === 'drift-back' || item.kind === 'hotfix-back') return 'pr';
   if (item.kind === 'homolog-post' || item.kind === 'card-sync' || item.kind === 'incident') return 'card';
@@ -97,6 +97,12 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
         };
       case 'test-plan':
         return { title: a.testPlan, detail: `${cardRef(item.task)} ${item.task.title}`, action: a.attach, run: () => api.attachTestPlan(item.task.id) };
+      case 'security-fix':
+        return { title: t.security.approval(item.title), detail: `${cardRef(item.task)} ${item.task.title}`, action: k.approve, run: () => api.startFix(item.task.id, { why: 'security' }) };
+      case 'screen-heal':
+        return { title: t.screenTest.approval(item.file), detail: `${cardRef(item.task)} ${item.task.title}`, action: k.approve, run: () => api.startFix(item.task.id, { why: 'screen-test' }) };
+      case 'dossier':
+        return { title: t.dossier.approval(item.version), detail: `${cardRef(item.task)} ${item.task.title}`, action: t.dossier.approvalAction, run: () => api.attachDossier(item.task.id) };
       case 'request':
         return {
           title: a.request(item.from),
@@ -157,6 +163,12 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
         return [item.action === 'reply' ? e.cardReply : e.cardApply];
       case 'test-plan':
         return [e.testPlan];
+      case 'dossier':
+        return [t.dossier.approvalEffect];
+      case 'security-fix':
+        return [t.security.approvalEffect];
+      case 'screen-heal':
+        return [t.screenTest.approvalEffect];
       case 'request':
         return [e.request];
       case 'teams-card':

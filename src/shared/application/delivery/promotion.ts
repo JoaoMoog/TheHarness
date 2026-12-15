@@ -1,4 +1,5 @@
 import type { MaestroApi, PromoteInput, Snapshot } from '../../contracts/api';
+import { withLogLeaks } from '../../domain/delivery/log-secrets';
 import { reviewerRules } from '../../domain/ai/agent-guides';
 import type { EnvironmentId, FixProblem, Pipeline, PipelineRun, PipelineStage, Promotion, PromotionReview, RepositoryDef, Task } from '../../domain/model';
 import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
@@ -639,16 +640,23 @@ export function promotionActions(host: PromotionHost): PromotionActions {
     const snapshot = read();
     const ai = aiOf(services, snapshot)?.service;
     const azure = services.azure;
-    if (!ai?.explainFailure || !azure?.runFailureLog || explaining.has(runId)) return;
+    if (!azure?.runFailureLog || explaining.has(runId)) return;
     // O log pode ter trechos do código: só vai para a IA o de um sistema em que a pessoa deixou a IA ler.
     const pipelineId = snapshot.runs.find((candidate) => candidate.id === runId)?.pipelineId;
     const systemId = snapshot.pipelines.find((candidate) => candidate.id === pipelineId)?.systemId;
-    if (!snapshot.systems.find((candidate) => candidate.id === systemId)?.aiAllowed) return;
+    const aiAllowed = Boolean(ai?.explainFailure) && Boolean(snapshot.systems.find((candidate) => candidate.id === systemId)?.aiAllowed);
     explaining.add(runId);
     const at = host.context().now;
-    setFailure(runId, { status: 'running', at });
+    if (aiAllowed) setFailure(runId, { status: 'running', at });
     try {
       const found = await azure.runFailureLog(org, project, azureRunId);
+      // Segredo no log (ideia 8, dez/2026): procurado neste computador, com ou sem IA.
+      if (found?.leaks?.length) write(withLogLeaks(read(), runId, found.step, found.leaks, host.context().now));
+      if (!aiAllowed || !ai?.explainFailure) {
+        // Sem IA: a execução fica marcada como lida (o log não é pedido de novo a cada atualização); "Explica pra mim" continua lá.
+        setFailure(runId, { status: 'failed', at: host.context().now });
+        return;
+      }
       if (!found || found.lines.length === 0) {
         setFailure(runId, { status: 'failed', at });
         return;
@@ -678,7 +686,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
       }
     } catch {
       // Sem a explicação, a falha continua à vista como antes: "A última execução falhou", com o link do Azure.
-      setFailure(runId, { status: 'failed', at: host.context().now });
+      if (aiAllowed) setFailure(runId, { status: 'failed', at: host.context().now });
     } finally {
       explaining.delete(runId);
     }

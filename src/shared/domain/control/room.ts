@@ -1,4 +1,8 @@
 import type { Snapshot } from '../snapshot';
+import { waitingSecurityFix } from '../quality/security-alerts';
+import { screenTestOfRun } from '../quality/screen-test';
+import { buildFixModeOf, latestFailureOf } from '../delivery/build-failure';
+import { dossierOf, dossierState } from '../tasks/dossier';
 import type { EnvironmentId, PipelineRun, Release, RepositoryDef, SystemDef, Task } from '../model';
 import { ENVIRONMENT_ORDER } from '../model';
 import { buildOverview, STALLED_AFTER_DAYS } from '../tasks/overview';
@@ -399,6 +403,12 @@ export type Approval =
   | { kind: 'wiki'; at: string; task: Task; ready: boolean }
   /** Um pedido da conversa com o Maestro para escrever fora do app (`domain/chat/requests`). */
   | { kind: 'chat-request'; at: string; request: ChatRequest }
+  /** O dossiê já foi para o card e mudou depois: a versão nova espera o ok (`domain/tasks/dossier`). */
+  | { kind: 'dossier'; at: string; task: Task; version: number }
+  /** A pessoa pediu para corrigir um alerta de segurança do Azure: o agente espera o ok (`domain/quality/security-alerts`). */
+  | { kind: 'security-fix'; at: string; task: Task; alertId: number; title: string }
+  /** Um teste de tela do Playwright quebrou na pipeline: o conserto pelo agente espera o ok (`domain/quality/screen-test`). */
+  | { kind: 'screen-heal'; at: string; task: Task; runId: string; file: string }
   /** O que o Maestro faria sozinho e espera o ok (`domain/control/proposals`). */
   | Proposal;
 
@@ -415,7 +425,10 @@ export function approvalKeyOf(item: Approval): string {
       return `card-message:${item.task.id}:${item.messageId}`;
     case 'build-fix':
     case 'flaky':
+    case 'screen-heal':
       return `${item.kind}:${item.runId}`;
+    case 'security-fix':
+      return `security-fix:${item.task.id}:${item.alertId}`;
     case 'branch-resolution':
       return `branch-resolution:${item.task.id}:${item.repositoryId}`;
     case 'drift-back':
@@ -456,6 +469,21 @@ export function forApproval(snapshot: Snapshot, now: Date, systemId: string | nu
       if (action) items.push({ kind: 'card-message', at: message.at, task, messageId: message.id, by: message.by, summary: message.summary, action });
     }
     if (task.testPlan?.status === 'done' && !task.testPlan.attached) items.push({ kind: 'test-plan', at: task.testPlan.finishedAt ?? task.testPlan.startedAt, task });
+    // Um alerta de segurança que a pessoa pediu para corrigir.
+    const alert = snapshot.features.fix ? waitingSecurityFix(task) : undefined;
+    if (alert && task.security?.ask) items.push({ kind: 'security-fix', at: task.security.ask.at, task, alertId: alert.id, title: alert.title });
+    // O teste de tela que quebrou na pipeline da tarefa, sem conserto ainda.
+    const failedRun = snapshot.features.fix && buildFixModeOf(snapshot) !== 'desligada' ? latestFailureOf(snapshot.runs, task.id) : undefined;
+    const screen = failedRun ? screenTestOfRun(failedRun) : null;
+    if (failedRun && screen && task.fix?.status !== 'running' && task.fix?.fromRunId !== failedRun.id && !(task.fix && task.fix.startedAt >= failedRun.startedAt)) {
+      items.push({ kind: 'screen-heal', at: failedRun.startedAt, task, runId: failedRun.id, file: screen.file });
+    }
+    // O dossiê no card ficou para trás: só oferece atualizar o que a pessoa já anexou uma vez.
+    if (task.dossier?.versions.length && task.cardId !== undefined && snapshot.features.azure) {
+      const dossier = dossierOf(task, snapshot);
+      const state = dossierState(task, dossier);
+      if (state.outdated) items.push({ kind: 'dossier', at: task.lastActivityAt > state.attached!.at ? task.lastActivityAt : state.attached!.at, task, version: state.next });
+    }
     if (task.origin?.request.source === 'teams' && task.cardId === undefined && !task.cardCreation && task.systemId !== undefined && snapshot.features.cardsCreate) {
       items.push({ kind: 'teams-card', at: task.origin.createdAt, task });
     }

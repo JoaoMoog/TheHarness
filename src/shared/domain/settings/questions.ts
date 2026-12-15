@@ -47,7 +47,8 @@ const number = (variable: string, unit: QuestionUnit, max: number): Question => 
 });
 
 /** As vozes do Amazon Polly que falam português do Brasil. */
-export const POLLY_VOICES = ['Camila', 'Vitoria', 'Thiago'] as const;
+/** Leo e Carolina chegaram em out/2026, só no motor generativo: mais naturais com números, datas e horários. */
+export const POLLY_VOICES = ['Camila', 'Carolina', 'Vitoria', 'Leo', 'Thiago'] as const;
 
 export const QUESTION_GROUPS: readonly QuestionGroup[] = [
   {

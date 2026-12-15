@@ -1,3 +1,5 @@
+import type { SecurityAlert } from '../domain/quality/security-alerts';
+import type { LogLeak } from '../domain/delivery/log-secrets';
 import type { ForecastData } from '../domain/tasks/forecast';
 import type { FileHeat } from '../domain/delivery/hotspots';
 import type { FoundBranch, TeamBuild, TeamPullRequest } from '../domain/delivery/team';
@@ -313,6 +315,12 @@ export interface AzureService {
   /** Anexa um arquivo ao card (o roteiro de teste, por exemplo), com um comentário no anexo. */
   attachFile?(org: string, project: string, id: number, file: { name: string; data: Uint8Array; comment: string }): Promise<{ url: string }>;
   /**
+   * Os alertas abertos da segurança avançada de um repositório (código,
+   * bibliotecas e segredos), só lidos. null: a segurança avançada não está
+   * ligada no repositório, ou a pessoa não pode ver os alertas.
+   */
+  securityAlerts?(org: string, project: string, repository: string): Promise<{ alerts: SecurityAlert[]; total: number } | null>;
+  /**
    * Abre um pull request de `source` para `target` num repositório, ligado ao
    * card (`workItemId`). Um que já está aberto para as mesmas branches é só
    * devolvido: nunca dois.
@@ -401,7 +409,7 @@ export interface AzureService {
    */
   voteOnPullRequest?(org: string, input: { project: string; repository: string; pullRequestId: number; vote: number; required?: boolean }): Promise<void>;
   /** O passo que falhou numa execução e o fim do log dele; null quando o Azure não diz qual foi. */
-  runFailureLog?(org: string, project: string, runId: number): Promise<{ stage?: string; step: string; lines: string[] } | null>;
+  runFailureLog?(org: string, project: string, runId: number): Promise<{ stage?: string; step: string; lines: string[]; leaks?: LogLeak[] } | null>;
   /**
    * O trabalho do time num repositório: as branches com commit nos últimos
    * dias, quem fez o último commit e os arquivos que cada uma muda em relação
@@ -792,6 +800,20 @@ export interface FixInput extends Omit<PrevalidationInput, 'remember' | 'similar
   acceptanceTests?: { scenarios: string[]; files: Array<{ repository: string; path: string; content: string }> };
   /** A especificação que a pessoa aprovou antes do "Pode iniciar" (`domain/ai/spec`): o agente a segue e diz quando precisou sair dela. */
   spec?: string;
+  /** Um alerta de segurança do Azure que a pessoa pediu para corrigir (`domain/quality/security-alerts`). */
+  securityAlert?: { title: string; type: string; severity: string; repository: string; file?: string; line?: number; dependency?: string };
+  /**
+   * Um teste de tela do Playwright quebrou na pipeline (`domain/quality/screen-test`):
+   * o agente conserta o teste (ou diz que a tela quebrou de verdade) e roda só
+   * aquele teste neste computador com `run`, quantas vezes precisar.
+   */
+  screenTest?: {
+    file: string;
+    title?: string;
+    error: string[];
+    /** Roda o teste na cópia do repositório: o app monta o comando, a IA só escolhe o repositório. */
+    run(repository: string, signal?: AbortSignal): Promise<LocalTestRun>;
+  };
 }
 
 /**

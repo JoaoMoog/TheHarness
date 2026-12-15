@@ -73,7 +73,8 @@ export function readFixAnswer(raw: unknown): Omit<FixAnswer, 'credits' | 'model'
     const reply = said(entry['reply'], MAX_TEXT);
     return reply ? [{ key: entry['key'].slice(0, 200), reply, changed: entry['changed'] === true }] : [];
   });
-  return { summary, check: lines(answer['check']), ...(replies.length > 0 ? { replies: replies.slice(0, 50) } : {}) };
+  const verdict = answer['verdict'] === 'test-outdated' || answer['verdict'] === 'app-broken' || answer['verdict'] === 'unsure' ? answer['verdict'] : undefined;
+  return { summary, check: lines(answer['check']), ...(replies.length > 0 ? { replies: replies.slice(0, 50) } : {}), ...(verdict ? { verdict } : {}) };
 }
 
 /** O que os agentes fizeram nas tarefas, do mais novo para o mais antigo, junto com o que já estava anotado. */
@@ -172,6 +173,8 @@ export interface FixAnswer {
   check: string[];
   /** Respondendo a uma revisão: o que dizer em cada conversa (pela chave dela) e se o código mudou por causa dela. */
   replies?: Array<{ key: string; reply: string; changed: boolean }>;
+  /** Consertando um teste de tela: o teste ficou velho, a tela quebrou de verdade, ou não dá para saber. */
+  verdict?: 'test-outdated' | 'app-broken' | 'unsure';
   credits: number;
   model: string;
 }

@@ -14,7 +14,7 @@ export interface ExternalTool {
   description: string;
   input_schema: Record<string, unknown>;
   /** De onde vem, para o progresso ("Consultando o Datadog…", "Consultando o banco…"). */
-  source: 'datadog' | 'database' | 'aws' | 'memory';
+  source: 'datadog' | 'database' | 'aws' | 'memory' | 'tests';
   run(args: unknown, signal?: AbortSignal): Promise<{ text: string; isError: boolean }>;
 }
 
@@ -43,7 +43,9 @@ export const externalProgress = (tool: ExternalTool): string =>
       ? (t.cloudCheck.progress[tool.name] ?? t.cloudCheck.progress.any)
       : tool.source === 'memory'
         ? 'Anotando o que aprendeu para o Cérebro…'
-        : 'Consultando o Datadog…';
+        : tool.source === 'tests'
+          ? 'Rodando o teste de tela neste computador…'
+          : 'Consultando o Datadog…';
 
 /** O pedaço do prompt que conta à IA o que ela pode consultar lá fora, só quando as ferramentas estão lá. */
 export function externalToolsNote(tools: readonly ExternalTool[]): string {

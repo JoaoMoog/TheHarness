@@ -18,6 +18,35 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.55.0',
+    items: [
+      {
+        title: 'Dossiê da tarefa no card',
+        text: 'Na aba Detalhes da tarefa, "Dossiê da tarefa" junta num arquivo só a especificação, o pré-mortem, as decisões que você tomou e os testes. "Anexar ao card" pede sua aprovação e manda para o Azure como dossie-<card>-v1.html; quando algo muda, o Maestro avisa que o card está atrás e oferece a versão nova.',
+      },
+      {
+        title: 'Senha vazada no log da pipeline',
+        text: 'Quando o Maestro lê o log de uma pipeline que falhou e acha algo com cara de senha ou chave, a execução ganha um aviso vermelho com o passo, a linha e o trecho escondido, e o sino avisa. O valor nunca é guardado. Troque a chave, marque a variável como secreta e clique em "Já resolvi".',
+      },
+      {
+        title: 'Alertas de segurança do Azure',
+        text: 'Na aba Qualidade da tarefa, os alertas de segurança avançada do Azure DevOps (código, bibliotecas e segredos) dos arquivos que a tarefa mexe, os mais graves primeiro. "Pedir correção" vai para "Para aprovar" e o agente corrige pelo seu GitHub Copilot. Sem a segurança avançada ligada no repositório, o bloco só explica como ligar.',
+      },
+      {
+        title: 'Teste de tela que se conserta',
+        text: 'Quando a pipeline quebra num teste de tela do Playwright porque um botão ou texto mudou, a execução mostra "Consertar o teste de tela". Com sua aprovação, o agente roda só aquele teste no seu computador, conserta e roda de novo; se a falha for do app e não do teste, ele avisa em vez de mexer.',
+      },
+      {
+        title: 'Os 4 números de entrega',
+        text: 'No alto de Inteligência › Aprender: quantas Subidas por semana, quanto tempo do código até produção, quantas deram problema (volta, erro em produção ou hotfix) e quanto tempo para resolver, comparando com os 30 dias anteriores. "Ver as Subidas" mostra de onde veio cada número.',
+      },
+      {
+        title: 'Vozes Leo e Carolina',
+        text: 'Em Ajustes › Voz, duas vozes novas do Amazon Polly em português: Leo e Carolina. "Ouvir 5 segundos" toca um exemplo antes de escolher.',
+      },
+    ],
+  },
+  {
     version: '0.54.0',
     items: [
       {

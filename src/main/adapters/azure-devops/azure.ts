@@ -8,6 +8,8 @@ import type { ForecastItem } from '@shared/domain/tasks/forecast';
 import { runStateOf, stagesInYaml } from '@shared/domain/delivery/pipeline';
 import { SCHEDULER_NAME, SCHEDULER_PATH, SCHEDULER_VERSION_LINE, SCHEDULER_YAML } from '@shared/domain/delivery/scheduler-yaml';
 import { LOG_TAIL_LINES, logTail } from '@shared/domain/delivery/build-failure';
+import { findSecretsInLog } from '@shared/domain/delivery/log-secrets';
+import { advsecBase, readAzureAlert } from '@shared/domain/quality/security-alerts';
 import { MAX_DEPTH, movesFrom, pathsOf, sortChildren } from '@shared/domain/tasks/cards';
 import { TEAM_BRANCHES_PER_REPOSITORY, TEAM_FILES_PER_BRANCH } from '@shared/domain/delivery/team';
 import type { FoundBranch, TeamBuild, TeamPullRequest } from '@shared/domain/delivery/team';
@@ -35,6 +37,8 @@ import type { Http } from '../http';
  */
 
 const API = 'api-version=7.1';
+/** Quantos alertas de segurança por repositório: os mais graves primeiro; o resto fica no Azure. */
+const SECURITY_ALERTS_TOP = 200;
 /** Os comentários em cards ainda estão em preview na interface do Azure DevOps. */
 const COMMENTS_API = 'api-version=7.1-preview.4';
 /** O diretório zero é o que responde uma organização de contas pessoais da Microsoft: o Azure CLI não consegue entrar nele. */
@@ -1447,7 +1451,9 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       const { data: log } = await http.json<{ value?: string[] }>(`${at}/logs/${failed.log.id}?startLine=${start}&${API}`, { auth: authorization });
       const errors = (failed.issues ?? []).filter((issue) => issue.type === 'error' && issue.message).map((issue) => `##[error]${issue.message}`);
       const lines = logTail([...(log.value ?? []), ...errors].join('\n'));
-      return { ...(stage ? { stage } : {}), step: failed.name ?? '', lines };
+      // Antes de esconder, a procura de segredos nas linhas cruas: o que achar vira aviso (o valor nunca sai daqui inteiro).
+      const leaks = findSecretsInLog(log.value ?? [], start);
+      return { ...(stage ? { stage } : {}), step: failed.name ?? '', lines, ...(leaks.length > 0 ? { leaks } : {}) };
     },
 
     async saveComment(org, project, id, commentText, commentId) {
@@ -1537,6 +1543,26 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         throw error;
       }
       return { url: sent.url };
+    },
+
+    async securityAlerts(org, project, repository) {
+      const at = advsecBase(org);
+      if (!at) return null;
+      const where = `${at}/${encodeURIComponent(project)}/_apis/alert/repositories/${encodeURIComponent(repository)}/alerts`;
+      const query = `top=${SECURITY_ALERTS_TOP}&orderBy=severity&criteria.states=active&criteria.onlyDefaultBranch=true&api-version=7.2-preview.1`;
+      try {
+        const { data, headers } = await http.json<{ value?: unknown[]; count?: number } | unknown[]>(`${where}?${query}`, { auth: await auth() });
+        const list = Array.isArray(data) ? data : (data.value ?? []);
+        // A página do alerta no Azure, para "Abrir no Azure".
+        const page = `${base(org)}/${encodeURIComponent(project)}/_git/${encodeURIComponent(repository)}/alerts`;
+        const alerts = list.flatMap((raw) => readAzureAlert(raw, repository, page) ?? []);
+        const more = headers.get('x-ms-continuationtoken') ? 1 : 0;
+        return { alerts, total: list.length + more };
+      } catch (error) {
+        // Sem a segurança avançada (ou sem permissão de ver alertas): o bloco some, sem erro na tela.
+        if (error instanceof ConnectError && error.kind === 'no-access') return null;
+        throw error;
+      }
     },
 
     async signOut() {

@@ -1,8 +1,9 @@
-import { ChevronRight, GitBranch, LoaderCircle, Wrench } from 'lucide-react';
+import { ChevronRight, ExternalLink, GitBranch, KeyRound, LoaderCircle, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Pipeline, PipelineRun, PipelineStage, RunStatus } from '@shared/domain/model';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { buildFixModeOf, fixableFailure } from '@shared/domain/delivery/build-failure';
+import { screenTestOfRun } from '@shared/domain/quality/screen-test';
 import { taskRoute } from '@shared/contracts/routes';
 import { Button, Code, Disclosure, Pill, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
@@ -91,10 +92,74 @@ export function RunRow({
 }
 
 /**
+ * "Senha ou chave no log" (ideia 8, dez/2026): o que a procura de segredos
+ * achou no log que o Maestro leu, com o valor escondido, o passo e a linha, e
+ * o que fazer. "Já resolvi" fecha o aviso; nada muda no Azure.
+ */
+export function RunLogLeak({ run }: { run: PipelineRun }): ReactNode {
+  const { api, notify } = useApp();
+  const leak = run.logLeak;
+  if (!leak || leak.resolvedAt) return null;
+  const s = t.logSecrets;
+  const [first, ...rest] = leak.leaks;
+  if (!first) return null;
+  return (
+    <section aria-label={s.title} className="col-span-2 flex min-w-0 flex-col gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3.5 py-3">
+      <p className="flex flex-wrap items-center gap-2 font-semibold text-destructive">
+        <KeyRound aria-hidden className="size-4 shrink-0" />
+        {s.title}
+      </p>
+      <p className="text-sm">{s.lead(s.kind[first.kind])}</p>
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="text-caption text-muted-foreground">{s.where(leak.step, first.line)}</span>
+        <pre className="overflow-x-auto rounded-md bg-muted p-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all">{first.excerpt}</pre>
+        {rest.length > 0 ? <span className="text-caption text-muted-foreground">{s.more(rest.length)}</span> : null}
+      </div>
+      <div className="flex flex-col gap-1">
+        <span className="text-caption font-semibold">{s.stepsTitle}</span>
+        <ol className="list-decimal pl-5 text-sm">
+          {s.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {run.url ? (
+          <Button size="sm" variant="primary" icon={<ExternalLink aria-hidden className="size-3.5" />} onClick={() => void window.open(run.url, '_blank', 'noreferrer')}>
+            {s.open}
+          </Button>
+        ) : null}
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            void api.resolveLogLeak(run.id);
+            notify(s.resolvedDone);
+          }}
+        >
+          {s.resolved}
+        </Button>
+        <span className="text-caption text-muted-foreground">{s.local}</span>
+      </div>
+    </section>
+  );
+}
+
+/**
  * "Por que quebrou": o que a IA leu no fim do log de uma execução que falhou,
- * com "Corrigir com a IA" quando a falha é do código de uma tarefa.
+ * com "Corrigir com a IA" quando a falha é do código de uma tarefa. O aviso de
+ * segredo no log, quando há, vem antes.
  */
 export function RunFailure({ run }: { run: PipelineRun }): ReactNode {
+  return (
+    <>
+      <RunLogLeak run={run} />
+      <RunFailureBody run={run} />
+    </>
+  );
+}
+
+function RunFailureBody({ run }: { run: PipelineRun }): ReactNode {
   const { api, snapshot, features, notify } = useApp();
   const failure = run.failure;
   if (run.status !== 'failed') return null;
@@ -113,9 +178,12 @@ export function RunFailure({ run }: { run: PipelineRun }): ReactNode {
   const autoFix = task?.fix?.auto && task.fix.fromRunId === run.id ? task.fix : undefined;
   const offerFix = buildFixModeOf(snapshot) !== 'desligada';
 
+  // Um teste de tela do Playwright: o conserto próprio, que roda o teste aqui até passar (ideia 10, dez/2026).
+  const screen = screenTestOfRun(run);
+
   async function fix(): Promise<void> {
     if (!task) return;
-    await api.startFix(task.id);
+    await api.startFix(task.id, screen ? { why: 'screen-test' } : undefined);
     notify(t.agentWork.started);
     navigate(taskRoute(task));
   }
@@ -136,6 +204,7 @@ export function RunFailure({ run }: { run: PipelineRun }): ReactNode {
           </p>
           <p className="font-medium">{failure.summary}</p>
           {failure.suggestion ? <p className="text-sm text-muted-foreground">{failure.suggestion}</p> : null}
+          {screen ? <p className="text-caption text-muted-foreground">{t.screenTest.detected(screen.file)}</p> : null}
           <div className="flex flex-wrap items-center gap-3">
             {autoFix && autoFix.status === 'running' ? (
               <p className="inline-flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
@@ -144,6 +213,10 @@ export function RunFailure({ run }: { run: PipelineRun }): ReactNode {
               </p>
             ) : autoFix && autoFix.status === 'done' ? (
               <p className="text-sm font-medium">{f.autoFixed}</p>
+            ) : task && offerFix && features.fix && screen ? (
+              <Button size="sm" variant="primary" busy={fixing} icon={<Wrench aria-hidden className="size-4" />} aria-label={t.screenTest.healNamed(task.title)} title={t.screenTest.healHint} onClick={() => void fix()}>
+                {t.screenTest.heal}
+              </Button>
             ) : task && offerFix && features.fix && fixableFailure(run) ? (
               <Button size="sm" variant="primary" busy={fixing} icon={<Wrench aria-hidden className="size-4" />} aria-label={f.fixNamed(task.title)} title={f.fixHint} onClick={() => void fix()}>
                 {f.fix}

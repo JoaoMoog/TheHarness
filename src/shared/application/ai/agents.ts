@@ -1,4 +1,6 @@
 import { approvedSpec, criteriaOf, specAsText, specForAgent } from '../../domain/ai/spec';
+import { alertForFix, waitingSecurityFix } from '../../domain/quality/security-alerts';
+import { screenTestCommand, screenTestOfRun } from '../../domain/quality/screen-test';
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { FixBranch, FixProblem, FixReview, FixWork, PrevalidationProblem, RepositoryDef, Reproduction, SystemDef, Task, TestPlan } from '../../domain/model';
 import { testPlanFileName } from '../../domain/ai/test-plan';
@@ -42,6 +44,9 @@ import type { SpendProviderId } from '../../domain/connections/model';
  * nunca sobrescreve algo mais novo.
  */
 
+/** Por que a correção começou: o build, o bug reproduzido, um alerta de segurança, um teste de tela. */
+export type FixWhy = 'build' | 'bug' | 'security' | 'screen-test';
+
 export interface AgentsHost {
   read(): Snapshot;
   write(next: Snapshot): void;
@@ -62,7 +67,7 @@ export type AgentActions = Pick<MaestroApi, 'validateWithAi' | 'startFix' | 'wri
    * Começa "Pode iniciar"; resolve quando o trabalho termina (a revisão do pull request inclusive).
    * `auto`: começou sozinha (o build quebrou, ou o agente de bug); `draft`: o pull request abre como rascunho.
    */
-  beginFix(taskId: string, options?: { auto?: boolean; draft?: boolean; why?: 'build' | 'bug' }): { done: Promise<void> };
+  beginFix(taskId: string, options?: { auto?: boolean; draft?: boolean; why?: FixWhy }): { done: Promise<void> };
   /**
    * A pipeline quebrou e a IA explicou: com BUILD_CORRECAO_IA=fazer, o agente
    * corrige sozinho, abre o pull request e a IA revisa ele. Devolve o trabalho,
@@ -296,7 +301,7 @@ export function agentActions(host: AgentsHost): AgentActions {
     return cited.length > 0 ? cited : [...repositories];
   }
 
-  function beginFix(taskId: string, options: { auto?: boolean; draft?: boolean; why?: 'build' | 'bug' } = {}): { done: Promise<void> } {
+  function beginFix(taskId: string, options: { auto?: boolean; draft?: boolean; why?: FixWhy } = {}): { done: Promise<void> } {
     const snapshot = read();
     const ai = needAi(snapshot, 'fix');
     const cost = { taskId, kind: 'fix', provider: aiTarget(snapshot), ...(options.auto ? { auto: true } : {}) } as const;
@@ -312,10 +317,26 @@ export function agentActions(host: AgentsHost): AgentActions {
     // A pipeline da tarefa quebrou e a IA já explicou: a correção começa pelo que o log diz.
     const failed = latestFailureOf(snapshot.runs, taskId);
     const pipelineName = failed ? (snapshot.pipelines.find((pipeline) => pipeline.id === failed.pipelineId)?.name ?? failed.pipelineId) : undefined;
-    const origin = { ...(failed && why !== 'bug' ? { fromRunId: failed.id } : {}), ...(options.auto ? { auto: true } : {}), ...(options.draft ? { draft: true } : {}) };
+    // Um alerta de segurança pedido pela pessoa, ou o teste de tela que quebrou (ideias 9 e 10, dez/2026).
+    const alert = why === 'security' ? waitingSecurityFix(task) : undefined;
+    if (why === 'security' && !alert) throw new Error(t.security.asked);
+    const screen = why === 'screen-test' && failed ? screenTestOfRun(failed) : null;
+    if (why === 'screen-test' && !screen) throw new Error(t.screenTest.heal);
+    const origin = {
+      ...(failed && why !== 'bug' && why !== 'security' ? { fromRunId: failed.id } : {}),
+      ...(options.auto ? { auto: true } : {}),
+      ...(options.draft ? { draft: true } : {}),
+      ...(why === 'security' || why === 'screen-test' ? { why } : {}),
+    };
     write(
       changeTask(read(), taskId, (current) => ({
         ...current,
+        ...(alert && current.security?.ask ? { security: { ...current.security, ask: { ...current.security.ask, startedAt: context.now } } } : {}),
+        history: [
+          ...(alert ? [{ at: context.now, text: t.security.history.started(alert.title) }] : []),
+          ...(screen ? [{ at: context.now, text: t.screenTest.history(screen.file) }] : []),
+          ...current.history,
+        ],
         fix: { runId, status: 'running', startedAt: context.now, progress: t.agentWork.preparing, branches: [], ...origin },
       })),
     );
@@ -336,13 +357,17 @@ export function agentActions(host: AgentsHost): AgentActions {
       return { done: Promise.resolve() };
     }
 
-    const targets = fixTargets(task, repositories);
+    const targets = alert ? repositories.filter((repository) => repository.name === alert.repository) : fixTargets(task, repositories);
+    if (targets.length === 0) {
+      fail('no-code');
+      return { done: Promise.resolve() };
+    }
     const run = track(taskId, 'fix', runId, host.timeoutMs?.fix ?? FIX_TIMEOUT_MS);
     const signal = run.controller.signal;
     const progress = every((text) =>
       write(changeFix(read(), taskId, runId, (current, latest) => (current.status === 'running' ? { ...latest, fix: { ...current, progress: text } } : latest))),
     );
-    const buildFailure = failed?.failure?.log && why !== 'bug'
+    const buildFailure = failed?.failure?.log && why !== 'bug' && why !== 'security' && why !== 'screen-test'
       ? {
           pipeline: pipelineName ?? failed.pipelineId,
           ...(failed.failure.step ? { step: failed.failure.step } : {}),
@@ -369,6 +394,25 @@ export function agentActions(host: AgentsHost): AgentActions {
       }
       write(changeFix(read(), taskId, runId, (current, latest) => ({ ...latest, fix: { ...current, progress: t.agentWork.fixing, branches: prepared.map((each) => each.branch) } })));
 
+      // O teste de tela roda na cópia da correção: o app monta o comando (`screenTestCommand`), nunca o log nem a IA.
+      const screenRun: { status: 'passed' | 'failed' | 'not-run' } = { status: 'not-run' };
+      const runTests = services.repos?.runTests?.bind(services.repos);
+      const screenTest =
+        screen && runTests
+          ? {
+              file: screen.file,
+              ...(screen.title ? { title: screen.title } : {}),
+              error: screen.error,
+              async run(name: string, runSignal?: AbortSignal) {
+                const each = prepared.find((candidate) => candidate.repository.name === name);
+                if (!each) return { status: 'not-run' as const };
+                const ran = await runTests({ path: each.worktree, branch, command: screenTestCommand(screen), signal: runSignal ?? signal });
+                screenRun.status = ran.status;
+                return ran;
+              },
+            }
+          : undefined;
+
       const answer = await ai.fix!(
         {
           ...briefing(read(), task, system, targets, 'fixer'),
@@ -379,6 +423,8 @@ export function agentActions(host: AgentsHost): AgentActions {
           ...acceptanceFor(task),
           // A especificação aprovada antes de começar: o agente a segue (ideia 4, 15/12).
           ...(approvedSpec(task) ? { spec: specForAgent(approvedSpec(task)!) } : {}),
+          ...(alert ? { securityAlert: alertForFix(alert) } : {}),
+          ...(screenTest ? { screenTest } : {}),
           maxCredits: creditsOf(snapshot) * FIX_CREDITS_FACTOR,
         },
         progress,
@@ -386,7 +432,16 @@ export function agentActions(host: AgentsHost): AgentActions {
       );
       if (signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
       spend(answer.credits, cost);
-      const told = { summary: answer.summary, check: answer.check, credits: answer.credits, model: answer.model };
+      const told = { summary: answer.summary, check: answer.check, credits: answer.credits, model: answer.model, ...(screen && answer.verdict ? { verdict: answer.verdict } : {}) };
+      // Teste de tela: a tela quebrou de verdade, ou o teste ainda não passa aqui. Nada sai do computador.
+      if (screen && answer.verdict !== 'test-outdated') {
+        fail(answer.verdict === 'app-broken' ? 'screen-broken' : 'no-changes', told);
+        return;
+      }
+      if (screen && screenRun.status !== 'passed') {
+        fail('screen-not-passing', told);
+        return;
+      }
 
       // Grava e envia só o que mudou; um repositório sem mudança fica de fora.
       write(changeFix(read(), taskId, runId, (current, latest) => ({ ...latest, fix: { ...current, ...told, progress: t.agentWork.sending } })));
@@ -418,6 +473,8 @@ export function agentActions(host: AgentsHost): AgentActions {
         const description = [
           ...(why === 'build' && pipelineName ? [t.agentWork.prBroke(pipelineName, failed?.failure?.summary), ''] : []),
           ...(why === 'bug' && reproduction ? [t.autopilot.bug.prReproduced(reproduction.explanation), ''] : []),
+          ...(alert ? [t.security.prIntro(alert.title, t.security.severity[alert.severity]), ''] : []),
+          ...(screen ? [t.screenTest.prIntro(screen.file), ''] : []),
           answer.summary,
           ...(answer.check.length > 0 ? ['', t.agentWork.prCheck, ...answer.check.map((line) => `- ${line}`)] : []),
           // Quem revisa entende o porquê: a especificação aprovada vai junto no pull request.

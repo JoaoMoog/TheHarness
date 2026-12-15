@@ -97,7 +97,7 @@ export const METHOD_FEATURES: Readonly<Record<ServiceKey, Readonly<Record<string
     ...each('azure-attach', ['attachFile']),
     ...each('azure-wiki-read', ['wikis', 'wikiPage']),
     ...each('azure-wiki-write', ['saveWikiPage']),
-    ...each('azure-read-prs', ['pullRequestThreads', 'usualReviewers', 'branches', 'pullRequestStatus', 'pullRequestInfo', 'reviewRequests', 'teamBranches', 'teamPullRequests']),
+    ...each('azure-read-prs', ['pullRequestThreads', 'usualReviewers', 'branches', 'pullRequestStatus', 'pullRequestInfo', 'reviewRequests', 'teamBranches', 'teamPullRequests', 'securityAlerts']),
     ...each('azure-pr', ['createPullRequest', 'clearAutoComplete', 'setAutoComplete', 'abandonPullRequest']),
     ...each('azure-pr-comment', ['pullRequestThread']),
     ...each('azure-pr-vote', ['voteOnPullRequest']),

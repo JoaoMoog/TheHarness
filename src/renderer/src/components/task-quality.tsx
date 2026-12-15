@@ -17,6 +17,7 @@ import { Pager } from '@/components/pager';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
+import { SecurityAlertsPanel } from '@/components/security-alerts';
 
 /**
  * A aba Qualidade da tarefa: o que garante que a homologação recebe trabalho
@@ -47,6 +48,7 @@ export function TaskQualityPanels({ task }: { task: Task }): ReactNode {
         <div className="flex min-w-0 flex-col gap-6">
           <SizePanel task={task} />
           <ImpactPanel task={task} />
+          <SecurityAlertsPanel task={task} />
         </div>
       </div>
     </>

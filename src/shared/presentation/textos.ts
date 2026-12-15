@@ -79,6 +79,7 @@ import { habitsTexts, ritualsTexts } from './textos-habitos';
 import { pensarTexts } from './textos-pensar';
 import { spokenTexts } from './textos-spoken';
 import { roteiroTexts } from './textos-roteiro';
+import { doraTexts, dossierTexts, logSecretTexts, screenTestTexts, securityTexts } from './textos-dezembro';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -150,6 +151,11 @@ export const t = {
   spoken: spokenTexts,
   /** O roteiro da Subida e a ponte da homologação até ela (`textos-roteiro.ts`). */
   ...roteiroTexts,
+  logSecrets: logSecretTexts,
+  dora: doraTexts,
+  dossier: dossierTexts,
+  security: securityTexts,
+  screenTest: screenTestTexts,
   homologGroup: homologGroupTexts,
   costs: costsTexts,
   /** Os bancos de dados (`textos-databases.ts`). */
@@ -2562,7 +2568,7 @@ export const t = {
       AWS_SECRET_ACCESS_KEY: 'O segredo da chave de acesso acima.',
       AWS_SESSION_TOKEN: 'Só para chaves temporárias (as que começam com ASIA).',
       POLLY_VOZ:
-        'A voz que lê as perguntas do check-in quando a AWS está conectada: Camila, Vitória ou Thiago. Usa a entrada na AWS do app (as chaves de acesso, o perfil ou o login no navegador).',
+        'A voz que lê as perguntas do check-in quando a AWS está conectada: Camila, Carolina, Vitória, Leo ou Thiago. Carolina e Leo são as mais novas, mais naturais com números, datas e horários. Usa a entrada na AWS do app (as chaves de acesso, o perfil ou o login no navegador).',
       POLLY_REGIAO: 'Só se o Polly da empresa estiver em outra região que a da AWS_REGION.',
       SAUDE_JANELA_MINUTOS:
         'Por quantos minutos, depois de uma Subida ficar no ar, o app olha os alarmes e os logs de produção na AWS. 0 desliga a conferida.',
@@ -2937,6 +2943,8 @@ export const t = {
       'push-failed': 'Não consegui enviar a branch. Confira o token do Azure DevOps em Conexões.',
       'pr-failed': 'A branch foi enviada, mas o pull request não abriu. Abra pelo Azure DevOps.',
       'secret-found': appTexts.secrets.fixProblem,
+      'screen-broken': screenTestTexts.problem['screen-broken'],
+      'screen-not-passing': screenTestTexts.problem['screen-not-passing'],
     } satisfies Record<FixProblem, string>,
     history: {
       reproduced: {
