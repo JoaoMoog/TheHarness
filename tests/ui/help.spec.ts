@@ -7,7 +7,7 @@ test.describe('a ajuda de cada bloco', () => {
   test('o "?" de um bloco da Sala explica o bloco e leva à palavra no glossário', async ({ page }) => {
     await page.goto('/');
     await showQuietBlocks(page);
-    for (const block of ['Minhas tarefas', 'Check-in com o Maestro', 'Linha do tempo', 'Fluxo ao vivo', 'Saúde por repositório', 'Agora e Precisa de mim', 'Projetos']) {
+    for (const block of ['Minhas tarefas', 'Check-in com o Maestro', 'Fluxo ao vivo', 'Saúde por repositório', 'Agora e Precisa de mim', 'Projetos']) {
       await expect(page.getByRole('button', { name: `O que é ${block}?` })).toBeVisible();
     }
     await openSideTab(page, 'O time');

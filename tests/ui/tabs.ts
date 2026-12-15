@@ -62,12 +62,34 @@ export async function openSchedule(page: Page): Promise<void> {
 }
 
 /**
- * Abre "Anotar pedido" (o botão do alto da Sala) e devolve a caixa do texto. Desde a 0.59.0 a
+ * Abre "Novo pedido ou card" (o botão do alto da Sala) e devolve a caixa do texto. Desde a 0.59.0 a
  * Sala tem um lugar só para anotar: a caixa repetida dentro de "Minhas tarefas" saiu.
  */
 export async function openNote(page: Page): Promise<Locator> {
-  await page.getByRole('main').getByRole('button', { name: 'Anotar pedido' }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Anotar pedido' });
+  await page.getByRole('main').getByRole('button', { name: 'Novo pedido ou card' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Novo pedido ou card' });
   await expect(dialog).toBeVisible();
   return dialog.getByRole('textbox', { name: 'O que pediram' });
+}
+
+/**
+ * Abre o campo único do alto, "Buscar ou pedir ao Maestro" (0.60.0: a busca e o
+ * "Peça ao Maestro" viraram um campo só), e devolve onde se escreve.
+ */
+export async function openAsk(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Buscar ou pedir ao Maestro' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Buscar' });
+  await expect(dialog).toBeVisible();
+  return dialog.getByRole('combobox');
+}
+
+/**
+ * Blocos que viraram um só (0.60.0): o Fluxo ao vivo e a Linha do tempo, a Saúde e os
+ * Serviços no Datadog. Escolhe o jeito de ver no seletor do canto do bloco.
+ */
+export async function showTimeline(page: Page): Promise<void> {
+  await page.getByRole('group', { name: 'Ver o que aconteceu como' }).getByText('Linha do tempo', { exact: true }).click();
+}
+export async function showServices(page: Page): Promise<void> {
+  await page.getByRole('group', { name: 'Ver a saúde por' }).getByText(/^Datadog/).click();
 }

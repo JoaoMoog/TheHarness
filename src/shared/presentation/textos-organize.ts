@@ -46,7 +46,7 @@ export const organizeTexts = {
     intro: 'Funcionam em qualquer tela, menos enquanto você digita num campo.',
     open: 'Ver atalhos de teclado',
     group: { actions: 'Ações', move: 'Andar pelas tarefas', app: 'O app' },
-    capture: 'Anotar pedido',
+    capture: 'Novo pedido ou card',
     checkin: 'Abrir o check-in',
     focus: 'Ligar ou desligar o modo foco',
     next: 'Próxima tarefa',
@@ -61,7 +61,7 @@ export const organizeTexts = {
   },
   commands: {
     group: 'Ações',
-    capture: 'Anotar pedido',
+    capture: 'Novo pedido ou card',
     checkin: 'Abrir o check-in',
     focus: 'Ligar ou desligar o modo foco',
     schedule: 'Agendar Subida',

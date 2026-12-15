@@ -13,7 +13,7 @@ export const spokenTexts = {
   example:
     'Ex.: “registra uma atividade para mim de criação de aprovação” ou “cria uma feature de aprovação de pedidos com uma história para a tela e outra para o aviso por e-mail”.',
   talk: 'Falar',
-  /** O botão no "Anotar pedido": o texto vira o rascunho do card. */
+  /** O botão no "Novo pedido ou card": o texto vira o rascunho do card. */
   fromCapture: 'Criar card no Azure',
   talkAgain: 'Falar de novo',
   /** O que foi ouvido (ou escrito), antes de entender. */

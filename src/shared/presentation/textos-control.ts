@@ -16,7 +16,7 @@ export const controlTexts = {
 
   actions: {
     label: 'Ações rápidas',
-    capture: 'Anotar pedido',
+    capture: 'Novo pedido ou card',
     checkin: 'Check-in',
     run: 'Rodar pipeline',
     toHomolog: 'Subir para homologação',
@@ -130,6 +130,15 @@ export const controlTexts = {
     done: 'Check-in feito. O que mudou ficou nas tarefas.',
   },
 
+  /** Blocos que viraram um só, com um seletor no canto (0.60.0). */
+  merged: {
+    activityLabel: 'Ver o que aconteceu como',
+    list: 'Lista',
+    timeline: 'Linha do tempo',
+    healthLabel: 'Ver a saúde por',
+    repositories: 'Repositórios',
+    services: (alerting: number) => (alerting > 0 ? `Datadog (${alerting})` : 'Datadog'),
+  },
   timeline: {
     title: 'Linha do tempo',
     hint: 'O que rodou, o que está rodando e o que vai rodar',

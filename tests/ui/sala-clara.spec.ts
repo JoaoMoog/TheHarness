@@ -67,7 +67,7 @@ test.describe('a Sala mais clara', () => {
     const stats = page.locator('[data-tour="stats"]');
     await expect(stats.locator('svg[data-kind="pipeline"]')).toHaveCount(1);
     await expect(stats.locator('svg[data-kind="release"]')).toHaveCount(1);
-    await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Anotar pedido' }).click();
+    await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Novo pedido ou card' }).click();
     const capture = page.locator('[data-slot="dialog-content"][data-kind="request"]');
     await expect(capture).toBeVisible();
     await expect(capture.locator('h2 svg[data-kind="request"]')).toBeVisible();

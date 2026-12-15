@@ -201,7 +201,7 @@ export const chatTexts = {
         steps: ['A Subida fica em "Mais ações". Clique aqui.', 'Agora clique em "Agendar Subida": escolha as tarefas e a hora.'],
       },
       checkin: { title: 'Fazer o check-in', steps: ['O check-in fica aqui no alto da Sala. Clique para começar.'] },
-      capture: { title: 'Anotar um pedido', steps: ['Clique em "Anotar pedido" (ou cole o texto em qualquer lugar do app).'] },
+      capture: { title: 'Novo pedido ou card', steps: ['Clique em "Novo pedido ou card" (ou cole o texto em qualquer lugar do app).'] },
       alerts: { title: 'Ver os avisos', steps: ['Os avisos ficam no sino. Clique para abrir.'] },
       approve: { title: 'Aprovar o que espera você', steps: ['O que espera sua aprovação fica no sino, na aba "Para aprovar". Clique no sino.'] },
       connections: { title: 'Conectar um serviço', steps: ['As conexões ficam aqui no pé do menu. Clique para ver o que falta conectar.'] },

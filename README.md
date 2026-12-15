@@ -21,10 +21,17 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.59.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.60.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.60.0
+
+- **Buscar e pedir num campo só.** O campo "Buscar ou pedir ao Maestro" no alto faz as duas coisas: acha um card, um PR ou uma tela, e também entende pedidos como "sobe o #4521 hoje às 22h". O pedido aparece antes de fazer e nada acontece sem você confirmar. A caixa repetida dentro do "Agora" saiu.
+- **Um número só para o que espera você.** O sino, o número "Precisa de você" e o menu agora contam a mesma coisa: o que espera você (aprovar, revisar, prazos, avisos não lidos). Clicar em qualquer um abre a mesma caixa.
+- **Blocos juntos na Sala.** O Fluxo ao vivo e a Linha do tempo viraram um bloco só, "O que aconteceu", com a troca entre Lista e Linha do tempo no cabeçalho. Os serviços do Datadog entraram na Saúde: troque entre Repositórios e Datadog. A Sala lembra a sua escolha.
+- **"Novo pedido ou card".** O botão "Anotar pedido" agora se chama "Novo pedido ou card": escreva ou fale, e escolha se vira um pedido para lembrar ou um card no Azure.
 
 ### 0.59.0
 

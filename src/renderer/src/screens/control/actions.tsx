@@ -16,8 +16,8 @@ import { openShortcuts, useOpenCheckIn } from '@/components/shortcuts';
 import { useHiddenFunctions, useModalShown } from '@/lib/functions';
 import { c } from './shared';
 import { KindIcon } from '@/components/kind';
+import { useNeedsMe } from '@/components/needs-me';
 import { SlideNumber } from '@/components/motion';
-import { AskBox } from './now';
 import type { Kind } from './shared';
 
 /**
@@ -33,7 +33,6 @@ export function ActionBar(): ReactNode {
   const waiting = Boolean(snapshot.conversation && !snapshot.conversation.endedAt);
   return (
     <div role="group" aria-label={c.actions.label} data-tour="actions" className="flex flex-wrap items-center gap-2">
-      <AskBox className="w-full md:w-[26rem] xl:w-[32rem]" />
       <Button data-guide="capture" icon={<NotebookPen aria-hidden className="size-4" />} aria-keyshortcuts="N" onClick={() => open({ kind: 'capture' })}>
         {c.actions.capture}
       </Button>
@@ -272,6 +271,8 @@ function Stat({ label, value, sub, kind, alarm = false, onOpen }: { label: strin
 export function Stats(): ReactNode {
   const { snapshot, now, systemId, open } = useApp();
   const stats = useMemo(() => roomStats(snapshot, now, systemId), [snapshot, now, systemId]);
+  const needs = useNeedsMe();
+  const urgent = needs.filter((each) => each.tone === 'danger').length;
   const s = c.stats;
   const next = stats.nextRelease;
   const left = next ? Math.max(0, new Date(next.at).getTime() - now.getTime()) : 0;
@@ -279,7 +280,8 @@ export function Stats(): ReactNode {
   const nextValue = next ? (hours < 24 ? s.releaseSoon(hours, Math.floor((left % 3_600_000) / 60_000)) : dayAndTime(next.at, now).split(' ')[0]!) : '—';
   return (
     <ul aria-label={s.label} data-tour="stats" className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
-      <Stat label={s.attention} value={stats.attention.count} sub={s.attentionSub(stats.attention.urgent)} kind="danger" alarm={stats.attention.urgent > 0} onOpen={() => open({ kind: 'peek-list', list: 'attention' })} />
+      {/* O mesmo número do sino, do "Agora" e do menu (0.60.0): tudo o que espera você, num lugar só. */}
+      <Stat label={s.attention} value={needs.length} sub={s.attentionSub(urgent)} kind="danger" alarm={urgent > 0} onOpen={() => open({ kind: 'alerts', tab: 'needs' })} />
       <Stat label={s.tasks} value={stats.tasks.count} sub={s.tasksSub(stats.tasks.dueSoon)} kind="card" onOpen={() => open({ kind: 'my-tasks' })} />
       <Stat label={s.pipelines} value={stats.pipelines.running} sub={s.pipelinesSub(stats.pipelines.failedToday)} kind="pipeline" alarm={stats.pipelines.failedToday > 0} onOpen={() => navigate({ screen: 'pipelines' })} />
       <Stat

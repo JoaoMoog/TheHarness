@@ -20,14 +20,13 @@ import {
   Gauge,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { isScreenAvailable } from '@shared/domain/connections/features';
 import { connectionsAsShown } from '@shared/domain/connections/microsoft365';
 import { isScreenHidden } from '@shared/domain/settings/functions';
 import type { AppFunctionId } from '@shared/domain/settings/functions';
 import { useHiddenFunctions } from '@/lib/functions';
-import { buildOverview } from '@shared/domain/tasks/overview';
 import { matchesShortcut } from '@shared/kernel/shortcut';
 import { magnifierKeys } from '@shared/domain/settings/outside';
 import { followedMagnifier } from '@/components/magnifier';
@@ -38,7 +37,6 @@ import { PickedNotice } from '@/components/picked-notice';
 import { WindowControls, hasOwnTitleBar } from '@/components/window-controls';
 import { Problems } from '@/components/problems';
 import { Button, Select, cx } from '@/components/kit';
-import { Kbd } from '@/components/ui/kbd';
 import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -55,6 +53,7 @@ import { startFirstDayChat } from '@/components/chat/first-day-chat';
 import { t } from '@/textos';
 import { FocusNoticeInPage, NowBar } from '@/components/now';
 import { AlertsButton } from '@/components/alerts';
+import { useNeedsMe } from '@/components/needs-me';
 import { UpdateReadyButton } from '@/components/app-update';
 import { FocusModeBadge } from '@/components/focus-mode';
 import { useRememberedFlag } from '@/lib/remembered';
@@ -195,13 +194,13 @@ function PlaceLink({
 }
 
 function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }): ReactNode {
-  const { snapshot, features, now, systemId } = useApp();
+  const { snapshot, features } = useApp();
   const hidden = useHiddenFunctions();
   const inSystem = useSystemFilter();
   const current = placeOf(route);
   const requests = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
-  // O número na Sala: pedidos novos e o que quebrou. O resto espera a pessoa abrir a tela.
-  const urgent = useMemo(() => buildOverview(snapshot, now, systemId).attention.filter((item) => item.severity === 'danger').length, [snapshot, now, systemId]);
+  // O número na Sala é o mesmo do sino e do "Agora" (0.60.0): tudo o que espera você. Os pedidos novos ficam no texto lido.
+  const waiting = useNeedsMe().length;
 
   const link = (id: PlaceId): ReactNode => {
     const [first] = availableTabs(id, features, hidden);
@@ -214,7 +213,7 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
         href={hrefFor(first)}
         active={id === current}
         onNavigate={onNavigate}
-        badge={id === 'room' ? { count: requests + urgent, label: t.nav.homeCount(requests, urgent) } : undefined}
+        badge={id === 'room' ? { count: waiting, label: t.nav.homeCount(waiting, requests) } : undefined}
       />
     );
   };
@@ -234,13 +233,14 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
  * e as conexões por último. Recolhe para só os ícones; o app lembra.
  */
 function SideNav({ route }: { route: Route }): ReactNode {
-  const { snapshot, features, now, systemId, setSystemId } = useApp();
+  const { snapshot, features, systemId, setSystemId } = useApp();
   const hidden = useHiddenFunctions();
   const inSystem = useSystemFilter();
   const [narrow, setNarrow] = useRememberedFlag('menu-recolhido');
   const current = placeOf(route);
   const requests = snapshot.inbox.filter((item) => item.systemId === undefined || inSystem(item.systemId)).length;
-  const urgent = useMemo(() => buildOverview(snapshot, now, systemId).attention.filter((item) => item.severity === 'danger').length, [snapshot, now, systemId]);
+  // O mesmo número do sino e do "Agora" (0.60.0).
+  const waiting = useNeedsMe().length;
 
   const place = (id: PlaceId): ReactNode => {
     const tabs = availableTabs(id, features, hidden);
@@ -249,7 +249,7 @@ function SideNav({ route }: { route: Route }): ReactNode {
     const p = entry(id);
     const Icon = p.icon;
     const active = id === current;
-    const count = id === 'room' ? requests + urgent : 0;
+    const count = id === 'room' ? waiting : 0;
     const showParts = !narrow && active && tabs.length > 1;
     const link = (
       <a
@@ -273,7 +273,7 @@ function SideNav({ route }: { route: Route }): ReactNode {
             )}
           >
             <span aria-hidden>{count}</span>
-            <span className="sr-only">{t.nav.homeCount(requests, urgent)}</span>
+            <span className="sr-only">{t.nav.homeCount(waiting, requests)}</span>
           </span>
         ) : null}
       </a>
@@ -594,16 +594,12 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
       className={cx(
         'h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-border bg-background text-muted-foreground shadow-xs hover:border-border-strong hover:text-foreground',
         // Uma caixa completa só numa tela bem larga: abaixo disso, o espaço vai para a tarefa atual.
-        isWide ? 'inline-flex w-9 justify-center 2xl:w-72 2xl:justify-start 2xl:px-3' : 'grid w-9 place-items-center',
+        // Um campo só para buscar e pedir (0.60.0): à vista desde o notebook, sem dica de tecla.
+        isWide ? 'inline-flex w-9 justify-center lg:w-72 lg:justify-start lg:px-3 2xl:w-96' : 'grid w-9 place-items-center',
       )}
     >
       <Search aria-hidden className="size-4 shrink-0" />
-      {isWide ? (
-        <>
-          <span className="hidden flex-1 text-left text-sm 2xl:inline">{t.topbar.search}</span>
-          <Kbd className="hidden 2xl:inline-flex">Ctrl K</Kbd>
-        </>
-      ) : null}
+      {isWide ? <span className="hidden flex-1 truncate text-left text-sm lg:inline">{t.topbar.search}</span> : null}
     </button>
   );
 
@@ -797,7 +793,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
     return () => document.removeEventListener('paste', onPaste);
   }, [open, overlay]);
 
-  // "Anotar pedido" chamado de fora da janela (o atalho que vale no sistema todo, a bandeja):
+  // "Novo pedido ou card" chamado de fora da janela (o atalho que vale no sistema todo, a bandeja):
   // abre e avisa quando fecha de novo, para o app poder voltar para onde estava.
   // A Conversa, chamada do mesmo jeito, abre na própria tela, e o app continua aberto.
   const summoned = useRef<'capture' | 'magnifier' | null>(null);

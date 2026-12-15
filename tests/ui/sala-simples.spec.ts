@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openAsk } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -85,29 +86,15 @@ test.describe('a Sala mais simples', () => {
     await expect(page.locator('[data-trail]').nth(1)).toBeVisible();
   });
 
-  test('"Peça ao Maestro" mostra o que vai fazer antes de fazer, e o que não é pedido vai para a conversa', async ({ page }) => {
+  test('pedir ao Maestro é no campo da busca: o pedido aparece antes de fazer, e nada acontece sem confirmar', async ({ page }) => {
     await page.goto('/');
-    const field = page.getByRole('textbox', { name: 'Peça ao Maestro' });
-    await field.click();
-    const preview = page.locator('[data-ask-preview]');
-    await expect(preview).toContainText('Dá para pedir');
-    await preview.getByRole('button', { name: 'foco 30 min' }).click();
-    await expect(field).toHaveValue('foco 30 min');
-    await expect(preview).toContainText('O Maestro vai');
-    await expect(preview).toContainText('Ligar o modo foco por 30 min');
-    await expect(preview).toContainText('Começa agora. Dá para parar quando quiser.');
-
+    // A Sala não tem mais um campo só para pedir (0.60.0): é o mesmo da busca, no alto.
+    await expect(page.getByRole('textbox', { name: 'Peça ao Maestro' })).toHaveCount(0);
+    const field = await openAsk(page);
     await field.fill('sobe o #4521 para homologação');
-    await expect(preview).toContainText('Subir #4521 para Homologação');
-    await expect(preview).toContainText('Nada acontece até você confirmar lá.');
-    await preview.getByRole('button', { name: 'Fazer' }).click();
+    const order = page.getByRole('dialog', { name: 'Buscar' }).getByRole('option', { name: /Subir #4521 para Homologação/ });
+    await expect(order).toBeVisible();
+    await order.click();
     await expect(page.getByRole('dialog').first()).toBeVisible();
-    await page.keyboard.press('Escape');
-
-    // O que não é pedido vai para a conversa com o Maestro, ao lado.
-    await field.fill('boletos');
-    await expect(preview).toContainText('Perguntar ao Maestro');
-    await field.press('Enter');
-    await expect(page.locator('[data-chat-panel] [data-chat-me]').last()).toContainText('boletos');
   });
 });

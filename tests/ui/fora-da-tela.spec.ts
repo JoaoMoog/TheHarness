@@ -44,7 +44,7 @@ test.describe('a lupa sobre o texto copiado', () => {
     await field.fill('Pode ajustar o layout da tela de login? Está quebrando no celular');
     await field.press('Enter');
     await dialog(page).getByRole('button', { name: 'Virar pedido' }).click();
-    await expect(dialog(page).getByRole('heading', { name: 'Anotar pedido' })).toBeVisible();
+    await expect(dialog(page).getByRole('heading', { name: 'Novo pedido ou card' })).toBeVisible();
     await expect(dialog(page).getByRole('textbox').first()).toHaveValue(/layout da tela de login/);
   });
 

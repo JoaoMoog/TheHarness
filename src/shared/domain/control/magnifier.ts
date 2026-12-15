@@ -17,7 +17,7 @@ import { t } from '../../presentation/textos';
  * produção, as tarefas e cards, as pipelines, as Subidas, o histórico e o
  * Cérebro. Quando não acha nada, a IA não é chamada sozinha: o modal oferece
  * levar o texto para a conversa, que usa o Copilot só se a pessoa mandar. Nada
- * é criado sem o clique dela: "Virar pedido" abre o "Anotar pedido" já
+ * é criado sem o clique dela: "Virar pedido" abre o "Novo pedido ou card" já
  * preenchido.
  */
 

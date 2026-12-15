@@ -74,7 +74,7 @@ function feedLines(event: FeedEvent, now: Date): { title: string; detail?: strin
   }
 }
 
-export function LiveFeed(): ReactNode {
+export function LiveFeed({ switcher }: { switcher?: ReactNode } = {}): ReactNode {
   const { api, snapshot, now, systemId, setPicked } = useApp();
   const events = useMemo(() => liveFeed(snapshot, now, systemId), [snapshot, now, systemId]);
   const peek = usePeek();
@@ -98,7 +98,7 @@ export function LiveFeed(): ReactNode {
 
   return (
     <Panel aria-labelledby={id} data-tour="feed" className="gap-0 py-0">
-      <RoomHeader id={id} icon={<Activity aria-hidden className="size-3.5 text-kind-agent" />} title={c.feed.title} hint={c.feed.hint} help="feed" />
+      <RoomHeader id={id} icon={<Activity aria-hidden className="size-3.5 text-kind-agent" />} title={c.feed.title} hint={switcher ? undefined : c.feed.hint} action={switcher} help="feed" />
       {events.length === 0 ? (
         <EmptyState needs={['azure']} connectText={t.help.empty.blocks.feed} quietText={t.help.empty.quiet.feed} />
       ) : (

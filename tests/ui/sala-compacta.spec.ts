@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { openMoreActions } from './tabs';
+import { openMoreActions, showTimeline } from './tabs';
 
 /**
  * A Sala compacta (0.59.0): o "Agora" com os erros em produção ao lado da fila e
@@ -39,12 +39,14 @@ test.describe('a Sala compacta', () => {
     await page.goto(VOLUME);
     await expect(page.getByRole('region', { name: 'Minhas tarefas' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Anotar um pedido' })).toHaveCount(0);
-    await page.getByRole('main').getByRole('button', { name: 'Anotar pedido' }).click();
-    await expect(page.getByRole('dialog', { name: 'Anotar pedido' })).toBeVisible();
+    await page.getByRole('main').getByRole('button', { name: 'Novo pedido ou card' }).click();
+    await expect(page.getByRole('dialog', { name: 'Novo pedido ou card' })).toBeVisible();
   });
 
   test('a linha do tempo para em três linhas por raia, e "+N" mostra o resto', async ({ page }) => {
     await page.goto(VOLUME);
+    // O Fluxo ao vivo e a Linha do tempo são um bloco só (0.60.0): o seletor do canto troca o jeito de ver.
+    await showTimeline(page);
     const timeline = page.getByRole('region', { name: 'Linha do tempo' });
     const more = timeline.getByRole('button', { name: /^Pull requests: mais \d+ escondidos/ });
     await expect(more).toBeVisible();

@@ -362,7 +362,7 @@ export const helpTexts = {
       brain: 'O Cérebro ainda está vazio. Ensine a primeira nota, ou deixe o Maestro ler os repositórios dos seus projetos.',
     },
     scheduleRelease: 'Agendar Subida',
-    capture: 'Anotar pedido',
+    capture: 'Novo pedido ou card',
     teach: 'Ensinar algo',
     toConnections: 'Escolher repositórios',
   },

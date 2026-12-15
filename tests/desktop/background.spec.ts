@@ -88,7 +88,7 @@ test('chamado para anotar um pedido enquanto está escondido, o app anota e volt
   // Aonde levam o atalho que vale no sistema todo, a bandeja e o menu da barra de tarefas.
   await openAgain(app, '--anotar');
   await expect.poll(() => visible(app)).toBe(true);
-  const dialog = window.getByRole('dialog', { name: 'Anotar pedido' });
+  const dialog = window.getByRole('dialog', { name: 'Novo pedido ou card' });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('textbox', { name: 'O que pediram' }).fill('Trocar o texto do botão de pagar.');
   await dialog.getByRole('textbox', { name: 'O que pediram' }).press('Enter');

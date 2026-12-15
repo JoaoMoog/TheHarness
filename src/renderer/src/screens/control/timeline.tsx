@@ -27,7 +27,7 @@ const MAX_ROWS = 3;
 /** Um item da régua: uma marca só, ou (na semana) as marcas de uma raia num dia. */
 type Block = { kind: 'mark'; mark: TimelineMark } | { kind: 'bundle'; bundle: DayBundle };
 
-export function TimelineView(): ReactNode {
+export function TimelineView({ switcher }: { switcher?: ReactNode } = {}): ReactNode {
   const { snapshot, now, systemId } = useApp();
   const [period, setPeriod] = useState<TimelinePeriod>('day');
   const [offset, setOffset] = useState(0);
@@ -166,7 +166,7 @@ export function TimelineView(): ReactNode {
 
   return (
     <Panel aria-labelledby={id} data-tour="timeline" className="gap-0 py-0">
-      <RoomHeader id={id} icon={<ChartGantt aria-hidden className="size-3.5 text-kind-card" />} title={c.timeline.title} hint={controls} help="timeline" />
+      <RoomHeader id={id} icon={<ChartGantt aria-hidden className="size-3.5 text-kind-card" />} title={c.timeline.title} hint={controls} action={switcher} help="timeline" />
       <div className="overflow-x-auto px-4 pb-3">
         <div className="min-w-[40rem]">
           <div className="relative ml-36 h-5 text-[0.6875rem] text-muted-foreground" aria-hidden>

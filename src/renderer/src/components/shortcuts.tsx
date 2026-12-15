@@ -85,7 +85,7 @@ export function KeyboardShortcuts(): ReactNode {
         case 'n':
           return run(() => open({ kind: 'capture' }));
         case 'm':
-          // O microfone: o "Anotar pedido" já ouvindo; dali o que foi dito vira pedido ou card.
+          // O microfone: o "Novo pedido ou card" já ouvindo; dali o que foi dito vira pedido ou card.
           return run(() => open({ kind: 'capture', listen: true }));
         case 'c':
           return run(checkIn);

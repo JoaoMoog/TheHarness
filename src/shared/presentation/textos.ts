@@ -257,8 +257,8 @@ export const t = {
     conversation: 'Check-in',
     /** A aba da Sala dentro do lugar Sala: o nome inteiro, para não repetir "Sala" ao lado de "Sala". */
     control: 'Sala de controle',
-    homeCount: (requests: number, urgent: number) =>
-      [requests > 0 ? plural(requests, '1 pedido novo', `${requests} pedidos novos`) : null, urgent > 0 ? plural(urgent, '1 coisa urgente', `${urgent} coisas urgentes`) : null]
+    homeCount: (waiting: number, requests: number) =>
+      [waiting > 0 ? plural(waiting, '1 coisa esperando você', `${waiting} coisas esperando você`) : null, requests > 0 ? plural(requests, '1 pedido novo', `${requests} pedidos novos`) : null]
         .filter(Boolean)
         .join(', '),
   },
@@ -269,8 +269,8 @@ export const t = {
       problems > 0 ? (problems === 1 ? '1 conexão com problema' : `${problems} conexões com problema`) : connecting ? 'Conectando…' : 'Conectado',
     system: 'Sistema',
     allSystems: 'Todos os sistemas',
-    search: 'Buscar',
-    capture: 'Anotar pedido',
+    search: 'Buscar ou pedir ao Maestro',
+    capture: 'Novo pedido ou card',
     talk: 'Check-in',
     toDark: 'Usar tema escuro',
     toLight: 'Usar tema claro',
@@ -286,7 +286,7 @@ export const t = {
 
   search: {
     title: 'Buscar',
-    placeholder: 'Busque, ou mande: "sobe o #4521 hoje às 22h"',
+    placeholder: 'Busque ou peça ao Maestro: "sobe o #4521 hoje às 22h"',
     screens: 'Telas',
     tasks: 'Tarefas',
     pipelines: 'Pipelines',
@@ -1023,7 +1023,7 @@ export const t = {
   },
 
   capture: {
-    title: 'Anotar pedido',
+    title: 'Novo pedido ou card',
     text: 'O que pediram',
     textPlaceholder: 'Cole a mensagem do Teams ou escreva o que pediram',
     save: 'Guardar pedido',
@@ -2161,7 +2161,7 @@ export const t = {
 
   tray: {
     open: 'Abrir o Maestro',
-    capture: 'Anotar pedido',
+    capture: 'Novo pedido ou card',
     quit: 'Sair',
     now: (title: string) => `Agora: ${title}`,
     talk: 'Check-in',
@@ -2195,7 +2195,7 @@ export const t = {
       `Não consegui ler ${files.length === 1 ? `a nota ${files[0]}` : `${files.length} notas (${files.join(', ')})`} na pasta do Cérebro. Elas ficam como estão até você consertar o cabeçalho ou apagar o arquivo.`,
     shortcutTaken: (name: string, keys: string) =>
       `O atalho ${keys} (${name}) já está em uso por outro programa. Use o botão do app.`,
-    shortcutName: { capture: 'Anotar pedido', pause: 'Check-in', magnifier: 'Lupa' },
+    shortcutName: { capture: 'Novo pedido ou card', pause: 'Check-in', magnifier: 'Lupa' },
   },
 
   /** As palavras do app enquanto nada está conectado: tudo fica neste computador. */

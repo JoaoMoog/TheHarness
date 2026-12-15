@@ -81,7 +81,7 @@ function Cell({ repository, repositoryId, cell }: { repository: string; reposito
 /** Quantos repositórios cabem numa página da saúde. */
 const HEALTH_PAGE = 8;
 
-export function HealthGrid(): ReactNode {
+export function HealthGrid({ switcher }: { switcher?: ReactNode } = {}): ReactNode {
   const { snapshot, now, systemId } = useApp();
   const all = useMemo(() => healthGrid(snapshot, now, systemId), [snapshot, now, systemId]);
   const [query, setQuery] = useState('');
@@ -93,7 +93,7 @@ export function HealthGrid(): ReactNode {
   const many = all.length > HEALTH_PAGE;
   return (
     <Panel aria-labelledby={id} data-tour="health" className="gap-0 py-0">
-      <RoomHeader id={id} icon={<HeartPulse aria-hidden className="size-3.5 text-success" />} title={h.title} hint={h.hint} help="health" />
+      <RoomHeader id={id} icon={<HeartPulse aria-hidden className="size-3.5 text-success" />} title={h.title} hint={switcher ? undefined : h.hint} action={switcher} help="health" />
       {all.length === 0 ? (
         <EmptyState
           needs={['azure']}

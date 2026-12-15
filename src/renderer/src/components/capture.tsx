@@ -16,7 +16,7 @@ import { t } from '@/textos';
  * cria a tarefa na hora.
  *
  * O mesmo formulário aparece de dois jeitos: uma caixa discreta na
- * Sala (a caixa de "Minhas tarefas") e a janela "Anotar pedido" (`CaptureFields`).
+ * Sala (a caixa de "Minhas tarefas") e a janela "Novo pedido ou card" (`CaptureFields`).
  */
 
 export const SOURCE_ICON: Record<InboxSource, LucideIcon> = {
@@ -175,7 +175,7 @@ export function ConvertButton({ formId, size = 'sm', variant }: { formId: string
   );
 }
 
-/** O mesmo formulário com espaço para respirar, para o modal "Anotar pedido", com o microfone ao lado do texto. */
+/** O mesmo formulário com espaço para respirar, para o modal "Novo pedido ou card", com o microfone ao lado do texto. */
 export function CaptureFields({ formId, pasted, listen = false, onListening }: { formId: string; pasted?: string; listen?: boolean; onListening?: (working: boolean) => void }): ReactNode {
   const { snapshot } = useApp();
   const capture = useCapture(pasted);

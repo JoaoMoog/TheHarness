@@ -13,7 +13,7 @@ const LOCAL = '/?dados=locais';
 const section = (page: Page, title: string) =>
   page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: title, exact: true }) });
 
-/** Escreve um pedido em "Anotar pedido" e o guarda. */
+/** Escreve um pedido em "Novo pedido ou card" e o guarda. */
 async function note(page: Page, text: string): Promise<void> {
   const box = await openNote(page);
   await box.fill(text);

@@ -232,12 +232,12 @@ let calledFrom: 'hidden' | 'minimized' | null = null;
 
 /**
  * Traz o app para a frente para fazer uma coisa pedida de fora da janela dele:
- * um atalho, ou a bandeja. "Anotar pedido" volta para onde a pessoa estava
+ * um atalho, ou a bandeja. "Novo pedido ou card" volta para onde a pessoa estava
  * quando é fechado; a Conversa fica, para mostrar o que mudou.
  */
 function summon(window: BrowserWindow, command: AppCommand): void {
   if (window.isDestroyed()) return;
-  // "Anotar pedido" e a lupa voltam para onde a pessoa estava quando fecham; o resto fica.
+  // "Novo pedido ou card" e a lupa voltam para onde a pessoa estava quando fecham; o resto fica.
   const returns = command === 'capture' || (typeof command === 'object' && command.kind === 'magnifier');
   calledFrom = !returns ? null : !window.isVisible() ? 'hidden' : window.isMinimized() ? 'minimized' : null;
   bringUp(window);

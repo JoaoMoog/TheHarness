@@ -628,7 +628,7 @@ export function MyTasks(): ReactNode {
             {c.tasks.overLimit(limit)}
           </p>
         ) : null}
-        {/* Anotar um pedido mora num lugar só: o botão "Anotar pedido" no alto da Sala (tecla N). */}
+        {/* Anotar um pedido mora num lugar só: o botão "Novo pedido ou card" no alto da Sala (tecla N). */}
         {task ? (
           <CurrentTask task={task} />
         ) : (

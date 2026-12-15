@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openMoreActions, openSchedule, showQuietBlocks } from './tabs';
+import { openMoreActions, openSchedule, showQuietBlocks, showTimeline, openAsk } from './tabs';
 
 /** A Sala de controle: a tela inicial, com tudo numa tela só. */
 
@@ -14,7 +14,7 @@ test.describe('a Sala de controle', () => {
     const actions = page.getByRole('group', { name: 'Ações rápidas' });
     // Duas ações à vista e a busca; o resto (Agendar Subida inclusive) em "Mais ações".
     await expect(actions.getByRole('button', { name: 'Agendar Subida' })).toHaveCount(0);
-    for (const name of ['Anotar pedido', 'Check-in', 'Mais ações']) await expect(actions.getByRole('button', { name })).toBeVisible();
+    for (const name of ['Novo pedido ou card', 'Check-in', 'Mais ações']) await expect(actions.getByRole('button', { name })).toBeVisible();
     await expect(actions.getByRole('button', { name: 'Rodar pipeline' })).toHaveCount(0);
     await openMoreActions(page);
     const more = page.getByRole('dialog', { name: 'Mais ações' });
@@ -26,9 +26,13 @@ test.describe('a Sala de controle', () => {
     await expect(stats.getByRole('listitem')).toHaveCount(6);
 
     await showQuietBlocks(page);
-    for (const name of ['Minhas tarefas', 'Linha do tempo', 'Fluxo ao vivo', 'Saúde por repositório', 'Agora', 'Projetos', 'Check-in com o Maestro']) {
+    for (const name of ['Minhas tarefas', 'Fluxo ao vivo', 'Saúde por repositório', 'Agora', 'Projetos', 'Check-in com o Maestro']) {
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     }
+    // A Linha do tempo é o outro jeito de ver o Fluxo ao vivo, no mesmo bloco (0.60.0).
+    await showTimeline(page);
+    await expect(page.getByRole('heading', { name: 'Linha do tempo', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Fluxo ao vivo', exact: true })).toHaveCount(0);
     // A tarefa atual, com o "onde parei" e o campo para comentar no card.
     await expect(page.getByText('Você está em', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Comentar no card')).toBeVisible();
@@ -37,6 +41,7 @@ test.describe('a Sala de controle', () => {
 
   test('a linha do tempo mostra a semana e anda para trás e para a frente', async ({ page }) => {
     await page.goto('/');
+    await showTimeline(page);
     const timeline = page.getByRole('region', { name: 'Linha do tempo' });
     await expect(timeline.getByText(/^Hoje, \d{2}\/\d{2}$/)).toBeVisible();
     await timeline.getByRole('button', { name: 'Dia anterior' }).click();
@@ -63,11 +68,15 @@ test.describe('a Sala de controle', () => {
 
   test('um número abre a lista dele numa janela por cima', async ({ page }) => {
     await page.goto('/');
+    // "Precisa de você" tem o mesmo número do sino e abre a mesma caixa (0.60.0).
+    const bell = await page.locator('[data-alerts-button]').first().getAttribute('aria-label');
     await page.getByRole('button', { name: /^Precisa de você/ }).click();
-    const dialog = page.getByRole('dialog', { name: 'Precisa de você' });
-    await expect(dialog.getByRole('listitem').first()).toBeVisible();
-    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Caixa do Maestro' });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    expect(bell).toMatch(/\d+/);
+    await expect(page.getByRole('button', { name: /^Precisa de você/ })).toContainText(bell!.match(/\d+/)![0]);
   });
 
   test('comentar no card manda o comentário e limpa o campo', async ({ page }) => {
@@ -113,8 +122,7 @@ test.describe('a Sala de controle', () => {
     await page.goto('/');
     // O atalho só vale com a Sala na tela: antes disso, a tecla se perde.
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
-    await page.keyboard.press('Control+k');
-    await page.getByPlaceholder(/Busque, ou mande/).fill('sobe o #4467 amanhã 10h');
+    await (await openAsk(page)).fill('sobe o #4467 amanhã 10h');
     await expect(page.getByRole('option', { name: /Agendar Subida de #4467, amanhã 10:00/ })).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog', { name: 'Agendar Subida' })).toBeVisible();

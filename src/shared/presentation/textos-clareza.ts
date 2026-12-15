@@ -68,7 +68,7 @@ export const clarezaTexts = {
       release: 'Entregas › Subidas',
       production: 'Erros em produção',
     } satisfies Record<MapStepId, string>,
-    whereNoRequest: 'Anotar pedido',
+    whereNoRequest: 'Novo pedido ou card',
     count: (count: number) => plural(count, '1 agora', `${count} agora`),
     none: 'nada agora',
     reviews: (count: number) => plural(count, '+1 para você revisar', `+${count} para você revisar`),

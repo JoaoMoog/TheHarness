@@ -13,7 +13,6 @@ import { NoticeBanner, TeamPanel } from '@/components/team';
 import { FocusRoom, FocusSummary, useFocusMode } from '@/components/focus-mode';
 import { SetupBanner } from '@/components/help';
 import { PinnedBlocks } from '@/components/habits';
-import { DatadogServices } from '@/components/datadog-services';
 import { AwsCostPanel } from '@/components/aws-cost';
 import { shownBlocks } from '@shared/domain/settings/functions';
 import { useHiddenFunctions } from '@/lib/functions';
@@ -24,10 +23,8 @@ import { c } from './shared';
 import { ActionBar, LiveClock, Stats } from './actions';
 import { CurrentTask, MyTasks } from './my-tasks';
 import { CheckIn } from './check-in';
-import { TimelineView } from './timeline';
-import { LiveFeed } from './live-feed';
-import { HealthGrid } from './health';
 import { Forecasts } from './forecasts';
+import { ActivityBlock, HealthBlock } from './merged';
 import { DaySentenceLine } from './day-sentence';
 import { CleanupSuggestion } from './cleanup';
 import { markBlockUsed } from '@/lib/usage';
@@ -43,7 +40,8 @@ export { MyTasksDialog } from './my-tasks';
 
 /* --------------------------------------------------------------------- a tela */
 
-const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
+/** Cada bloco recebe os outros blocos que estão na Sala: o Fluxo ao vivo só oferece a Linha do tempo se ela também foi escolhida. */
+const ROOM_BLOCK_VIEW: Record<RoomBlockId, (props: { shown: readonly RoomBlockId[] }) => ReactNode> = {
   stats: Stats,
   needsMe: NowCard,
   tasks: MyTasks,
@@ -52,16 +50,17 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, () => ReactNode> = {
   myDay: MyDayPanel,
   // Mora dentro do "Agora" (NowCard): veja INSIDE_NOW.
   incidents: () => null,
-  timeline: TimelineView,
-  feed: LiveFeed,
-  health: HealthGrid,
-  services: DatadogServices,
+  // A linha do tempo e o fluxo são um bloco só, com Lista e Linha do tempo; a saúde e os serviços do Datadog também (0.60.0).
+  timeline: ({ shown }) => <ActivityBlock start="timeline" both={shown.includes('feed')} />,
+  feed: ({ shown }) => <ActivityBlock start="feed" both={shown.includes('timeline')} />,
+  health: ({ shown }) => <HealthBlock start="health" both={shown.includes('services')} />,
+  services: ({ shown }) => <HealthBlock start="services" both={shown.includes('health')} />,
   awsCost: AwsCostPanel,
   forecasts: Forecasts,
 };
 
 /** Os blocos da área principal que precisam da largura toda. */
-const WIDE_BLOCKS: readonly RoomBlockId[] = ['timeline', 'health', 'services'];
+const WIDE_BLOCKS: readonly RoomBlockId[] = ['timeline', 'feed', 'health', 'services'];
 
 /** O botão "O que eu vejo", ao lado das ações, com o que está valendo: a Sala do papel e quantos blocos estão desligados. */
 function WhatISeeBar(): ReactNode {
@@ -170,14 +169,14 @@ function DoneButton(): ReactNode {
  * Um bloco da Sala. Os da área principal recolhem com um clique (a setinha no
  * canto) e o app lembra; recolhido, vira uma linha com o nome e "Mostrar".
  */
-function RoomBlock({ block }: { block: RoomBlockId }): ReactNode {
+function RoomBlock({ block, shown = [] }: { block: RoomBlockId; shown?: readonly RoomBlockId[] }): ReactNode {
   const View = ROOM_BLOCK_VIEW[block];
   const [collapsed, setCollapsed] = useRememberedFlag(`sala-recolhido:${block}`);
   // Acabou de voltar (Mostrar): entra devagar, para a pessoa ver onde ele apareceu.
   const [justShown, setJustShown] = useState(false);
   const r = t.organize.room;
   const name = t.roomLayout.block[block];
-  if (!canCollapse(block)) return <View />;
+  if (!canCollapse(block)) return <View shown={shown} />;
   if (collapsed) {
     return (
       <section aria-label={name} data-collapsed-block={block} onPointerDownCapture={() => markBlockUsed(block)} className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong bg-card/40 px-4 py-2">
@@ -195,7 +194,7 @@ function RoomBlock({ block }: { block: RoomBlockId }): ReactNode {
   return (
     // Um clique dentro do bloco conta como uso (a limpeza sugerida só oferece esconder o que ninguém toca).
     <div data-room-block={block} data-just-shown={justShown || undefined} onPointerDownCapture={() => markBlockUsed(block)} className="relative min-w-0">
-      <View />
+      <View shown={shown} />
       <button
         type="button"
         data-collapse
@@ -261,6 +260,8 @@ export function ControlRoomScreen(): ReactNode {
   // Sem o Azure DevOps, os blocos só diriam "conecte": ficam os Primeiros passos e as tarefas.
   const starting = emptyCause(['azure'], snapshot.connections).kind === 'connect';
   const main = starting ? [] : mainAll;
+  // Os blocos escolhidos antes de juntar os que viraram um só: o Fluxo ao vivo sabe se a Linha do tempo também foi escolhida.
+  const allShown = shownBlocks([...chosen, ...extra], off);
   // Um bloco estreito sem par ao lado deixaria um buraco na direita: ele ocupa a largura toda.
   const narrow = main.filter((block) => !WIDE_BLOCKS.includes(block));
   const orphan = narrow.length % 2 === 1 ? narrow[narrow.length - 1] : undefined;
@@ -309,7 +310,7 @@ export function ControlRoomScreen(): ReactNode {
                     // Os blocos largos (a linha do tempo, a saúde, os serviços) ocupam as duas colunas da área principal;
                     // os outros ficam lado a lado, para a direita não ficar muito mais comprida que a esquerda.
                     <div key={block} className={cx('min-w-0', (WIDE_BLOCKS.includes(block) || main.length === 1 || block === orphan) && 'xl:col-span-2')}>
-                      <RoomBlock block={block} />
+                      <RoomBlock block={block} shown={allShown} />
                     </div>
                   ))}
                 </div>

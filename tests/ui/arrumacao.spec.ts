@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openMoreActions, openSideTab, openTab, showQuietBlocks } from './tabs';
+import { openMoreActions, openSideTab, openTab, showQuietBlocks, openAsk } from './tabs';
 
 /**
  * A arrumação das telas: a Sala equilibrada (abas na esquerda, blocos que
@@ -57,7 +57,7 @@ test.describe('atalhos de teclado', () => {
     await page.goto('/#sala');
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
     await page.keyboard.press('n');
-    await expect(page.getByRole('dialog', { name: 'Anotar pedido' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Novo pedido ou card' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
@@ -68,11 +68,10 @@ test.describe('atalhos de teclado', () => {
     await expect(keys).toHaveCount(0);
 
     // Digitando num campo, a letra vai para o campo.
-    const note = page.getByRole('textbox', { name: 'Peça ao Maestro' });
-    await note.fill('');
+    const note = await openAsk(page);
     await note.press('n');
     await expect(note).toHaveValue('n');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Novo pedido ou card' })).toHaveCount(0);
   });
 
   test('J e K andam pelas tarefas da Sala, e Enter abre a escolhida', async ({ page }) => {
@@ -94,11 +93,11 @@ test.describe('atalhos de teclado', () => {
     await page.goto('/#sala');
     await page.keyboard.press('Control+k');
     const search = page.getByRole('dialog', { name: 'Buscar' });
-    const capture = search.getByRole('option', { name: /Anotar pedido/ });
+    const capture = search.getByRole('option', { name: /Novo pedido ou card/ });
     await expect(capture).toContainText('N');
     await expect(search.getByRole('option', { name: /Rodar uma pipeline/ })).toBeVisible();
     await capture.click();
-    await expect(page.getByRole('dialog', { name: 'Anotar pedido' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Novo pedido ou card' })).toBeVisible();
   });
 });
 

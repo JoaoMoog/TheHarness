@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp, Eye } from 'lucide-react';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import { BLOCK_COLUMN, ROOM_COLUMNS, blocksIn, followsDay, isQuiet, moveBlock, ownBlocks, setFollowDay, setQuiet, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
+import { BLOCK_COLUMN, ROOM_COLUMNS, blocksIn, followsDay, isQuiet, moveBlock, withoutNowParts, setFollowDay, setQuiet, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
 import type { RoomBlockId, RoomLayout } from '@shared/domain/control/layout';
 import { DEFAULT_LAYOUT } from '@shared/domain/control/layout';
 import { layoutForRole } from '@shared/domain/control/roles';
@@ -38,7 +38,7 @@ function BlockRows({ layout, off, onToggle, onMove }: { layout: RoomLayout; off:
   return (
     <>
       {ROOM_COLUMNS.map((column) => {
-        const blocks = ownBlocks(blocksIn(layout, column));
+        const blocks = withoutNowParts(blocksIn(layout, column));
         if (blocks.length === 0) return null;
         const visible = new Set(visibleBlocks(layout, column));
         return (
@@ -118,7 +118,7 @@ export function WhatISee(): ReactNode {
   const [layout, changeLayout] = useRoomLayout();
   const [off, changeOff] = useHiddenFunctionsState();
   const headingId = useId();
-  const hiddenBlocks = ownBlocks(ROOM_COLUMNS.flatMap((column) => blocksIn(layout, column))).filter(
+  const hiddenBlocks = withoutNowParts(ROOM_COLUMNS.flatMap((column) => blocksIn(layout, column))).filter(
     (block) => !visibleBlocks(layout, BLOCK_COLUMN[block]).includes(block) || isBlockHidden(block, off),
   ).length;
   const hiddenScreens = LISTED_FUNCTIONS.filter((fn) => off.includes(fn.id)).length;

@@ -98,7 +98,7 @@ export type AppProblem =
   | { kind: 'app-error' };
 
 export interface Settings {
-  /** Abre "Anotar pedido" de qualquer janela. */
+  /** Abre "Novo pedido ou card" de qualquer janela. */
   captureShortcut: string;
   startWithSystem: boolean;
   maxTasksInProgress: number;

@@ -43,9 +43,9 @@ test('a página publicada abre, busca, abre uma janela e a fecha com Esc', async
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // Uma janela, feita com o Radix: o foco entra, o Esc a fecha e o foco volta.
-  const note = page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Anotar pedido' });
+  const note = page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Novo pedido ou card' });
   await note.click();
-  const dialog = page.getByRole('dialog', { name: 'Anotar pedido' });
+  const dialog = page.getByRole('dialog', { name: 'Novo pedido ou card' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('textbox', { name: 'O que pediram' })).toBeFocused();
   await page.keyboard.press('Escape');

@@ -73,7 +73,7 @@ function ServiceRow({ service, site, env }: { service: DatadogServiceHealth; sit
  * e os erros da última hora. Os que pedem atenção vêm primeiro (e, quando há
  * algum, só eles, com "Todos" a um clique). Some sem o Datadog conectado.
  */
-export function DatadogServices(): ReactNode {
+export function DatadogServices({ switcher }: { switcher?: ReactNode } = {}): ReactNode {
   const { api, snapshot, now, notify } = useApp();
   const d = t.datadog;
   const id = useId();
@@ -113,9 +113,12 @@ export function DatadogServices(): ReactNode {
           </h2>
           <HelpTip topic="services" />
         </span>
-        <Button size="sm" variant="ghost" busy={busy} onClick={() => void readNow()}>
-          {d.readNow}
-        </Button>
+        <span className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="ghost" busy={busy} onClick={() => void readNow()}>
+            {d.readNow}
+          </Button>
+          {switcher}
+        </span>
       </header>
       <p className="px-4 pb-2 text-caption text-muted-foreground">
         {services.length > 0 ? d.summary(count('alert'), count('warn'), count('ok'), count('nodata')) : null}

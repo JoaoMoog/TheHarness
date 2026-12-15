@@ -8,13 +8,13 @@ import { expect, test } from '@playwright/test';
  */
 
 test.describe('criar card falando', () => {
-  test('o microfone mora no "Anotar pedido": o que foi dito entra no texto e "Criar card no Azure" monta o rascunho', async ({ page }) => {
+  test('o microfone mora no "Novo pedido ou card": o que foi dito entra no texto e "Criar card no Azure" monta o rascunho', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('heading', { level: 1 }).first().waitFor();
-    // Na Sala não há botão solto: o microfone fica dentro do "Anotar pedido".
+    // Na Sala não há botão solto: o microfone fica dentro do "Novo pedido ou card".
     await expect(page.getByRole('button', { name: 'Criar card falando' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Anotar pedido' }).first().click();
-    const capture = page.getByRole('dialog', { name: 'Anotar pedido' });
+    await page.getByRole('button', { name: 'Novo pedido ou card' }).first().click();
+    const capture = page.getByRole('dialog', { name: 'Novo pedido ou card' });
     await capture.getByRole('button', { name: 'Falar' }).click();
     // O microfone de mentira do navegador "ouve" uma frase; ela entra no texto.
     await expect(capture.getByRole('textbox')).toHaveValue(/Parei na validação do valor/, { timeout: 15_000 });
@@ -27,11 +27,11 @@ test.describe('criar card falando', () => {
     await expect(page.getByRole('dialog', { name: 'Criar card falando' })).toBeVisible();
   });
 
-  test('a tecla M abre o "Anotar pedido" já ouvindo; pela busca, dois cards, o segundo dentro do primeiro', async ({ page }) => {
+  test('a tecla M abre o "Novo pedido ou card" já ouvindo; pela busca, dois cards, o segundo dentro do primeiro', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('heading', { level: 1 }).first().waitFor();
     await page.keyboard.press('m');
-    const capture = page.getByRole('dialog', { name: 'Anotar pedido' });
+    const capture = page.getByRole('dialog', { name: 'Novo pedido ou card' });
     await expect(capture.getByText('Ouvindo…')).toBeVisible();
     await expect(capture.getByRole('textbox')).toHaveValue(/Parei na validação/, { timeout: 15_000 });
     await page.keyboard.press('Escape');

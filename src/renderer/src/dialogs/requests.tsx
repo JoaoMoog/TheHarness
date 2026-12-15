@@ -8,7 +8,7 @@ import { t } from '@/textos';
 /* ------------------------------------------------------ anotar o pedido */
 
 /**
- * "Anotar pedido" num modal: só o texto, escrito ou falado (o microfone ao
+ * "Novo pedido ou card" num modal: só o texto, escrito ou falado (o microfone ao
  * lado). "Virar tarefa" cria a tarefa na hora; "Criar card no Azure" leva o
  * texto ao rascunho do card (tipo, título, onde fica na árvore), para conferir
  * antes de criar. Não há formulário para preencher.

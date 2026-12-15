@@ -25,8 +25,24 @@ export const isRoomRole = (value: unknown): value is RoomRole => typeof value ==
  */
 export const INSIDE_NOW: readonly RoomBlockId[] = ['incidents'];
 
-/** Tira da lista os blocos que moram dentro do "Agora". */
-export const ownBlocks = (blocks: readonly RoomBlockId[]): RoomBlockId[] => blocks.filter((block) => !INSIDE_NOW.includes(block));
+/**
+ * Blocos que viraram parte de outro (0.60.0), sem repetir a mesma coisa em dois lugares: a linha
+ * do tempo é um jeito de ver o Fluxo ao vivo (Lista ou Linha do tempo), e os serviços do Datadog
+ * são uma aba da Saúde. Só somem quando o bloco de quem eles fazem parte está na lista; sozinhos,
+ * continuam aparecendo (e mostram o mesmo bloco junto).
+ */
+export const PART_OF: Readonly<Partial<Record<RoomBlockId, RoomBlockId>>> = { timeline: 'feed', services: 'health' };
+
+/** Tira da lista só os blocos que moram dentro do "Agora": a lista de "O que eu vejo" continua com todos os outros. */
+export const withoutNowParts = (blocks: readonly RoomBlockId[]): RoomBlockId[] => blocks.filter((block) => !INSIDE_NOW.includes(block));
+
+/** Tira da lista os blocos que moram dentro do "Agora" e os que fazem parte de outro que está nela. */
+export const ownBlocks = (blocks: readonly RoomBlockId[]): RoomBlockId[] =>
+  blocks.filter((block) => {
+    if (INSIDE_NOW.includes(block)) return false;
+    const host = PART_OF[block];
+    return !host || !blocks.includes(host);
+  });
 
 export const ALWAYS_OPEN: readonly RoomBlockId[] = ['needsMe', 'stats', 'incidents'];
 

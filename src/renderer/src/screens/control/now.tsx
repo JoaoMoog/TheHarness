@@ -1,21 +1,19 @@
-import { Bell, ChevronRight, CircleCheck, Clock3, Compass, CornerDownLeft, ListChecks, MessageCircle, MessageSquareText, Moon, PartyPopper, RotateCcw, Sparkles, Sun, Sunrise, Undo2, X } from 'lucide-react';
-import { useId, useMemo, useRef, useState } from 'react';
-import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
+import { Bell, ChevronRight, CircleCheck, Clock3, Compass, ListChecks, MessageSquareText, Moon, PartyPopper, RotateCcw, Sparkles, Sun, Sunrise, Undo2 } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { nowQueue, withoutSkipped } from '@shared/domain/control/now-queue';
 import type { NowItem } from '@shared/domain/control/now-queue';
 import type { DayMoment } from '@shared/domain/control/moment';
 import { followsDay } from '@shared/domain/control/layout';
 import type { RoomBlockId } from '@shared/domain/control/layout';
-import { parseCommand } from '@shared/domain/control/command';
 import { routeOptionsOf } from '@shared/domain/tasks/route';
 import { suggestNext } from '@shared/domain/tasks/next';
 import { tasksCheckedOut } from '@shared/domain/delivery/branches';
 import { freeMinutes } from '@shared/domain/calendar/calendar';
 import { taskRoute } from '@shared/contracts/routes';
 import { whyText } from '@shared/presentation/format/next';
-import { Button, Panel, ToneIcon, cx } from '@/components/kit';
+import { Button, Panel, ToneIcon } from '@/components/kit';
 import type { Tone } from '@/components/kit';
-import { Kbd } from '@/components/ui/kbd';
 import { HelpTip } from '@/components/help';
 import { NextStep } from '@/components/next-step';
 import { RouteTrail } from '@/components/journey';
@@ -28,9 +26,7 @@ import { ProductionIncidents } from '@/components/production-incidents';
 import { isBlockHidden } from '@shared/domain/settings/functions';
 import { useRoomLayout } from '@/lib/room-layout';
 import { useDayMoment, useOpenedBlocks, useSkippedNow } from '@/lib/room-day';
-import { commandHow, commandLabel, useObey } from '@/lib/room-command';
 import { hrefFor } from '@/lib/router';
-import { openChat } from '@/lib/chat';
 import { t } from '@/textos';
 import { stepsOn } from '@shared/domain/habits/recipes';
 import { RunRecipeButton } from '@/components/habits';
@@ -626,149 +622,5 @@ export function CalmLines({ calm, later }: { calm: readonly RoomBlockId[]; later
         </Button>
       </div>
     </section>
-  );
-}
-
-/* ------------------------------------------------------ Peça ao Maestro */
-
-/**
- * "Peça ao Maestro": uma caixa no alto da Sala onde a pessoa escreve o que quer.
- * Um pedido que a regra entende ("sobe o #4521 para homologação", "foco 30 min")
- * mostra o que vai acontecer antes de fazer; o resto (uma pergunta, um pedido
- * mais solto) vai para a conversa com o Maestro, ao lado (uma porta só).
- */
-export function AskBox({ className }: { className?: string }): ReactNode {
-  const { snapshot, now } = useApp();
-  const obey = useObey();
-  const [text, setText] = useState('');
-  const [focused, setFocused] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
-  const id = useId();
-  const typed = text.trim();
-  const command = useMemo(() => parseCommand(text, snapshot, now), [text, snapshot, now]);
-
-  function clear(): void {
-    setText('');
-    field.current?.focus();
-  }
-
-  function toChat(): void {
-    if (!typed) return;
-    openChat({ ask: typed });
-    setText('');
-  }
-
-  function submit(event: FormEvent): void {
-    event.preventDefault();
-    if (command) {
-      obey(command);
-      setText('');
-      return;
-    }
-    toChat();
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
-    if (event.key === 'Escape' && text) {
-      event.preventDefault();
-      event.stopPropagation();
-      setText('');
-    }
-  }
-
-  const showExamples = focused && !typed;
-  const open_ = typed.length > 0 || showExamples;
-
-  return (
-    <div
-      className={cx('relative min-w-0', className)}
-      onFocus={() => setFocused(true)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
-      }}
-    >
-      <form aria-label={s.ask.label} onSubmit={submit} className="flex h-10 items-center gap-2 rounded-md border border-border bg-background px-3 has-[input:focus-visible]:border-primary has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring/30">
-        <Sparkles aria-hidden className="size-4 shrink-0 text-primary" />
-        <label htmlFor={id} className="sr-only">
-          {s.ask.label}
-        </label>
-        <input
-          id={id}
-          ref={field}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={onKeyDown}
-          placeholder={s.ask.placeholder}
-          autoComplete="off"
-          aria-describedby={open_ ? `${id}-preview` : undefined}
-          className="h-full min-w-0 flex-1 bg-transparent text-sm placeholder:text-muted-foreground focus-visible:outline-none"
-        />
-        {text ? (
-          <button type="button" onClick={clear} aria-label={s.ask.clear} title={s.ask.clear} className="grid size-6 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
-            <X aria-hidden className="size-4" />
-          </button>
-        ) : (
-          <Kbd className="whitespace-nowrap max-md:hidden">{t.chat.shortcut}</Kbd>
-        )}
-      </form>
-      {open_ ? (
-        <div id={`${id}-preview`} data-ask-preview aria-live="polite" className="absolute inset-x-0 top-[calc(100%+0.375rem)] z-30 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-lg">
-          {command ? (
-            <div className="flex flex-col gap-2">
-              <span className="text-caption font-semibold tracking-[0.06em] text-primary uppercase">{s.ask.willDo}</span>
-              <p className="text-sm font-semibold">{commandLabel(command, snapshot, now)}</p>
-              <p className="text-caption text-muted-foreground">{s.ask.how[commandHow(command)]}</p>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="primary" icon={<CornerDownLeft aria-hidden className="size-3.5" />} onClick={() => submitNow()}>
-                  {s.ask.doIt}
-                </Button>
-                <Button size="sm" variant="ghost" icon={<MessageCircle aria-hidden className="size-3.5" />} onClick={toChat}>
-                  {s.ask.toChat}
-                </Button>
-              </div>
-            </div>
-          ) : typed ? (
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" variant="primary" icon={<MessageCircle aria-hidden className="size-3.5" />} onClick={toChat}>
-                  {s.ask.toChat}
-                </Button>
-                <Kbd>Enter</Kbd>
-              </div>
-              <p className="text-caption text-muted-foreground">{s.ask.toChatHint}</p>
-            </div>
-          ) : (
-            <Examples onPick={(value) => setText(value)} />
-          )}
-        </div>
-      ) : null}
-    </div>
-  );
-
-  function submitNow(): void {
-    if (!command) return;
-    obey(command);
-    setText('');
-  }
-}
-
-function Examples({ onPick }: { onPick: (value: string) => void }): ReactNode {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-caption font-semibold text-muted-foreground">{s.ask.examples}</span>
-      <ul className="flex flex-wrap gap-1.5">
-        {s.ask.exampleList.map((example) => (
-          <li key={example}>
-            <button
-              type="button"
-              onClick={() => onPick(example)}
-              className="inline-flex min-h-7 cursor-pointer items-center rounded-full border border-border bg-background px-2.5 text-caption hover:border-border-strong hover:bg-muted"
-            >
-              {example}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

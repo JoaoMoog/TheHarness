@@ -18,6 +18,27 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.60.0',
+    items: [
+      {
+        title: 'Buscar e pedir num campo só',
+        text: 'O campo "Buscar ou pedir ao Maestro" no alto faz as duas coisas: acha um card, um PR ou uma tela, e também entende pedidos como "sobe o #4521 hoje às 22h". O pedido aparece antes de fazer e nada acontece sem você confirmar. A caixa repetida dentro do "Agora" saiu.',
+      },
+      {
+        title: 'Um número só para o que espera você',
+        text: 'O sino, o número "Precisa de você" e o menu agora contam a mesma coisa: o que espera você (aprovar, revisar, prazos, avisos não lidos). Clicar em qualquer um abre a mesma caixa.',
+      },
+      {
+        title: 'Blocos juntos na Sala',
+        text: 'O Fluxo ao vivo e a Linha do tempo viraram um bloco só, "O que aconteceu", com a troca entre Lista e Linha do tempo no cabeçalho. Os serviços do Datadog entraram na Saúde: troque entre Repositórios e Datadog. A Sala lembra a sua escolha.',
+      },
+      {
+        title: '"Novo pedido ou card"',
+        text: 'O botão "Anotar pedido" agora se chama "Novo pedido ou card": escreva ou fale, e escolha se vira um pedido para lembrar ou um card no Azure.',
+      },
+    ],
+  },
+  {
     version: '0.59.0',
     items: [
       {
