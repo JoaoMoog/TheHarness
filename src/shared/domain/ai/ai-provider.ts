@@ -6,7 +6,7 @@ import { agentModelOf, modelSpec } from './agent-models';
  * Qual IA o app usa: o GitHub Copilot do usuário, e só ele. Tudo o que o app
  * faz com IA (organizar um pedido, pré-validar, os agentes, a Conversa) passa
  * pela conta do Copilot de quem usa o app. A AWS continua conectável, mas para
- * outras coisas: a voz do Amazon Polly, a saúde de produção, os custos da AWS e
+ * outras coisas: a saúde de produção, os custos da AWS e
  * o especialista em CloudFormation. Até a 0.33 o Claude no Bedrock também
  * podia ser a IA; isso acabou em 13/12/2026, por decisão do João.
  */

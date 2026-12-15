@@ -152,7 +152,7 @@ export const appTexts = {
       soonTitle: (at: string) => `Login da AWS vence ${at}`,
       okTitle: (at: string) => `Login da AWS vale até ${at}`,
       downTitle: 'Login da AWS venceu',
-      body: 'O login pelo navegador vale no máximo 12 horas (pode ser menos, pela regra da sua conta). Depois, a voz do Polly, a saúde de produção e os custos da AWS param até você entrar de novo.',
+      body: 'O login pelo navegador vale no máximo 12 horas (pode ser menos, pela regra da sua conta). Depois, a saúde de produção e os custos da AWS param até você entrar de novo.',
       downBody: 'Entre de novo em Conexões › AWS para a voz e a saúde de produção voltarem.',
     },
     token: {

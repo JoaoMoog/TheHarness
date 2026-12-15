@@ -38,7 +38,8 @@ describe('qual IA o app usa', () => {
     expect(variableDef('IA_PROVEDOR')).toBeUndefined();
     expect(variableDef('BEDROCK_MODELO')).toBeUndefined();
     expect(variableDef('AWS_BEARER_TOKEN_BEDROCK')).toBeUndefined();
-    // A voz continua pela AWS.
-    expect(variableDef('POLLY_VOZ')).toBeDefined();
+    // A voz do Polly também saiu (0.66.0).
+    expect(variableDef('POLLY_VOZ')).toBeUndefined();
+    expect(variableDef('POLLY_REGIAO')).toBeUndefined();
   });
 });

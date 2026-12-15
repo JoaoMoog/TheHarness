@@ -142,7 +142,7 @@ export const t = {
   clareza: clarezaTexts,
   /** A conversa com o Maestro: o chat flutuante, os pedidos para aprovar, ajustes e "Me mostra onde" (`textos-chat.ts`). */
   chat: chatTexts,
-  /** O Maestro fora da tela: barra de tarefas, lupa (Ctrl Alt M) e bom dia falado (`textos-fora-da-tela.ts`). */
+  /** O Maestro fora da tela: barra de tarefas, lupa (Ctrl Alt M) (`textos-fora-da-tela.ts`). */
   foraDaTela: foraDaTelaTexts,
   habits: habitsTexts,
   rituals: ritualsTexts,
@@ -1710,7 +1710,7 @@ export const t = {
     } satisfies Record<ConnectionId, string>,
     role: {
       copilot: 'Inteligência artificial (toda a IA do app)',
-      bedrock: 'Voz (Polly), produção e custos',
+      bedrock: 'Produção e custos',
       azure: 'Cards, código e pipelines',
       calendar: 'Calendário e Teams, com um login só',
       folders: 'Onde ficam os repositórios',
@@ -1736,7 +1736,7 @@ export const t = {
     testAi: 'Testar IA',
     testAiOk: 'O Copilot respondeu. A IA está liberada para você.',
     testAwsOk: 'A AWS respondeu: a entrada está valendo.',
-    awsServes: 'Serve a voz do Maestro (Amazon Polly), a saúde de produção, os custos da AWS e o especialista em CloudFormation. A IA do app é o seu GitHub Copilot.',
+    awsServes: 'Serve a saúde de produção, os custos da AWS e o especialista em CloudFormation. A IA do app é o seu GitHub Copilot.',
     awsSignIn: 'Entrar na AWS',
     awsSignInAgain: 'Entrar na AWS de novo',
     awsSignInIntro:
@@ -2221,7 +2221,7 @@ export const t = {
       'Para trazer um pedido, copie a mensagem e cole no app, ou fale no microfone do "Novo pedido ou card".',
     comingSoon: {
       copilot: 'Vai organizar pedidos, revisar código e escrever para o cliente.',
-      bedrock: 'Vai ler os avisos com a voz do Amazon Polly e olhar a saúde e os custos de produção.',
+      bedrock: 'Vai olhar a saúde e os custos de produção.',
       azure: 'Vai criar e mover cards, abrir Pull Requests e rodar pipelines.',
       calendar: 'Vai ler as suas reuniões, para pausar a tarefa e saber quanto tempo livre você tem.',
       folders: 'Vai montar a pasta de cada tarefa, com os repositórios na branch certa.',
@@ -2531,8 +2531,6 @@ export const t = {
       AWS_ACCESS_KEY_ID: 'Chave de acesso (ID)',
       AWS_SECRET_ACCESS_KEY: 'Chave de acesso (segredo)',
       AWS_SESSION_TOKEN: 'Token de sessão da AWS',
-      POLLY_VOZ: 'Voz do Amazon Polly',
-      POLLY_REGIAO: 'Região do Amazon Polly',
       SAUDE_JANELA_MINUTOS: 'Saúde: minutos de conferida',
       SAUDE_ALARMES: 'Saúde: alarmes do CloudWatch',
       PRODUCAO_ERRO_CARD: 'Erro em produção: criar o card de bug',
@@ -2602,9 +2600,6 @@ export const t = {
       AWS_ACCESS_KEY_ID: 'Só se a empresa entrega chaves de acesso do IAM. Vai junto com o segredo abaixo.',
       AWS_SECRET_ACCESS_KEY: 'O segredo da chave de acesso acima.',
       AWS_SESSION_TOKEN: 'Só para chaves temporárias (as que começam com ASIA).',
-      POLLY_VOZ:
-        'A voz que lê o bom dia e o que o Maestro fala em voz alta, quando a AWS está conectada: Camila, Carolina, Vitória, Leo ou Thiago. Carolina e Leo são as mais novas, mais naturais com números, datas e horários. Usa a entrada na AWS do app (as chaves de acesso, o perfil ou o login no navegador).',
-      POLLY_REGIAO: 'Só se o Polly da empresa estiver em outra região que a da AWS_REGION.',
       SAUDE_JANELA_MINUTOS:
         'Por quantos minutos, depois de uma Subida ficar no ar, o app olha os alarmes e os logs de produção na AWS. 0 desliga a conferida.',
       SAUDE_ALARMES:
@@ -3428,8 +3423,8 @@ export const t = {
   conversation: {
     byVoice: 'falado',
     settings: {
-      title: 'Voz e conversa',
-      hint: 'Como o Maestro ouve o que você fala pelo microfone e quando ele fala com você.',
+      title: 'Microfone',
+      hint: 'Como o Maestro ouve o que você fala pelo microfone.',
       sendAlone: 'Enviar sozinho quando eu parar de falar',
       sendAloneHint: 'A resposta vai 2 segundos depois que você para de falar. Nesse tempo, dá para corrigir.',
     },
@@ -3469,9 +3464,8 @@ export const t = {
     listen: 'Ouvir',
     listenTitle: 'A voz que lê as perguntas',
     listenHint:
-      'Com a AWS conectada, a primeira é a do Amazon Polly, a mais natural: o texto da pergunta vai para a AWS para virar som. A Faber roda neste computador, sem rede, e lê quando a AWS não está. As vozes do Windows também aparecem. Ela fica quieta durante as reuniões.',
+      'A primeira é a Faber, uma voz neural que roda neste computador, sem rede: nenhum texto sai daqui para virar som. As vozes do Windows também aparecem. Ela fica quieta durante as reuniões.',
     neuralVoice: 'Faber (voz neural, deste computador)',
-      pollyVoice: 'Amazon Polly (a mais natural, pela AWS)',
     listenLooking: 'Procurando as vozes…',
     listenNone:
       'Nenhuma voz em português no Windows: as perguntas aparecem só escritas. Para ter uma, adicione em Configurações › Hora e idioma › Fala › Adicionar vozes, e abra o Maestro de novo.',
@@ -3536,7 +3530,7 @@ export const t = {
       current: 'Tarefa atual',
       brain: 'Cérebro',
       localAi: 'IA local',
-      voice: 'Voz e conversa',
+      voice: 'Microfone',
       release: 'Subidas para produção',
       app: 'Aparência e atalhos',
     },

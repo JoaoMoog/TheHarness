@@ -5,7 +5,7 @@ import type { CloudWatchAlarm, HealthService } from '@shared/application/ports';
 
 /**
  * Os alarmes do CloudWatch e os erros do CloudWatch Logs, para a saúde de
- * produção depois de uma Subida. Usa a mesma entrada na AWS que o Polly (as
+ * produção depois de uma Subida. Usa a mesma entrada na AWS que o resto (as
  * chaves de acesso guardadas pelo app, o perfil do AWS CLI ou o que a AWS já
  * usa neste computador) e passa pela mesma sessão de rede do resto do app.
  * Só lê: cloudwatch:DescribeAlarms e logs:FilterLogEvents bastam.

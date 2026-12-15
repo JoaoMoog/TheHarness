@@ -16,7 +16,7 @@ import { listenForAnswer } from '../loopback';
  *
  * O resultado fica onde o próprio `aws login` deixa: o token em
  * ~/.aws/login/cache e o perfil em ~/.aws/config, com login_session. Assim o
- * SDK da AWS (o Polly, o CloudWatch, o CloudFormation) renova as credenciais sozinho
+ * SDK da AWS (o CloudWatch, o CloudFormation) renova as credenciais sozinho
  * ao reabrir o app, e o AWS CLI deste computador também passa a usar o perfil.
  */
 

@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { useMorningOffer } from '@/components/morning';
 import type { ReactNode } from 'react';
 import type { MaestroApi } from '@shared/contracts/api';
 import { isScreenAvailable } from '@shared/domain/connections/features';
@@ -87,8 +86,6 @@ function Root(): ReactNode {
   }, [open]);
   // Depois de uma atualização, as novidades desta versão aparecem uma vez.
   useWhatsNewOnUpdate();
-  // Na primeira abertura do dia, o bom dia falado é oferecido uma vez.
-  useMorningOffer();
   // A tela e a rolagem ficam guardadas para o app voltar aqui na próxima vez; o tamanho escolhido vale já.
   useRememberPlace(target);
   useDensity();

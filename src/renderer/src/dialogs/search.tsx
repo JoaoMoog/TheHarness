@@ -76,7 +76,6 @@ function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
       { id: 'action-keys', group: a.group, label: a.keys, keys: ACTION_KEY.keys, run: after(openShortcuts) },
       { id: 'action-map', group: a.group, label: t.clareza.map.open, run: () => open({ kind: 'work-map' }) },
       { id: 'action-magnifier', group: a.group, label: t.foraDaTela.magnifier.searchAction, run: () => open({ kind: 'magnifier', text: '' }) },
-      { id: 'action-morning', group: a.group, label: t.foraDaTela.morning.searchAction, run: () => open({ kind: 'morning' }) },
       { id: 'action-time-machine', group: a.group, label: t.timeMachine.open, run: () => open({ kind: 'time-machine' }) },
       { id: 'action-hotspots', group: a.group, label: t.hotspots.open, run: () => open({ kind: 'hotspots' }) },
       planShown && { id: 'action-plan', group: t.search.screens, label: t.nav.plan, run: () => open({ kind: 'week-plan' }) },

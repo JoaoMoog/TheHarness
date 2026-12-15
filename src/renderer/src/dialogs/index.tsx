@@ -32,7 +32,6 @@ import { MyTasksDialog, RoomLayoutDialog } from '@/screens/control';
 import { GlossaryDialog } from '@/components/help';
 import { WorkMapDialog } from '@/components/work-map';
 import { MagnifierDialog } from '@/components/magnifier';
-import { MorningDialog } from '@/components/morning';
 import { WhatsNewDialog } from '@/components/whats-new';
 import { AlertsDialog } from '@/components/alerts';
 import { DailyDialog, HandoffDialog, HoursDialog, WeekDialog } from './my-day';
@@ -142,8 +141,6 @@ export function Overlays(): ReactNode {
       return <WorkMapDialog />;
     case 'magnifier':
       return <MagnifierDialog key={overlay.text} text={overlay.text} />;
-    case 'morning':
-      return <MorningDialog />;
     case 'recipe':
       return <RecipeDialog key={overlay.recipeId ?? 'suggest'} recipeId={overlay.recipeId} />;
     case 'team-daily':

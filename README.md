@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.65.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.66.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.66.0
+
+- **O bom dia falado e as vozes do Polly saíram.** O resumo do dia em áudio e as vozes do Amazon Polly (Camila, Carolina, Vitória, Leo, Thiago) saíram. Quando o Maestro lê algo em voz alta, usa a voz deste computador, sem mandar texto para a AWS. A conexão da AWS continua para a saúde de produção, os custos e o CloudFormation.
 
 ### 0.65.0
 
@@ -403,7 +407,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 | O que eu vejo | Um lugar só para o que aparece no app: o seu papel (que monta a Sala), cada bloco da Sala com a ordem, as telas e funções que dá para esconder, e como a Sala se comporta. Uma tela desligada some do menu, da busca e do passeio. | Escolha o seu papel e desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. "Mostrar tudo" desfaz tudo de uma vez. |
 | Agora e Precisa de mim | No alto da Sala, "Agora" mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily. Embaixo, as próximas. O sino abre a caixa inteira. | Aperte o botão do cartão: resolveu, aparece a próxima. "Depois" tira da frente só por hoje. A meta é chegar a "Nada esperando você agora". |
 | Antes da homologação | As tarefas abertas e o que falta na lista de pronto de cada uma (testes, revisão, roteiro). É a aba Qualidade de cada tarefa, vista de cima. | Comece pela tarefa com mais itens faltando. Clique nela para abrir direto na aba Qualidade. |
-| Pôr à prova | Mostra o que funciona no seu ambiente de verdade. "Conferir de verdade" faz uma leitura inofensiva em cada serviço conectado. O modo ensaio segura o que seria escrito lá fora (post no Teams, card, PR, pipeline, push, o rascunho do CloudFormation na AWS) e mostra o que iria. A conferência também cobre a voz do Polly, as skills dos agentes e o Maestro no VS Code. "Já rodou de verdade" lista cada função e se ela já deu certo neste computador. | Clique em Conferir de verdade e resolva o que ficar vermelho. Ligue o ensaio dos serviços em que ainda não confia, use o app normalmente e veja em "O que o ensaio segurou". Quando estiver certo, desligue a chave daquele serviço. |
+| Pôr à prova | Mostra o que funciona no seu ambiente de verdade. "Conferir de verdade" faz uma leitura inofensiva em cada serviço conectado. O modo ensaio segura o que seria escrito lá fora (post no Teams, card, PR, pipeline, push, o rascunho do CloudFormation na AWS) e mostra o que iria. A conferência também cobre as skills dos agentes e o Maestro no VS Code. "Já rodou de verdade" lista cada função e se ela já deu certo neste computador. | Clique em Conferir de verdade e resolva o que ficar vermelho. Ligue o ensaio dos serviços em que ainda não confia, use o app normalmente e veja em "O que o ensaio segurou". Quando estiver certo, desligue a chave daquele serviço. |
 
 #### Glossário
 

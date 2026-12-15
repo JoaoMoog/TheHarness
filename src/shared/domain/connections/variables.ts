@@ -61,7 +61,7 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'COPILOT_LIMITE_DIA', group: 'copilot', kind: 'number', secret: false, fallback: '100', min: 30 },
   { name: 'GITHUB_ENTRADA', group: 'copilot', kind: 'choice', secret: false, fallback: 'github', options: ['github', 'ghe', 'entra'] },
   { name: 'GITHUB_HOST', group: 'copilot', kind: 'url', secret: false, example: 'https://empresa.ghe.com' },
-  // A entrada na AWS (não é IA: a voz do Polly, a saúde de produção, os custos, o CloudFormation). Sem chaves nem perfil, vale o que a AWS já tem neste computador.
+  // A entrada na AWS (não é IA: a saúde de produção, os custos, o CloudFormation). Sem chaves nem perfil, vale o que a AWS já tem neste computador.
   // "navegador": o login do console pelo navegador, feito pelo app (como o aws login); "perfil": chaves de acesso ou perfil, como antes.
   { name: 'AWS_ENTRADA', group: 'aws', kind: 'choice', secret: false, fallback: 'perfil', options: ['navegador', 'perfil'] },
   { name: 'AWS_REGION', group: 'aws', kind: 'region', secret: false, fallback: 'us-east-1', example: 'sa-east-1' },
@@ -69,9 +69,6 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'AWS_ACCESS_KEY_ID', group: 'aws', kind: 'secret', secret: true },
   { name: 'AWS_SECRET_ACCESS_KEY', group: 'aws', kind: 'secret', secret: true },
   { name: 'AWS_SESSION_TOKEN', group: 'aws', kind: 'secret', secret: true },
-  // A voz do Amazon Polly que lê o bom dia em voz alta, com a mesma entrada na AWS; a região, se for outra.
-  { name: 'POLLY_VOZ', group: 'aws', kind: 'text', secret: false, fallback: 'Camila' },
-  { name: 'POLLY_REGIAO', group: 'aws', kind: 'region', secret: false, example: 'us-east-1' },
   // A saúde de produção depois da Subida: por quanto tempo olhar (0 desliga), quais alarmes, quais logs e o que é erro.
   { name: 'SAUDE_JANELA_MINUTOS', group: 'aws', kind: 'number', secret: false, fallback: '30', min: 0 },
   { name: 'SAUDE_ALARMES', group: 'aws', kind: 'text', secret: false, example: 'prod-' },

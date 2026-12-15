@@ -53,7 +53,6 @@ export const FEATURES: readonly FeatureInfo[] = [
   { id: 'copilot', connection: 'copilot' },
   { id: 'skills', connection: 'copilot' },
   { id: 'aws-sign-in', connection: 'bedrock' },
-  { id: 'polly', connection: 'bedrock' },
   { id: 'mcp-server', connection: 'vscode' },
   { id: 'updater', connection: 'updater' },
   { id: 'libraries', connection: 'internet' },
@@ -120,7 +119,7 @@ export const METHOD_FEATURES: Readonly<Record<ServiceKey, Readonly<Record<string
   aws: { test: 'aws-sign-in', signIn: 'aws-sign-in' },
   // O especialista em CloudFormation: ler e validar é leitura; o rascunho (change set) cria algo na conta, mesmo que apagado em seguida.
   cloudformation: { whoAmI: 'aws-cfn-read', validate: 'aws-cfn-read', describeStack: 'aws-cfn-read', dryRun: 'aws-cfn-change-set' },
-  probes: { cloudformation: 'aws-cfn-read', polly: 'polly', skills: 'skills', mcp: 'mcp-server' },
+  probes: { cloudformation: 'aws-cfn-read', skills: 'skills', mcp: 'mcp-server' },
   updater: { check: 'updater' },
   dependencies: { check: 'libraries' },
 };

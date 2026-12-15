@@ -14,15 +14,12 @@ import { readProof, useStatus } from '@shared/domain/proof/proof-state';
 import { t } from '@shared/presentation/textos';
 import { cloudformationTools } from '../../src/main/adapters/aws/cloudformation-tools';
 import type { CloudFormationClient } from '../../src/main/adapters/aws/cloudformation';
-import { createPollyVoice } from '../../src/main/workers/reading/polly';
 import { createMcpServer } from '../../src/main/adapters/mcp/server';
-// @ts-expect-error: substituto em JavaScript puro, compartilhado com os testes do app de verdade.
-import { startFakeAws, FAKE_AWS_KEYS } from '../fixtures/fake-aws.mjs';
 
 /**
  * "Pôr à prova" cobrindo o que ficava de fora até a 0.35: o especialista em
- * CloudFormation (com o rascunho segurado pelo ensaio da AWS), a voz do
- * Polly, as skills dos agentes e o servidor MCP do VS Code.
+ * CloudFormation (com o rascunho segurado pelo ensaio da AWS), as skills dos
+ * agentes e o servidor MCP do VS Code (a voz do Polly saiu na 0.66.0).
  */
 
 const NOW = new Date('2026-12-13T13:00:00.000Z');
@@ -135,16 +132,13 @@ describe('o ensaio da AWS segura o rascunho do CloudFormation', () => {
   });
 });
 
-describe('Conferir de verdade: CloudFormation, Polly, skills e MCP', () => {
+describe('Conferir de verdade: CloudFormation, skills e MCP', () => {
   const aws = { async test() { return { account: '1234••••9012' }; } } as unknown as AwsAccountService;
 
   it('lê cada um e conta como uso real', async () => {
     const probes: ExtraProbes = {
       async cloudformation() {
         return { account: '1234••••9012', region: 'sa-east-1' };
-      },
-      async polly() {
-        return { voices: 3, region: 'us-east-1' };
       },
       async skills() {
         return { count: 2, repositories: 1 };
@@ -160,22 +154,19 @@ describe('Conferir de verdade: CloudFormation, Polly, skills e MCP', () => {
     const byId = Object.fromEntries((h.read().proof?.check?.items ?? []).map((item) => [item.id, item]));
     expect(byId['aws-account']).toMatchObject({ status: 'ok', connection: 'bedrock' });
     expect(byId['aws-cloudformation']).toMatchObject({ status: 'ok', said: 'Conta 1234••••9012: a AWS validou um modelo em sa-east-1' });
-    expect(byId['polly']).toMatchObject({ status: 'ok', said: '3 vozes em português em us-east-1' });
+    expect(byId['polly']).toBeUndefined();
     expect(byId['skills']).toMatchObject({ status: 'ok', said: '2 skills em 1 repositório e no Cérebro' });
     expect(byId['mcp-server']).toMatchObject({ status: 'ok', connection: 'vscode', said: '4 ferramentas em 127.0.0.1:47615' });
     const use = h.read().proof?.use;
-    for (const feature of ['aws-cfn-read', 'polly', 'skills', 'mcp-server', 'aws-sign-in'] as const) expect(useStatus(use?.[feature])).toBe('ok');
+    for (const feature of ['aws-cfn-read', 'skills', 'mcp-server', 'aws-sign-in'] as const) expect(useStatus(use?.[feature])).toBe('ok');
     // Toda leitura tem nome na tela.
-    for (const id of ['aws-account', 'aws-cloudformation', 'polly', 'skills', 'mcp-server'] as const) expect(t.proof.check.label[id]).toBeTruthy();
+    for (const id of ['aws-account', 'aws-cloudformation', 'skills', 'mcp-server'] as const) expect(t.proof.check.label[id]).toBeTruthy();
   });
 
   it('pula o que não está ligado e diz o motivo da falha da AWS', async () => {
     const probes: ExtraProbes = {
       async cloudformation() {
         throw new Error('AccessDenied: User is not authorized to perform: cloudformation:ValidateTemplate');
-      },
-      async polly() {
-        return { voices: 0, region: 'eu-north-1' };
       },
       async skills() {
         return { count: 0, repositories: 0 };
@@ -188,7 +179,6 @@ describe('Conferir de verdade: CloudFormation, Polly, skills e MCP', () => {
     await off.proof.checkForReal();
     const skipped = Object.fromEntries((off.read().proof?.check?.items ?? []).map((item) => [item.id, item]));
     expect(skipped['aws-cloudformation']).toMatchObject({ status: 'skipped', said: t.proof.check.skip.noAws });
-    expect(skipped['polly']?.status).toBe('skipped');
     expect(skipped['mcp-server']).toMatchObject({ status: 'skipped', said: t.proof.check.skip.mcpOff });
     expect(skipped['skills']).toMatchObject({ status: 'ok', said: t.proof.check.readNoSkills });
 
@@ -198,7 +188,6 @@ describe('Conferir de verdade: CloudFormation, Polly, skills e MCP', () => {
     await on.proof.checkForReal();
     const byId = Object.fromEntries((on.read().proof?.check?.items ?? []).map((item) => [item.id, item]));
     expect(byId['aws-cloudformation']).toMatchObject({ status: 'fail', reason: 'Falta permissão: cloudformation:ValidateTemplate na AWS.' });
-    expect(byId['polly']?.status).toBe('warn');
     expect(byId['mcp-server']).toMatchObject({ status: 'fail', reason: t.proof.check.mcpNotRunning });
     expect(useStatus(on.read().proof?.use['aws-cfn-read'])).toBe('failed');
   });
@@ -211,30 +200,18 @@ describe('Conferir de verdade: CloudFormation, Polly, skills e MCP', () => {
     expect(back?.use['aws-sign-in']?.lastOkAt).toBe(at(0));
     expect(back?.check?.items[0]?.id).toBe('aws-account');
   });
+
+  it('a voz do Polly guardada de antes da 0.66.0 some', () => {
+    const back = readProof({
+      use: { polly: { firstOkAt: at(0), lastOkAt: at(0) } },
+      check: { startedAt: at(0), finishedAt: at(1), items: [{ id: 'polly', connection: 'bedrock', status: 'ok', said: '3 vozes' }] },
+    });
+    expect(Object.keys(back?.use ?? {})).not.toContain('polly');
+    expect(back?.check?.items).toEqual([]);
+  });
 });
 
-describe('a voz do Polly e o servidor MCP contam o uso real', () => {
-  it('o Polly lista as vozes (DescribeVoices) e anota cada leitura', async () => {
-    const fake = await startFakeAws();
-    try {
-      const outcomes: unknown[] = [];
-      const polly = createPollyVoice({
-        settings: () => ({ region: 'us-east-1', voice: 'Camila', ...FAKE_AWS_KEYS }),
-        connected: () => true,
-        fetch,
-        endpoint: () => fake.url,
-        used: (outcome) => outcomes.push(outcome),
-      });
-      expect(await polly.voices()).toEqual({ voices: 3, region: 'us-east-1' });
-      expect(fake.requests.at(-1)).toMatchObject({ service: 'polly', region: 'us-east-1' });
-      // A fala, que a AWS de mentira não sabe fazer, conta como falha, sem o texto.
-      expect(await polly.say('Bom dia')).toBeNull();
-      expect(outcomes).toEqual([{ ok: false, problem: expect.stringMatching(/^400/) }]);
-    } finally {
-      await fake.close();
-    }
-  });
-
+describe('o servidor MCP conta o uso real', () => {
   it('o MCP avisa quando o VS Code chama uma ferramenta', async () => {
     const calls: boolean[] = [];
     const server = createMcpServer({ snapshot: () => buildSampleSnapshot(NOW), token: () => 'segredo', port: 0, onToolCall: (ok) => calls.push(ok) });

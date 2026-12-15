@@ -8,9 +8,7 @@ import { advsecBase, alertsForTask, readAzureAlert, severityOf, sortAlerts, wait
 import type { SecurityAlert } from '@shared/domain/quality/security-alerts';
 import { isSafeTestFile, readScreenVerdict, screenTestCommand, screenTestFailure } from '@shared/domain/quality/screen-test';
 import { roomAlerts } from '@shared/domain/control/alerts';
-import { POLLY_VOICES } from '@shared/domain/settings/questions';
 import { t } from '@shared/presentation/textos';
-import { GENERATIVE_ONLY_VOICES, voiceFor } from '../../src/main/workers/reading/polly';
 
 /** Ideias 7 a 12 do levantamento "novidades de dezembro". */
 
@@ -171,16 +169,5 @@ describe('teste de tela que se conserta (ideia 10)', () => {
     expect(screenTestCommand(evil)).not.toContain('rm -rf');
     expect(readScreenVerdict('app-broken')).toBe('app-broken');
     expect(readScreenVerdict('qualquer')).toBe('unsure');
-  });
-});
-
-describe('vozes Leo e Carolina (ideia 12)', () => {
-  it('estão na lista e só usam o motor generativo', () => {
-    expect(POLLY_VOICES).toEqual(expect.arrayContaining(['Leo', 'Carolina']));
-    expect([...GENERATIVE_ONLY_VOICES].sort()).toEqual(['Carolina', 'Leo']);
-    expect(voiceFor('Leo', 'generative')).toBe('Leo');
-    expect(voiceFor('Leo', 'neural')).toBe('Camila');
-    expect(voiceFor('Thiago', 'neural')).toBe('Thiago');
-    expect(voiceFor('', 'generative')).toBe('Camila');
   });
 });

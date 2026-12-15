@@ -46,10 +46,6 @@ const number = (variable: string, unit: QuestionUnit, max: number): Question => 
   max,
 });
 
-/** As vozes do Amazon Polly que falam português do Brasil. */
-/** Leo e Carolina chegaram em out/2026, só no motor generativo: mais naturais com números, datas e horários. */
-export const POLLY_VOICES = ['Camila', 'Carolina', 'Vitoria', 'Leo', 'Thiago'] as const;
-
 export const QUESTION_GROUPS: readonly QuestionGroup[] = [
   {
     id: 'ai',
@@ -78,7 +74,7 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
   },
   {
     id: 'requests',
-    questions: [choice('TEAMS_CARD'), choice('POLLY_VOZ', POLLY_VOICES)],
+    questions: [choice('TEAMS_CARD')],
   },
 ];
 
@@ -106,7 +102,6 @@ export function checkAnswer(question: Question, raw: string): { value: string } 
   const value = raw.trim();
   if (!value) return { problem: 'empty' };
   if (question.kind === 'choice') {
-    // A voz não é uma escolha no Avançado (lá cabe qualquer voz do Polly), mas aqui são só as do português.
     const chosen = question.answers.find((answer) => answer.toLowerCase() === value.toLowerCase());
     return chosen ? { value: chosen } : { problem: 'not-an-option' };
   }

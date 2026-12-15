@@ -21,10 +21,6 @@ test.afterEach(async () => {
 const visible = (app: ElectronApplication): Promise<boolean> =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.isVisible()));
 
-/** Quantas janelas o app tem, contadas pelo próprio app: a dele e o aviso do canto. */
-const windowsOpen = (app: ElectronApplication): Promise<number> =>
-  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
-
 /**
  * O que abrir o app uma segunda vez faz, com os argumentos dados.
  *

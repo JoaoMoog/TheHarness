@@ -30,7 +30,6 @@ export const questionTexts = {
     SAUDE_JANELA_MINUTOS: 'Por quanto tempo vigiar produção depois de uma Subida?',
     SAUDE_LIMITE_ERROS: 'Quantos erros nos logs contam como produção com problema?',
     TEAMS_CARD: 'Quando uma mensagem do Teams vira pedido, o card é criado como?',
-    POLLY_VOZ: 'Qual voz lê o bom dia em voz alta?',
     CRITERIOS_VIRAM_TESTES: 'Os critérios de aceite viram testes antes do código?',
     PRONTO_ANTES_HML: 'A lista de "pronto" segura a subida para homologação?',
     PR_LIMITE_LINHAS: 'A partir de quantas linhas um PR é grande demais?',
@@ -49,7 +48,6 @@ export const questionTexts = {
     SAUDE_JANELA_MINUTOS: 'O Maestro olha os alarmes e os logs de produção na AWS. 0 desliga.',
     SAUDE_LIMITE_ERROS: 'Menos que isso é produção pedindo atenção; mais é produção com problema.',
     TEAMS_CARD: 'A IA escolhe o tipo do card (Bug, User Story, Feature...).',
-    POLLY_VOZ: 'Quando a AWS está conectada. Sem ela, a voz deste computador lê.',
     CRITERIOS_VIRAM_TESTES: 'Cenários "dado que, quando, então" e testes que ainda falham; quem programa faz até passarem.',
     PRONTO_ANTES_HML: 'A lista de cada tipo de card fica logo abaixo, em "O que é pronto".',
     PR_LIMITE_LINHAS: 'Arquivos de lock e gerados não contam. Acima disso, o Maestro avisa e a IA sugere como dividir.',
@@ -63,7 +61,6 @@ export const questionTexts = {
     BUILD_CORRECAO_IA: { propor: 'Pede o meu ok em "Para aprovar" (ou eu clico em "Corrigir com a IA")', fazer: 'Sim, sozinha: corrige e abre o PR sem me perguntar', desligada: 'Não' },
     REVISAO_IA: { bloquear: 'Sim, e segura o PR se achar um problema sério', avisar: 'Sim, mas só comenta', desligada: 'Não revisa' },
     TEAMS_CARD: { propor: 'Fica em "Para aprovar" e eu crio com um clique', fazer: 'O Maestro cria o card no board sozinho' },
-    POLLY_VOZ: { Camila: 'Camila', Carolina: 'Carolina (nova)', Vitoria: 'Vitória', Leo: 'Leo (nova)', Thiago: 'Thiago' },
     CRITERIOS_VIRAM_TESTES: { 'ao-comecar': 'Sim, quando a tarefa começa', propor: 'Só quando eu pedir', desligado: 'Não' },
     PRONTO_ANTES_HML: { bloquear: 'Sim: só sobe com a lista completa', avisar: 'Mostra o que falta, mas deixa subir', desligado: 'Não usar a lista' },
     TESTES_DO_QUE_MUDOU: { ligado: 'Sim, e a suíte inteira roda depois', desligado: 'Não, só a suíte inteira' },
@@ -82,14 +79,6 @@ export const questionTexts = {
   backToDefault: 'Voltar ao padrão',
   backToDefaultNamed: (question: string) => `Voltar ao padrão: ${question}`,
   saved: 'Resposta salva.',
-  /** O "Ouvir" da voz do Polly: 5 segundos com números, data e hora, onde as vozes novas mais se diferenciam. */
-  hear: {
-    action: 'Ouvir 5 segundos',
-    stop: 'Parar',
-    sample: 'Bom dia! Hoje, terça, 16 de dezembro, às 14h30, sobe a versão 2.3 de Pagamentos, com 4 cards e 1 script de banco.',
-    noAws: 'Conecte a AWS em Conexões para ouvir: sem ela, quem lê é a voz deste computador.',
-    failed: 'A AWS não leu agora. Confira a conexão da AWS em Conexões.',
-  },
   restored: 'Voltou ao padrão.',
   problem: {
     'not-a-number': (min: number, max: number) => `Escreva um número inteiro de ${min} a ${max}.`,

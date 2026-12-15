@@ -18,6 +18,15 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.66.0',
+    items: [
+      {
+        title: 'O bom dia falado e as vozes do Polly saíram',
+        text: 'O resumo do dia em áudio e as vozes do Amazon Polly (Camila, Carolina, Vitória, Leo, Thiago) saíram. Quando o Maestro lê algo em voz alta, usa a voz deste computador, sem mandar texto para a AWS. A conexão da AWS continua para a saúde de produção, os custos e o CloudFormation.',
+      },
+    ],
+  },
+  {
     version: '0.65.0',
     items: [
       {

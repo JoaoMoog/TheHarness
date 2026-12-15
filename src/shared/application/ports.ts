@@ -756,7 +756,7 @@ export interface AwsSignIn {
 
 /**
  * A entrada na AWS do app (a conexão "AWS", que guarda o id `bedrock` por
- * compatibilidade). Não é uma IA: serve a voz do Amazon Polly, a saúde de
+ * compatibilidade). Não é uma IA: serve a saúde de
  * produção (CloudWatch), os custos da AWS e o especialista em CloudFormation.
  * Entrar e conferir só pergunta à AWS quem é a conta (STS GetCallerIdentity),
  * o que não custa nada e não pede permissão nenhuma.
@@ -1557,14 +1557,12 @@ export interface DatabaseService {
 
 /**
  * As leituras de "Pôr à prova" do que não é um serviço do motor: o
- * CloudFormation do especialista, a voz do Polly, as skills dos agentes e o
+ * CloudFormation do especialista, as skills dos agentes e o
  * servidor MCP do VS Code. Todas só leem; cada uma responde ou dá erro.
  */
 export interface ExtraProbes {
   /** Quem é a conta (STS) e um modelo mínimo validado pela AWS (ValidateTemplate). Não cria nada. */
   cloudformation?(): Promise<{ account: string; region: string }>;
-  /** As vozes em português do Polly (DescribeVoices): não cobra nem lê texto. */
-  polly?(): Promise<{ voices: number; region: string }>;
   /** As skills que os agentes receberiam, de todos os repositórios clonados e do Cérebro. */
   skills?(): Promise<{ count: number; repositories: number }>;
   /** O servidor MCP responde como o VS Code pediria (initialize e tools/list), com o token. Desligado: `on: false`. */
@@ -1599,7 +1597,7 @@ export interface Services {
   repos?: ReposService;
   /** O GitHub Copilot. */
   ai?: AiService;
-  /** A entrada na AWS (a conexão de id `bedrock`): a voz do Polly, a saúde de produção, os custos, o CloudFormation. Não é IA. */
+  /** A entrada na AWS (a conexão de id `bedrock`): a saúde de produção, os custos, o CloudFormation. Não é IA. */
   aws?: AwsAccountService;
   calendar?: CalendarService;
   /** As conversas do Teams, para os pedidos chegarem sozinhos. */

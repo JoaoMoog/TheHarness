@@ -4,7 +4,7 @@ import type { AwsCredentials } from '../aws/cloudwatch';
 
 /**
  * O login pelo IAM no RDS e no Aurora: em vez de uma senha, um token assinado
- * com a entrada da AWS do app (a mesma do Polly e do CloudWatch), que vale 15 minutos. O
+ * com a entrada da AWS do app (a mesma do CloudWatch), que vale 15 minutos. O
  * usuário do banco precisa ter sido criado para isso (AWSAuthenticationPlugin
  * no MySQL, o papel rds_iam no PostgreSQL) e a pessoa, a permissão
  * rds-db:connect. É o que o @aws-sdk/rds-signer faz, sem mais uma biblioteca.

@@ -1,6 +1,6 @@
 import { RecipesPanel } from '@/components/habits';
 import { CircleHelp, Copy, FolderOpen, Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
-import { magnifierKeys, morningVoiceOn } from '@shared/domain/settings/outside';
+import { magnifierKeys } from '@shared/domain/settings/outside';
 import { localHostAddress } from '@shared/domain/vscode/agents';
 import { useEffect, useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
@@ -796,7 +796,7 @@ function LocalAiPanel(): ReactNode {
   );
 }
 
-/** Voz e conversa: a resposta falada enviada sozinha quando a pessoa para de falar, e o bom dia falado. */
+/** Microfone: a resposta falada enviada sozinha quando a pessoa para de falar. */
 function ConversationPanel(): ReactNode {
   const { api, snapshot } = useApp();
   const ids = { send: useId() };
@@ -813,9 +813,6 @@ function ConversationPanel(): ReactNode {
       </header>
       <Row title={s.sendAlone} hint={s.sendAloneHint} titleId={ids.send}>
         <Switch checked={settings.conversation.sendAlone} onChange={(sendAlone) => save({ sendAlone })} labelledBy={ids.send} />
-      </Row>
-      <Row title={t.foraDaTela.morning.setting} hint={t.foraDaTela.morning.settingHint} titleId="ajuste-bom-dia">
-        <Switch checked={morningVoiceOn(settings)} onChange={(morningVoice) => void api.saveSettings({ morningVoice })} labelledBy="ajuste-bom-dia" />
       </Row>
     </Panel>
   );

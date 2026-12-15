@@ -1954,7 +1954,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   };
 }
 
-/** As leituras extras de "Pôr à prova", de mentira: o CloudFormation, o Polly, as skills e o servidor MCP. */
+/** As leituras extras de "Pôr à prova", de mentira: o CloudFormation, as skills e o servidor MCP. */
 function pretendProbes(delay: number, awsFails?: ConnectError['kind']): ExtraProbes {
   const aws = async (): Promise<void> => {
     await abortable(delay * 0.3);
@@ -1964,10 +1964,6 @@ function pretendProbes(delay: number, awsFails?: ConnectError['kind']): ExtraPro
     async cloudformation() {
       await aws();
       return { account: '1234••••9012', region: 'sa-east-1' };
-    },
-    async polly() {
-      await aws();
-      return { voices: 3, region: 'us-east-1' };
     },
     async skills() {
       await abortable(delay * 0.1);

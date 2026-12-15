@@ -5,7 +5,7 @@ import { openTab } from './tabs';
 /**
  * Novidades de dezembro, ideias 7 a 12: dossiê da tarefa, segredo no log da
  * pipeline, alertas de segurança do Azure, teste de tela que se conserta, os
- * 4 números de entrega e as vozes novas do Polly.
+ * 4 números de entrega.
  */
 
 async function clockAt(page: Page, iso = '2026-12-15T13:00:00Z'): Promise<void> {

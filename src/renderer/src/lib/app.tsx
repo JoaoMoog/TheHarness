@@ -81,8 +81,6 @@ export type Overlay =
   | { kind: 'work-map' }
   /** A lupa (Ctrl Alt M): o que o Maestro sabe sobre o texto copiado em qualquer programa. */
   | { kind: 'magnifier'; text: string }
-  /** O bom dia falado: um minuto com o resumo do dia. */
-  | { kind: 'morning' }
   /** Uma receita (0.50.0): sem `recipeId`, a sugestão "Você fez isso N vezes"; com ele, mudar, rodar ou apagar. */
   | { kind: 'recipe'; recipeId?: string }
   /** O modo daily na tela compartilhada. */

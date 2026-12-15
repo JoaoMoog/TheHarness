@@ -166,18 +166,6 @@ export async function startFakeAws(options = {}) {
 
     if (service === 'cloudformation') return cloudformation(new URLSearchParams(body), xml);
 
-    // A voz do Polly: a lista de vozes em português (DescribeVoices).
-    if (service === 'polly' && request.method === 'GET' && String(request.url).startsWith('/v1/voices')) {
-      if (deny.has('polly')) return json(403, { message: 'User is not authorized to perform: polly:DescribeVoices' });
-      return json(200, {
-        Voices: [
-          { Id: 'Camila', LanguageCode: 'pt-BR', SupportedEngines: ['neural', 'generative', 'standard'] },
-          { Id: 'Vitoria', LanguageCode: 'pt-BR', SupportedEngines: ['neural', 'standard'] },
-          { Id: 'Thiago', LanguageCode: 'pt-BR', SupportedEngines: ['neural', 'generative'] },
-        ],
-      });
-    }
-
     json(400, { __type: 'UnknownOperationException', message: `Unknown operation ${target}` });
   });
 

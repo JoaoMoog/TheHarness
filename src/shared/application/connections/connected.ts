@@ -285,7 +285,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
   /* ------------------------------------------------------------------ AWS */
 
   /**
-   * A entrada na AWS (a conexão de id `bedrock`): a voz do Polly, a saúde de
+   * A entrada na AWS (a conexão de id `bedrock`): a saúde de
    * produção, os custos e o CloudFormation. Não é uma IA: entrar só confere
    * quem é a conta.
    */

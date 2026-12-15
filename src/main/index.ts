@@ -14,7 +14,7 @@ import { data, dataKept, keepMcpServer, openData, sayProblem, stopMcpServer, wir
 import { watchFollowUps } from './jobs/follow-up';
 import { focusModeOn } from '@shared/domain/control/focus-mode';
 import { watchHealthNotices } from './jobs/health-notice';
-import { createServices, pollyVoice, stopServices } from './adapters';
+import { createServices, stopServices } from './adapters';
 import { keepGoingAfterErrors } from './platform/errors';
 import { registerImageScheme, serveImages, sweepImages } from './platform/images';
 import { loadPage } from './platform/pages';
@@ -390,11 +390,9 @@ function wireReading(window: BrowserWindow): void {
   const fromMainWindow = (event: Electron.IpcMainInvokeEvent): boolean => !window.isDestroyed() && event.sender.id === window.webContents.id;
   ipcMain.handle(CHANNELS.speechAvailable, (event) => ({
     faber: fromMainWindow(event) && Boolean(reading?.available()),
-    polly: fromMainWindow(event) && Boolean(pollyVoice()?.available()),
   }));
-  ipcMain.handle(CHANNELS.speechSay, async (event, text: unknown, voice: unknown) => {
+  ipcMain.handle(CHANNELS.speechSay, async (event, text: unknown) => {
     if (!fromMainWindow(event) || typeof text !== 'string') return null;
-    if (voice === 'polly') return (await pollyVoice()?.say(text)) ?? null;
     return reading ? reading.say(text) : null;
   });
 }

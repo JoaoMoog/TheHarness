@@ -7,7 +7,7 @@ import type { AwsCredentials, CloudWatchSettings } from './cloudwatch';
 /**
  * A entrada na AWS do app (a conexão "AWS", que guarda o id `bedrock` por
  * compatibilidade). Não é uma IA: desde 13/12/2026 toda a IA passa pelo
- * GitHub Copilot do usuário, e a AWS serve a voz do Amazon Polly, a saúde de
+ * GitHub Copilot do usuário, e a AWS serve a saúde de
  * produção (CloudWatch), os custos (Cost Explorer) e o especialista em
  * CloudFormation.
  *

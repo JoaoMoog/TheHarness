@@ -329,21 +329,6 @@ export function proofActions(host: ProofHost): ProofActions {
     if (!aws || !awsOn) probes.push({ id: 'aws-account', connection: 'bedrock', skip: cc.skip.notConnected(name.bedrock) });
     else probes.push({ id: 'aws-account', connection: 'bedrock', permission: perm['aws-account'], run: async () => ({ status: 'ok', said: cc.readAwsAccount((await aws.test()).account) }) });
 
-    // A voz do Polly: a lista de vozes em português, que não cobra nada.
-    if (!extra?.polly) probes.push({ id: 'polly', connection: 'bedrock', skip: cc.skip.notOffered });
-    else if (!awsOn) probes.push({ id: 'polly', connection: 'bedrock', skip: cc.skip.notConnected(name.bedrock) });
-    else
-      probes.push({
-        id: 'polly',
-        connection: 'bedrock',
-        permission: perm.polly,
-        run: async () => {
-          const found = await extra.polly!();
-          if (found.voices === 0) return { status: 'warn', said: cc.pollyNoVoices(found.region) };
-          return { status: 'ok', said: cc.readPolly(found.voices, found.region) };
-        },
-      });
-
     // O especialista em CloudFormation: a AWS valida um modelo mínimo, sem criar nada. O rascunho (change set) não entra aqui: ele cria algo na conta.
     if (!extra?.cloudformation) probes.push({ id: 'aws-cloudformation', connection: 'aws', skip: cc.skip.notOffered });
     else if (!awsOn) probes.push({ id: 'aws-cloudformation', connection: 'aws', skip: cc.skip.noAws });

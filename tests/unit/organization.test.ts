@@ -124,10 +124,11 @@ describe('Ajustes em perguntas', () => {
     expect(checkAnswer(window, '0')).toEqual({ value: '0' });
   });
 
-  it('a voz aceita só as do português, escritas como o Polly espera', () => {
-    const voice = QUESTION_GROUPS.flatMap((group) => group.questions).find((each) => each.variable === 'POLLY_VOZ')!;
-    expect(checkAnswer(voice, 'vitoria')).toEqual({ value: 'Vitoria' });
-    expect(checkAnswer(voice, 'Joanna')).toEqual({ problem: 'not-an-option' });
+  it('uma escolha aceita só as respostas dela, sem ligar para maiúsculas', () => {
+    const card = QUESTION_GROUPS.flatMap((group) => group.questions).find((each) => each.variable === 'TEAMS_CARD')!;
+    expect(checkAnswer(card, 'PROPOR')).toEqual({ value: 'propor' });
+    expect(checkAnswer(card, 'talvez')).toEqual({ problem: 'not-an-option' });
+    expect(QUESTION_GROUPS.flatMap((group) => group.questions).some((each) => each.variable === 'POLLY_VOZ')).toBe(false);
   });
 
   it('explica o número na unidade dele', () => {

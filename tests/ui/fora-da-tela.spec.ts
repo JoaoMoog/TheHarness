@@ -56,23 +56,10 @@ test.describe('a lupa sobre o texto copiado', () => {
   });
 });
 
-test.describe('o bom dia falado', () => {
-  test('abre pela busca com o resumo do dia escrito e o botão de ouvir', async ({ page }) => {
-    await page.goto('/');
-    await fromSearch(page, 'Ouvir o resumo do dia');
-    const morning = dialog(page);
-    await expect(morning.getByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)/ })).toBeVisible();
-    const text = morning.locator('[data-morning-text]');
-    await expect(text).toContainText('Desde a sua última visita');
-    await expect(text).toContainText('Bom trabalho!');
-    await expect(morning.getByRole('button', { name: /Ouvir|Pular hoje|Fechar/ }).first()).toBeVisible();
-  });
-
-  test('dá para desligar nos Ajustes', async ({ page }) => {
+test.describe('o bom dia falado saiu (0.66.0)', () => {
+  test('não está na busca nem nos Ajustes', async ({ page }) => {
     await page.goto('/#ajustes');
-    const row = page.getByText('Bom dia falado', { exact: true });
-    await row.scrollIntoViewIfNeeded();
-    await expect(row).toBeVisible();
     await expect(page.getByText('Lupa sobre o texto copiado', { exact: true })).toBeVisible();
+    await expect(page.getByText('Bom dia falado', { exact: true })).toHaveCount(0);
   });
 });

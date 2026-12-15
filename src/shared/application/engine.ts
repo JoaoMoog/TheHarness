@@ -197,7 +197,7 @@ export interface Engine extends MaestroApi {
   suggestBrainNote(input: AgentLesson): { kept: boolean; why?: string };
   /**
    * Os ganchos de "Pôr à prova", para o que roda fora dos serviços do motor (o
-   * CloudFormation do especialista, a voz do Polly, as skills, o servidor MCP):
+   * CloudFormation do especialista, as skills, o servidor MCP):
    * contar o uso real e, com o ensaio ligado, segurar o que escreveria lá fora.
    */
   proofHooks(): WatchHooks;

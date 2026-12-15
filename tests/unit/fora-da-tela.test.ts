@@ -3,15 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { buildSampleSnapshot } from '../../src/shared/adapters/sample/snapshot';
 import { runProgress, sameTaskbar, taskbarState } from '../../src/shared/domain/control/taskbar';
 import { MAGNIFIER_FINDINGS, MAGNIFIER_MAX_CHARS, lookUp } from '../../src/shared/domain/control/magnifier';
-import { firstNameOf, morningBrief, offerMorning, periodOf } from '../../src/shared/domain/control/morning';
-import { MAGNIFIER_SHORTCUT, magnifierKeys, morningVoiceOn } from '../../src/shared/domain/settings/outside';
+import { MAGNIFIER_SHORTCUT, magnifierKeys } from '../../src/shared/domain/settings/outside';
 import { foraDaTelaTexts } from '../../src/shared/presentation/textos-fora-da-tela';
 import { readSettings } from '../../src/shared/application/persisted';
 import { TONE_RGB, approveGlyph, captureGlyph, dotPng, encodePng, focusGlyph } from '../../src/main/platform/glyphs';
 import type { Snapshot } from '../../src/shared/domain/snapshot';
 import type { ProductionIncident } from '../../src/shared/domain/delivery/model';
 
-/** O Maestro fora da tela (0.49.0): barra de tarefas, lupa e bom dia falado. */
+/** O Maestro fora da tela (0.49.0): barra de tarefas e lupa. */
 
 const now = new Date('2026-12-15T08:30:00');
 const sample = (): Snapshot => buildSampleSnapshot(now);
@@ -144,58 +143,14 @@ describe('a lupa', () => {
   });
 });
 
-describe('o bom dia falado', () => {
-  it('monta o resumo por regra: o que mudou, o que está mal, o que espera e a próxima reunião', () => {
-    const brief = morningBrief({ ...sample(), incidents: [incident()] }, now);
-    expect(brief.period).toBe('morning');
-    expect(brief.production).toBe(1);
-    const script = foraDaTelaTexts.morning.script(brief);
-    expect(script[0]).toBe('Bom dia.');
-    expect(script.join(' ')).toContain('Atenção: tem 1 erro ativo em produção.');
-    expect(script.at(-1)).toBe('Bom trabalho!');
-  });
-
-  it('cabe em um minuto de fala (até umas 170 palavras) e no limite do Polly', () => {
-    const text = foraDaTelaTexts.morning.script(morningBrief({ ...sample(), incidents: [incident()] }, now)).join(' ');
-    expect(text.split(/\s+/).length).toBeLessThanOrEqual(170);
-    expect(text.length).toBeLessThan(2_900);
-  });
-
-  it('a Subida de hoje entra com a hora e o número de cards', () => {
-    const base = sample();
-    const release = { id: 'r1', name: 'release/2026-12-15-1800', createdAt: now.toISOString(), scheduledFor: new Date('2026-12-15T18:00:00').toISOString(), status: 'scheduled', taskIds: ['a', 'b', 'c', 'd'], branches: [] } as Snapshot['releases'][number];
-    const script = foraDaTelaTexts.morning.script(morningBrief({ ...base, releases: [release] }, now));
-    expect(script.join(' ')).toContain('Hoje às 18h sobe a Subida release/2026-12-15-1800, com 4 cards.');
-  });
-
-  it('o nome vem do Azure só quando é um nome de verdade', () => {
-    expect(firstNameOf('João Moog')).toBe('João');
-    expect(firstNameOf('voce@empresa.com.br')).toBeUndefined();
-    expect(firstNameOf('jpmoog')).toBeUndefined();
-    expect(foraDaTelaTexts.morning.title('afternoon', 'João')).toBe('Boa tarde, João');
-  });
-
-  it('é oferecido uma vez por dia, de manhã, fora de reunião e só se estiver ligado', () => {
-    const day = '2026-12-15';
-    expect(offerMorning({ enabled: true, seenDay: null, now, inMeeting: false })).toBe(true);
-    expect(offerMorning({ enabled: true, seenDay: day, now, inMeeting: false })).toBe(false);
-    expect(offerMorning({ enabled: false, seenDay: null, now, inMeeting: false })).toBe(false);
-    expect(offerMorning({ enabled: true, seenDay: null, now, inMeeting: true })).toBe(false);
-    expect(offerMorning({ enabled: true, seenDay: null, now: new Date('2026-12-15T15:00:00'), inMeeting: false })).toBe(false);
-    expect(periodOf(new Date('2026-12-15T19:00:00'))).toBe('evening');
-  });
-});
-
 describe('os ajustes', () => {
-  it('o atalho da lupa e o bom dia têm padrão e ficam guardados só quando mudam', () => {
+  it('o atalho da lupa tem padrão e fica guardado só quando muda; o bom dia falado de antes some', () => {
     const base = sample().settings;
     expect(magnifierKeys(base)).toBe(MAGNIFIER_SHORTCUT);
-    expect(morningVoiceOn(base)).toBe(true);
     const kept = readSettings({ ...base, magnifierShortcut: 'Ctrl + Alt + L', morningVoice: false });
     expect(kept.magnifierShortcut).toBe('Ctrl + Alt + L');
-    expect(kept.morningVoice).toBe(false);
-    const plain = readSettings({ ...base, magnifierShortcut: MAGNIFIER_SHORTCUT, morningVoice: true });
+    expect('morningVoice' in kept).toBe(false);
+    const plain = readSettings({ ...base, magnifierShortcut: MAGNIFIER_SHORTCUT });
     expect(plain.magnifierShortcut).toBeUndefined();
-    expect(plain.morningVoice).toBeUndefined();
   });
 });

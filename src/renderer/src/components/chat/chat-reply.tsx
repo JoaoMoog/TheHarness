@@ -74,7 +74,7 @@ function ReplyFooter({ reply, text, autoSpeak, pin }: { reply: ChatReply; text: 
 
 /* --------------------------------------------------------- resposta falada */
 
-/** "Ouvir": lê a resposta com a voz escolhida (Polly, a voz neural deste computador ou a do Windows). */
+/** "Ouvir": lê a resposta com a voz escolhida (a voz neural deste computador ou a do Windows). */
 function Listen({ text, autoStart }: { text: string; autoStart: boolean }): ReactNode {
   const { snapshot } = useApp();
   const [speaking, setSpeaking] = useState(false);

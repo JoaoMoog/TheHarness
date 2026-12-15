@@ -40,7 +40,6 @@ const GENERAL_KEYS = [
   'mutedAlerts',
   'askFlowOnFocus',
   'magnifierShortcut',
-  'morningVoice',
   'recipes',
   'recipeNever',
 ] as const satisfies ReadonlyArray<keyof Settings>;

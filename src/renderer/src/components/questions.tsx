@@ -1,7 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { RotateCcw, Volume2 } from 'lucide-react';
-import { POLLY_VOICE, read, readingVoices } from '@/lib/speech';
-import type { Speaking } from '@/lib/speech';
+import { useEffect, useId, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { QUESTION_GROUPS, answersOf, checkAnswer, currentAnswer } from '@shared/domain/settings/questions';
 import type { Question, QuestionGroupId } from '@shared/domain/settings/questions';
@@ -76,48 +74,9 @@ function ChoiceQuestion({ question }: { question: Extract<Question, { kind: 'cho
         })}
       </div>
       <div className="-my-1 flex flex-wrap items-center gap-2 empty:hidden">
-        {question.variable === 'POLLY_VOZ' ? <HearVoice /> : null}
         <BackToDefault question={question} changed={changed} />
       </div>
     </fieldset>
-  );
-}
-
-/**
- * "Ouvir 5 segundos": a voz do Polly escolhida lê uma frase com data, hora e
- * números, para comparar as vozes antes de ficar com uma. Sem a AWS, o botão
- * fica parado e diz por quê.
- */
-function HearVoice(): ReactNode {
-  const h = q.hear;
-  const [state, setState] = useState<'idle' | 'playing' | 'no-aws' | 'failed'>('idle');
-  const speaking = useRef<Speaking | null>(null);
-  useEffect(() => () => speaking.current?.stop(), []);
-  async function hear(): Promise<void> {
-    if (state === 'playing') {
-      speaking.current?.stop();
-      return;
-    }
-    const voices = await readingVoices();
-    const polly = voices.find((voice) => voice.id === POLLY_VOICE);
-    if (!polly) return setState('no-aws');
-    setState('playing');
-    // Só a voz do Polly: cair para outra voz aqui enganaria a comparação.
-    speaking.current = read(h.sample, polly);
-    const how = await speaking.current.done;
-    speaking.current = null;
-    setState(how === 'failed' ? 'failed' : 'idle');
-  }
-  const why = state === 'no-aws' ? h.noAws : state === 'failed' ? h.failed : null;
-  return (
-    <span className="flex min-w-0 flex-wrap items-center gap-2">
-      <Button size="sm" variant="secondary" icon={<Volume2 aria-hidden className="size-3.5" />} aria-pressed={state === 'playing'} onClick={() => void hear()}>
-        {state === 'playing' ? h.stop : h.action}
-      </Button>
-      <span role="status" className="text-caption text-muted-foreground empty:hidden">
-        {why}
-      </span>
-    </span>
   );
 }
 

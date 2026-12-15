@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.65.0</title>
+<title>Guia do Maestro 0.66.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -192,7 +192,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <tr><td>O que eu vejo</td><td>Um lugar só para o que aparece no app: o seu papel (que monta a Sala), cada bloco da Sala com a ordem, as telas e funções que dá para esconder, e como a Sala se comporta. Uma tela desligada some do menu, da busca e do passeio.</td><td>Escolha o seu papel e desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. &quot;Mostrar tudo&quot; desfaz tudo de uma vez.</td></tr>
 <tr><td>Agora e Precisa de mim</td><td>No alto da Sala, &quot;Agora&quot; mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily. Embaixo, as próximas. O sino abre a caixa inteira.</td><td>Aperte o botão do cartão: resolveu, aparece a próxima. &quot;Depois&quot; tira da frente só por hoje. A meta é chegar a &quot;Nada esperando você agora&quot;.</td></tr>
 <tr><td>Antes da homologação</td><td>As tarefas abertas e o que falta na lista de pronto de cada uma (testes, revisão, roteiro). É a aba Qualidade de cada tarefa, vista de cima.</td><td>Comece pela tarefa com mais itens faltando. Clique nela para abrir direto na aba Qualidade.</td></tr>
-<tr><td>Pôr à prova</td><td>Mostra o que funciona no seu ambiente de verdade. &quot;Conferir de verdade&quot; faz uma leitura inofensiva em cada serviço conectado. O modo ensaio segura o que seria escrito lá fora (post no Teams, card, PR, pipeline, push, o rascunho do CloudFormation na AWS) e mostra o que iria. A conferência também cobre a voz do Polly, as skills dos agentes e o Maestro no VS Code. &quot;Já rodou de verdade&quot; lista cada função e se ela já deu certo neste computador.</td><td>Clique em Conferir de verdade e resolva o que ficar vermelho. Ligue o ensaio dos serviços em que ainda não confia, use o app normalmente e veja em &quot;O que o ensaio segurou&quot;. Quando estiver certo, desligue a chave daquele serviço.</td></tr>
+<tr><td>Pôr à prova</td><td>Mostra o que funciona no seu ambiente de verdade. &quot;Conferir de verdade&quot; faz uma leitura inofensiva em cada serviço conectado. O modo ensaio segura o que seria escrito lá fora (post no Teams, card, PR, pipeline, push, o rascunho do CloudFormation na AWS) e mostra o que iria. A conferência também cobre as skills dos agentes e o Maestro no VS Code. &quot;Já rodou de verdade&quot; lista cada função e se ela já deu certo neste computador.</td><td>Clique em Conferir de verdade e resolva o que ficar vermelho. Ligue o ensaio dos serviços em que ainda não confia, use o app normalmente e veja em &quot;O que o ensaio segurou&quot;. Quando estiver certo, desligue a chave daquele serviço.</td></tr>
 </tbody></table></div>
 <!-- /gerado:ajuda -->
   </div>
@@ -203,6 +203,10 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.66.0</h3>
+<ul class="news">
+<li><b>O bom dia falado e as vozes do Polly saíram.</b> O resumo do dia em áudio e as vozes do Amazon Polly (Camila, Carolina, Vitória, Leo, Thiago) saíram. Quando o Maestro lê algo em voz alta, usa a voz deste computador, sem mandar texto para a AWS. A conexão da AWS continua para a saúde de produção, os custos e o CloudFormation.</li>
+</ul>
 <h3>0.65.0</h3>
 <ul class="news">
 <li><b>Sala alinhada, com o &quot;Agora&quot; no fim.</b> Os blocos da direita ficam numa coluna só, começando na mesma linha de Minhas tarefas, sem buracos. O &quot;Agora&quot; foi para o fim da Sala, com os erros em produção em cima da fila.</li>
@@ -222,11 +226,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>Sala de controle limpa.</b> A Sala simples agora mostra só o &quot;Agora&quot; (com os erros em produção) e Minhas tarefas, com a tarefa atual à esquerda e a lista à direita. O Fluxo ao vivo, a saúde e os outros blocos continuam a um clique, em &quot;O que eu vejo&quot; ou na Sala completa.</li>
 <li><b>Menos repetição.</b> O número do que espera você fica só no sino. O alto da Sala mostra o título e a data, sem relógio nem selo do momento. A tarefa atual diz a Subida de hoje uma vez só, a agenda cabe numa linha, e comentar no card ficou em &quot;Mais&quot;.</li>
 <li><b>Minhas tarefas mais enxuta.</b> Filtrar rápidas e demoradas, recolher tudo, atualizar os cards do Azure e o aviso do limite de tarefas ficaram no &quot;Ver maior&quot;.</li>
-</ul>
-<h3>0.61.0</h3>
-<ul class="news">
-<li><b>O check-in saiu.</b> O botão Check-in, a conversa dele com perguntas lidas em voz alta e o lembrete &quot;Registrar o dia&quot; saíram: pedidos e cards já nascem no &quot;Novo pedido ou card&quot;, escrevendo ou falando. O Meu dia continua igual, e no fim do dia ele lembra das horas que ainda não foram para o card. O bom dia falado e a voz do Polly ficam.</li>
-<li><b>Dias de trabalho nos Ajustes.</b> Os dias em que o Maestro conta o tempo de cada tarefa e monta a daily ficam em Ajustes, logo abaixo do horário de trabalho. Na barra de tarefas do Windows, o botão do meio agora abre &quot;Novo pedido ou card&quot;.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -342,7 +341,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.65.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.66.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

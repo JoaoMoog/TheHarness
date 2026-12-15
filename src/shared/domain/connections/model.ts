@@ -10,7 +10,7 @@ export type CloneProblem = 'git-missing' | 'auth' | 'offline' | 'exists' | 'unex
 /**
  * Quem faz o trabalho de IA do app: o GitHub Copilot do usuário, só ele
  * (decisão de 13/12/2026). A conexão `bedrock` continua existindo com esse id
- * por compatibilidade, mas é a entrada na AWS (a voz do Polly, a saúde de
+ * por compatibilidade, mas é a entrada na AWS (a saúde de
  * produção, os custos, o CloudFormation), não uma IA.
  */
 export type AiProviderId = 'copilot';

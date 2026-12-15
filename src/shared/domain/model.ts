@@ -175,8 +175,6 @@ export interface Settings {
   mcpServer?: boolean;
   /** A lupa: o atalho que vale no sistema todo e mostra o que o Maestro sabe sobre o texto copiado. Ausente: Ctrl + Alt + M. */
   magnifierShortcut?: string;
-  /** O bom dia falado na primeira abertura do dia (`domain/control/morning`). Ausente: ligado. */
-  morningVoice?: boolean;
   /** As receitas que a pessoa guardou (`domain/habits/recipes`): rodar junta os pedidos em "Para aprovar". */
   recipes?: Recipe[];
   /** As sequências que a pessoa pediu para nunca sugerir (`stepsKey`). */

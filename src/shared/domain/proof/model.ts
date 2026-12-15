@@ -55,7 +55,6 @@ export type RealFeatureId =
   | 'copilot'
   | 'skills'
   | 'aws-sign-in'
-  | 'polly'
   | 'mcp-server'
   | 'updater'
   | 'libraries';
@@ -104,7 +103,6 @@ export type CheckId =
   | 'copilot'
   | 'skills'
   | 'aws-account'
-  | 'polly'
   | 'mcp-server'
   | 'updater'
   | `database:${string}`;

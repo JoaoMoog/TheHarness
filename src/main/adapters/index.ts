@@ -51,8 +51,6 @@ import { maskUrl, note } from './journal';
 import { downloadMotor, motorHere } from './ai/motor';
 import { findGit } from './git/git';
 import { createReposService } from './git/repos';
-import { DEFAULT_POLLY_VOICE, createPollyVoice } from '../workers/reading/polly';
-import type { PollyVoice } from '../workers/reading/polly';
 import { voiceAddonPath, voiceResource } from '../workers/voice/addon';
 import { createVoiceService, voiceThreads } from '../workers/voice/service';
 import { forkVoice } from '../workers/voice/utility';
@@ -85,10 +83,6 @@ function proxyOf(value: string | undefined): { rules: string; username?: string;
 
 /** Serviços iniciados que precisam parar quando o app fecha. */
 let copilot: CopilotService | null = null;
-let polly: PollyVoice | null = null;
-
-/** A voz do Amazon Polly, pela entrada na AWS do app; null antes de os serviços existirem. */
-export const pollyVoice = (): PollyVoice | null => polly;
 
 /**
  * Nos testes, com HARNESS_FAKE_AI=1, uma IA de mentira responde no lugar da
@@ -198,7 +192,7 @@ export function createServices(secrets: Secrets | null): Services {
     return connect.fetch(url, init);
   });
   /**
-   * A entrada na AWS que o Polly, o CloudWatch, o Cost Explorer e o
+   * A entrada na AWS que o CloudWatch, o Cost Explorer e o
    * CloudFormation usam (a AWS não é IA no app: a IA é o Copilot). Com o login
    * pelo navegador (AWS_ENTRADA=navegador), só o perfil que o login criou:
    * chaves guardadas de antes não passam na frente dele.
@@ -228,25 +222,6 @@ export function createServices(secrets: Secrets | null): Services {
     }
   };
 
-  // A voz do Polly pela AWS: a entrada na AWS do app, na região dela (ou na POLLY_REGIAO).
-  polly = createPollyVoice({
-    settings: () => ({
-      region: variable('POLLY_REGIAO') ?? variable('AWS_REGION') ?? 'us-east-1',
-      voice: variable('POLLY_VOZ') ?? DEFAULT_POLLY_VOICE,
-      ...awsSigning(),
-    }),
-    connected: () => {
-      try {
-        return data().getSnapshot().connections.some((each) => each.id === 'bedrock' && each.status === 'connected');
-      } catch {
-        return false;
-      }
-    },
-    fetch: fetchHere as typeof fetch,
-    note: (what, detail) => note(what, detail),
-    used: (outcome) => proofHooks()?.used('polly', outcome),
-    ...(fakeAws ? { endpoint: () => fakeAws.url } : {}),
-  });
   const http = createHttp({
     fetch: fetchHere,
     onResponse: ({ url, status, error, ms }) => note('azure devops', { url: maskUrl(url), ...(status ? { status } : {}), ...(error ? { error } : {}), ms }),
@@ -520,10 +495,6 @@ export function createServices(secrets: Secrets | null): Services {
         const refused = await cloudformation.validate(PROBE_TEMPLATE, region);
         if (refused) throw new Error(`ValidationError: ${refused}`);
         return { account: maskAccount(who.account) || '?', region };
-      },
-      async polly() {
-        if (!polly) throw new Error('The Polly voice is not ready.');
-        return polly.voices();
       },
       skills: allSkills,
       mcp: () => mcpProbe(),

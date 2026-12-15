@@ -215,6 +215,8 @@ export function readProof(raw: unknown): ProofState | undefined {
   if (isObject(raw['check']) && typeof raw['check']['startedAt'] === 'string') {
     const items = (Array.isArray(raw['check']['items']) ? raw['check']['items'] : []).flatMap((value): CheckItem[] => {
       if (!isObject(value) || typeof value['id'] !== 'string' || !CHECK_STATUSES.has(String(value['status'])) || !CONNECTIONS.has(String(value['connection']))) return [];
+      // A voz do Polly saiu na 0.66.0: a leitura guardada dela some.
+      if (value['id'] === 'polly') return [];
       const item: CheckItem = { id: (OLD_CHECK[value['id']] ?? value['id']) as CheckItem['id'], connection: value['connection'] as ProofConnection, status: value['status'] as CheckItem['status'] };
       for (const key of ['said', 'reason', 'detail', 'label'] as const) {
         const text = optional(value[key]);

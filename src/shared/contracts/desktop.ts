@@ -306,12 +306,11 @@ export interface WindowBridge {
   onMaximized(listener: (maximized: boolean) => void): () => void;
 }
 
-/** A voz neural que lê as perguntas, no próprio computador. Sem ela, a tela usa as vozes do Windows. */
-/** As vozes que soam como gente: a Faber, neste computador, e a do Amazon Polly, pela AWS. */
-export type NeuralVoiceId = 'faber' | 'polly';
+/** A voz neural que lê em voz alta, no próprio computador (a Faber). Sem ela, a tela usa as vozes do Windows. */
+export type NeuralVoiceId = 'faber';
 
 export interface SpeechBridge {
-  /** Quais delas dá para usar agora (a do Polly, quando a AWS do app assina pedidos). */
+  /** Se a Faber dá para usar agora. */
   available(): Promise<Record<NeuralVoiceId, boolean>>;
   /** O som de um texto, como números; null quando a voz não está aqui ou falhou. */
   say(text: string, voice: NeuralVoiceId): Promise<{ samples: Float32Array; sampleRate: number } | null>;
