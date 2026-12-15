@@ -1,5 +1,5 @@
 import { CertaintyChip } from '@/components/certainty';
-import { ArrowUpFromLine, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, Ellipsis, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, TriangleAlert } from 'lucide-react';
+import { ArrowUpFromLine, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, Ellipsis, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, TriangleAlert, ListTodo } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { CardAncestor, InboxItem, Task } from '@shared/domain/model';
@@ -17,7 +17,6 @@ import type { NextAction } from '@shared/domain/tasks/route';
 import { NextStep } from '@/components/next-step';
 import { RouteTrail, routeApplies } from '@/components/journey';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ConvertButton, RecognizedNote, useCapture } from '@/components/capture';
 import { Button, Code, Modal, Panel, Pill, cx, useDismiss } from '@/components/kit';
 import { ConcludeButton, NextSuggestion, useNow } from '@/components/now';
 import { Today } from '@/components/day';
@@ -38,41 +37,6 @@ import { TASK_ROW_ATTRIBUTE } from '@/components/shortcuts';
 import { RoomHeader, c } from './shared';
 
 /* ------------------------------------------------------------- minhas tarefas */
-
-function QuickNote(): ReactNode {
-  const capture = useCapture();
-  const id = useId();
-  const formId = useId();
-  return (
-    <form id={formId} onSubmit={capture.onSubmit} className="flex flex-col gap-1">
-      <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 has-[textarea:focus-visible]:border-primary">
-        <NotebookPen aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <label htmlFor={id} className="sr-only">
-          {c.tasks.captureLabel}
-        </label>
-        <textarea
-          id={id}
-          ref={capture.field}
-          rows={1}
-          required
-          placeholder={c.tasks.capturePlaceholder}
-          value={capture.text}
-          onChange={(event) => capture.setText(event.target.value)}
-          onKeyDown={capture.onKeyDown}
-          onPaste={capture.onPaste}
-          className="field-sizing-content max-h-[6lh] min-h-9 flex-1 resize-none bg-transparent py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none"
-        />
-        <span className="flex shrink-0 items-center">
-          <ConvertButton formId={formId} variant="ghost" />
-          <Button size="sm" variant="ghost" type="submit">
-            {c.tasks.captureSave}
-          </Button>
-        </span>
-      </div>
-      <RecognizedNote capture={capture} className="px-1" />
-    </form>
-  );
-}
 
 /** O endereço do pull request mais recente da tarefa: da subida mais adiante, ou da correção do agente. */
 function pullRequestOf(task: Task): string | undefined {
@@ -644,6 +608,7 @@ export function MyTasks(): ReactNode {
     <Panel aria-labelledby={id} data-tour="tasks" className="gap-0 py-0">
       <RoomHeader
         id={id}
+        icon={<ListTodo aria-hidden className="size-3.5 text-kind-card" />}
         title={c.tasks.title}
         help="tasks"
         hint={snapshot.settings.automatic ? c.tasks.organized : undefined}
@@ -663,7 +628,7 @@ export function MyTasks(): ReactNode {
             {c.tasks.overLimit(limit)}
           </p>
         ) : null}
-        <QuickNote />
+        {/* Anotar um pedido mora num lugar só: o botão "Anotar pedido" no alto da Sala (tecla N). */}
         {task ? (
           <CurrentTask task={task} />
         ) : (

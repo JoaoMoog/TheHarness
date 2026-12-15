@@ -261,6 +261,9 @@ export function ControlRoomScreen(): ReactNode {
   // Sem o Azure DevOps, os blocos só diriam "conecte": ficam os Primeiros passos e as tarefas.
   const starting = emptyCause(['azure'], snapshot.connections).kind === 'connect';
   const main = starting ? [] : mainAll;
+  // Um bloco estreito sem par ao lado deixaria um buraco na direita: ele ocupa a largura toda.
+  const narrow = main.filter((block) => !WIDE_BLOCKS.includes(block));
+  const orphan = narrow.length % 2 === 1 ? narrow[narrow.length - 1] : undefined;
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
@@ -305,7 +308,7 @@ export function ControlRoomScreen(): ReactNode {
                   {main.map((block) => (
                     // Os blocos largos (a linha do tempo, a saúde, os serviços) ocupam as duas colunas da área principal;
                     // os outros ficam lado a lado, para a direita não ficar muito mais comprida que a esquerda.
-                    <div key={block} className={cx('min-w-0', (WIDE_BLOCKS.includes(block) || main.length === 1) && 'xl:col-span-2')}>
+                    <div key={block} className={cx('min-w-0', (WIDE_BLOCKS.includes(block) || main.length === 1 || block === orphan) && 'xl:col-span-2')}>
                       <RoomBlock block={block} />
                     </div>
                   ))}

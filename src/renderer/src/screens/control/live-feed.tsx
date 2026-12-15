@@ -1,3 +1,4 @@
+import { Activity } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { liveFeed } from '@shared/domain/control/room';
@@ -97,7 +98,7 @@ export function LiveFeed(): ReactNode {
 
   return (
     <Panel aria-labelledby={id} data-tour="feed" className="gap-0 py-0">
-      <RoomHeader id={id} title={c.feed.title} hint={c.feed.hint} help="feed" />
+      <RoomHeader id={id} icon={<Activity aria-hidden className="size-3.5 text-kind-agent" />} title={c.feed.title} hint={c.feed.hint} help="feed" />
       {events.length === 0 ? (
         <EmptyState needs={['azure']} connectText={t.help.empty.blocks.feed} quietText={t.help.empty.quiet.feed} />
       ) : (
@@ -110,11 +111,12 @@ export function LiveFeed(): ReactNode {
                 key={`${keyOf(event)}-${index}`}
                 data-arrived={arrived(keyOf(event)) || undefined}
                 data-ask={askData({ kind: 'feed', label: lines.title, ...(lines.detail ? { detail: lines.detail } : {}) })}
-                className={cx('flex items-start gap-3 px-4 py-2.5', arrived(keyOf(event)) && 'arrived')}>
+                className={cx('flex items-center gap-3 px-4 py-1.5', arrived(keyOf(event)) && 'arrived')}>
                 <When iso={event.at} now={now} />
-                <KindIcon kind={kind} className="mt-1" />
-                <button type="button" onClick={() => event.target && peek(event.target)} className="min-w-0 flex-1 cursor-pointer text-left">
-                  <span className="block text-sm font-medium [overflow-wrap:anywhere] hover:underline">{lines.title}</span>
+                <KindIcon kind={kind} />
+                <button type="button" onClick={() => event.target && peek(event.target)} title={lines.detail ? `${lines.title}\n${lines.detail}` : lines.title} className="min-w-0 flex-1 cursor-pointer text-left">
+                  {/* Uma linha para o que aconteceu e uma para o detalhe: o texto inteiro aparece ao passar o mouse. */}
+                  <span className="block truncate text-sm font-medium hover:underline">{lines.title}</span>
                   {lines.detail ? <span className="block truncate text-caption text-muted-foreground">{lines.detail}</span> : null}
                 </button>
                 {lines.action ? (

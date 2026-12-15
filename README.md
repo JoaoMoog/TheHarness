@@ -21,10 +21,16 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.58.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.59.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.59.0
+
+- **Sala de controle mais compacta.** O "Agora" ficou com metade da altura: no monitor grande, os erros em produção ficam ao lado do que fazer agora, e cada aviso cabe numa linha, com um selo que diz de onde veio (Pipelines, Saúde de produção...). A saúde por repositório, o Fluxo ao vivo, a linha do tempo e os números também encolheram; o texto inteiro aparece ao passar o mouse.
+- **Cada coisa no seu lugar.** "Mais ações" agora separa as ações por assunto: Subir e pipelines, Seu tempo, Para o time e Olhar e entender. Cada bloco da Sala ganhou um ícone. E anotar pedido tem um lugar só: o botão "Anotar pedido" no alto (tecla N); a caixa repetida dentro de Minhas tarefas saiu.
+- **Linha do tempo que não cresce sem fim.** Com muitos PRs ou pipelines no dia, cada raia para em três linhas e mostra "+N" ao lado do nome. Um clique abre a raia inteira.
 
 ### 0.58.0
 

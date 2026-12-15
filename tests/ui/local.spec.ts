@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openTab } from './tabs';
+import { openNote, openTab } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -13,12 +13,12 @@ const LOCAL = '/?dados=locais';
 const section = (page: Page, title: string) =>
   page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: title, exact: true }) });
 
-/** Escreve um pedido na caixa da primeira tela e o guarda. */
+/** Escreve um pedido em "Anotar pedido" e o guarda. */
 async function note(page: Page, text: string): Promise<void> {
-  const box = page.getByRole('main').getByRole('textbox', { name: 'Anotar um pedido' });
+  const box = await openNote(page);
   await box.fill(text);
   await box.press('Enter');
-  await expect(box).toHaveValue('');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 /** Uma linha da lista de "Minhas tarefas" na Sala: uma tarefa ou um pedido solto. */

@@ -34,6 +34,7 @@ import { peopleActions } from '../../application/people/people';
 import { chatActions } from '../../application/chat/chat';
 import { habitsActions } from '../../application/habits/habits';
 import { withSampleDeliveries } from './deliveries';
+import { withSampleVolume } from './volume';
 import { specActions } from '../../application/ai/spec';
 import { decisionActions } from '../../application/ai/decisions';
 import { compareActions } from '../../application/ai/compare';
@@ -109,7 +110,7 @@ export interface SampleApiOptions {
   stageDelayMs?: number;
   /** A versão do app: com ela, o exemplo finge que há uma versão nova para baixar. */
   appVersion?: string;
-  /** Um exemplo a mais (`?cenario=` no endereço): "entregas" traz Subidas no ar e o que a pessoa fez depois de cada uma. */
+  /** Um exemplo a mais (`?cenario=` no endereço): "entregas" traz Subidas no ar e o que a pessoa fez depois de cada uma; "volume", a Sala de um time grande. */
   scenario?: string | null;
 }
 
@@ -154,7 +155,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const agentDelayMs = options.agentDelayMs ?? 1400;
   const stageDelayMs = options.stageDelayMs ?? 1600;
 
-  let snapshot: Snapshot = options.scenario === 'entregas' ? withSampleDeliveries(buildSampleSnapshot(now()), now()) : buildSampleSnapshot(now());
+  let snapshot: Snapshot =
+    options.scenario === 'entregas' ? withSampleDeliveries(buildSampleSnapshot(now()), now()) : options.scenario === 'volume' ? withSampleVolume(buildSampleSnapshot(now()), now()) : buildSampleSnapshot(now());
   let sequence = 0;
   const listeners = new Set<() => void>();
 
@@ -205,6 +207,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     ...(options.appVersion ? { newerVersion: nextMinor(options.appVersion) } : {}),
     // Os agentes do VS Code do exemplo: o Copilot esperando um ok no card 4521.
     vscodeAgents: true,
+    volume: options.scenario === 'volume',
   });
   // A AWS de mentira só tem o Cost Explorer: os alarmes do exemplo já vêm prontos (sampleIncidents).
   // Vigiados como no app: o exemplo também mostra o que já rodou e segura o que o ensaio segura.

@@ -1,4 +1,4 @@
-import { CalendarClock, ChevronLeft, ChevronRight, CircleCheck, LoaderCircle, X } from 'lucide-react';
+import { CalendarClock, ChevronLeft, ChevronRight, CircleCheck, LoaderCircle, X, ChartGantt } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { LANES, buildTimeline, bundleByDay } from '@shared/domain/control/room';
@@ -21,6 +21,8 @@ const STATE_ICON: Partial<Record<MarkState, ReactNode>> = {
 };
 
 const DAY_MS = 86_400_000;
+/** Quantas linhas uma raia mostra antes do "+N". */
+const MAX_ROWS = 3;
 
 /** Um item da régua: uma marca só, ou (na semana) as marcas de uma raia num dia. */
 type Block = { kind: 'mark'; mark: TimelineMark } | { kind: 'bundle'; bundle: DayBundle };
@@ -29,6 +31,7 @@ export function TimelineView(): ReactNode {
   const { snapshot, now, systemId } = useApp();
   const [period, setPeriod] = useState<TimelinePeriod>('day');
   const [offset, setOffset] = useState(0);
+  const [openLanes, setOpenLanes] = useState<LaneId[]>([]);
   const timeline = useMemo(() => buildTimeline(snapshot, now, systemId, period, offset), [snapshot, now, systemId, period, offset]);
   const peek = usePeek();
   const id = useId();
@@ -59,16 +62,23 @@ export function TimelineView(): ReactNode {
   const widthOf = (block: Block): number => (week ? dayWidth - 0.8 : block.kind === 'mark' && block.mark.end ? Math.max(3, at(block.mark.end) - at(block.mark.start)) : 4.5);
   const laneOf = (block: Block): LaneId => (block.kind === 'mark' ? block.mark.lane : block.bundle.lane);
 
-  /** Os itens de uma raia, em linhas: um item que cobriria outro desce para a linha de baixo. */
-  function rows(lane: LaneId): Block[][] {
+  /**
+   * Os itens de uma raia, em linhas: um item que cobriria outro desce para a linha de baixo.
+   * Com muita coisa (um time grande tem dezenas de PRs), a raia para em MAX_ROWS linhas e o
+   * resto vira "+N" ao lado do nome, que abre a raia inteira.
+   */
+  function rows(lane: LaneId): { lines: Block[][]; hidden: Block[] } {
     const placed: Block[][] = [];
+    const hidden: Block[] = [];
+    const cap = openLanes.includes(lane) ? Number.POSITIVE_INFINITY : MAX_ROWS;
     for (const block of blocks.filter((each) => laneOf(each) === lane)) {
       const left = leftOf(block);
       const row = placed.find((line) => line.every((other) => leftOf(other) + widthOf(other) <= left || left + widthOf(block) <= leftOf(other)));
       if (row) row.push(block);
-      else placed.push([block]);
+      else if (placed.length < cap) placed.push([block]);
+      else hidden.push(block);
     }
-    return placed.length > 0 ? placed : [[]];
+    return { lines: placed.length > 0 ? placed : [[]], hidden };
   }
 
   /** Da semana, abre o dia de um item. */
@@ -156,10 +166,10 @@ export function TimelineView(): ReactNode {
 
   return (
     <Panel aria-labelledby={id} data-tour="timeline" className="gap-0 py-0">
-      <RoomHeader id={id} title={c.timeline.title} hint={controls} help="timeline" />
+      <RoomHeader id={id} icon={<ChartGantt aria-hidden className="size-3.5 text-kind-card" />} title={c.timeline.title} hint={controls} help="timeline" />
       <div className="overflow-x-auto px-4 pb-3">
         <div className="min-w-[40rem]">
-          <div className="relative ml-32 h-5 text-[0.6875rem] text-muted-foreground" aria-hidden>
+          <div className="relative ml-36 h-5 text-[0.6875rem] text-muted-foreground" aria-hidden>
             {ticks.map((tick) => (
               <span key={tick.key} className="absolute -translate-x-1/2 font-mono" style={{ left: `${tick.left}%` }}>
                 {tick.label}
@@ -168,12 +178,25 @@ export function TimelineView(): ReactNode {
           </div>
           <ul className="relative">
             {LANES.map((lane) => {
-              const lines = rows(lane);
+              const { lines, hidden } = rows(lane);
+              const open = openLanes.includes(lane);
               return (
                 <li key={lane} className="flex items-stretch border-b border-border/60 last:border-b-0" style={{ height: `${8 + lines.length * 24}px` }}>
-                  <span className="flex w-32 shrink-0 items-center gap-2 text-caption text-muted-foreground">
+                  <span className="flex w-36 shrink-0 items-center gap-1.5 text-caption whitespace-nowrap text-muted-foreground">
                     <span aria-hidden className={cx('size-2 rounded-[2px]', KIND_DOT[LANE_KIND[lane]])} />
                     {c.timeline.lanes[lane]}
+                    {hidden.length > 0 || open ? (
+                      <button
+                        type="button"
+                        onClick={() => setOpenLanes(open ? openLanes.filter((each) => each !== lane) : [...openLanes, lane])}
+                        aria-expanded={open}
+                        aria-label={open ? c.timeline.lessLane(c.timeline.lanes[lane]) : c.timeline.moreLane(c.timeline.lanes[lane], hidden.length)}
+                        title={open ? undefined : hidden.map((block) => (block.kind === 'mark' ? `${clock(new Date(block.mark.start))} ${block.mark.label}` : c.timeline.bundle(block.bundle.marks.length))).join('\n')}
+                        className="cursor-pointer rounded-sm border border-border px-1 font-semibold text-foreground tabular-nums hover:bg-muted"
+                      >
+                        {open ? '−' : `+${hidden.length}`}
+                      </button>
+                    ) : null}
                   </span>
                   <span className="relative flex-1">
                     {lines.flatMap((line, row) => line.map((block) => <Item key={block.kind === 'mark' ? block.mark.id : block.bundle.id} block={block} row={row} />))}
@@ -181,7 +204,7 @@ export function TimelineView(): ReactNode {
                 </li>
               );
             })}
-            <span aria-hidden className="pointer-events-none absolute inset-y-0 left-32 right-0">
+            <span aria-hidden className="pointer-events-none absolute inset-y-0 left-36 right-0">
               {week
                 ? Array.from({ length: 6 }, (_, index) => <span key={index} className="absolute inset-y-0 w-px bg-border/60" style={{ left: `${((index + 1) / 7) * 100}%` }} />)
                 : null}

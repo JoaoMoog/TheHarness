@@ -1,3 +1,4 @@
+import { Target } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { forecasts } from '@shared/domain/control/room';
@@ -50,7 +51,7 @@ export function Forecasts(): ReactNode {
   const f = c.forecast;
   return (
     <Panel aria-labelledby={id} data-tour="forecasts" className="gap-0 py-0">
-      <RoomHeader id={id} title={f.title} hint={f.hint} help="forecasts" />
+      <RoomHeader id={id} icon={<Target aria-hidden className="size-3.5 text-kind-release" />} title={f.title} hint={f.hint} help="forecasts" />
       {items.length === 0 ? (
         <EmptyState needs={['azure']} connectText={t.help.empty.blocks.forecasts} quietText={t.help.empty.quiet.forecasts} />
       ) : (

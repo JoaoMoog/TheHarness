@@ -28,7 +28,7 @@ const STATUS_TONE: Record<ProductionIncident['status'], Tone> = { new: 'danger',
  * há quanto tempo, quantos erros, e o que dá para fazer. O resto (motivo, provável causa, os
  * erros dos logs, reverter, hotfix) fica no modal do incidente, que abre pelo nome.
  */
-function IncidentRow({ group }: { group: IncidentGroup }): ReactNode {
+function IncidentRow({ group, compact = false }: { group: IncidentGroup; compact?: boolean }): ReactNode {
   const { api, snapshot, notify, open, now } = useApp();
   const i = t.incidents;
   const incident = group.latest;
@@ -61,11 +61,12 @@ function IncidentRow({ group }: { group: IncidentGroup }): ReactNode {
   return (
     <li
       data-ask={askData({ kind: 'incident', id: incident.id, label: incident.alarm, detail: [incident.reason, facts].filter(Boolean).join(' · ') })}
-      className={cx('flex flex-col gap-x-3 gap-y-1.5 px-4 py-2 sm:flex-row sm:items-center', !group.active && 'text-muted-foreground')}
+      className={cx('flex flex-col gap-x-3 gap-y-1.5 px-4 sm:flex-row sm:items-center', compact ? 'py-1.5' : 'py-2', !group.active && 'text-muted-foreground')}
     >
       <div className="flex min-w-0 flex-1 items-start gap-2">
         <span aria-hidden className={cx('mt-1.5 size-2 shrink-0 rounded-full', incident.status === 'new' && group.active ? 'bg-destructive' : 'bg-muted-foreground/40')} />
-        <div className="flex min-w-0 flex-1 flex-col">
+        {/* No "Agora", o nome e os fatos numa linha só: o nome inteiro fica ao passar o mouse. */}
+        <div className={cx('flex min-w-0 flex-1', compact ? 'flex-col 2xl:flex-row 2xl:items-baseline 2xl:gap-2' : 'flex-col')}>
           <span className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -84,7 +85,7 @@ function IncidentRow({ group }: { group: IncidentGroup }): ReactNode {
             ) : null}
             {incident.status !== 'new' ? <Pill tone={STATUS_TONE[incident.status]}>{i.status[incident.status]}</Pill> : null}
           </span>
-          <span className="truncate text-caption text-muted-foreground">{facts}</span>
+          <span className="shrink-0 truncate text-caption text-muted-foreground">{facts}</span>
         </div>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pl-4 sm:pl-0">
@@ -142,43 +143,49 @@ export function ProductionIncidents({ inNow = false }: { inNow?: boolean }): Rea
   const shown = active.slice(0, IN_NOW);
   const rest = groups.length - shown.length;
 
+  const seeAll =
+    rest > 0 ? (
+      <Button size="sm" variant="ghost" onClick={() => open({ kind: 'incidents' })}>
+        {shown.length > 0 ? i.seeAll(groups.length) : i.seeBefore(rest)}
+      </Button>
+    ) : null;
+
   const body = (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3 pb-2">
+      <header className={cx('flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4', inNow ? 'py-1' : 'pt-3 pb-2')}>
         <span className="flex items-center gap-1">
           <h2 id={id} className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
             <Siren aria-hidden className="size-3.5 text-destructive" />
             {i.title}
           </h2>
+          {/* No "Agora", o número basta: a frase do dia já diz quantos esperam você. */}
+          {inNow && waiting > 0 ? (
+            <span title={i.needsYou(waiting)} className="rounded-full bg-destructive px-1.5 text-caption font-semibold text-destructive-foreground tabular-nums">
+              <span aria-hidden>{waiting}</span>
+              <span className="sr-only">{i.needsYou(waiting)}</span>
+            </span>
+          ) : null}
           <HelpTip topic="incidents" />
         </span>
-        {waiting > 0 ? <span className="text-xs font-medium text-destructive">{i.needsYou(waiting)}</span> : null}
+        {inNow ? seeAll : waiting > 0 ? <span className="text-xs font-medium text-destructive">{i.needsYou(waiting)}</span> : null}
       </header>
       {shown.length > 0 ? (
         <ul className="divide-y divide-border border-t border-border">
           {shown.map((group) => (
-            <IncidentRow key={group.key} group={group} />
+            <IncidentRow key={group.key} group={group} compact={inNow} />
           ))}
         </ul>
       ) : (
         <p className="px-4 pb-1 text-sm text-muted-foreground">{i.quiet}</p>
       )}
-      {rest > 0 ? (
-        <div className="flex justify-end px-4 py-1.5">
-          <Button size="sm" variant="ghost" onClick={() => open({ kind: 'incidents' })}>
-            {shown.length > 0 ? i.seeAll(groups.length) : i.seeBefore(rest)}
-          </Button>
-        </div>
-      ) : (
-        <div className="pb-1" />
-      )}
+      {inNow ? null : seeAll ? <div className="flex justify-end px-4 py-1.5">{seeAll}</div> : <div className="pb-1" />}
     </>
   );
 
   // Dentro do "Agora": uma parte do cartão, no alto, e não um cartão a mais na Sala.
   if (inNow) {
     return (
-      <section aria-labelledby={id} data-tour="incidents" className={cx('border-t border-border', waiting > 0 && 'bg-destructive-soft/40')}>
+      <section aria-labelledby={id} data-tour="incidents" className={cx('min-w-0 border-b border-border xl:border-r xl:border-b-0', waiting > 0 && 'bg-destructive-soft/40')}>
         {body}
       </section>
     );

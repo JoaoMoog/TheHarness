@@ -144,6 +144,8 @@ export const controlTexts = {
     emptyPeriod: 'Nada neste período.',
     bundle: (count: number) => `${count} itens`,
     bundleLabel: (lane: string, count: number, day: string) => `${lane}: ${count} itens ${day}. Abrir o dia`,
+    moreLane: (lane: string, count: number) => `${lane}: mais ${count} escondidos. Mostrar todos`,
+    lessLane: (lane: string) => `${lane}: mostrar menos`,
     now: 'agora',
     lanes: {
       notices: 'Homologação',

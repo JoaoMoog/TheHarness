@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openAgent } from './tabs';
+import { openAgent, openNote } from './tabs';
 
 /**
  * O Automático no protótipo, que roda o mesmo código do app com uma IA de
@@ -29,7 +29,7 @@ test('ligado em Ajustes, um pedido escrito vira uma tarefa cujo código a IA lê
   await expect(automatic).toBeChecked();
 
   await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
-  const box = page.getByRole('textbox', { name: 'Anotar um pedido' });
+  const box = await openNote(page);
   await box.fill('O extrato em PDF precisa mostrar o CNPJ no cabeçalho.');
   await box.press('Enter');
 
@@ -51,7 +51,7 @@ test('o aviso acompanha um pedido anotado: entendido, virou tarefa, código lido
   await page.getByRole('switch', { name: 'Automático' }).click();
   await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
-  const box = page.getByRole('textbox', { name: 'Anotar um pedido' });
+  const box = await openNote(page);
   await box.fill('No extrato em PDF, o total precisa vir em negrito.');
   await box.press('Enter');
 
@@ -78,7 +78,7 @@ test('um pedido escrito com o Automático ligado recebe o mesmo aviso, não só 
   await page.goto('/#ajustes');
   await page.getByRole('switch', { name: 'Automático' }).click();
   await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
-  const box = page.getByRole('textbox', { name: 'Anotar um pedido' });
+  const box = await openNote(page);
   await box.fill('Obrigado!');
   await box.press('Enter');
   const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });

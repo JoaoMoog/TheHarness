@@ -1,3 +1,4 @@
+import { CheckCheck } from 'lucide-react';
 import { homologCode } from '@shared/domain/delivery/homolog-group';
 import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -284,7 +285,7 @@ export function Approvals(): ReactNode {
 
   return (
     <Panel aria-labelledby={id} data-tour="approvals" className="gap-0 py-0">
-      <RoomHeader id={id} title={a.title} hint={a.hint} help="approvals" />
+      <RoomHeader id={id} icon={<CheckCheck aria-hidden className="size-3.5 text-kind-request" />} title={a.title} hint={a.hint} help="approvals" />
       {items.length === 0 ? (
         <EmptyState needs={['ai']} connectText={t.help.empty.blocks.approvals} quietText={t.help.empty.quiet.approvals} />
       ) : (

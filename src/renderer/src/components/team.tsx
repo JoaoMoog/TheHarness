@@ -394,18 +394,22 @@ export function NoticeBanner(): ReactNode {
           <li
             key={notice.id}
             className={cx(
-              'flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border px-4 py-2.5',
+              // Uma faixa fina, numa linha: o que dizer cabe nela, e o resto aparece ao passar o mouse.
+              'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-1',
               active ? 'border-destructive/60 bg-destructive/10' : 'border-warning/60 bg-warning/10',
             )}
           >
             {active ? <Lock aria-hidden className="size-4 shrink-0 text-destructive" /> : <CalendarClock aria-hidden className="size-4 shrink-0 text-warning" />}
             <span className="text-sm font-semibold">{active ? m.notice.active(until) : m.notice.upcoming(dayAndTime(notice.start, now).toLowerCase())}</span>
-            <span className="min-w-0 text-sm text-muted-foreground">
-              {notice.reason ? `“${notice.reason}” · ` : ''}
-              {!active ? `${m.notice.window(dayAndTime(notice.start, now).toLowerCase(), until)} · ` : ''}
-              {m.notice.by(notice.by)}
-            </span>
-            <span className="ml-auto flex items-center gap-2">
+            {(() => {
+              const detail = `${notice.reason ? `“${notice.reason}” · ` : ''}${!active ? `${m.notice.window(dayAndTime(notice.start, now).toLowerCase(), until)} · ` : ''}${m.notice.by(notice.by)}`;
+              return (
+                <span title={detail} className="min-w-0 flex-1 truncate text-sm text-muted-foreground max-md:basis-full">
+                  {detail}
+                </span>
+              );
+            })()}
+            <span className="ml-auto flex shrink-0 items-center gap-2">
               <a href={notice.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-medium underline underline-offset-2">
                 <ExternalLink aria-hidden className="size-3.5" />
                 {m.notice.openCard}
@@ -421,7 +425,7 @@ export function NoticeBanner(): ReactNode {
                   </Button>
                 </>
               ) : (
-                <Button size="sm" onClick={() => setAsking(notice.id)}>
+                <Button size="sm" variant="ghost" onClick={() => setAsking(notice.id)}>
                   {m.notice.finish}
                 </Button>
               )}

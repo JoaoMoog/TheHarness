@@ -38,12 +38,14 @@ export const LANE_BLOCK: Record<LaneId, string> = {
   agents: 'bg-kind-agent/25 text-foreground border-kind-agent/60',
 };
 
-/** Um título de seção da Sala: em letras pequenas, com uma nota à direita. */
-export function RoomHeader({ id, title, hint, action, help }: { id: string; title: string; hint?: ReactNode; action?: ReactNode; help?: HelpTopicId }): ReactNode {
+/** Um título de seção da Sala: o ícone, o nome e a ajuda, com uma nota à direita. */
+export function RoomHeader({ id, title, hint, action, help, icon }: { id: string; title: string; hint?: ReactNode; action?: ReactNode; help?: HelpTopicId; icon?: ReactNode }): ReactNode {
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3.5 pb-2">
       <span className="flex min-w-0 items-center gap-1">
-        <h2 id={id} className="text-sm font-semibold text-foreground">
+        {/* O ícone do bloco: depois de uns dias, a pessoa acha o bloco pelo desenho, sem ler o nome. */}
+        <h2 id={id} className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+          {icon}
           {title}
         </h2>
         {help ? <HelpTip topic={help} /> : null}

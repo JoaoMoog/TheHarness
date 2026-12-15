@@ -68,7 +68,7 @@ test.describe('atalhos de teclado', () => {
     await expect(keys).toHaveCount(0);
 
     // Digitando num campo, a letra vai para o campo.
-    const note = page.getByRole('textbox', { name: 'Anotar um pedido' });
+    const note = page.getByRole('textbox', { name: 'Peça ao Maestro' });
     await note.fill('');
     await note.press('n');
     await expect(note).toHaveValue('n');

@@ -38,6 +38,8 @@ export const organizeTexts = {
     show: 'Mostrar',
     more: 'Mais ações',
     moreHint: 'As outras ações da Sala. Todas também estão no Ctrl K.',
+    /** Os grupos de "Mais ações", para achar pelo assunto. */
+    moreGroups: { release: 'Subir e pipelines', time: 'Seu tempo', look: 'Olhar e entender' },
   },
   keys: {
     title: 'Atalhos de teclado',

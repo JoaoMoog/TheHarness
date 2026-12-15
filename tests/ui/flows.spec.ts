@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openTab } from './tabs';
+import { openNote, openTab } from './tabs';
 import type { Locator, Page } from '@playwright/test';
 
 /** Um dia daqui a `days` dias (ou o primeiro com aquele dia da semana, 0 = domingo), em Brasília: "2026-12-12" e "12/12". */
@@ -36,9 +36,9 @@ async function openRequest(page: Page, text: string): Promise<Locator> {
 const FROM_TEAMS = '[10:32] Paula Reis\nBom dia!\n[10:33] Paula Reis\nO botão de pagar precisa dizer “Pagar agora”.';
 
 test.describe('pedidos', () => {
-  test('digitar na caixa da primeira tela e apertar Enter guarda o pedido', async ({ page }) => {
+  test('digitar em "Anotar pedido" e apertar Enter guarda o pedido', async ({ page }) => {
     await page.goto('/#sala');
-    const box = page.getByRole('textbox', { name: 'Anotar um pedido' });
+    const box = await openNote(page);
     await box.fill('Incluir o CNPJ no cabeçalho do extrato.');
     await box.press('Shift+Enter');
     await box.pressSequentially('Pedido do financeiro.');
@@ -46,25 +46,26 @@ test.describe('pedidos', () => {
 
     await box.press('Enter');
     await expect(page.getByRole('status')).toContainText('Pedido guardado na caixa de entrada.');
-    // A caixa fica vazia e ainda com o foco, pronta para o próximo pedido.
-    await expect(box).toHaveValue('');
-    await expect(box).toBeFocused();
+    // O modal fecha: o pedido já está na lista.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('navigation').getByText('4 pedidos novos')).toBeAttached();
     await expect(myList(page)).toContainText('Incluir o CNPJ no cabeçalho do extrato.');
   });
 
   test('Enter numa caixa vazia não guarda nada', async ({ page }) => {
     await page.goto('/#sala');
-    const box = page.getByRole('textbox', { name: 'Anotar um pedido' });
+    const box = await openNote(page);
     await box.press('Enter');
-    await page.getByRole('main').getByRole('button', { name: 'Anotar', exact: true }).click();
-    await expect(page.getByRole('navigation').getByText('3 pedidos novos')).toBeAttached();
+    await page.getByRole('dialog', { name: 'Anotar pedido' }).getByRole('button', { name: 'Guardar pedido' }).click();
+    // O modal continua aberto, pedindo o texto.
     expect(await box.evaluate((element: HTMLTextAreaElement) => element.validity.valueMissing)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('navigation').getByText('3 pedidos novos')).toBeAttached();
   });
 
   test('uma mensagem colada do Teams diz quem pediu, sem campo nenhum para preencher', async ({ page }) => {
     await page.goto('/#sala');
-    const box = page.getByRole('textbox', { name: 'Anotar um pedido' });
+    const box = await openNote(page);
     await box.focus();
     await paste(box, FROM_TEAMS);
 
@@ -237,9 +238,9 @@ test.describe('pedidos', () => {
 test.describe('começar uma tarefa', () => {
   test('de uma anotação a um card e ao trabalho, sem sair da primeira tela', async ({ page }) => {
     await page.goto('/#sala');
-    await page.getByRole('textbox', { name: 'Anotar um pedido' }).fill('Oi! Incluir o CNPJ no cabeçalho do extrato. É para a auditoria.');
-    // O "Virar tarefa" da caixa de anotar guarda e já transforma em tarefa.
-    await page.getByRole('main').getByRole('button', { name: 'Virar tarefa' }).first().click();
+    await (await openNote(page)).fill('Oi! Incluir o CNPJ no cabeçalho do extrato. É para a auditoria.');
+    // O "Virar tarefa" de "Anotar pedido" guarda e já transforma em tarefa.
+    await page.getByRole('dialog', { name: 'Anotar pedido' }).getByRole('button', { name: 'Virar tarefa' }).click();
 
     const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
     await expect(notice).toContainText('Tarefa criada: Incluir o CNPJ no cabeçalho do extrato', { timeout: 10_000 });

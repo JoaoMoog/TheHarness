@@ -95,13 +95,14 @@ function NeedView({ item, big, onLater }: ViewProps<'need'>): ReactNode {
       big={big}
       onLater={onLater}
       view={{
-        kind: t.needsMe.kind[item.need.kind],
+        // Um aviso diz de onde veio (Pipelines, Saúde de produção...): "Aviso" sozinho não diz o que é.
+        kind: item.need.kind === 'alert' ? t.alerts.group[item.need.alert.group] : t.needsMe.kind[item.need.kind],
         title: line.title,
         plainTitle: line.title,
         detail: line.detail,
         actions: (
           <Button
-            size={big ? undefined : 'sm'}
+            size="sm"
             variant={big ? 'primary' : undefined}
             busy={busy}
             aria-label={`${line.action}: ${line.title}`}
@@ -166,7 +167,7 @@ function SuggestView({ item, big, onLater }: ViewProps<'suggest'>): ReactNode {
         plainTitle: title,
         detail: whyText(item.suggestion.reasons, now),
         actions: (
-          <Button size={big ? undefined : 'sm'} variant={big ? 'primary' : undefined} icon={<Compass aria-hidden className="size-4" />} aria-label={`${s.now.suggest.action}: ${title}`} onClick={() => start(item.task)}>
+          <Button size="sm" variant={big ? 'primary' : undefined} icon={<Compass aria-hidden className="size-4" />} aria-label={`${s.now.suggest.action}: ${title}`} onClick={() => start(item.task)}>
             {s.now.suggest.action}
           </Button>
         ),
@@ -190,7 +191,7 @@ function DailyView({ item, big, onLater }: ViewProps<'daily'>): ReactNode {
         detail: s.now.daily.why,
         actions: (
           <Button
-            size={big ? undefined : 'sm'}
+            size="sm"
             variant={big ? 'primary' : undefined}
             icon={<MessageSquareText aria-hidden className="size-4" />}
             onClick={() => {
@@ -220,7 +221,7 @@ function LogDayView({ item, big, onLater }: ViewProps<'log-day'>): ReactNode {
         plainTitle: s.now.logDay.title,
         detail: s.now.logDay.why,
         actions: (
-          <Button size={big ? undefined : 'sm'} variant={big ? 'primary' : undefined} icon={<Moon aria-hidden className="size-4" />} onClick={dayLog}>
+          <Button size="sm" variant={big ? 'primary' : undefined} icon={<Moon aria-hidden className="size-4" />} onClick={dayLog}>
             {s.now.logDay.action}
           </Button>
         ),
@@ -292,11 +293,11 @@ function ResumeView({ item, big, onLater }: ViewProps<'resume'>): ReactNode {
         ),
         actions: (
           <>
-            <Button size={big ? undefined : 'sm'} variant={big ? 'primary' : undefined} busy={busy === 'resume'} disabled={busy !== null} icon={<RotateCcw aria-hidden className="size-4" />} onClick={() => void act('resume')}>
+            <Button size="sm" variant={big ? 'primary' : undefined} busy={busy === 'resume'} disabled={busy !== null} icon={<RotateCcw aria-hidden className="size-4" />} onClick={() => void act('resume')}>
               {r.resumeAll(item.work.length)}
             </Button>
             {big ? (
-              <Button variant="ghost" busy={busy === 'leave'} disabled={busy !== null} onClick={() => void act('leave')}>
+              <Button size="sm" variant="ghost" busy={busy === 'leave'} disabled={busy !== null} onClick={() => void act('leave')}>
                 {r.leave}
               </Button>
             ) : null}
@@ -335,7 +336,7 @@ function RecipeSuggestView({ item, big, onLater }: ViewProps<'recipe-suggest'>):
         plainTitle: title,
         detail: t.habits.recipes.nowSuggestWhy(steps),
         actions: (
-          <Button size={big ? undefined : 'sm'} variant={big ? 'primary' : undefined} icon={<ListChecks aria-hidden className="size-4" />} onClick={() => open({ kind: 'recipe' })}>
+          <Button size="sm" variant={big ? 'primary' : undefined} icon={<ListChecks aria-hidden className="size-4" />} onClick={() => open({ kind: 'recipe' })}>
             {t.habits.recipes.look}
           </Button>
         ),
@@ -358,7 +359,7 @@ function DeliveredView({ item, big, onLater }: ViewProps<'delivered'>): ReactNod
         plainTitle: title,
         detail: t.rituals.card.nowWhy,
         actions: (
-          <Button size={big ? undefined : 'sm'} variant={big ? 'primary' : undefined} icon={<PartyPopper aria-hidden className="size-4" />} onClick={() => open({ kind: 'delivery-card', releaseId: item.releaseId })}>
+          <Button size="sm" variant={big ? 'primary' : undefined} icon={<PartyPopper aria-hidden className="size-4" />} onClick={() => open({ kind: 'delivery-card', releaseId: item.releaseId })}>
             {t.rituals.card.nowAction}
           </Button>
         ),
@@ -401,23 +402,30 @@ function ItemIcon({ item }: { item: NowItem }): ReactNode {
   return <ToneIcon tone={TONE[item.tone]} className="size-5 shrink-0" />;
 }
 
+/** O tipo do item num selo pequeno: diz o que é antes do título (Pipelines, PR para revisar, Daily...). */
+function KindChip({ children }: { children: ReactNode }): ReactNode {
+  return <span className="inline-flex h-5 shrink-0 items-center rounded-sm bg-muted px-1.5 text-caption font-medium whitespace-nowrap text-muted-foreground">{children}</span>;
+}
+
 function ItemLayout({ item, big, view, onLater }: { item: NowItem; big: boolean; view: ItemView; onLater?: (() => void) | undefined }): ReactNode {
   if (big) {
-    // O item da frente, grande: o tipo, o que é, por quê, e o botão que resolve.
+    // O item da frente: o tipo, o que é e por quê à esquerda; os botões que resolvem à direita (embaixo, na tela estreita).
     return (
-      <div className="flex flex-col gap-3" data-now-item={item.kind}>
-        <div className="flex items-start gap-3">
+      <div className="flex flex-col gap-x-4 gap-y-2.5 lg:flex-row lg:items-center" data-now-item={item.kind}>
+        <div className="flex min-w-0 flex-1 items-start gap-3">
           <ItemIcon item={item} />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-caption font-medium text-muted-foreground">{view.kind}</span>
-            <p className="font-heading text-lg leading-snug font-semibold break-words">{view.title}</p>
-            {view.detail ? <div className="text-sm text-muted-foreground">{view.detail}</div> : null}
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <KindChip>{view.kind}</KindChip>
+              <p className="min-w-0 font-heading text-base leading-snug font-semibold break-words">{view.title}</p>
+            </div>
+            {view.detail ? <div className="line-clamp-2 text-sm text-muted-foreground">{view.detail}</div> : null}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 pl-8 max-sm:pl-0 [&_button]:h-10 [&_button]:px-5">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 pl-8 lg:pl-0">
           {view.actions}
           {onLater ? (
-            <Button variant="ghost" icon={<Clock3 aria-hidden className="size-4" />} title={s.now.laterHint} aria-label={`${s.now.later}: ${view.plainTitle}`} onClick={onLater}>
+            <Button variant="ghost" size="sm" icon={<Clock3 aria-hidden className="size-4" />} title={s.now.laterHint} aria-label={`${s.now.later}: ${view.plainTitle}`} onClick={onLater}>
               {s.now.later}
             </Button>
           ) : null}
@@ -425,15 +433,23 @@ function ItemLayout({ item, big, view, onLater }: { item: NowItem; big: boolean;
       </div>
     );
   }
-  // Uma das próximas, numa linha.
+  // Uma das próximas, numa linha só: o tipo num selo, o título e o botão.
   return (
-    <li className="flex items-start gap-3 px-4 py-2" data-now-next={item.kind}>
-      <span className="mt-0.5">
+    <li className="flex items-center gap-2.5 px-4 py-1.5" data-now-next={item.kind}>
+      <span className="[&_svg]:size-4">
         <ItemIcon item={item} />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-caption font-medium text-muted-foreground">{view.kind}</span>
-        <span className="text-sm font-medium break-words">{view.title}</span>
+      <span className="flex min-w-0 flex-1 items-center gap-2">
+        <KindChip>{view.kind}</KindChip>
+        <span className="min-w-0 shrink truncate text-sm font-medium" title={view.plainTitle}>
+          {view.title}
+        </span>
+        {/* O porquê, cortado, quando é só texto: ajuda a entender sem abrir. */}
+        {typeof view.detail === 'string' ? (
+          <span className="min-w-0 flex-1 truncate text-caption text-muted-foreground max-lg:hidden" title={view.detail}>
+            {view.detail}
+          </span>
+        ) : null}
       </span>
       <span className="flex shrink-0 flex-wrap justify-end gap-1.5">{view.actions}</span>
     </li>
@@ -462,7 +478,7 @@ export function NowCard(): ReactNode {
 
   return (
     <Panel aria-labelledby={id} data-tour="needsMe" className="gap-0 overflow-hidden border-primary/50 py-0 shadow-sm">
-      <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 pt-3 pb-2">
+      <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-1.5">
         <span className="flex items-center gap-1">
           <h2 id={id} className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
             <Sparkles aria-hidden className="size-3.5" />
@@ -476,54 +492,59 @@ export function NowCard(): ReactNode {
           <ChevronRight aria-hidden className="size-3.5" />
         </Button>
       </header>
-      {/* Os erros em produção moram aqui: são o que há de mais urgente, e assim o mesmo problema não aparece em dois blocos. */}
-      {incidentsShown ? <ProductionIncidents inNow /> : null}
-      <div className="border-t border-border bg-primary/[0.04] px-4 py-4">
-        {front ? (
-          <NowItemView
-            key={front.id}
-            item={front}
-            big
-            onLater={() => {
-              skip(front.id);
-              setSaid(s.now.laterDone);
-            }}
-          />
-        ) : (
-          <div className="flex flex-wrap items-center gap-3" aria-live="polite">
-            <CircleCheck aria-hidden className="size-5 shrink-0 text-success" />
-            <div className="min-w-0 flex-1">
-              <p className="font-heading text-base font-semibold">{s.now.empty}</p>
-              {focusing ? null : <p className="text-sm text-muted-foreground">{s.now.emptyHint}</p>}
-            </div>
-            {focusing ? null : (
-              <Button icon={<Sun aria-hidden className="size-4" />} onClick={toggleFocus}>
-                {t.focusMode.start}
-              </Button>
+      {/* Os erros em produção moram aqui: são o que há de mais urgente, e assim o mesmo problema não aparece em dois blocos.
+          Na tela larga ficam lado a lado com a fila, para o "Agora" não empurrar a Sala para baixo. */}
+      <div className="grid border-t border-border xl:auto-cols-fr xl:grid-flow-col">
+        {incidentsShown ? <ProductionIncidents inNow /> : null}
+        <div className="flex min-w-0 flex-col">
+          <div className="bg-primary/[0.04] px-4 py-3">
+            {front ? (
+              <NowItemView
+                key={front.id}
+                item={front}
+                big
+                onLater={() => {
+                  skip(front.id);
+                  setSaid(s.now.laterDone);
+                }}
+              />
+            ) : (
+              <div className="flex flex-wrap items-center gap-3" aria-live="polite">
+                <CircleCheck aria-hidden className="size-5 shrink-0 text-success" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-heading text-base font-semibold">{s.now.empty}</p>
+                  {focusing ? null : <p className="text-sm text-muted-foreground">{s.now.emptyHint}</p>}
+                </div>
+                {focusing ? null : (
+                  <Button size="sm" icon={<Sun aria-hidden className="size-4" />} onClick={toggleFocus}>
+                    {t.focusMode.start}
+                  </Button>
+                )}
+              </div>
             )}
+            <p className="sr-only" aria-live="polite">
+              {said}
+            </p>
           </div>
-        )}
-        <p className="sr-only" aria-live="polite">
-          {said}
-        </p>
-      </div>
-      {next.length > 0 ? (
-        <section aria-label={s.now.next} className="border-t border-border">
-          <h3 className="px-4 pt-2.5 text-caption font-semibold text-muted-foreground">{s.now.next}</h3>
-          <ul className="divide-y divide-border">
-            {next.map((item) => (
-              <NowItemView key={item.id} item={item} big={false} />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {putAside > 0 ? (
-        <div className="border-t border-border px-4 py-2">
-          <Button size="sm" variant="ghost" icon={<Undo2 aria-hidden className="size-3.5" />} onClick={restore}>
-            {s.now.restore(putAside)}
-          </Button>
+          {next.length > 0 ? (
+            <section aria-label={s.now.next} className="border-t border-border">
+              <h3 className="px-4 pt-2 text-caption font-semibold text-muted-foreground">{s.now.next}</h3>
+              <ul className="divide-y divide-border">
+                {next.map((item) => (
+                  <NowItemView key={item.id} item={item} big={false} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {putAside > 0 ? (
+            <div className="border-t border-border px-4 py-1.5">
+              <Button size="sm" variant="ghost" icon={<Undo2 aria-hidden className="size-3.5" />} onClick={restore}>
+                {s.now.restore(putAside)}
+              </Button>
+            </div>
+          ) : null}
         </div>
-      ) : null}
+      </div>
     </Panel>
   );
 }

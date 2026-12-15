@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
 /**
@@ -58,4 +59,15 @@ export async function openAgent(page: Page, agent: string): Promise<Locator> {
 export async function openSchedule(page: Page): Promise<void> {
   await openMoreActions(page);
   await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: 'Agendar Subida' }).click();
+}
+
+/**
+ * Abre "Anotar pedido" (o botão do alto da Sala) e devolve a caixa do texto. Desde a 0.59.0 a
+ * Sala tem um lugar só para anotar: a caixa repetida dentro de "Minhas tarefas" saiu.
+ */
+export async function openNote(page: Page): Promise<Locator> {
+  await page.getByRole('main').getByRole('button', { name: 'Anotar pedido' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Anotar pedido' });
+  await expect(dialog).toBeVisible();
+  return dialog.getByRole('textbox', { name: 'O que pediram' });
 }

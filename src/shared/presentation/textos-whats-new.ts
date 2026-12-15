@@ -18,6 +18,23 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.59.0',
+    items: [
+      {
+        title: 'Sala de controle mais compacta',
+        text: 'O "Agora" ficou com metade da altura: no monitor grande, os erros em produção ficam ao lado do que fazer agora, e cada aviso cabe numa linha, com um selo que diz de onde veio (Pipelines, Saúde de produção...). A saúde por repositório, o Fluxo ao vivo, a linha do tempo e os números também encolheram; o texto inteiro aparece ao passar o mouse.',
+      },
+      {
+        title: 'Cada coisa no seu lugar',
+        text: '"Mais ações" agora separa as ações por assunto: Subir e pipelines, Seu tempo, Para o time e Olhar e entender. Cada bloco da Sala ganhou um ícone. E anotar pedido tem um lugar só: o botão "Anotar pedido" no alto (tecla N); a caixa repetida dentro de Minhas tarefas saiu.',
+      },
+      {
+        title: 'Linha do tempo que não cresce sem fim',
+        text: 'Com muitos PRs ou pipelines no dia, cada raia para em três linhas e mostra "+N" ao lado do nome. Um clique abre a raia inteira.',
+      },
+    ],
+  },
+  {
     version: '0.58.0',
     items: [
       {

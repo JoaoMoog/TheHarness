@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.58.0</title>
+<title>Guia do Maestro 0.59.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -206,6 +206,12 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.59.0</h3>
+<ul class="news">
+<li><b>Sala de controle mais compacta.</b> O &quot;Agora&quot; ficou com metade da altura: no monitor grande, os erros em produção ficam ao lado do que fazer agora, e cada aviso cabe numa linha, com um selo que diz de onde veio (Pipelines, Saúde de produção...). A saúde por repositório, o Fluxo ao vivo, a linha do tempo e os números também encolheram; o texto inteiro aparece ao passar o mouse.</li>
+<li><b>Cada coisa no seu lugar.</b> &quot;Mais ações&quot; agora separa as ações por assunto: Subir e pipelines, Seu tempo, Para o time e Olhar e entender. Cada bloco da Sala ganhou um ícone. E anotar pedido tem um lugar só: o botão &quot;Anotar pedido&quot; no alto (tecla N); a caixa repetida dentro de Minhas tarefas saiu.</li>
+<li><b>Linha do tempo que não cresce sem fim.</b> Com muitos PRs ou pipelines no dia, cada raia para em três linhas e mostra &quot;+N&quot; ao lado do nome. Um clique abre a raia inteira.</li>
+</ul>
 <h3>0.58.0</h3>
 <ul class="news">
 <li><b>Pipelines numa linha só.</b> Cada pipeline virou uma linha, agrupada por projeto, com as que rodaram por último no alto. A faixa de etapas mostra onde cada uma parou (falhou, esperando aprovação ou rodando), sem clicar. As execuções agora vêm do Azure DevOps, de qualquer pessoa, e não só das que o Maestro começou. Clique numa linha para abrir o detalhe num modal.</li>
@@ -231,11 +237,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>Teste de tela que se conserta.</b> Quando a pipeline quebra num teste de tela do Playwright porque um botão ou texto mudou, a execução mostra &quot;Consertar o teste de tela&quot;. Com sua aprovação, o agente roda só aquele teste no seu computador, conserta e roda de novo; se a falha for do app e não do teste, ele avisa em vez de mexer.</li>
 <li><b>Os 4 números de entrega.</b> No alto de Inteligência › Aprender: quantas Subidas por semana, quanto tempo do código até produção, quantas deram problema (volta, erro em produção ou hotfix) e quanto tempo para resolver, comparando com os 30 dias anteriores. &quot;Ver as Subidas&quot; mostra de onde veio cada número.</li>
 <li><b>Vozes Leo e Carolina.</b> Em Ajustes › Voz, duas vozes novas do Amazon Polly em português: Leo e Carolina. &quot;Ouvir 5 segundos&quot; toca um exemplo antes de escolher.</li>
-</ul>
-<h3>0.54.0</h3>
-<ul class="news">
-<li><b>Pacote H e pacote N de banco.</b> Em dev você roda o script direto; para homologação e produção o banco muda por pacote. O Maestro lê os scripts da entrega no Git e monta um .sql na ordem de rodar, com o cabeçalho (cards, ordem) e a volta de cada script comentada. &quot;Baixar pacote H&quot; aparece ao subir para homologação; &quot;Baixar pacote N&quot;, no passo de banco do passo a passo da subida. Os agentes nunca rodam nada no banco.</li>
-<li><b>Chamar o SRE.</b> Quando um repositório da Subida mexe na infraestrutura (CloudFormation, pipeline, Docker, Terraform), o passo a passo ganha &quot;Chamar o SRE&quot; antes dele, com os arquivos. O repositório só sobe depois de você marcar feito.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -352,7 +353,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.58.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.59.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

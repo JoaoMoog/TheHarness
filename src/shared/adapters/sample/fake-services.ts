@@ -32,6 +32,7 @@ import { sampleDrift } from './drift';
 import { sampleBuilds, sampleFoundBranches, sampleNotices, samplePullRequests } from './team';
 import type { HomologNotice } from '../../domain/delivery/homolog-notice';
 import type { RepoFacts } from '../../domain/brain/study';
+import { volumeDatadogMonitors } from './volume';
 import { SAMPLE_DATADOG_ERRORS, SAMPLE_DATADOG_ERRORS_BEFORE, pretendDependencies, pretendUpdate, sampleDatadogMonitors, sampleFinishedCards } from './production';
 import type { AgentPoolState, ConnectionWatchReading } from '../../domain/connections/watch';
 import type { AppUpdateState } from '../../domain/app/update';
@@ -64,6 +65,8 @@ export interface FakeServicesOptions {
   noDecisions?: boolean;
   /** O host de agentes do VS Code de mentira: duas sessões, uma esperando a pessoa. */
   vscodeAgents?: boolean;
+  /** "?cenario=volume": muitos monitores no Datadog, como num time grande. */
+  volume?: boolean;
   /** O que dá errado, para ensaiar. */
   fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; teams?: ConnectError['kind']; datadog?: ConnectError['kind']; clone?: CloneError['kind']; fix?: FixError['kind'] };
   /** As mensagens que o Teams de mentira tem nas conversas da pessoa. */
@@ -1931,7 +1934,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async monitors() {
         await abortable(delay * 0.3);
         if (options.fail?.datadog) throw new ConnectError(options.fail.datadog, 'pretend failure');
-        return sampleDatadogMonitors(new Date());
+        return options.volume ? volumeDatadogMonitors(sampleDatadogMonitors(new Date()), new Date()) : sampleDatadogMonitors(new Date());
       },
       async errorCounts({ from }) {
         await abortable(delay * 0.2);

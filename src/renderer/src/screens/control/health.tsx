@@ -1,4 +1,4 @@
-import { CalendarClock, CircleCheck, LoaderCircle, TriangleAlert, X } from 'lucide-react';
+import { CalendarClock, CircleCheck, LoaderCircle, TriangleAlert, X, HeartPulse } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ENVIRONMENT_ORDER } from '@shared/domain/model';
@@ -54,20 +54,22 @@ function Cell({ repository, repositoryId, cell }: { repository: string; reposito
       : cell.run && (cell.state === 'failed' || cell.state === 'flaky' || cell.state === 'running')
         ? { label: h.viewLog, run: () => peek({ kind: 'run', pipelineId: cell.run!.pipelineId, runId: cell.run!.id }) }
         : null;
+  // Uma linha por célula: o estado e o resumo (cortado); o texto inteiro aparece ao passar o mouse.
+  const when = cell.run ? `${cell.branch} · ${timeAgo(cell.run.startedAt, now)}` : cell.branch;
   return (
-    <td className="p-1 align-top">
+    <td className="p-0.5 align-middle">
       <div
-        className={cx('flex min-h-14 flex-col gap-0.5 rounded-md border px-2 py-1.5', CELL_STYLE[cell.state])}
+        className={cx('flex h-8 min-w-0 items-center gap-1.5 rounded-md border px-2', CELL_STYLE[cell.state])}
         aria-label={h.cell(repository, t.environment[cell.environment], h.state[cell.state])}
-        title={cell.run ? `${cell.branch} · ${timeAgo(cell.run.startedAt, now)}` : cell.branch}
+        title={[when, ...detail].filter(Boolean).join('\n')}
       >
-        <span className="flex items-center gap-1 text-caption font-semibold">
+        <span className="flex shrink-0 items-center gap-1 text-caption font-semibold">
           {CELL_ICON[cell.state]}
           {h.state[cell.state]}
         </span>
-        {detail.length > 0 ? <span className="line-clamp-2 text-[0.6875rem] leading-tight text-foreground/70">{detail.join(' · ')}</span> : null}
+        {detail.length > 0 ? <span className="min-w-0 flex-1 truncate text-[0.6875rem] text-foreground/70">{detail.join(' · ')}</span> : <span className="flex-1" />}
         {link ? (
-          <button type="button" onClick={link.run} className="cursor-pointer self-start text-[0.6875rem] font-medium underline underline-offset-2">
+          <button type="button" onClick={link.run} className="shrink-0 cursor-pointer text-[0.6875rem] font-medium whitespace-nowrap underline underline-offset-2">
             {link.label}
           </button>
         ) : null}
@@ -91,7 +93,7 @@ export function HealthGrid(): ReactNode {
   const many = all.length > HEALTH_PAGE;
   return (
     <Panel aria-labelledby={id} data-tour="health" className="gap-0 py-0">
-      <RoomHeader id={id} title={h.title} hint={h.hint} help="health" />
+      <RoomHeader id={id} icon={<HeartPulse aria-hidden className="size-3.5 text-success" />} title={h.title} hint={h.hint} help="health" />
       {all.length === 0 ? (
         <EmptyState
           needs={['azure']}
@@ -145,9 +147,9 @@ export function HealthGrid(): ReactNode {
                 <tbody>
                   {shown.items.map((row) => (
                     <tr key={row.repository.id}>
-                      <th scope="row" className="truncate px-1 text-left font-medium">
-                        <span className="block truncate">{row.repository.name}</span>
-                        {row.system ? <span className="block truncate text-caption font-normal text-muted-foreground">{row.system.name}</span> : null}
+                      <th scope="row" className="truncate px-1 text-left font-medium" title={row.system ? `${row.repository.name} · ${row.system.name}` : row.repository.name}>
+                        <span className="block truncate leading-tight">{row.repository.name}</span>
+                        {row.system ? <span className="block truncate text-[0.6875rem] leading-tight font-normal text-muted-foreground">{row.system.name}</span> : null}
                       </th>
                       {row.cells.map((cell) => (
                         <Cell key={cell.environment} repository={row.repository.name} repositoryId={row.repository.id} cell={cell} />

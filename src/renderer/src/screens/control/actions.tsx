@@ -1,5 +1,5 @@
 import { ArrowUpFromLine, CalendarClock, CalendarRange, ClipboardCheck, Flame, History, ListChecks, Lock, NotebookPen, PartyPopper, Play, Presentation, Rewind, Ellipsis, Keyboard } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { roomStats } from '@shared/domain/control/room';
 import { dollarsOf } from '@shared/domain/tasks/cost';
@@ -86,113 +86,132 @@ function MoreActions(): ReactNode {
           <span className="max-sm:sr-only">{r.more}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] p-1.5" aria-label={r.more}>
-        <p className="px-2.5 pt-1.5 pb-2 text-caption text-muted-foreground">{r.moreHint}</p>
-        {/* O foco com a duração para escolher: o mesmo botão de antes, aqui dentro. */}
-        {focusing ? null : (
-          // Começar o foco fecha o balão; trocar a duração, não.
-          <div className="px-1.5 pb-1.5" onClick={(event) => (event.target as HTMLElement).closest('button') && setShown(false)}>
-            <FocusModeButton />
+      <PopoverContent align="end" className="w-[min(36rem,calc(100vw-1.5rem))] p-2" aria-label={r.more}>
+        <p className="px-2.5 pt-1 pb-2 text-caption text-muted-foreground">{r.moreHint}</p>
+        {/* Em grupos pelo assunto, em duas colunas na tela larga: dá para achar sem ler tudo. */}
+        <div className="grid gap-x-2 gap-y-1 sm:grid-cols-2">
+          <div className="flex min-w-0 flex-col">
+            {features.pipelines ? (
+              <MoreGroup title={r.moreGroups.release}>
+                <li>
+                  <button type="button" data-guide="schedule-release" className={item} onClick={pick(() => open({ kind: 'schedule-release' }))}>
+                    <CalendarClock aria-hidden className="size-4 text-kind-release" />
+                    {c.actions.schedule}
+                  </button>
+                </li>
+                <li>
+                  <button type="button" className={item} onClick={pick(() => open({ kind: 'pick-pipeline' }))}>
+                    <Play aria-hidden className="size-4 text-kind-pipeline" />
+                    {c.actions.run}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className={item}
+                    disabled={!task}
+                    title={task ? c.actions.toHomologNamed(task.title) : c.actions.toHomologNone}
+                    onClick={pick(() => task && open({ kind: 'promote', taskId: task.id, environment: 'hml' }))}
+                  >
+                    <ArrowUpFromLine aria-hidden className="size-4 text-kind-release" />
+                    {c.actions.toHomolog}
+                  </button>
+                </li>
+                <li>
+                  <button type="button" className={item} onClick={pick(() => open({ kind: 'homolog-notice' }))}>
+                    <Lock aria-hidden className="size-4 text-muted-foreground" />
+                    {t.team.notice.create}
+                  </button>
+                </li>
+              </MoreGroup>
+            ) : null}
+            {focusing && !planShown ? null : (
+              <MoreGroup title={r.moreGroups.time}>
+                {/* O foco com a duração para escolher: o mesmo botão de antes, aqui dentro. */}
+                {focusing ? null : (
+                  // Começar o foco fecha o balão; trocar a duração, não.
+                  <li className="px-1 py-0.5" onClick={(event) => (event.target as HTMLElement).closest('button') && setShown(false)}>
+                    <FocusModeButton />
+                  </li>
+                )}
+                {planShown ? (
+                  <li>
+                    <button type="button" className={item} onClick={pick(() => open({ kind: 'week-plan' }))}>
+                      <CalendarRange aria-hidden className="size-4 text-kind-card" />
+                      {t.nav.plan}
+                    </button>
+                  </li>
+                ) : null}
+              </MoreGroup>
+            )}
           </div>
-        )}
-        <ul className="flex flex-col">
-          {features.pipelines ? (
-            <li>
-              <button type="button" data-guide="schedule-release" className={item} onClick={pick(() => open({ kind: 'schedule-release' }))}>
-                <CalendarClock aria-hidden className="size-4 text-kind-release" />
-                {c.actions.schedule}
-              </button>
-            </li>
-          ) : null}
-          {features.pipelines ? (
-            <li>
-              <button type="button" className={item} onClick={pick(() => open({ kind: 'pick-pipeline' }))}>
-                <Play aria-hidden className="size-4 text-muted-foreground" />
-                {c.actions.run}
-              </button>
-            </li>
-          ) : null}
-          {features.pipelines ? (
-            <li>
-              <button
-                type="button"
-                className={item}
-                disabled={!task}
-                title={task ? c.actions.toHomologNamed(task.title) : c.actions.toHomologNone}
-                onClick={pick(() => task && open({ kind: 'promote', taskId: task.id, environment: 'hml' }))}
-              >
-                <ArrowUpFromLine aria-hidden className="size-4 text-muted-foreground" />
-                {c.actions.toHomolog}
-              </button>
-            </li>
-          ) : null}
-          {features.pipelines ? (
-            <li>
-              <button type="button" className={item} onClick={pick(() => open({ kind: 'homolog-notice' }))}>
-                <Lock aria-hidden className="size-4 text-muted-foreground" />
-                {t.team.notice.create}
-              </button>
-            </li>
-          ) : null}
-          {planShown ? (
-            <li>
-              <button type="button" className={item} onClick={pick(() => open({ kind: 'week-plan' }))}>
-                <CalendarRange aria-hidden className="size-4 text-muted-foreground" />
-                {t.nav.plan}
-              </button>
-            </li>
-          ) : null}
-          <li role="presentation" className="mx-2.5 mt-1.5 mb-1 border-t border-border pt-2 text-caption text-muted-foreground">
-            {t.rituals.forTeam}
-          </li>
-          <li>
-            <button type="button" className={item} data-open-team-daily onClick={pick(() => open({ kind: 'team-daily' }))}>
-              <Presentation aria-hidden className="size-4 text-kind-card" />
-              {t.rituals.daily.open}
-            </button>
-          </li>
-          <li>
-            <button type="button" className={item} onClick={pick(() => open({ kind: 'retro' }))}>
-              <History aria-hidden className="size-4 text-muted-foreground" />
-              {t.rituals.retro.open}
-            </button>
-          </li>
-          <li>
-            <button type="button" className={item} onClick={pick(() => open({ kind: 'delivery-card' }))}>
-              <PartyPopper aria-hidden className="size-4 text-kind-release" />
-              {t.rituals.card.open}
-            </button>
-          </li>
-          <li>
-            <button type="button" className={item} onClick={pick(openRecipes)}>
-              <ListChecks aria-hidden className="size-4 text-muted-foreground" />
-              {t.habits.recipes.title}
-            </button>
-          </li>
-          <li className="mt-1 border-t border-border pt-1">
-            <button type="button" className={item} onClick={pick(() => open({ kind: 'time-machine' }))} data-time-machine-open>
-              <Rewind aria-hidden className="size-4 text-muted-foreground" />
-              {t.timeMachine.open}
-            </button>
-          </li>
-          {features.repos ? (
-            <li>
-              <button type="button" className={item} onClick={pick(() => open({ kind: 'hotspots' }))}>
-                <Flame aria-hidden className="size-4 text-muted-foreground" />
-                {t.hotspots.open}
-              </button>
-            </li>
-          ) : null}
-          <li>
-            <button type="button" className={item} onClick={pick(openShortcuts)}>
-              <Keyboard aria-hidden className="size-4 text-muted-foreground" />
-              {t.organize.keys.open}
-              <Kbd className="ml-auto">?</Kbd>
-            </button>
-          </li>
-        </ul>
+          <div className="flex min-w-0 flex-col">
+            <MoreGroup title={t.rituals.forTeam}>
+              <li>
+                <button type="button" className={item} data-open-team-daily onClick={pick(() => open({ kind: 'team-daily' }))}>
+                  <Presentation aria-hidden className="size-4 text-kind-card" />
+                  {t.rituals.daily.open}
+                </button>
+              </li>
+              <li>
+                <button type="button" className={item} onClick={pick(() => open({ kind: 'retro' }))}>
+                  <History aria-hidden className="size-4 text-muted-foreground" />
+                  {t.rituals.retro.open}
+                </button>
+              </li>
+              <li>
+                <button type="button" className={item} onClick={pick(() => open({ kind: 'delivery-card' }))}>
+                  <PartyPopper aria-hidden className="size-4 text-kind-release" />
+                  {t.rituals.card.open}
+                </button>
+              </li>
+              <li>
+                <button type="button" className={item} onClick={pick(openRecipes)}>
+                  <ListChecks aria-hidden className="size-4 text-kind-request" />
+                  {t.habits.recipes.title}
+                </button>
+              </li>
+            </MoreGroup>
+            <MoreGroup title={r.moreGroups.look}>
+              <li>
+                <button type="button" className={item} onClick={pick(() => open({ kind: 'time-machine' }))} data-time-machine-open>
+                  <Rewind aria-hidden className="size-4 text-muted-foreground" />
+                  {t.timeMachine.open}
+                </button>
+              </li>
+              {features.repos ? (
+                <li>
+                  <button type="button" className={item} onClick={pick(() => open({ kind: 'hotspots' }))}>
+                    <Flame aria-hidden className="size-4 text-warning" />
+                    {t.hotspots.open}
+                  </button>
+                </li>
+              ) : null}
+              <li>
+                <button type="button" className={item} onClick={pick(openShortcuts)}>
+                  <Keyboard aria-hidden className="size-4 text-muted-foreground" />
+                  {t.organize.keys.open}
+                  <Kbd className="ml-auto">?</Kbd>
+                </button>
+              </li>
+            </MoreGroup>
+          </div>
+        </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** Um grupo de "Mais ações": o nome do assunto e as ações dele. */
+function MoreGroup({ title, children }: { title: string; children: ReactNode }): ReactNode {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col py-1">
+      <h3 id={id} className="px-2.5 pb-0.5 text-caption font-semibold text-muted-foreground">
+        {title}
+      </h3>
+      <ul className="flex flex-col">{children}</ul>
+    </section>
   );
 }
 
@@ -228,7 +247,7 @@ function Stat({ label, value, sub, kind, alarm = false, onOpen }: { label: strin
         onClick={onOpen}
         title={c.stats.open(label)}
         className={cx(
-          'flex h-full w-full cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-border bg-card px-4 py-3 text-left shadow-xs hover:border-border-strong hover:bg-accent/40',
+          'flex h-full w-full cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-border bg-card px-3.5 py-2 text-left shadow-xs hover:border-border-strong hover:bg-accent/40',
           alarm && 'border-l-4 border-l-destructive',
         )}
       >
@@ -236,10 +255,15 @@ function Stat({ label, value, sub, kind, alarm = false, onOpen }: { label: strin
           <KindIcon kind={kind} />
           {label}
         </span>
-        <span className={cx('font-heading text-[1.75rem] leading-9 font-semibold tabular-nums', alarm ? 'text-destructive' : 'text-foreground')}>
-          <SlideNumber value={value} />
+        {/* O número e o que ele quer dizer na mesma linha: o bloco fica baixo e se lê de uma vez. */}
+        <span className="flex w-full min-w-0 items-baseline gap-2">
+          <span className={cx('font-heading text-2xl leading-8 font-semibold tabular-nums', alarm ? 'text-destructive' : 'text-foreground')}>
+            <SlideNumber value={value} />
+          </span>
+          <span className="min-w-0 truncate text-caption text-muted-foreground" title={sub}>
+            {sub}
+          </span>
         </span>
-        <span className="text-caption text-muted-foreground">{sub}</span>
       </button>
     </li>
   );
