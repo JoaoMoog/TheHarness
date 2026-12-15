@@ -65,6 +65,7 @@ const LISTED_METHODS = [
   'dropSpec',
   'premortemFor',
   'runbookFor',
+  'dbPackageFor',
   'saveRunbook',
   'markRunbookStep',
   'readHotspots',

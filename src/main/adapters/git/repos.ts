@@ -20,7 +20,7 @@ import { testCommandSuggestions } from '@shared/domain/quality/test-command';
 import type { TestFolder } from '@shared/domain/quality/test-command';
 import { countBugFixes, parseNumstat } from '@shared/domain/delivery/risk';
 import { parseHeatLog } from '@shared/domain/delivery/hotspots';
-import { MANIFESTS_MAX, databaseFiles, isManifest } from '@shared/domain/delivery/release-contents';
+import { DB_SCRIPT_CHARS, MANIFESTS_MAX, databaseFiles, isManifest } from '@shared/domain/delivery/release-contents';
 import type { ManifestPair } from '@shared/domain/delivery/release-contents';
 import { quickTestCommand } from '@shared/domain/quality/quick-tests';
 import { safeTestPath } from '@shared/domain/quality/acceptance';
@@ -64,7 +64,7 @@ export interface ReposOptions {
 const DRIFT_SINCE_DAYS = 120;
 /** Os scripts de banco lidos por Subida, e quanto de cada um: o bastante para a IA sugerir a volta. */
 const SCRIPTS_MAX = 20;
-const SCRIPT_CHARS = 20_000;
+const SCRIPT_CHARS = DB_SCRIPT_CHARS;
 /** Quantos commits, no máximo, de cada par de ambientes. */
 const DRIFT_MAX_COMMITS = 200;
 /** "Explica pra mim": o diff que vai para a IA, menor que o da revisão (a resposta é curta e vai sem ferramentas). */

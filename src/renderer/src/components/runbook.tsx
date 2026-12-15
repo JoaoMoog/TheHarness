@@ -8,6 +8,7 @@ import { clock, dayAndTime, timeAgo } from '@shared/presentation/format/dates';
 import { Button, Pill, TextInput, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { Skeleton } from '@/components/motion';
+import { DbPackageButtons } from '@/components/db-package';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -43,7 +44,7 @@ function WhoPill({ who }: { who: RunbookStep['who'] }): ReactNode {
 /* ------------------------------------------------------------ o editor */
 
 /** A lista de passos editável: usada ao agendar e no "Mudar passo a passo". */
-export function RunbookSteps({ steps, base, onSteps }: { steps: RunbookStep[]; base: string; onSteps: (steps: RunbookStep[]) => void }): ReactNode {
+export function RunbookSteps({ steps, base, onSteps, taskIds, releaseId }: { steps: RunbookStep[]; base: string; onSteps: (steps: RunbookStep[]) => void; taskIds: readonly string[]; releaseId?: string }): ReactNode {
   const { now } = useApp();
   const [adding, setAdding] = useState('');
   const addId = useId();
@@ -85,6 +86,7 @@ export function RunbookSteps({ steps, base, onSteps }: { steps: RunbookStep[]; b
                 </p>
                 {step.detail ? <p className="text-caption text-muted-foreground">{step.detail}</p> : null}
                 {step.why ? <p className="text-caption text-muted-foreground italic">{step.why}</p> : null}
+                {step.kind === 'db' ? <DbPackageButtons environment="prod" taskIds={taskIds} {...(releaseId ? { releaseId } : {})} /> : null}
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="flex items-center gap-1 text-caption text-muted-foreground">
                     <TextInput
@@ -227,6 +229,7 @@ export function RunbookPanel({ taskIds, scheduledFor, name, onChange }: { taskId
       ) : (
         <>
           <RunbookSteps
+            taskIds={taskIds}
             steps={runbook.steps}
             base={base}
             onSteps={(steps) => {
@@ -317,6 +320,7 @@ export function RunbookView({ release }: { release: Release }): ReactNode {
                 </p>
                 {step.detail ? <p className="text-caption text-muted-foreground">{step.detail}</p> : null}
                 {step.done ? <p className="text-caption text-muted-foreground">{r.doneBy(step.done.by, timeAgo(step.done.at, now))}</p> : null}
+                {step.kind === 'db' && !step.done ? <DbPackageButtons environment="prod" taskIds={release.taskIds} releaseId={release.id} /> : null}
                 {/* Marcar feito só quando é a vez do passo (ou para desfazer): antes da hora, nada a marcar. */}
                 {personal && release.status !== 'live' && release.status !== 'canceled' && (step.done || state === 'waiting' || state === 'now') ? (
                   <div className="flex flex-wrap gap-2">

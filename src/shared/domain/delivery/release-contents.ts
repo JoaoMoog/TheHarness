@@ -52,6 +52,9 @@ export interface ReleaseContents {
 /** Quantos arquivos de dependências o adaptador lê por repositório, no máximo. */
 export const MANIFESTS_MAX = 20;
 
+/** Quanto de cada script de banco o adaptador lê: o bastante para a IA e para o pacote H/N (maior que isso, o pacote avisa que veio cortado). */
+export const DB_SCRIPT_CHARS = 20_000;
+
 /** Os arquivos de dependências que o app sabe ler. Os de lock ficam de fora: mudam junto e repetem o mesmo. */
 const MANIFEST = /(^|\/)(package\.json|[^/]+\.(cs|fs|vb)proj|directory\.packages\.props|packages\.config|requirements[^/]*\.txt|go\.mod)$/i;
 

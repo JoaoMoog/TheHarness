@@ -12,8 +12,12 @@ const fileName = (path: string): string => path.split('/').pop() ?? path;
 const words: RunbookWords = {
   notice: { title: 'Avisar o time e quem pediu', detail: 'Que a Subida começa e o que muda. O texto está em "Copiar passo a passo".' },
   db: {
-    title: (path) => `Rodar o script de banco ${fileName(path)}`,
-    detail: (repository) => `Do ${repository}. Os agentes só leem o banco: quem roda é você (ou o DBA). Marque feito para o Maestro seguir.`,
+    title: (count) => `Subir o pacote N de banco (${plural(count, 'script', 'scripts')})`,
+    detail: (scripts) => `${scripts.map((script) => fileName(script.slice(script.indexOf(':') + 1))).join(', ')}. O Maestro monta o pacote; você abre a N, acompanha e marca feito. Os agentes nunca rodam nada no banco.`,
+  },
+  sre: {
+    title: (repository) => `Chamar o SRE para ${repository}`,
+    detail: (paths) => `Mexe na infraestrutura: ${paths.slice(0, 3).map(fileName).join(', ')}${paths.length > 3 ? ` e mais ${paths.length - 3}` : ''}. Combine a hora e marque feito quando o SRE liberar.`,
   },
   deploy: {
     title: (repository) => `Subir ${repository}`,
@@ -38,6 +42,7 @@ const words: RunbookWords = {
     frontend: 'Telas por último: chamam o que já subiu.',
     other: 'Depois de quem serve os dados.',
     db: 'O banco muda antes do código que usa as colunas novas.',
+    sre: 'A infraestrutura precisa estar pronta antes do código.',
     notice: 'Quem usa fica sabendo antes.',
     check: 'Fecha a Subida só depois de ver produção bem.',
   },
@@ -98,6 +103,36 @@ export const roteiroTexts = {
       saved: (release: string) => `Passo a passo da ${release} mudado.`,
     },
     stoppedAfterFailure: (repository: string) => `A pipeline de ${repository} falhou: os próximos passos esperam.`,
+  },
+  /** O pacote de banco: H para homologação, N para produção. Os agentes só leem o banco; o Maestro monta o arquivo. */
+  dbPackage: {
+    letter: { hml: 'H', prod: 'N' } as const,
+    title: (letter: string) => `Pacote ${letter} de banco`,
+    download: (letter: string) => `Baixar pacote ${letter}`,
+    copy: (letter: string) => `Copiar pacote ${letter}`,
+    making: 'Montando o pacote pelo Git…',
+    copied: (letter: string) => `Pacote ${letter} copiado.`,
+    downloaded: (file: string) => `Pacote salvo como ${file}.`,
+    none: 'Nenhum script de banco nesta entrega.',
+    failed: 'Não deu para ler os scripts no Git deste computador.',
+    scripts: (n: number) => plural(n, 'script', 'scripts'),
+    cut: 'grande demais, veio cortado: pegue o arquivo inteiro do repositório',
+    noRevert: 'sem volta',
+    hint: {
+      hml: 'Em dev você roda direto. Para homologação, abra a H com este pacote.',
+      prod: 'Para produção, abra a N com este pacote. A volta de cada script vai junto, comentada.',
+    } as const,
+    file: {
+      header: (letter: string, where: string, name: string) => `Pacote ${letter} de banco · ${where} · ${name}`,
+      cards: 'Cards',
+      made: (when: string) => `Montado pelo Maestro em ${when}. Confira antes de rodar. Rode na ordem abaixo.`,
+      order: 'Ordem',
+      script: (index: number, total: number, where: string) => `${index}/${total} · ${where}`,
+      cut: 'ATENÇÃO: o script é maior que o Maestro lê; veio cortado. Pegue o arquivo inteiro do repositório.',
+      revert: 'Volta (só se precisar desfazer). Tire os "-- " para rodar.',
+      noRevert: 'Sem script de volta: escreva antes de rodar em produção.',
+      where: { hml: 'homologação', prod: 'produção' } as const,
+    },
   },
   /** A ponte do grupo de homologação até a Subida sugerida. */
   homologBridge: {

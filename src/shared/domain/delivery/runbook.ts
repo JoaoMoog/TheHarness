@@ -1,6 +1,7 @@
 import type { Release, ReleaseBranch, PipelineRun } from './model';
 import type { RiskFile } from './risk';
 import { sensitiveKindOf } from './risk';
+import { isDatabaseScript } from './db-revert';
 
 /**
  * O roteiro da Subida: a ordem e o horário de cada coisa que sobe, montado pelo
@@ -47,8 +48,10 @@ export interface RunbookStep {
   who: RunbookWho;
   /** O repositório (deploy e script de banco). */
   repository?: string;
-  /** O caminho do script de banco. */
+  /** O caminho do script de banco (um só). */
   path?: string;
+  /** O pacote de banco: os scripts, como "repositório:caminho", na ordem em que rodam. */
+  scripts?: string[];
   /** Começa junto com o passo de cima, sem esperar por ele. */
   withPrevious?: boolean;
   /** Feito: quando e por quem (a pessoa marca os dela; o Maestro marca os dele). */
@@ -83,7 +86,8 @@ export interface RunbookFacts {
 /** As palavras dos passos, vindas de `presentation/textos`. */
 export interface RunbookWords {
   notice: { title: string; detail: string };
-  db: { title: (path: string) => string; detail: (repository: string) => string };
+  db: { title: (count: number) => string; detail: (scripts: string[]) => string };
+  sre: { title: (repository: string) => string; detail: (paths: string[]) => string };
   deploy: {
     title: (repository: string) => string;
     noPipeline: (repository: string) => string;
@@ -96,6 +100,7 @@ export interface RunbookWords {
     frontend: string;
     other: string;
     db: string;
+    sre: string;
     notice: string;
     check: string;
   };
@@ -105,8 +110,8 @@ export interface RunbookWords {
 export const RUNBOOK_MINUTES = { notice: 5, db: 10, deploy: 15, manual: 10, check: 30 } as const;
 /** O aviso vai este tanto antes da hora marcada. */
 export const NOTICE_LEAD_MINUTES = 30;
-/** Quantos scripts de banco viram passos, no máximo (o resto entra no detalhe do último). */
-export const RUNBOOK_DB_MAX = 12;
+/** Quantos scripts de banco entram no pacote, no máximo. */
+export const RUNBOOK_DB_MAX = 40;
 /** Quantos passos um roteiro pode ter. */
 export const RUNBOOK_MAX_STEPS = 40;
 
@@ -136,7 +141,7 @@ export function repoTier(repository: string, files: readonly RiskFile[]): RepoTi
   return 'other';
 }
 
-const isDbScript = (path: string): boolean => sensitiveKindOf(path) === 'database' && /\.(sql|psql|mysql)$/i.test(path);
+const isDbScript = (path: string): boolean => sensitiveKindOf(path) === 'database' && /\.(sql|psql|mysql)$/i.test(path) && isDatabaseScript(path);
 
 /** Os scripts de banco de um repositório, na ordem do nome (as migrações costumam começar pela data ou pelo número). */
 export function dbScriptsOf(repository: string, files: readonly RiskFile[]): string[] {
@@ -181,12 +186,19 @@ export function draftRunbook(facts: RunbookFacts, words: RunbookWords, at: strin
   const steps: RunbookStep[] = [
     { id: 'notice', kind: 'notice', title: words.notice.title, detail: words.notice.detail, why: words.why.notice, offset: -NOTICE_LEAD_MINUTES, minutes: RUNBOOK_MINUTES.notice, who: 'person' },
   ];
-  let dbCount = 0;
+  // O banco vai num pacote só (o "N" de produção): os scripts de todos os repositórios, antes do primeiro que precisa deles.
+  const scripts = ordered.flatMap(({ repository }) => dbScriptsOf(repository, facts.files).map((path) => `${repository}:${path}`)).slice(0, RUNBOOK_DB_MAX);
+  const dbRepos = [...new Set(scripts.map((script) => script.slice(0, script.indexOf(':'))))];
+  let dbPlaced = false;
   for (const { repository, tier } of ordered) {
-    for (const path of dbScriptsOf(repository, facts.files)) {
-      if (dbCount >= RUNBOOK_DB_MAX) break;
-      dbCount += 1;
-      steps.push({ id: `db-${dbCount}`, kind: 'db', title: words.db.title(path), detail: words.db.detail(repository), why: words.why.db, offset: 0, minutes: RUNBOOK_MINUTES.db, who: 'person', repository, path });
+    if (!dbPlaced && dbRepos.includes(repository)) {
+      dbPlaced = true;
+      steps.push({ id: 'db-package', kind: 'db', title: words.db.title(scripts.length), detail: words.db.detail(scripts), why: words.why.db, offset: 0, minutes: RUNBOOK_MINUTES.db, who: 'person', repository, scripts });
+    }
+    // Infraestrutura mexe em coisa que o time não cuida sozinho: chamar o SRE antes de subir.
+    const infra = facts.files.filter((file) => file.repository === repository && sensitiveKindOf(file.path) === 'infra').map((file) => file.path);
+    if (infra.length > 0) {
+      steps.push({ id: `sre-${repository}`, kind: 'manual', title: words.sre.title(repository), detail: words.sre.detail(infra), why: words.why.sre, offset: 0, minutes: RUNBOOK_MINUTES.manual, who: 'person', repository });
     }
     const mine = facts.files.filter((file) => file.repository === repository);
     const tasks = facts.tasks.filter((task) => task.repositories.includes(repository)).length;
@@ -225,8 +237,9 @@ export function validRunbook(steps: readonly RunbookStep[]): string | null {
   const check = steps.findIndex((step) => step.kind === 'check');
   if (check >= 0 && check !== steps.length - 1) return 'check-last';
   for (const [index, step] of steps.entries()) {
-    if (step.kind !== 'db' || !step.repository) continue;
-    const deploy = steps.findIndex((each) => each.kind === 'deploy' && each.repository === step.repository);
+    if (step.kind !== 'db') continue;
+    const repositories = new Set([...(step.repository ? [step.repository] : []), ...(step.scripts ?? []).map((script) => script.slice(0, script.indexOf(':')))]);
+    const deploy = steps.findIndex((each) => each.kind === 'deploy' && each.repository !== undefined && repositories.has(each.repository));
     if (deploy >= 0 && deploy < index) return 'db-after-repo';
   }
   return null;
@@ -409,6 +422,7 @@ export function readRunbook(value: unknown): ReleaseRunbook | undefined {
         ...(str(s['why']) ? { why: str(s['why'])!.slice(0, 400) } : {}),
         ...(str(s['repository']) ? { repository: str(s['repository'])! } : {}),
         ...(str(s['path']) ? { path: str(s['path'])! } : {}),
+        ...(Array.isArray(s['scripts']) ? { scripts: (s['scripts'] as unknown[]).filter((each): each is string => typeof each === 'string').slice(0, RUNBOOK_DB_MAX) } : {}),
         ...(s['withPrevious'] === true ? { withPrevious: true } : {}),
         ...(done && str(done['at']) ? { done: { at: str(done['at'])!, by: str(done['by']) ?? '' } } : {}),
       },

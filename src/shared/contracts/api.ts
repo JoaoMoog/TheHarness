@@ -53,6 +53,7 @@ import type { CardStateResult, CardStatus } from '../domain/tasks/cards';
 import type { SpecLists } from '../domain/ai/spec';
 import type { Premortem } from '../domain/delivery/premortem';
 import type { ReleaseRunbook } from '../domain/delivery/runbook';
+import type { DbPackage, DbPackageEnvironment } from '../domain/delivery/db-package';
 import type { TimelineDay } from '../domain/control/time-machine';
 import type { CardForecast } from '../domain/tasks/forecast';
 import type { LocalSettings, TransferPartId, TransferPartSummary, TransferProblem, TransferResult } from '../domain/settings/transfer';
@@ -421,6 +422,8 @@ export interface MaestroApi {
   runbookFor(input: { taskIds: string[]; premortem?: boolean }): Promise<ReleaseRunbook>;
   /** Guarda o passo a passo mudado de uma Subida que ainda não começou. */
   saveRunbook(input: { releaseId: string; runbook: ReleaseRunbook }): Promise<void>;
+  /** O pacote H (homologação) ou N (produção) de banco: os scripts da entrega num arquivo, com a volta comentada. Só lê o Git; nada roda no banco. */
+  dbPackageFor(input: { environment: DbPackageEnvironment; taskIds: string[]; releaseId?: string }): Promise<DbPackage>;
   /** Marca (ou desmarca) um passo da pessoa como feito: o Maestro segue para o próximo. */
   markRunbookStep(input: { releaseId: string; stepId: string; done: boolean }): Promise<void>;
   /** Lê de novo o Git dos repositórios (todos, sem `repositoryIds`) para os arquivos quentes, quando a leitura está velha (ou com `force`). */

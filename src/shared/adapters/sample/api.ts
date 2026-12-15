@@ -33,6 +33,7 @@ import { withSampleDeliveries } from './deliveries';
 import { specActions } from '../../application/ai/spec';
 import { premortemActions } from '../../application/delivery/premortem';
 import { runbookActions } from '../../application/delivery/runbook';
+import { dbPackageActions } from '../../application/delivery/db-package';
 import { hotspotsActions } from '../../application/delivery/hotspots';
 import { forecastActions } from '../../application/tasks/forecast';
 import { withPremortemWatch } from '../../domain/delivery/premortem';
@@ -356,6 +357,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const spec = specActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const premortem = premortemActions({ read: () => snapshot, write: (next) => update(next), context, services, assessRisk: (input) => risk.assessRisk(input) });
   const runbook = runbookActions({ read: () => snapshot, write: (next) => update(next), context, services, assessRisk: (input) => risk.assessRisk(input) });
+  const dbPackage = dbPackageActions({ read: () => snapshot, services, now: () => context().now });
   const hotspots = hotspotsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const forecast = forecastActions({ read: () => snapshot, context, services });
   const contents = releaseContentsActions({ read: () => snapshot, services, now: () => context().now });
@@ -667,6 +669,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     dropSpec: spec.dropSpec,
     premortemFor: premortem.premortemFor,
     runbookFor: runbook.runbookFor,
+    dbPackageFor: dbPackage.dbPackageFor,
     saveRunbook: runbook.saveRunbook,
     markRunbookStep: runbook.markRunbookStep,
     readHotspots: hotspots.readHotspots,

@@ -630,7 +630,7 @@ export function RunbookDialog({ releaseId }: { releaseId: string }): ReactNode {
         <p className="flex flex-wrap items-center gap-2">
           <Code>{release.name}</Code>
         </p>
-        <RunbookSteps steps={steps} base={base} onSteps={setSteps} />
+        <RunbookSteps steps={steps} base={base} onSteps={setSteps} taskIds={release.taskIds} releaseId={release.id} />
         {problem ? <p className="text-caption text-destructive">{r.invalid[problem] ?? problem}</p> : null}
         <p className="text-caption text-muted-foreground">{runbookStaged({ ...runbook, steps }) ? r.staged : r.allAtOnce}</p>
       </div>

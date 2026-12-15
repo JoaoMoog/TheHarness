@@ -21,6 +21,15 @@ async function consent(page: Page): Promise<void> {
 }
 
 test.describe('da homologação à Subida, passo a passo', () => {
+  test('subir para homologação oferece o pacote H com os scripts da tarefa', async ({ page }) => {
+    await page.goto('/#tarefa-4521');
+    await page.getByRole('button', { name: 'Subir para Homologação' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Subir para Homologação' });
+    const pkg = dialog.locator('[data-db-package="hml"]');
+    await expect(pkg).toContainText('Pacote H de banco');
+    await expect(pkg.getByRole('button', { name: 'Copiar pacote H' })).toBeVisible();
+  });
+
   test('o de acordo vira a Subida sugerida em "Para aprovar", com quem aprovou', async ({ page }) => {
     await consent(page);
     await page.locator('[data-alerts-button]').click();
@@ -44,6 +53,10 @@ test.describe('da homologação à Subida, passo a passo', () => {
     await expect(steps.last()).toHaveAttribute('data-runbook-step', 'check');
     await expect(panel.locator('[data-runbook-step="deploy"]').first()).toContainText('Subir');
     await expect(panel).toContainText('Montado pelo Copilot');
+    // O banco vai num pacote N: o Maestro monta o arquivo, a pessoa abre a N.
+    const db = panel.locator('[data-runbook-step="db"]');
+    await expect(db).toContainText('Subir o pacote N de banco (1 script)');
+    await expect(db.getByRole('button', { name: 'Baixar pacote N' })).toBeVisible();
 
     // Um passo da pessoa: entra antes da conferida de produção.
     await panel.getByPlaceholder('Ex.: ligar a chave da funcionalidade nova').fill('Ligar a chave do boleto novo');

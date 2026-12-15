@@ -18,6 +18,19 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.54.0',
+    items: [
+      {
+        title: 'Pacote H e pacote N de banco',
+        text: 'Em dev você roda o script direto; para homologação e produção o banco muda por pacote. O Maestro lê os scripts da entrega no Git e monta um .sql na ordem de rodar, com o cabeçalho (cards, ordem) e a volta de cada script comentada. "Baixar pacote H" aparece ao subir para homologação; "Baixar pacote N", no passo de banco do passo a passo da subida. Os agentes nunca rodam nada no banco.',
+      },
+      {
+        title: 'Chamar o SRE',
+        text: 'Quando um repositório da Subida mexe na infraestrutura (CloudFormation, pipeline, Docker, Terraform), o passo a passo ganha "Chamar o SRE" antes dele, com os arquivos. O repositório só sobe depois de você marcar feito.',
+      },
+    ],
+  },
+  {
     version: '0.53.0',
     items: [
       {

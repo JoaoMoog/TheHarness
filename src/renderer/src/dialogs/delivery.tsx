@@ -1,3 +1,4 @@
+import { DbPackageButtons } from '@/components/db-package';
 import { ArrowRight, CalendarClock, CircleCheck, Lock, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -323,6 +324,8 @@ export function PromoteDialog({ taskId, environment }: { taskId: string; environ
       }
     >
       <PromoteForm task={task} environment={environment} when={when} onWhen={setWhen} dateTime={dateTime} setDateTime={setDateTime} choice={choice} onChoice={setChoice} />
+      {/* Em homologação o banco muda por pacote (a H): o Maestro monta o arquivo com os scripts da tarefa. */}
+      {environment === 'hml' ? <DbPackageButtons environment="hml" taskIds={[taskId]} quiet className="mt-5 rounded-md border border-border p-3" /> : null}
     </Modal>
   );
 }

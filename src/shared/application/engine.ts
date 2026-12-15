@@ -87,6 +87,7 @@ import { withPremortemWatch } from '../domain/delivery/premortem';
 import { specActions } from './ai/spec';
 import { premortemActions } from './delivery/premortem';
 import { runbookActions } from './delivery/runbook';
+import { dbPackageActions } from './delivery/db-package';
 import { hotspotsActions } from './delivery/hotspots';
 import { forecastActions } from './tasks/forecast';
 import type { Services } from './ports';
@@ -708,6 +709,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const spec = specActions({ read: () => snapshot, write: update, context, services });
   const premortem = premortemActions({ read: () => snapshot, write: update, context, services, assessRisk: (input) => risk.assessRisk(input) });
   const runbook = runbookActions({ read: () => snapshot, write: update, context, services, assessRisk: (input) => risk.assessRisk(input) });
+  const dbPackage = dbPackageActions({ read: () => snapshot, services, now: () => context().now });
   const hotspots = hotspotsActions({ read: () => snapshot, write: update, context, services });
   const forecast = forecastActions({ read: () => snapshot, context, services });
   // A caixa de avisos e o "Desfazer" do que os agentes fizeram sozinhos.
@@ -833,6 +835,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     dropSpec: spec.dropSpec,
     premortemFor: premortem.premortemFor,
     runbookFor: runbook.runbookFor,
+    dbPackageFor: dbPackage.dbPackageFor,
     saveRunbook: runbook.saveRunbook,
     markRunbookStep: runbook.markRunbookStep,
     readHotspots: hotspots.readHotspots,

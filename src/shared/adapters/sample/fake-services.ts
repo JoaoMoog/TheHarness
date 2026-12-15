@@ -1493,7 +1493,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
                 id: step.id,
                 minutes: step.minutes,
                 withPrevious: false,
-                why: step.kind === 'db' ? 'A coluna nova precisa existir antes do código.' : step.kind === 'deploy' ? `${step.repository ?? 'Este'} serve quem vem depois.` : step.kind === 'check' ? 'Só fecha vendo produção bem.' : 'Quem usa fica sabendo antes.',
+                why: step.kind === 'db' ? 'A coluna nova precisa existir antes do código.' : step.kind === 'deploy' ? `${step.repository ?? 'Este'} serve quem vem depois.` : step.kind === 'check' ? 'Só fecha vendo produção bem.' : step.kind === 'manual' ? 'A infraestrutura fica pronta antes do código.' : 'Quem usa fica sabendo antes.',
               })),
             }),
             credits: 0.1,

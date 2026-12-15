@@ -21,10 +21,15 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.53.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.54.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.54.0
+
+- **Pacote H e pacote N de banco.** Em dev você roda o script direto; para homologação e produção o banco muda por pacote. O Maestro lê os scripts da entrega no Git e monta um .sql na ordem de rodar, com o cabeçalho (cards, ordem) e a volta de cada script comentada. "Baixar pacote H" aparece ao subir para homologação; "Baixar pacote N", no passo de banco do passo a passo da subida. Os agentes nunca rodam nada no banco.
+- **Chamar o SRE.** Quando um repositório da Subida mexe na infraestrutura (CloudFormation, pipeline, Docker, Terraform), o passo a passo ganha "Chamar o SRE" antes dele, com os arquivos. O repositório só sobe depois de você marcar feito.
 
 ### 0.53.0
 

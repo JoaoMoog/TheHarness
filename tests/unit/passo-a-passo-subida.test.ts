@@ -4,6 +4,8 @@ import { migrate, toPersisted, toSnapshot } from '@shared/application/persisted'
 import { promotionActions } from '@shared/application/delivery/promotion';
 import { releaseActions } from '@shared/application/delivery/release';
 import { runbookActions } from '@shared/application/delivery/runbook';
+import { dbPackageActions } from '@shared/application/delivery/db-package';
+import { buildDbPackage } from '@shared/domain/delivery/db-package';
 import type { Services } from '@shared/application/ports';
 import { FAKE_RELEASE_COMMIT, createFakeServices } from '@shared/adapters/sample/fake-services';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
@@ -47,15 +49,20 @@ const facts = (extra: Partial<RunbookFacts> = {}): RunbookFacts => ({
 });
 
 describe('o passo a passo pelas regras', () => {
-  it('aviso antes, os scripts do banco na ordem do nome, a API antes da tela e a conferida no fim', () => {
+  it('aviso antes, o pacote N de banco com os scripts na ordem do nome, a API antes da tela e a conferida no fim', () => {
     const runbook = draftRunbook(facts(), words, NOW.toISOString());
     expect(runbook.by).toBe('rules');
-    expect(runbook.steps.map((step) => step.id)).toEqual(['notice', 'db-1', 'db-2', 'deploy-portal-api', 'deploy-portal-web', 'check']);
-    expect(runbook.steps[1]).toMatchObject({ kind: 'db', who: 'person', path: 'db/migrations/2026_11_02_base.sql', repository: 'portal-api' });
+    expect(runbook.steps.map((step) => step.id)).toEqual(['notice', 'db-package', 'deploy-portal-api', 'deploy-portal-web', 'check']);
+    expect(runbook.steps[1]).toMatchObject({
+      kind: 'db',
+      who: 'person',
+      title: 'Subir o pacote N de banco (2 scripts)',
+      scripts: ['portal-api:db/migrations/2026_11_02_base.sql', 'portal-api:db/migrations/2026_11_20_juros.sql'],
+    });
     // O aviso vai antes da hora; o primeiro passo começa na hora; cada um quando o de cima termina.
-    expect(runbook.steps.map((step) => step.offset)).toEqual([-30, 0, 10, 20, 35, 50]);
+    expect(runbook.steps.map((step) => step.offset)).toEqual([-30, 0, 10, 25, 40]);
     expect(runbook.steps.at(-1)).toMatchObject({ kind: 'check', minutes: 20, who: 'maestro' });
-    expect(runbook.steps[3]?.detail).toContain('bibliotecas mudam');
+    expect(runbook.steps[2]?.detail).toContain('bibliotecas mudam');
     expect(validRunbook(runbook.steps)).toBeNull();
   });
 
@@ -66,6 +73,16 @@ describe('o passo a passo pelas regras', () => {
     expect(repoTier('approver-api', [])).toBe('backend');
     expect(repoTier('cobranca', [{ repository: 'cobranca', path: 'src/Boleto.cs', added: 1, removed: 0 }])).toBe('backend');
     expect(repoTier('cobranca', [{ repository: 'cobranca', path: 'src/Boleto.tsx', added: 1, removed: 0 }])).toBe('frontend');
+  });
+
+  it('infraestrutura que muda pede o SRE antes do repositório subir', () => {
+    const runbook = draftRunbook(facts({ files: [...facts().files, { repository: 'portal-api', path: 'infra/cloudformation/api.yaml', added: 10, removed: 2 }] }), words, NOW.toISOString());
+    const sre = runbook.steps.findIndex((step) => step.id === 'sre-portal-api');
+    expect(runbook.steps[sre]).toMatchObject({ kind: 'manual', who: 'person', title: 'Chamar o SRE para portal-api' });
+    expect(runbook.steps[sre]?.detail).toContain('api.yaml');
+    expect(sre).toBeLessThan(runbook.steps.findIndex((step) => step.id === 'deploy-portal-api'));
+    // O repositório espera o SRE liberar.
+    expect(blockersOf(runbook.steps, sre + 1).map((step) => step.id)).toContain('sre-portal-api');
   });
 
   it('um repositório sem pipeline que o app saiba rodar é passo da pessoa', () => {
@@ -89,7 +106,7 @@ describe('o passo a passo pelas regras', () => {
 
   it('não deixa o aviso sair do começo, a conferida sair do fim nem o script vir depois do repositório dele', () => {
     const runbook = draftRunbook(facts(), words, NOW.toISOString());
-    const db = runbook.steps.findIndex((step) => step.id === 'db-2');
+    const db = runbook.steps.findIndex((step) => step.id === 'db-package');
     expect(validRunbook(moveStep(runbook.steps, db, 1))).toBe('db-after-repo');
     expect(validRunbook([...runbook.steps.slice(1), runbook.steps[0]!])).toBe('notice-first');
     expect(validRunbook([runbook.steps.at(-1)!, ...runbook.steps.slice(0, -1)])).not.toBeNull();
@@ -98,13 +115,13 @@ describe('o passo a passo pelas regras', () => {
 
   it('a resposta do Copilot: a ordem dele e o porquê, só com os mesmos passos e as regras de pé', () => {
     const draft = draftRunbook(facts(), words, NOW.toISOString());
-    const swapped = ['notice', 'db-1', 'db-2', 'deploy-portal-api', 'deploy-portal-web', 'check'].map((id) => ({ id, minutes: id === 'deploy-portal-api' ? 25 : 10, withPrevious: false, why: `porque ${id}` }));
+    const swapped = ['notice', 'db-package', 'deploy-portal-api', 'deploy-portal-web', 'check'].map((id) => ({ id, minutes: id === 'deploy-portal-api' ? 25 : 10, withPrevious: false, why: `porque ${id}` }));
     const read = readRunbookAnswer(JSON.stringify({ steps: swapped }), draft);
     expect(read?.find((step) => step.id === 'deploy-portal-api')).toMatchObject({ minutes: 25, why: 'porque deploy-portal-api' });
     // Faltou um passo, inventou outro ou quebrou a regra do banco: vale o das regras.
     expect(readRunbookAnswer(JSON.stringify({ steps: swapped.slice(1) }), draft)).toBeNull();
     expect(readRunbookAnswer(JSON.stringify({ steps: [...swapped, { id: 'drop-table', minutes: 1, withPrevious: false, why: '' }] }), draft)).toBeNull();
-    const broken = [swapped[0], swapped[3], swapped[1], swapped[2], swapped[4], swapped[5]];
+    const broken = [swapped[0], swapped[2], swapped[1], swapped[3], swapped[4]];
     expect(readRunbookAnswer(JSON.stringify({ steps: broken }), draft)).toBeNull();
     expect(readRunbookAnswer('não é json', draft)).toBeNull();
   });
@@ -121,7 +138,7 @@ describe('o passo a passo pelas regras', () => {
     const text = runbookText('release/2026-11-25-2000', '2026-11-25T23:00:00.000Z', runbook.steps, (iso) => iso.slice(11, 16), t.runbook.who);
     expect(text.split('\n')[0]).toBe('Passo a passo da release/2026-11-25-2000');
     expect(text).toContain('1. 22:30 (5 min) · Você · Avisar o time e quem pediu');
-    expect(text).toContain('4. 23:20 (15 min) · Maestro · Subir portal-api');
+    expect(text).toContain('3. 23:10 (15 min) · Maestro · Subir portal-api');
   });
 });
 
@@ -207,9 +224,9 @@ describe('a Subida pelo passo a passo', () => {
 
     // O agente monta pelo que sobe (com a IA de mentira, que diz o porquê).
     const runbook = await app.runbook.runbookFor({ taskIds: ['t-4521'] });
-    expect(runbook.steps.map((step) => step.id)).toEqual(['notice', 'db-1', 'deploy-portal-api', 'deploy-portal-web', 'check']);
+    expect(runbook.steps.map((step) => step.id)).toEqual(['notice', 'db-package', 'deploy-portal-api', 'deploy-portal-web', 'check']);
     expect(runbook.by).toBe('ai');
-    expect(runbook.steps.find((step) => step.id === 'db-1')?.why).toBe('A coluna nova precisa existir antes do código.');
+    expect(runbook.steps.find((step) => step.id === 'db-package')?.why).toBe('A coluna nova precisa existir antes do código.');
 
     const tonight = new Date(2026, 10, 25, 20, 0);
     await app.release.createRelease({ taskIds: ['t-4521'], scheduledFor: tonight.toISOString(), runbook });
@@ -226,10 +243,10 @@ describe('a Subida pelo passo a passo', () => {
     expect(app.current().status).toBe('pr-open');
     expect(autoComplete).not.toHaveBeenCalled();
     const waiting = personStepWaiting(app.current(), new Date(2026, 10, 25, 20, 1), app.get().runs);
-    expect(waiting?.id).toBe('db-1');
-    expect(forApproval(app.get(), new Date(2026, 10, 25, 20, 1), null).find((item) => item.kind === 'runbook-step')).toMatchObject({ stepId: 'db-1', title: waiting?.title });
+    expect(waiting?.id).toBe('db-package');
+    expect(forApproval(app.get(), new Date(2026, 10, 25, 20, 1), null).find((item) => item.kind === 'runbook-step')).toMatchObject({ stepId: 'db-package', title: waiting?.title });
 
-    await app.runbook.markRunbookStep({ releaseId: app.current().id, stepId: 'db-1', done: true });
+    await app.runbook.markRunbookStep({ releaseId: app.current().id, stepId: 'db-package', done: true });
     expect(app.get().tasks.find((task) => task.id === 't-4521')?.history[0]?.text).toContain('feito');
     // Ainda antes da hora do passo da API (20:10): espera.
     app.at(new Date(2026, 10, 25, 20, 5));
@@ -312,5 +329,50 @@ describe('a Subida pelo passo a passo', () => {
     // Recusada, uma hora depois continua recusada (antes, a chave mudava a cada minuto).
     const dismissed = { ...snapshot, settings: { ...snapshot.settings, dismissedApprovals: [`release-plan:${(plan as { taskIds: string[] }).taskIds.join(',')}@${plan!.at}`] } };
     expect(forApproval(dismissed, new Date(NOW.getTime() + 3600_000), null).some((item) => item.kind === 'release-plan')).toBe(false);
+  });
+});
+
+describe('o pacote H/N de banco', () => {
+  const words = { letter: t.dbPackage.letter, file: t.dbPackage.file };
+  it('junta os scripts na ordem de rodar, avisa o cortado e leva a volta comentada', () => {
+    const pkg = buildDbPackage({
+      environment: 'prod',
+      name: 'release/2026-12-15-1100',
+      at: NOW.toISOString(),
+      when: () => 'hoje 09:30',
+      cards: [{ cardId: 4467, title: 'Extrato em PDF' }],
+      repositories: ['portal-api', 'portal-web'],
+      scripts: [
+        { repository: 'portal-web', path: 'db/01_tela.sql', text: 'UPDATE telas SET x = 1;' },
+        { repository: 'portal-api', path: 'db/2026_12_02_b.sql', text: 'ALTER TABLE b ADD c int;', revert: { text: 'ALTER TABLE b DROP c;' } },
+        { repository: 'portal-api', path: 'db/2026_12_01_a.sql', text: 'CREATE TABLE a (id int);', cut: true, revert: { path: 'db/2026_12_01_a.undo.sql' } },
+      ],
+      words,
+    });
+    expect(pkg).toMatchObject({ letter: 'N', fileName: 'N-release-2026-12-15-1100.sql' });
+    expect(pkg.scripts.map((script) => script.path)).toEqual(['db/2026_12_01_a.sql', 'db/2026_12_02_b.sql', 'db/01_tela.sql']);
+    expect(pkg.text).toContain('-- Pacote N de banco · produção · release/2026-12-15-1100');
+    expect(pkg.text).toContain('#4467 Extrato em PDF');
+    expect(pkg.text.indexOf('CREATE TABLE a')).toBeLessThan(pkg.text.indexOf('ALTER TABLE b ADD'));
+    expect(pkg.text).toContain(t.dbPackage.file.cut);
+    // A volta nunca roda sem querer: vai comentada, na ordem contrária.
+    expect(pkg.text).toContain('-- ALTER TABLE b DROP c;');
+    expect(pkg.text).not.toMatch(/^ALTER TABLE b DROP/m);
+    expect(pkg.text).toContain('-- -> db/2026_12_01_a.undo.sql');
+    expect(pkg.text).toContain(t.dbPackage.file.noRevert);
+  });
+
+  it('pelo app: o H da tarefa contra homologação e o N da Subida, só lendo o Git', async () => {
+    const services = createFakeServices({ delayMs: 0, projects: () => buildSampleSnapshot(NOW).azureProjects });
+    const snapshot = approved(buildSampleSnapshot(NOW));
+    const read = vi.spyOn(services.repos!, 'releaseContents');
+    const actions = dbPackageActions({ read: () => snapshot, services, now: () => NOW.toISOString() });
+    const h = await actions.dbPackageFor({ environment: 'hml', taskIds: ['t-4521'] });
+    expect(h).toMatchObject({ letter: 'H', fileName: 'H-4521.sql', scripts: [{ repository: 'portal-api', path: 'db/migrations/2026_12_juros_diarios.sql' }] });
+    expect(h.text).toContain('ALTER TABLE boletos ADD COLUMN juros_diarios');
+    expect(read).toHaveBeenCalledWith(expect.objectContaining({ repository: 'portal-api', base: 'homologation', branch: 'fix/4521-api' }));
+    const n = await actions.dbPackageFor({ environment: 'prod', taskIds: ['t-4521'] });
+    expect(n.letter).toBe('N');
+    expect(read).toHaveBeenLastCalledWith(expect.objectContaining({ base: 'main' }));
   });
 });
