@@ -25,10 +25,15 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.60.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.61.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.61.0
+
+- **O check-in saiu.** O botão Check-in, a conversa dele com perguntas lidas em voz alta e o lembrete "Registrar o dia" saíram: pedidos e cards já nascem no "Novo pedido ou card", escrevendo ou falando. O Meu dia continua igual, e no fim do dia ele lembra das horas que ainda não foram para o card. O bom dia falado e a voz do Polly ficam.
+- **Dias de trabalho nos Ajustes.** Os dias em que o Maestro conta o tempo de cada tarefa e monta a daily ficam em Ajustes, logo abaixo do horário de trabalho. Na barra de tarefas do Windows, o botão do meio agora abre "Novo pedido ou card".
 
 ### 0.60.0
 
@@ -340,7 +345,6 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 | Novidades | O que mudou desde o seu último "Visto": build quebrado, card que mudou no Azure, PR esperando você, Subida que entrou no ar. Com a IA ligada, ela diz por onde começar. | Siga a ordem do "Comece por" e clique em "Visto" quando terminar de ler. |
 | Minhas tarefas | Em cima, a tarefa em que você está e onde parou. Embaixo, as outras em árvore: iniciativa, épico, feature. | Comente direto no card, anote um pedido que chegou ou abra a árvore inteira em "Ver maior". |
 | O time agora | Em que branch cada colega está mexendo, lido do Azure DevOps. | Antes de testar em homologação, avise o time daqui, para ninguém subir por cima do seu teste. |
-| Check-in com o Maestro | Uma conversa de um minuto: o que você fez e o que vem depois, escrevendo ou falando. | O Maestro anota em cada tarefa. No horário dos Ajustes, ele lembra de registrar o dia. |
 | Parado e prazos | As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado. | Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência. |
 | Meu dia | A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app. | Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo. |
 | Erros em produção | Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um. | Crie o card de bug com um clique, ou deixe o Maestro criar e começar a investigação sozinho (Ajustes). |
@@ -379,7 +383,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 | Agentes da tarefa | Todos os agentes que trabalham nesta tarefa, um por linha, na ordem do fluxo: o nome, em que pé está, quanto já gastou e um botão. Abra a linha para ver o resultado ou pedir de novo. O CloudFormation e o analista de dados sobem para o alto quando o card fala de AWS ou de dados. O resultado de cada um fica guardado no computador; da análise no banco fica só a conclusão e o SQL, nunca o que o banco devolveu. | Para tudo andar sozinho, use "Deixar os agentes fazerem". Se o app fechou no meio, a linha diz "Parou quando o app fechou": clique em Retomar. O que é do Automático (validar e corrigir um bug, o roteiro em homologação) volta sozinho, uma vez só. |
 | Quanto o Maestro consulta | Quantos pedidos o app faz a cada serviço (Azure DevOps, Microsoft 365, Datadog, AWS, GitHub), hora a hora. A situação vem do próprio serviço: quando ele diz que está perto do limite ou manda esperar, aparece aqui e no sino. | Nada a fazer quando está tudo "Tranquilo". Perto do limite, o Maestro já confere menos vezes sozinho até passar. Na bateria, deixe ligado "Conferir menos vezes na bateria" para economizar. |
 | O que eu vejo | Um lugar só para o que aparece no app: o seu papel (que monta a Sala), cada bloco da Sala com a ordem, as telas e funções que dá para esconder, e como a Sala se comporta. Uma tela desligada some do menu, da busca e do passeio. | Escolha o seu papel e desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. "Mostrar tudo" desfaz tudo de uma vez. |
-| Agora e Precisa de mim | No alto da Sala, "Agora" mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily ou registrar o dia. Embaixo, as próximas. O sino abre a caixa inteira. | Aperte o botão do cartão: resolveu, aparece a próxima. "Depois" tira da frente só por hoje. A meta é chegar a "Nada esperando você agora". |
+| Agora e Precisa de mim | No alto da Sala, "Agora" mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily. Embaixo, as próximas. O sino abre a caixa inteira. | Aperte o botão do cartão: resolveu, aparece a próxima. "Depois" tira da frente só por hoje. A meta é chegar a "Nada esperando você agora". |
 | Antes da homologação | As tarefas abertas e o que falta na lista de pronto de cada uma (testes, revisão, roteiro). É a aba Qualidade de cada tarefa, vista de cima. | Comece pela tarefa com mais itens faltando. Clique nela para abrir direto na aba Qualidade. |
 | Pôr à prova | Mostra o que funciona no seu ambiente de verdade. "Conferir de verdade" faz uma leitura inofensiva em cada serviço conectado. O modo ensaio segura o que seria escrito lá fora (post no Teams, card, PR, pipeline, push, o rascunho do CloudFormation na AWS) e mostra o que iria. A conferência também cobre a voz do Polly, as skills dos agentes e o Maestro no VS Code. "Já rodou de verdade" lista cada função e se ela já deu certo neste computador. | Clique em Conferir de verdade e resolva o que ficar vermelho. Ligue o ensaio dos serviços em que ainda não confia, use o app normalmente e veja em "O que o ensaio segurou". Quando estiver certo, desligue a chave daquele serviço. |
 
@@ -397,7 +401,6 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 - **Tarefa**: O seu trabalho no Maestro sobre um card: a branch, o onde parei, os agentes e a subida. Um pedido vira card, e o card vira tarefa quando você começa.
 - **Pedido**: Algo que chegou por mensagem, Teams ou conversa e ainda não é card. A IA organiza e você cria o card com um clique.
 - **Onde parei**: Uma nota curta do ponto em que você deixou a tarefa, para voltar a ela sem precisar lembrar.
-- **Check-in**: Uma conversa curta com o Maestro sobre o que você fez e o que vem depois. O que mudou vai para as tarefas.
 - **Agente**: Uma IA com uma função só: organizar pedidos, revisar código, corrigir um build, escrever um roteiro de teste.
 - **Fluxo de agentes**: A sequência de agentes que trabalha num tipo de card, como bug ou feature, com as paradas em que espera o seu ok.
 - **Automático**: O modo em que os agentes trabalham sozinhos e deixam tudo pronto em "Para aprovar". Nada é enviado sem você.

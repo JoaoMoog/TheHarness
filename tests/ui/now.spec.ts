@@ -3,8 +3,7 @@ import type { Page } from '@playwright/test';
 
 /**
  * "Agora": a tarefa em que a pessoa está, sempre à vista, com onde ela parou
- * (quem pergunta isso é o check-in: nada aqui pergunta); "Check-in" está a um
- * clique, e "Por onde começo?" sugere uma tarefa, no card, sem sair da atual.
+ * (nada aqui pergunta), e "Por onde começo?" sugere uma tarefa, no card, sem sair da atual.
  * Nada é cronometrado.
  */
 
@@ -17,7 +16,7 @@ test.describe('a tarefa em que a pessoa está', () => {
     const card = nowCard(page);
     await expect(card.getByRole('link', { name: /Limite do PIX por horário/ })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: /Agora: Limite do PIX por horário/ })).toBeVisible();
-    // Nada é cronometrado, e nada pede uma linha: onde a pessoa parou vem do check-in.
+    // Nada é cronometrado, e nada pede uma linha.
     await expect(card).not.toContainText(/Hoje \d|no total/);
     await expect(card).toContainText('Validação do valor pronta. Falta subir para homologação e avisar a Marina.');
   });
@@ -89,22 +88,19 @@ test.describe('a tarefa em que a pessoa está', () => {
     await expect(corner.getByRole('button', { name: 'Voltar' })).toHaveCount(0);
   });
 
-  test('Ajustes diz o que o app faz sozinho com a tarefa atual e guarda a escolha; o atalho abre o check-in', async ({ page }) => {
+  test('Ajustes diz o que o app faz sozinho com a tarefa atual e guarda a escolha; o atalho do check-in saiu', async ({ page }) => {
     await page.goto('/#ajustes');
     const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Tarefa atual' }) });
     await expect(panel.getByRole('switch', { name: 'Seguir a branch' })).toBeChecked();
     await expect(panel.getByRole('switch', { name: 'Som nos avisos' })).not.toBeChecked();
     await panel.getByRole('switch', { name: 'Som nos avisos' }).click();
     await expect(panel.getByRole('switch', { name: 'Som nos avisos' })).toBeChecked();
-    // O atalho que perguntava onde a pessoa parou agora abre o check-in, e é configurado lá.
-    await expect(panel.getByText('Ctrl + Alt + O')).toHaveCount(0);
-    const checkIn = page.getByRole('region', { name: 'Check-in' });
-    await expect(checkIn.getByText('Atalho do check-in')).toBeVisible();
-    await expect(checkIn.getByText('Ctrl + Alt + O')).toBeVisible();
+    // O atalho do check-in saiu junto com ele (0.61.0): as teclas não abrem nada.
+    await expect(page.getByText('Atalho do check-in')).toHaveCount(0);
     await page.keyboard.press('Control+Alt+KeyO');
-    // Abre a janela do check-in por cima da tela, sem trocar de tela.
-    await expect(page.getByRole('dialog', { name: 'Check-in' })).toBeVisible();
-    await expect(page).toHaveURL(/#ajustes$/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // A voz e a conversa continuam com o painel delas.
+    await expect(page.getByRole('region', { name: 'Voz e conversa' }).getByText('Enviar sozinho quando eu parar de falar')).toBeVisible();
   });
 
   test('o protótipo simula uma troca de branch: o canto diz qual é a tarefa atual e que o card mudou, com "Desfazer"; ele não pergunta nada', async ({ page }) => {

@@ -12,26 +12,24 @@ import { openLogLeaks } from '../delivery/log-secrets';
 
 /**
  * A caixa de avisos: tudo o que o Maestro avisou num lugar só, com lido e não
- * lido. Os avisos do Windows (a Subida agendada, a saúde de produção, a hora de
- * registrar o dia) entram quando saem; os alertas da Sala entram quando
+ * lido. Os avisos do Windows (a Subida agendada, a saúde de produção) entram quando saem; os alertas da Sala entram quando
  * aparecem pela primeira vez. Cada aviso tem um grupo, e um grupo pode ser
  * silenciado: o aviso continua guardado, mas não chama atenção (nem no
  * Windows, nem no número do sino).
  */
 
-export type AlertGroup = 'releases' | 'health' | 'day' | 'pipelines' | 'agents' | 'tasks' | 'branches' | 'reviews' | 'costs' | 'connections';
+export type AlertGroup = 'releases' | 'health' | 'pipelines' | 'agents' | 'tasks' | 'branches' | 'reviews' | 'costs' | 'connections';
 
 /** A ordem em que a caixa mostra os grupos: o que pode quebrar produção primeiro. */
-export const ALERT_GROUPS: readonly AlertGroup[] = ['health', 'releases', 'connections', 'pipelines', 'agents', 'reviews', 'branches', 'tasks', 'costs', 'day'];
+export const ALERT_GROUPS: readonly AlertGroup[] = ['health', 'releases', 'connections', 'pipelines', 'agents', 'reviews', 'branches', 'tasks', 'costs'];
 
 export type AlertTone = 'danger' | 'warn' | 'info';
 
-/** Para onde o aviso leva: o que a Sala abre, uma tela, ou o check-in do dia. */
+/** Para onde o aviso leva: o que a Sala abre, uma tela, uma pipeline ou a sala de guerra. */
 export type AlertTarget =
   | RoomTarget
   | { kind: 'screen'; screen: 'promotions' | 'environments' | 'pipelines' | 'agents' | 'costs' | 'connections' }
   | { kind: 'pipeline'; pipelineId: string }
-  | { kind: 'day-log' }
   /** A sala de guerra de um erro em produção. */
   | { kind: 'incident'; incidentId: string };
 

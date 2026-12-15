@@ -17,7 +17,6 @@ export const controlTexts = {
   actions: {
     label: 'Ações rápidas',
     capture: 'Novo pedido ou card',
-    checkin: 'Check-in',
     run: 'Rodar pipeline',
     toHomolog: 'Subir para homologação',
     toHomologNamed: (title: string) => `Subir "${title}" para homologação`,
@@ -114,20 +113,6 @@ export const controlTexts = {
       todo: 'a fazer',
       from: (who: string) => `pedido de ${who}`,
     },
-  },
-
-  checkin: {
-    title: 'Check-in com o Maestro',
-    hint: 'fala ou digita · dá para desfazer',
-    start: 'Começar o check-in',
-    idle: 'O Maestro puxa o assunto: o que mudou, onde você parou, o que vence. Leva um minuto.',
-    send: 'Enviar',
-    yes: 'Sim',
-    no: 'Não',
-    skip: 'Pular',
-    end: 'Terminar',
-    thinking: 'Entendendo o que você disse…',
-    done: 'Check-in feito. O que mudou ficou nas tarefas.',
   },
 
   /** Blocos que viraram um só, com um seletor no canto (0.60.0). */

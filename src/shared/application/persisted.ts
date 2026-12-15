@@ -18,7 +18,7 @@ import { readSpendDay } from '../domain/costs/spend-log';
 import type { SpendDay } from '../domain/costs/spend-log';
 import { weekMinute } from '../domain/delivery/freeze';
 import type { HomologNote, HomologPost } from '../domain/delivery/homolog-group';
-import { readDayLog, readDayLogSettings } from '../domain/checkin/day-log';
+import { readWorkdays } from '../domain/tasks/workdays';
 import type { DemoScript, DemoStep } from '../domain/delivery/demo-script';
 import { readDoneLists } from '../domain/quality/done';
 import type { TaskQuality } from '../domain/quality/model';
@@ -32,7 +32,6 @@ import type {
   HealthLogErrors,
   ProductionIncident,
   AuditEntry,
-  DayLog,
   FreezePeriod,
   FreezeWindow,
   WeekTime,
@@ -186,8 +185,6 @@ export interface PersistedState {
   audit?: AuditEntry[];
   /** A leitura automática de cada repositório pelo Cérebro: o commit lido e quando. */
   brainStudy?: RepoStudy[];
-  /** O registro do dia: quando o lembrete apareceu e quando o dia foi registrado. */
-  dayLog?: DayLog;
   /** A caixa de avisos. Ausente nos arquivos de antes dela: o motor a começa com o que a Sala já mostra, como visto. */
   alerts?: Alert[];
   /** "O que o Maestro fez por você": o que os agentes fizeram sozinhos, e o que foi desfeito. */
@@ -264,13 +261,12 @@ export const DEFAULT_SETTINGS: Settings = {
   followBranch: true,
   cardNotes: true,
   sound: false,
-  pauseShortcut: 'Ctrl + Alt + O',
   workday: { start: '09:00', end: '18:00' },
   learnAlone: true,
   learnFromMessages: true,
   localAi: { search: true, gardener: true, voice: true },
   speechVoice: '',
-  conversation: { readAloud: true, sendAlone: true },
+  conversation: { sendAlone: true },
   releaseFreeze: { weekdays: [], monthEndDays: 0, dates: [], windows: [], periods: [] },
   releaseScheduler: { enabled: true, project: '', pool: '', mergeWaitMinutes: 60 },
   agents: {},
@@ -795,8 +791,6 @@ function task(entry: unknown): Task[] {
           ? {
               note: stopped['note'],
               at: text(stopped['at'], new Date(0).toISOString()),
-              // Dito numa Conversa que o app fechou no meio: chega ao card quando o app abrir de novo.
-              ...(stopped['cardHeld'] === true ? { cardHeld: true as const } : {}),
               ...(stopped['by'] === 'ai' ? { by: 'ai' as const } : {}),
             }
           : undefined,
@@ -1218,7 +1212,6 @@ export function readSettings(value: unknown): Settings {
     followBranch: value['followBranch'] !== false,
     cardNotes: value['cardNotes'] !== false,
     sound: value['sound'] === true,
-    pauseShortcut: text(value['pauseShortcut'], DEFAULT_SETTINGS.pauseShortcut),
     workday: workday(value['workday']),
     learnAlone: value['learnAlone'] !== false,
     learnFromMessages: value['learnFromMessages'] !== false,
@@ -1282,10 +1275,10 @@ function optionalQualitySettings(value: Record<string, unknown>): Pick<Settings,
 }
 
 /** O jeito de cada agente, os fluxos e o "Fazer agora" que pergunta: só quando a pessoa mudou algo. */
-function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'agentLevels' | 'modelCatalogs' | 'dayLog' | 'mutedAlerts' | 'parallelAgents' | 'prEnvironments'> {
+function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'agentLevels' | 'modelCatalogs' | 'workdays' | 'mutedAlerts' | 'parallelAgents' | 'prEnvironments'> {
   const parallel = readParallelAgents(value['parallelAgents']);
   const prEnvironments = readPrEnvSettings(value['prEnvironments']);
-  const dayLog = readDayLogSettings(value['dayLog']);
+  const workdays = readWorkdays(value['workdays'], value['dayLog']);
   const muted = mutedAlerts(value['mutedAlerts']);
   const guides = readAgentGuides(value['agentGuides']);
   const flows = readAgentFlows(value['agentFlows']);
@@ -1299,7 +1292,7 @@ function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, '
     ...(catalogs ? { modelCatalogs: catalogs } : {}),
     ...(flows ? { agentFlows: flows } : {}),
     ...(value['askFlowOnFocus'] === false ? { askFlowOnFocus: false } : {}),
-    ...(dayLog ? { dayLog } : {}),
+    ...(workdays ? { workdays } : {}),
     ...(muted ? { mutedAlerts: muted } : {}),
     ...(parallel !== undefined ? { parallelAgents: parallel } : {}),
     ...(prEnvironments ? { prEnvironments } : {}),
@@ -1364,7 +1357,7 @@ function releaseScheduler(value: unknown): Settings['releaseScheduler'] {
 /** As duas escolhas da Conversa: cada uma ligada, a não ser que a pessoa a tenha desligado. */
 function conversationSettings(value: unknown): Settings['conversation'] {
   if (!isRecord(value)) return { ...DEFAULT_SETTINGS.conversation };
-  return { readAloud: value['readAloud'] !== false, sendAlone: value['sendAlone'] !== false };
+  return { sendAlone: value['sendAlone'] !== false };
 }
 
 /** Quais partes da IA local podem trabalhar: cada uma ligada, a não ser que a pessoa a tenha desligado. */
@@ -1436,7 +1429,6 @@ const KNOWN_KEYS = new Set([
   'releases',
   'audit',
   'brainStudy',
-  'dayLog',
   'alerts',
   'doneForYou',
   'workLog',
@@ -1514,7 +1506,6 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('releases', nonEmpty(list(raw['releases']).flatMap(release))),
     ...present('audit', Array.isArray(raw['audit']) ? list(raw['audit']).flatMap(auditEntry) : undefined),
     ...present('brainStudy', nonEmpty(list(raw['brainStudy']).flatMap(repoStudy))),
-    ...present('dayLog', readDayLog(raw['dayLog'])),
     ...present('alerts', Array.isArray(raw['alerts']) ? list(raw['alerts']).flatMap(alertEntry) : undefined),
     ...present('doneForYou', nonEmpty(list(raw['doneForYou']).flatMap(doneEntry))),
     ...present('workLog', nonEmpty(list(raw['workLog']).flatMap((entry) => workSpan(entry, taskIds)))),
@@ -1725,7 +1716,6 @@ export function toSnapshot(
     problems,
     ...present('focus', state.focus),
     ...present('briefing', state.briefing),
-    ...present('dayLog', state.dayLog),
     ...present('alerts', state.alerts),
     ...present('doneForYou', state.doneForYou),
     ...present('workLog', state.workLog),
@@ -1800,7 +1790,6 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     // O histórico fica inteiro até o limite: os mais antigos saem primeiro.
     audit: (snapshot.audit ?? []).slice(0, AUDIT_KEEP),
     ...present('brainStudy', nonEmpty((snapshot.brainStudy ?? []).map((study) => (study.state === 'reading' ? { ...study, state: study.head ? ('done' as const) : ('failed' as const) } : study)))),
-    ...present('dayLog', snapshot.dayLog),
     ...present('alerts', snapshot.alerts?.slice(0, ALERTS_KEEP)),
     ...present('doneForYou', nonEmpty((snapshot.doneForYou ?? []).slice(0, DONE_KEEP))),
     ...present('workLog', nonEmpty(snapshot.workLog ?? [])),

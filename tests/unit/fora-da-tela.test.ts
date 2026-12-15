@@ -7,7 +7,7 @@ import { firstNameOf, morningBrief, offerMorning, periodOf } from '../../src/sha
 import { MAGNIFIER_SHORTCUT, magnifierKeys, morningVoiceOn } from '../../src/shared/domain/settings/outside';
 import { foraDaTelaTexts } from '../../src/shared/presentation/textos-fora-da-tela';
 import { readSettings } from '../../src/shared/application/persisted';
-import { TONE_RGB, approveGlyph, checkInGlyph, dotPng, encodePng, focusGlyph } from '../../src/main/platform/glyphs';
+import { TONE_RGB, approveGlyph, captureGlyph, dotPng, encodePng, focusGlyph } from '../../src/main/platform/glyphs';
 import type { Snapshot } from '../../src/shared/domain/snapshot';
 import type { ProductionIncident } from '../../src/shared/domain/delivery/model';
 
@@ -88,7 +88,7 @@ describe('os desenhos da barra de tarefas', () => {
   });
 
   it('os três ícones dos botões têm desenho (pixels brancos) e fundo transparente', () => {
-    for (const glyph of [approveGlyph(), checkInGlyph(), focusGlyph()]) {
+    for (const glyph of [approveGlyph(), captureGlyph(), focusGlyph()]) {
       const { pixels } = pixelsOf(glyph);
       let solid = 0;
       for (let i = 0; i < pixels.length; i++) if (i % 129 !== 0 && (i % 129) % 4 === 0 && pixels[i] === 255) solid++;

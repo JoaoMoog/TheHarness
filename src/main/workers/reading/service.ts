@@ -8,9 +8,9 @@ import type { WorkerHandle } from '../worker-client';
 import type { ReadingProblem, ReadingRequest, SaidReply } from './protocol';
 
 /**
- * A voz que lê as perguntas do check-in: uma voz neural (Piper, a "faber", em
+ * A voz que lê em voz alta neste computador: uma voz neural (Piper, a "faber", em
  * português do Brasil) que roda neste computador, pelo sherpa-onnx, num
- * processo à parte. Ela fica de pé enquanto o check-in lê uma pergunta atrás da
+ * processo à parte. Ela fica de pé enquanto há o que ler, uma frase atrás da
  * outra, e sai um pouco depois, levando a memória junto.
  *
  * Sem os arquivos dela (no desenvolvimento, antes de `node scripts/voz-leitura.mjs`),

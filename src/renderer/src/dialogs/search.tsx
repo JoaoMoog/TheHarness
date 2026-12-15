@@ -17,7 +17,7 @@ import { navigate } from '@/lib/router';
 import { openChat } from '@/lib/chat';
 import { t } from '@/textos';
 import { Kbd } from '@/components/ui/kbd';
-import { ACTION_KEY, openShortcuts, useOpenCheckIn } from '@/components/shortcuts';
+import { ACTION_KEY, openShortcuts } from '@/components/shortcuts';
 import { useToggleFocus } from '@/components/focus-mode';
 import { useDensity } from '@/lib/density';
 import { useNow } from '@/components/now';
@@ -50,7 +50,6 @@ const QUESTION = '__pergunta__';
 function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
   const { snapshot, features, now, open } = useApp();
   const hidden = useHiddenFunctions();
-  const checkIn = useOpenCheckIn();
   const planShown = useModalShown('week-plan');
   const firstDayShown = useModalShown('first-day');
   const toggleFocus = useToggleFocus();
@@ -66,7 +65,6 @@ function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
     const list: Array<Result | false> = [
       { id: 'action-capture', group: a.group, label: a.capture, keys: ACTION_KEY.capture, run: () => open({ kind: 'capture' }) },
       { id: 'action-spoken-card', group: a.group, label: t.spoken.command, keys: ACTION_KEY.card, run: () => open({ kind: 'capture', listen: true }) },
-      { id: 'action-checkin', group: a.group, label: a.checkin, keys: ACTION_KEY.checkin, run: after(checkIn) },
       features.pipelines && { id: 'action-schedule', group: a.group, label: a.schedule, run: () => open({ kind: 'schedule-release' }) },
       { id: 'action-focus', group: a.group, label: a.focus, keys: ACTION_KEY.focus, run: after(toggleFocus) },
       features.pipelines && { id: 'action-run', group: a.group, label: a.run, run: () => open({ kind: 'pick-pipeline' }) },
@@ -88,7 +86,7 @@ function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
       firstDayShown && { id: 'action-first-day', group: t.search.screens, label: t.nav.firstDay, run: () => open({ kind: 'first-day' }) },
     ];
     return list.filter((each): each is Result => each !== false);
-  }, [features.pipelines, current, open, checkIn, toggleFocus, density, setDensity, planShown, firstDayShown]);
+  }, [features.pipelines, current, open, toggleFocus, density, setDensity, planShown, firstDayShown]);
 
   const everything = useMemo<Result[]>(
     () => [

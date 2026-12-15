@@ -9,7 +9,7 @@ import { navigate } from '@/lib/router';
 /**
  * O aviso de um pedido que acabou de ser anotado (com o Automático ligado, ou
  * quando a pessoa pede): ele acompanha o pedido até virar tarefa, pendência ou
- * nada. Copiar uma mensagem e colar no app, ou contar no check-in, é como um
+ * nada. Copiar uma mensagem e colar no app, ou falar no microfone, é como um
  * pedido chega: o app não lê mais a tela.
  */
 

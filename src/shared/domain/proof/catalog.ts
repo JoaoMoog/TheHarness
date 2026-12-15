@@ -69,7 +69,6 @@ const AI_METHODS = [
   'quota',
   'organize',
   'prevalidate',
-  'interpretAnswer',
   'explainFailure',
   'explainChange',
   'writeBriefing',

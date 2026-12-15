@@ -19,8 +19,8 @@ export type { RoomRole };
 const ROLE_BLOCKS: Readonly<Record<RoomRole, readonly string[]>> = {
   // O dev vê tudo: é a Sala Completa.
   dev: ROOM_BLOCKS,
-  qa: ['incidents', 'needsMe', 'stats', 'news', 'tasks', 'team', 'followUps', 'timeline', 'approvals', 'health', 'feed', 'checkin', 'myDay'],
-  po: ['incidents', 'needsMe', 'stats', 'news', 'followUps', 'tasks', 'team', 'forecasts', 'approvals', 'timeline', 'checkin', 'myDay'],
+  qa: ['incidents', 'needsMe', 'stats', 'news', 'tasks', 'team', 'followUps', 'timeline', 'approvals', 'health', 'feed', 'myDay'],
+  po: ['incidents', 'needsMe', 'stats', 'news', 'followUps', 'tasks', 'team', 'forecasts', 'approvals', 'timeline', 'myDay'],
   lead: ['incidents', 'needsMe', 'stats', 'news', 'team', 'followUps', 'tasks', 'forecasts', 'awsCost', 'services', 'timeline', 'health', 'approvals', 'myDay'],
 };
 

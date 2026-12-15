@@ -2,7 +2,6 @@ import {
   ArrowUpFromLine,
   PanelLeftClose,
   PanelLeftOpen,
-  ClipboardCheck,
   CircleCheck,
   CircleHelp,
   BookOpen,
@@ -41,7 +40,7 @@ import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tooltip } from '@/components/ui/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useApp, useMediaQuery, useSystemFilter, useTalk, useDayLog } from '@/lib/app';
+import { useApp, useMediaQuery, useSystemFilter } from '@/lib/app';
 import { isDark, useThemeChoice } from '@/lib/theme';
 import { hrefFor, navigate } from '@/lib/router';
 import { replayTour } from '@/lib/tour';
@@ -577,9 +576,6 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
   const ownTitleBar = hasOwnTitleBar();
   const room = route.screen === 'control';
   const { snapshot, systemId, setSystemId, open } = useApp();
-  const talk = useTalk();
-  // O check-in escondido em "O que eu vejo": o botão dele sai do alto também.
-  const checkInOff = useHiddenFunctions().includes('checkin');
   const [menuOpen, setMenuOpen] = useState(false);
   /** Definido quando um lugar foi escolhido: a tela nova põe o foco no título dela, e não no botão Menu. */
   const chose = useRef(false);
@@ -613,19 +609,6 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
       className={isWide ? undefined : 'w-9 px-0'}
     >
       {isWide ? t.topbar.capture : null}
-    </Button>
-  );
-
-  // O check-in: aberto aqui, no cartão "Agora", pelo atalho ou pela bandeja; nunca sozinho.
-  const talking = (
-    <Button
-      icon={<ClipboardCheck aria-hidden className="size-4" />}
-      onClick={talk}
-      aria-label={t.topbar.talk}
-      data-guide="checkin"
-      className={isWide ? undefined : 'w-9 px-0'}
-    >
-      {isWide ? t.topbar.talk : null}
     </Button>
   );
 
@@ -703,7 +686,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         </>
       )}
 
-      {/* A busca fica em todas as telas (na Sala, a caixa "Peça ao Maestro" é da conversa); o check-in e o anotar, na Sala, ficam na própria tela. */}
+      {/* A busca fica em todas as telas (na Sala, a caixa "Peça ao Maestro" é da conversa); o anotar, na Sala, fica na própria tela. */}
       <Tooltip label={t.topbar.search}>{search}</Tooltip>
 
       {/* Na tela larga, a tarefa atual pode encolher para caber; na estreita, ela não está aqui e os botões mantêm o tamanho. */}
@@ -712,7 +695,6 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         {/* O modo foco vale em qualquer tela: o selo diz até quando. */}
         <FocusModeBadge />
         {isWide ? <NowBar compact={false} /> : null}
-        {room || checkInOff ? null : isWide ? talking : <Tooltip label={t.topbar.talk}>{talking}</Tooltip>}
         {room ? null : isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
         {/* A caixa de avisos: em toda tela, a Sala inclusive. */}
         <UpdateReadyButton />
@@ -768,10 +750,8 @@ async function readClipboard(): Promise<string> {
 
 export function Shell({ route, children }: { route: Route; children: ReactNode }): ReactNode {
   const { api, open, overlay, snapshot } = useApp();
-  const talk = useTalk();
-  const dayLog = useDayLog();
   const isWide = useMediaQuery('(min-width: 64rem)');
-  const { captureShortcut, pauseShortcut: talkShortcut } = snapshot.settings;
+  const { captureShortcut } = snapshot.settings;
   const lensShortcut = magnifierKeys(snapshot.settings);
 
   // Abrir uma tela conta como uso da função dela (a limpeza sugerida, 0.47.0).
@@ -795,7 +775,6 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
 
   // "Novo pedido ou card" chamado de fora da janela (o atalho que vale no sistema todo, a bandeja):
   // abre e avisa quando fecha de novo, para o app poder voltar para onde estava.
-  // A Conversa, chamada do mesmo jeito, abre na própria tela, e o app continua aberto.
   const summoned = useRef<'capture' | 'magnifier' | null>(null);
   useEffect(
     () =>
@@ -822,20 +801,11 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           navigate({ screen: 'promotions' });
           return;
         }
-        if (command === 'talk') {
-          talk();
-          return;
-        }
-        if (command === 'day-log') {
-          // O lembrete de registrar o dia: o check-in, em "O que você fez hoje?".
-          dayLog();
-          return;
-        }
         if (command !== 'capture') return;
         summoned.current = 'capture';
         open({ kind: 'capture' });
       }),
-    [api, open, talk, dayLog],
+    [api, open],
   );
   useEffect(() => {
     if (overlay !== null || !summoned.current) return;
@@ -859,9 +829,6 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         // Dentro do app os atalhos já funcionam; com o app instalado, funcionam de qualquer janela.
         event.preventDefault();
         open({ kind: 'capture' });
-      } else if (matchesShortcut(event, talkShortcut)) {
-        event.preventDefault();
-        talk();
       } else if (matchesShortcut(event, lensShortcut)) {
         // Dentro do app a lupa lê a área de transferência pela página (quando o sistema deixa); senão, abre para colar.
         event.preventDefault();
@@ -870,7 +837,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, talk, captureShortcut, talkShortcut, lensShortcut]);
+  }, [open, captureShortcut, lensShortcut]);
 
   return (
     <div className="flex h-full">

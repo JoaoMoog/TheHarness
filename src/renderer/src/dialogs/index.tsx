@@ -8,7 +8,6 @@ import type { ReactNode } from 'react';
 import { markFunctionUsed } from '@/lib/usage';
 import { useApp } from '@/lib/app';
 import { PromoteDialog, RunDialog } from './delivery';
-import { CheckInDialog } from './check-in';
 import { WeekPlanDialog } from '@/screens/week-plan';
 import { FirstDayDialog } from '@/screens/first-day';
 import { IncidentDialog } from '@/screens/incident';
@@ -47,7 +46,7 @@ export function Overlays(): ReactNode {
   const { overlay } = useApp();
   const kind = overlay?.kind;
   // Abrir o modal de uma função conta como uso dela (a limpeza sugerida, 0.47.0).
-  useEffect(() => markFunctionUsed(kind === 'week-plan' ? 'plan' : kind === 'first-day' ? 'firstDay' : kind === 'checkin' ? 'checkin' : undefined), [kind]);
+  useEffect(() => markFunctionUsed(kind === 'week-plan' ? 'plan' : kind === 'first-day' ? 'firstDay' : undefined), [kind]);
   if (!overlay) return null;
 
   switch (overlay.kind) {
@@ -133,8 +132,6 @@ export function Overlays(): ReactNode {
       return <SlicesDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'pr-env-settings':
       return <PrEnvSettingsDialog />;
-    case 'checkin':
-      return <CheckInDialog />;
     case 'agents-md':
       return <AgentsMdDialog repositoryId={overlay.repositoryId} />;
     case 'compare-models':

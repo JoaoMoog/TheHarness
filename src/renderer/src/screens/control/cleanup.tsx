@@ -36,7 +36,6 @@ export function CleanupSuggestion({ roomBlocks }: { roomBlocks: readonly RoomBlo
         if (hidden.includes(fn.id)) return false;
         if (fn.id === 'plan') return planShown;
         if (fn.id === 'firstDay') return firstDayShown;
-        if (fn.id === 'checkin') return true;
         if (fn.screens.length > 0) return fn.screens.some((screen) => isScreenAvailable(screen, features));
         return fn.blocks.some((block) => roomBlocks.includes(block));
       }).map((fn) => fn.id),

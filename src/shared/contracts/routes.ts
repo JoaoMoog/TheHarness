@@ -54,7 +54,7 @@ const NAMES = {
 
 /**
  * Endereços de telas que não existem mais e viraram a Sala: a Hoje (e as telas
- * que tinham virado a Hoje antes dela), o lugar "Trabalho" e a tela do check-in (virou uma janela, 0.42.0). Um link antigo
+ * que tinham virado a Hoje antes dela), o lugar "Trabalho" e a tela do check-in (saiu na 0.61.0). Um link antigo
  * continua chegando a algum lugar.
  */
 const OLD_HOME = new Set(['hoje', 'trabalho', 'visao-geral', 'tarefas', 'caixa-de-entrada', 'conversa']);
@@ -144,7 +144,7 @@ export function sectionOf(route: Route): Exclude<ScreenId, 'task'> {
  * abas dentro do lugar delas, e a Hoje saiu porque a Sala já mostra as
  * tarefas, os pedidos e o que precisa da pessoa. Na 0.29.0 o menu foi revisto
  * para cada coisa ficar onde a pessoa procura:
- * - Sala: o início, com as tarefas, e o Plano da semana (é sobre o trabalho); a tela de uma tarefa e o check-in ficam nela.
+ * - Sala: o início, com as tarefas, e o Plano da semana (é sobre o trabalho); a tela de uma tarefa fica nela.
  * - Entregas: só o que sobe: Subidas, Ambientes e Pipelines.
  * - Inteligência: Agentes, Cérebro (com o Primeiro dia dentro), Custos (todo o custo num lugar só) e Qualidade (o antigo Aprender).
  * - Ajustes: as perguntas, as Conexões, as Funções (esconder o que não usa) e o Avançado.
@@ -182,7 +182,7 @@ export function tabSectionOf(route: Route): ScreenId {
   return sectionOf(route);
 }
 
-/** O lugar do menu a que uma rota pertence: uma tarefa e o check-in ficam na Sala. */
+/** O lugar do menu a que uma rota pertence: uma tarefa fica na Sala. */
 export function placeOf(route: Route): PlaceId {
   return PLACE_OF[sectionOf(route)];
 }

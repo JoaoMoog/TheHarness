@@ -2,7 +2,7 @@ import type { Snapshot } from '../snapshot';
 import type { Settings, Task } from '../model';
 import { ENVIRONMENT_ORDER } from '../model';
 import { parseLocalDate, toLocalDateString } from '../../kernel/time';
-import { dayLogSettingsOf } from '../checkin/day-log';
+import { workdaysOf } from './workdays';
 import { daysBetween, workWindow } from './work-log';
 
 /**
@@ -11,8 +11,7 @@ import { daysBetween, workWindow } from './work-log';
  * outra pessoa). Sem cronômetro: cada vez que a etapa de uma tarefa muda, o app
  * anota uma marca (`FlowMark`), e o tempo é a distância entre as marcas.
  *
- * O tempo conta só no horário de trabalho dos Ajustes, nos dias de trabalho do
- * lembrete do dia: um PR aberto na sexta e aprovado na segunda esperou umas
+ * O tempo conta só no horário e nos dias de trabalho dos Ajustes: um PR aberto na sexta e aprovado na segunda esperou umas
  * poucas horas úteis, não três dias.
  */
 
@@ -153,12 +152,12 @@ export function deliveredIn(tasks: readonly Task[], from: string, to: string, fl
 
 /* ------------------------------------------------------------- horas úteis */
 
-type Workdays = Pick<Settings, 'workday' | 'dayLog'>;
+type Workdays = Pick<Settings, 'workday' | 'workdays'>;
 
 /** As horas úteis entre dois instantes: só no horário de trabalho, nos dias de trabalho. */
 export function workHoursBetween(from: number, to: number, settings: Workdays): number {
   if (!(to > from)) return 0;
-  const weekdays = new Set(dayLogSettingsOf(settings).weekdays);
+  const weekdays = new Set(workdaysOf(settings));
   let total = 0;
   for (const day of daysBetween(toLocalDateString(new Date(from)), toLocalDateString(new Date(to)))) {
     if (!weekdays.has(parseLocalDate(day).getDay())) continue;

@@ -2,8 +2,6 @@ import type { Snapshot } from '../snapshot';
 import { buildTimeline, forecasts, healthGrid, liveFeed, needsAttention, upcomingReleases, agentBusy } from './room';
 import { serviceNeedsAttention } from '../delivery/datadog';
 import { costConfig, costJumps } from '../delivery/aws-cost';
-import { dayLogStatus, dayLogWaiting } from '../checkin/day-log';
-import { hoursWaiting } from '../tasks/work-log';
 import { weekReady } from '../tasks/week';
 import { BLOCK_COLUMN, ROOM_BLOCKS } from './layout';
 import type { RoomBlockId } from './layout';
@@ -18,7 +16,7 @@ import type { DayMoment } from './moment';
  * - `speaks`: aparece, como sempre;
  * - `calm`: tem dados e está tudo bem (a saúde toda verde, nenhum serviço em
  *   alerta): vira um nome na linha "Tudo certo", no pé da Sala;
- * - `later`: é de outra hora do dia (o Check-in no fim do dia): vira um nome na
+ * - `later`: é de outra hora do dia (o Meu dia, fora da manhã e do fim do dia): vira um nome na
  *   linha "Para depois", dizendo quando volta.
  *
  * Um bloco vazio porque falta conectar algo continua falando: a tela vazia
@@ -83,19 +81,10 @@ function forecastsVoice(snapshot: Snapshot, { now, systemId }: VoiceContext): Bl
   return items.some((item) => item.status !== 'on-track') ? SPEAKS : CALM;
 }
 
-/** O Check-in fala no fim do dia, numa conversa aberta, ou quando o lembrete de registrar o dia já tocou. */
-function checkinVoice(snapshot: Snapshot, { now, moment }: VoiceContext): BlockVoice {
-  if (!moment || BLOCK_MOMENTS.checkin!.includes(moment)) return SPEAKS;
-  if (snapshot.conversation && !snapshot.conversation.endedAt) return SPEAKS;
-  if (dayLogWaiting(snapshot, now)) return SPEAKS;
-  return { kind: 'later', back: nextMomentOf('checkin', moment)! };
-}
-
-/** O Meu dia fala de manhã e no fim do dia, na sexta à tarde (a semana) e com horas esperando para ir ao card. */
+/** O Meu dia fala de manhã e no fim do dia (quando as horas esperam ir ao card) e na sexta à tarde (a semana). */
 function myDayVoice(snapshot: Snapshot, { now, moment }: VoiceContext): BlockVoice {
   if (!moment || BLOCK_MOMENTS.myDay!.includes(moment)) return SPEAKS;
   if (weekReady(now, snapshot.settings.workday)) return SPEAKS;
-  if (snapshot.features.cards && dayLogStatus(snapshot, now) === 'done' && hoursWaiting(snapshot, now) > 0) return SPEAKS;
   return { kind: 'later', back: nextMomentOf('myDay', moment)! };
 }
 
@@ -106,7 +95,6 @@ const RULES: Partial<Record<RoomBlockId, (snapshot: Snapshot, context: VoiceCont
   services: (snapshot) => servicesVoice(snapshot),
   awsCost: awsCostVoice,
   forecasts: forecastsVoice,
-  checkin: checkinVoice,
   myDay: myDayVoice,
 };
 

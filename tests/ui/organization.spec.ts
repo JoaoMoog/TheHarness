@@ -127,8 +127,8 @@ test.describe('O que eu vejo (0.36.0)', () => {
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
     const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
     await dialog.getByRole('switch', { name: 'Fluxo ao vivo' }).click();
-    // Até o topo: passa o Fluxo ao vivo (escondido), o Meu dia, o Check-in e a Linha do tempo.
-    for (let times = 0; times < 4; times += 1) await dialog.getByRole('button', { name: 'Subir: Saúde por repositório' }).click();
+    // Até o topo: passa o Fluxo ao vivo (escondido), o Meu dia e a Linha do tempo.
+    for (let times = 0; times < 3; times += 1) await dialog.getByRole('button', { name: 'Subir: Saúde por repositório' }).click();
     await expect(dialog.getByRole('button', { name: 'Subir: Saúde por repositório' })).toBeDisabled();
     await dialog.getByRole('button', { name: 'Pronto' }).click();
     await expect(dialog).toBeHidden();

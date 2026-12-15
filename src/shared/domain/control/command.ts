@@ -6,7 +6,7 @@ import { jsonIn } from '../checkin/answers';
 /**
  * "Busca que recebe ordens": o que a pessoa digita na busca pode ser um
  * pedido de ação, e não só um nome para achar. "sobe o #4521 hoje às 22h",
- * "manda o #4563 para homolog", "roda a pipeline do boletos", "check-in",
+ * "manda o #4563 para homolog", "roda a pipeline do boletos",
  * "anota: o Carlos pediu o extrato em CSV". O app nunca faz sozinho: a ordem
  * abre a janela certa já preenchida, e a pessoa confirma lá.
  */
@@ -17,13 +17,10 @@ export type RoomCommand =
   /** Subir uma tarefa para Desenvolvimento ou Homologação. */
   | { kind: 'promote'; taskId: string; environment: Exclude<EnvironmentId, 'prod'> }
   | { kind: 'run'; pipelineId: string }
-  | { kind: 'checkin' }
   | { kind: 'capture'; text: string }
   | { kind: 'open'; taskId: string }
   /** "foco 30 min": o modo foco, pelo tempo pedido (ou o padrão). */
   | { kind: 'focus'; minutes?: number }
-  /** "registrar o dia": o check-in de fim do dia. */
-  | { kind: 'log-day' }
   /** "daily": a daily pronta, para ler ou copiar. */
   | { kind: 'daily' }
   /** "registra uma atividade de criação de aprovação": o rascunho do card (ou dos cards), para conferir antes de criar. */
@@ -39,9 +36,7 @@ const plain = (text: string): string =>
 const RELEASE = /\b(sobe|subir|suba|sobem|agenda|agendar|agende|publica|publicar|manda|mandar|leva|levar)\b/;
 const RUN = /\b(roda|rodar|rode|executa|executar|dispara|disparar)\b/;
 const CAPTURE = /^\s*(anota|anotar|anote|pedido)\s*:?\s*/;
-const CHECKIN = /^\s*(check[- ]?in|fazer check[- ]?in|bora check[- ]?in)\s*$/;
 const FOCUS = /^\s*(modo\s+|entrar\s+em\s+|ficar\s+em\s+)?foco\b/;
-const LOG_DAY = /\b(registrar|registra|registre)\s+o\s+dia\b|\bo\s+que\s+(eu\s+)?fiz\s+hoje\b/;
 const DAILY = /^\s*(ver\s+|abre\s+|abrir\s+)?(a\s+|minha\s+)?daily\b/;
 /** "registra uma atividade...", "cria um card de...", "abre uma história para...": pedir um card novo, falando ou escrevendo. */
 const CARD =
@@ -135,8 +130,6 @@ export function parseCommand(text: string, snapshot: Pick<Snapshot, 'tasks' | 'p
   const words = plain(text).trim();
   if (!words) return null;
 
-  if (CHECKIN.test(words)) return { kind: 'checkin' };
-  if (LOG_DAY.test(words)) return { kind: 'log-day' };
   if (DAILY.test(words)) return { kind: 'daily' };
   if (FOCUS.test(words)) {
     const time = /\b(\d{1,3})\s*(min|minutos?|h|horas?)\b/.exec(words);
@@ -184,7 +177,7 @@ export function parseCommand(text: string, snapshot: Pick<Snapshot, 'tasks' | 'p
  * aberto, a pipeline existe, a hora ainda não passou) e, como sempre, só abre
  * a janela já preenchida para a pessoa confirmar.
  */
-export const AI_COMMAND_KINDS = ['release', 'promote', 'run', 'checkin', 'capture', 'open', 'focus', 'log-day', 'daily', 'none'] as const;
+export const AI_COMMAND_KINDS = ['release', 'promote', 'run', 'capture', 'open', 'focus', 'daily', 'none'] as const;
 
 /** O que a IA pode ver para entender um pedido: os cards abertos (número e título) e os nomes das pipelines. Nada de código. */
 export const MOST_CARDS_FOR_AI = 40;
@@ -213,8 +206,6 @@ export function commandFromAi(raw: unknown, snapshot: Pick<Snapshot, 'tasks' | '
   const text = typeof answer['text'] === 'string' ? answer['text'].trim().slice(0, 1000) : '';
   const environment = answer['environment'];
   switch (kind) {
-    case 'checkin':
-    case 'log-day':
     case 'daily':
       return { kind };
     case 'capture':

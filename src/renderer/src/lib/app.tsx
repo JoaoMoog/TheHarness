@@ -75,8 +75,6 @@ export type Overlay =
   /** As partes do card grande, para rever antes de criar os cards. */
   | { kind: 'slices'; taskId: string }
   | { kind: 'pr-env-settings' }
-  /** O check-in, como um chat por cima da tela em que a pessoa está. */
-  | { kind: 'checkin' }
   /** "Criar card falando": `listen` começa a ouvir na hora (aberto pelo microfone); `text` já vem dito (da conversa). */
   | { kind: 'spoken-card'; listen?: boolean; text?: string }
   /** O caminho do trabalho, do pedido à produção, em sete passos: o app inteiro numa figura. */
@@ -284,27 +282,6 @@ export function useStartTask(): (task: Pick<Task, 'id'>) => void {
     },
     [api, snapshot.tasks, snapshot.systems, snapshot.repositories, snapshot.settings.maxTasksInProgress, features.branches, open, notify],
   );
-}
-
-/**
- * "Check-in": a janela do check-in abre por cima da tela em que a pessoa está, e um
- * check-in começa nela. Um que já esteja aberto continua de onde estava. Ele só é aberto pela própria pessoa.
- */
-export function useTalk(): () => void {
-  const { api, open } = useApp();
-  return useCallback(() => {
-    open({ kind: 'checkin' });
-    void api.startConversation();
-  }, [api, open]);
-}
-
-/** "Registrar o dia": a janela do check-in, começando por "O que você fez hoje?". O lembrete do horário marcado abre isto. */
-export function useDayLog(): () => void {
-  const { api, open } = useApp();
-  return useCallback(() => {
-    open({ kind: 'checkin' });
-    void api.startConversation({ day: true });
-  }, [api, open]);
 }
 
 /**

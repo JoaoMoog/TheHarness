@@ -30,7 +30,7 @@ import type { Tone } from '@/components/kit';
 import { ListSearch, Pager } from '@/components/pager';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip } from '@/components/ui/tooltip';
-import { useApp, useDayLog } from '@/lib/app';
+import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 import { NeedsMeTab, useNeedsMe } from '@/components/needs-me';
@@ -295,14 +295,12 @@ function AlertRow({ alert }: { alert: Alert }): ReactNode {
   );
 }
 
-/** Para onde um aviso leva: o detalhe por cima (como na Sala), uma tela, ou o check-in do dia. */
+/** Para onde um aviso leva: o detalhe por cima (como na Sala), uma tela, ou a sala de guerra. */
 export function useGo(): (target: AlertTarget, from: Element) => void {
   const { open } = useApp();
-  const dayLog = useDayLog();
   return (target, from) => {
     if (target.kind === 'screen') closeDialogThen(from, () => navigate({ screen: target.screen }));
     else if (target.kind === 'pipeline') closeDialogThen(from, () => navigate({ screen: 'pipelines', pipelineId: target.pipelineId }));
-    else if (target.kind === 'day-log') closeDialogThen(from, dayLog);
     else if (target.kind === 'incident') open({ kind: 'incident', incidentId: target.incidentId });
     else open({ kind: 'peek', target });
   };

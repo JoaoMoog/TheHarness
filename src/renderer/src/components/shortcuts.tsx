@@ -3,12 +3,12 @@ import type { ReactNode } from 'react';
 import { Button, Modal, useDismiss } from '@/components/kit';
 import { Kbd } from '@/components/ui/kbd';
 import { useToggleFocus } from '@/components/focus-mode';
-import { useApp, useTalk } from '@/lib/app';
+import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
  * Atalhos de teclado de uma letra, para quem usa o app o dia todo: N anota um
- * pedido, C abre o check-in, J e K andam pelas tarefas da tela, Enter abre a
+ * pedido, M abre o microfone, J e K andam pelas tarefas da tela, Enter abre a
  * escolhida, F liga ou desliga o foco, ? mostra a lista. Não valem enquanto a
  * pessoa digita num campo nem com uma janela aberta por cima, e nunca com
  * Ctrl, Alt ou Cmd (esses são do sistema e do Ctrl K).
@@ -24,11 +24,6 @@ export function openShortcuts(): void {
 
 /** As linhas que J e K percorrem: o que abre cada tarefa na tela, na ordem em que aparece. */
 export const TASK_ROW_ATTRIBUTE = 'data-shortcut-task';
-
-/** O check-in: a janela dele, por cima da tela em que a pessoa está. */
-export function useOpenCheckIn(): () => void {
-  return useTalk();
-}
 
 function typing(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -59,7 +54,6 @@ export function moveTaskFocus(direction: 1 | -1): boolean {
 
 export function KeyboardShortcuts(): ReactNode {
   const { open, notify } = useApp();
-  const checkIn = useOpenCheckIn();
   const toggleFocus = useToggleFocus();
   const [showing, setShowing] = useState(false);
 
@@ -87,8 +81,6 @@ export function KeyboardShortcuts(): ReactNode {
         case 'm':
           // O microfone: o "Novo pedido ou card" já ouvindo; dali o que foi dito vira pedido ou card.
           return run(() => open({ kind: 'capture', listen: true }));
-        case 'c':
-          return run(checkIn);
         case 'f':
           return run(toggleFocus);
         case 'j':
@@ -107,7 +99,7 @@ export function KeyboardShortcuts(): ReactNode {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, showing, checkIn, toggleFocus, notify]);
+  }, [open, showing, toggleFocus, notify]);
 
   return showing ? <ShortcutsDialog onClose={() => setShowing(false)} /> : null;
 }
@@ -123,7 +115,6 @@ export const SHORTCUT_GROUPS: ReadonlyArray<{ title: string; items: readonly Sho
     items: [
       { keys: ['N'], what: k.capture },
       { keys: ['M'], what: t.spoken.open },
-      { keys: ['C'], what: k.checkin },
       { keys: ['F'], what: k.focus },
     ],
   },
@@ -147,7 +138,7 @@ export const SHORTCUT_GROUPS: ReadonlyArray<{ title: string; items: readonly Sho
 ];
 
 /** A tecla de uma ação, para mostrar ao lado dela (no Ctrl K e no "Mais ações"). */
-export const ACTION_KEY = { capture: 'N', card: 'M', checkin: 'C', focus: 'F', keys: '?' } as const;
+export const ACTION_KEY = { capture: 'N', card: 'M', focus: 'F', keys: '?' } as const;
 
 function ShortcutsDialog({ onClose }: { onClose: () => void }): ReactNode {
   return (

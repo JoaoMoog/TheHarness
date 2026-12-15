@@ -3,7 +3,6 @@ import type { Task } from '../model';
 import type { NextAction, RouteOptions } from '../tasks/route';
 import { nextAction } from '../tasks/route';
 import type { Suggestion } from '../tasks/next';
-import { dayLogStatus } from '../checkin/day-log';
 import { interruptedWork } from '../ai/resume';
 import type { Interrupted } from '../ai/resume';
 import type { NeedItem, NeedTone } from './needs-me';
@@ -20,7 +19,7 @@ import { cardReleases } from '../rituals/delivery-card';
  * A fila junta o que já existia em lugares diferentes, sem inventar nada: a
  * caixa "Precisa de mim" (`needs-me`), o próximo passo da tarefa atual
  * (`tasks/route`), a sugestão de "Por onde começo?" (`tasks/next`) e, conforme
- * o momento do dia, a daily (manhã) e o registro do dia (fim do dia).
+ * o momento do dia, a daily (manhã).
  * "Depois" tira um item da frente só por hoje; ele volta amanhã, ou antes, se a
  * pessoa pedir para ver a fila inteira.
  */
@@ -33,8 +32,6 @@ export type NowItem = { id: string; weight: number; tone: NeedTone } & (
   | { kind: 'suggest'; task: Task; suggestion: Suggestion }
   /** De manhã: a daily está pronta para ler ou copiar. */
   | { kind: 'daily' }
-  /** No fim do dia: registrar o que foi feito, enquanto está fresco. */
-  | { kind: 'log-day' }
   /** Trabalho de agente que parou quando o app fechou e o Automático não vai retomar sozinho (`domain/ai/resume`). */
   | { kind: 'resume'; work: Interrupted[] }
   /** Uma Subida foi ao ar e há receita para ela: rodar junta os passos em "Para aprovar" (0.50.0). */
@@ -47,7 +44,6 @@ export type NowItem = { id: string; weight: number; tone: NeedTone } & (
 
 /** O peso de cada coisa que não vem da caixa (que já traz o dela: 100 um erro, 75 prazo vencido, 60 aprovar, 50 revisar). */
 export const NOW_WEIGHT = {
-  logDay: 85,
   /** Trabalho de agente parado: logo depois de aprovar (60), antes do próximo passo da tarefa. */
   resume: 58,
   daily: 80,
@@ -75,7 +71,7 @@ export interface NowInput {
 }
 
 /** A fila do "Agora", a mais importante primeiro. */
-export function nowQueue(snapshot: Pick<Snapshot, 'tasks' | 'settings' | 'dayLog' | 'releases' | 'didLog'>, input: NowInput): NowItem[] {
+export function nowQueue(snapshot: Pick<Snapshot, 'tasks' | 'settings' | 'releases' | 'didLog'>, input: NowInput): NowItem[] {
   const { needs, now, moment, current, routeOptions, suggestion } = input;
   const items: NowItem[] = needs.map((need) => ({ kind: 'need', id: need.id, weight: need.weight, tone: need.tone, need }));
 
@@ -97,10 +93,6 @@ export function nowQueue(snapshot: Pick<Snapshot, 'tasks' | 'settings' | 'dayLog
   items.push(...habitItems(snapshot, now));
 
   if (moment === 'morning') items.push({ kind: 'daily', id: 'daily', weight: NOW_WEIGHT.daily, tone: 'info' });
-  if (moment === 'evening') {
-    const status = dayLogStatus(snapshot, now);
-    if (status !== 'done' && status !== 'off' && status !== 'not-today') items.push({ kind: 'log-day', id: 'log-day', weight: NOW_WEIGHT.logDay, tone: 'info' });
-  }
 
   // Um erro em produção (100) passa na frente de tudo; o resto, pelo peso, e no empate o que veio da caixa primeiro.
   return items.map((item, index) => ({ item, index })).sort((a, b) => b.item.weight - a.item.weight || a.index - b.index).map(({ item }) => item);

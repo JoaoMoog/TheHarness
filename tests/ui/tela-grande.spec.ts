@@ -48,8 +48,8 @@ test.describe('num monitor grande', () => {
     await page.goto('/#ajustes');
     const index = page.getByRole('navigation', { name: 'Nesta página' });
     await expect(index.getByRole('button', { name: 'Automático' })).toHaveAttribute('aria-current', 'location');
-    await index.getByRole('button', { name: 'Check-in' }).click();
-    await expect(index.getByRole('button', { name: 'Check-in' })).toHaveAttribute('aria-current', 'location');
+    await index.getByRole('button', { name: 'Voz e conversa' }).click();
+    await expect(index.getByRole('button', { name: 'Voz e conversa' })).toHaveAttribute('aria-current', 'location');
     // O índice continua à vista depois de rolar.
     await expect(index).toBeInViewport();
   });

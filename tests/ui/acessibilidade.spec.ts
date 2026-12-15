@@ -68,13 +68,6 @@ for (const theme of ['light', 'dark'] as const) {
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toBeHidden();
 
-      // O check-in, como um chat: a pergunta, o campo e o microfone.
-      await page.getByRole('main').getByRole('button', { name: 'Check-in', exact: true }).click();
-      await expect(page.locator('#conversation-question')).toBeVisible();
-      found.push(...(await problems(page)).map((each) => `Check-in ${each}`));
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog')).toBeHidden();
-
       // O Plano da semana e o Primeiro dia, que viraram modais.
       for (const [hash, name] of [
         ['planejar', 'Plano da semana'],

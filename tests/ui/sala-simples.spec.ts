@@ -35,14 +35,20 @@ test.describe('a Sala mais simples', () => {
     expect(order).toBeTruthy();
   });
 
-  test('de manhã a Sala diz por quê: a daily entra no "Agora", o Meu dia sobe e o Check-in espera o fim do dia', async ({ page }) => {
+  test('de manhã a Sala diz por quê: a daily entra no "Agora" e o Meu dia sobe', async ({ page }) => {
     await clockAt(page, '2026-11-25T12:30:00Z'); // 9:30 em Brasília
     await page.goto('/');
     await expect(page.locator('[data-moment="morning"]')).toContainText('Manhã');
     await expect(agora(page)).toContainText('Sua daily está pronta');
+    await expect(page.locator('#room-my-day')).toBeVisible();
+  });
+
+  test('durante o dia o Meu dia espera o fim do dia, e volta ao desligar o momento', async ({ page }) => {
+    await clockAt(page, '2026-11-25T17:00:00Z'); // 14:00 em Brasília
+    await page.goto('/');
     const later = page.getByRole('region', { name: 'Blocos guardados' });
-    await expect(later.getByRole('button', { name: 'Mostrar Check-in com o Maestro' })).toContainText('volta no fim do dia');
-    await expect(page.locator('#room-checkin')).toHaveCount(0);
+    await expect(later.getByRole('button', { name: 'Mostrar Meu dia' })).toContainText('volta no fim do dia');
+    await expect(page.locator('#room-my-day')).toHaveCount(0);
 
     // O momento fica num selo ao lado do relógio; desligar fica em "O que eu vejo" (0.46.0).
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
@@ -51,7 +57,7 @@ test.describe('a Sala mais simples', () => {
     await seeing.getByRole('switch', { name: 'Acompanhar o momento do dia' }).click();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-moment]')).toHaveCount(0);
-    await expect(page.locator('#room-checkin')).toBeVisible();
+    await expect(page.locator('#room-my-day')).toBeVisible();
   });
 
   test('o que não tem nada a dizer vira um nome em "Tudo certo", e um clique abre o bloco', async ({ page }) => {

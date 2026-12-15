@@ -12,7 +12,6 @@ export type HelpTopicId =
   | 'tasks'
   | 'followUps'
   | 'team'
-  | 'checkin'
   | 'myDay'
   | 'incidents'
   | 'timeline'
@@ -67,7 +66,6 @@ export type GlossaryTermId =
   | 'tarefa'
   | 'pedido'
   | 'onde-parei'
-  | 'check-in'
   | 'agente'
   | 'fluxo-de-agentes'
   | 'automatico'
@@ -89,7 +87,6 @@ export const GLOSSARY_ORDER: readonly GlossaryTermId[] = [
   'tarefa',
   'pedido',
   'onde-parei',
-  'check-in',
   'agente',
   'fluxo-de-agentes',
   'automatico',
@@ -101,9 +98,8 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   news: ['card', 'pipeline', 'subida'],
   tasks: ['card', 'pedido', 'onde-parei'],
   team: ['aviso-de-homologacao', 'homologacao'],
-  checkin: ['check-in'],
   followUps: ['pedido', 'card'],
-  myDay: ['check-in', 'card'],
+  myDay: ['onde-parei', 'card'],
   incidents: ['card', 'subida', 'agente'],
   timeline: ['subida', 'pipeline', 'pedido'],
   feed: ['pipeline', 'divergencia', 'pedido'],

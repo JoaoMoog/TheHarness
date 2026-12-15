@@ -37,18 +37,6 @@ export function sampleAlerts(snapshot: Snapshot, now: Date): Alert[] {
       system: true,
       target: { kind: 'screen', screen: 'promotions' },
     },
-    {
-      id: 'alr-s3',
-      key: 'day-log:sample',
-      group: 'day',
-      at: ago(now, 60 * 24 + 30),
-      title: t.dayLog.notice.title,
-      body: t.dayLog.notice.body,
-      tone: 'info',
-      system: true,
-      target: { kind: 'day-log' },
-      readAt: ago(now, 60 * 24),
-    },
   ];
   // Os alertas da Sala: os primeiros chegaram há pouco; do quinto em diante, ontem ou antes, e já foram vistos.
   const room = roomAlerts(snapshot, now).map((draft, index): Alert => {

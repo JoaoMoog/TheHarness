@@ -230,11 +230,8 @@ export interface Task {
   /** Rápida ou demorada, quando a IA disse. */
   effort?: TaskEffort;
   stage: TaskStage;
-  /**
-   * Onde a pessoa parou. `cardHeld`: dito numa Conversa ainda aberta, o comentário
-   * dele no card espera a Conversa terminar (assim o "Desfazer" é exato).
-   */
-  stoppedAt?: { note: string; at: string; cardHeld?: true; by?: 'ai' };
+  /** Onde a pessoa parou. `by: 'ai'`: escrito pelo agente, a partir do que aconteceu na tarefa. */
+  stoppedAt?: { note: string; at: string; by?: 'ai' };
   lastActivityAt: string;
   repositories: TaskRepository[];
   review: TaskReview;

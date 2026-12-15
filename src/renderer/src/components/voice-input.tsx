@@ -33,7 +33,7 @@ export interface VoiceInputProps {
   /** Começa a escutar sozinho, um instante depois de aparecer (a Conversa, depois de ler a pergunta em voz alta). */
   autoStart?: boolean;
   /**
-   * Só o botão do microfone, com o ícone, para ficar ao lado de um campo (o chat do check-in).
+   * Só o botão do microfone, com o ícone, para ficar ao lado de um campo (o "Novo pedido ou card", a conversa).
    * O que acontece com a voz ("Ouvindo…", o nível, um problema) vem antes do botão, numa linha que
    * ocupa a largura toda de uma grade (`col-span-full row-start-1`): o botão e a linha entram na grade de quem usa.
    */

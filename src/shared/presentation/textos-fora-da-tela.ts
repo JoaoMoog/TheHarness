@@ -31,7 +31,7 @@ const taskbar = {
   } satisfies Record<TaskbarState['tone'], string>,
   approve: 'Aprovar',
   approveCount: (count: number) => (count === 0 ? 'Aprovar: nada esperando' : plural(count, 'Aprovar: 1 coisa esperando', `Aprovar: ${count} coisas esperando`)),
-  checkIn: 'Check-in',
+  capture: 'Novo pedido ou card',
   focusStart: 'Começar foco',
   focusEnd: 'Terminar foco',
   /** A frase da miniatura: o que está mal, a pipeline rodando e o que espera. */

@@ -231,7 +231,7 @@ export const proofTexts = {
       copilot: 'Usar a IA pelo GitHub Copilot',
       skills: 'Passar as skills dos repositórios aos agentes',
       'aws-sign-in': 'Entrar na AWS (voz do Polly, produção, custos)',
-      polly: 'Ler o check-in com a voz do Polly',
+      polly: 'Ler o bom dia com a voz do Polly',
       'mcp-server': 'Responder ao Copilot do VS Code (MCP)',
       updater: 'Procurar e baixar versão nova',
       libraries: 'Conferir as bibliotecas (npm, NuGet, OSV)',

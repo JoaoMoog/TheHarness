@@ -223,10 +223,10 @@ describe('a busca que recebe ordens', () => {
     expect(parseCommand('sobe #4521 na dev', snapshot, NOW)).toEqual({ kind: 'promote', taskId: 't-4521', environment: 'dev' });
   });
 
-  it('roda uma pipeline pelo nome, faz o check-in e anota um pedido', () => {
+  it('roda uma pipeline pelo nome e anota um pedido; o check-in saiu', () => {
     const pipeline = snapshot.pipelines[0]!;
     expect(parseCommand(`roda a pipeline ${pipeline.name}`, snapshot, NOW)).toEqual({ kind: 'run', pipelineId: pipeline.id });
-    expect(parseCommand('check-in', snapshot, NOW)).toEqual({ kind: 'checkin' });
+    expect(parseCommand('check-in', snapshot, NOW)).toBeNull();
     expect(parseCommand('anota: o Carlos pediu o extrato em CSV', snapshot, NOW)).toEqual({ kind: 'capture', text: 'o Carlos pediu o extrato em CSV' });
   });
 

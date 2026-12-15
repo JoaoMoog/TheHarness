@@ -277,42 +277,12 @@ export function startTask(snapshot: Snapshot, input: StartTaskInput, context: Ch
   );
 }
 
-/** Onde a pessoa parou. Numa tarefa com card, isso também entra no comentário de hoje no card, quando a pessoa quer. */
-/**
- * "Onde parei". Com `holdCard` (uma Conversa), o comentário no card espera até a
- * Conversa terminar; uma correção feita enquanto um ainda espera também espera,
- * e toma o lugar dele.
- */
-export function saveStoppedNote(snapshot: Snapshot, taskId: string, note: string, context: ChangeContext, options: { holdCard?: boolean } = {}): Snapshot {
+/** "Onde parei". Numa tarefa com card, vai também como comentário no card, quando a pessoa quer. */
+export function saveStoppedNote(snapshot: Snapshot, taskId: string, note: string, context: ChangeContext): Snapshot {
   return changeTask(snapshot, taskId, (task) => {
-    const toCard = Boolean(task.card) && snapshot.settings.cardNotes;
-    const hold = toCard && (options.holdCard === true || (task.stoppedAt?.cardHeld === true && conversationOpen(snapshot)));
-    const kept = worked({ ...task, stoppedAt: { note, at: context.now, ...(hold ? { cardHeld: true as const } : {}) } }, t.history.stoppedNote, context.now);
-    return toCard && !hold ? noteForCard(kept, note, context.now) : kept;
+    const kept = worked({ ...task, stoppedAt: { note, at: context.now } }, t.history.stoppedNote, context.now);
+    return task.card && snapshot.settings.cardNotes ? noteForCard(kept, note, context.now) : kept;
   });
-}
-
-/** Uma Conversa está aberta: o que ela diz sobre onde a pessoa parou espera o fim dela para chegar aos cards. */
-export const conversationOpen = (snapshot: Pick<Snapshot, 'conversation'>): boolean => Boolean(snapshot.conversation && !snapshot.conversation.endedAt);
-
-/**
- * Os comentários segurados enquanto uma Conversa estava aberta vão para os cards
- * deles, cada um com a hora em que foi dito; uma tarefa cuja nota mudou desde
- * então fica com a nova. Chamada quando a Conversa termina, e quando o app abre
- * (ele pode ter fechado no meio de uma).
- */
-export function releaseHeldNotes(snapshot: Snapshot): Snapshot {
-  if (!snapshot.tasks.some((task) => task.stoppedAt?.cardHeld)) return snapshot;
-  return {
-    ...snapshot,
-    tasks: snapshot.tasks.map((task) => {
-      const stopped = task.stoppedAt;
-      if (!stopped?.cardHeld) return task;
-      const { cardHeld: _held, ...released } = stopped;
-      const freed: Task = { ...task, stoppedAt: released };
-      return task.card && snapshot.settings.cardNotes ? noteForCard(freed, released.note, released.at) : freed;
-    }),
-  };
 }
 
 /* ------------------------------------------------------------------ ajustes */

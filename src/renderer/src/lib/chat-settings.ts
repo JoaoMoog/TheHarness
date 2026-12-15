@@ -4,7 +4,6 @@ import type { AlertGroup } from '@shared/domain/control/alerts';
 import { ALERT_GROUPS } from '@shared/domain/control/alerts';
 import type { AppFunctionId } from '@shared/domain/settings/functions';
 import { toggleFunction } from '@shared/domain/settings/functions';
-import { dayLogSettingsOf } from '@shared/domain/checkin/day-log';
 import type { MaestroApi } from '@shared/contracts/api';
 import type { ThemeChoice } from '@/lib/theme';
 import { t } from '@/textos';
@@ -25,29 +24,16 @@ export interface SettingDeps {
 
 const s = t.chat.setting;
 
-/** Meia hora antes de uma hora "HH:mm". */
-export const halfHourBefore = (time: string): string => {
-  const [h, m] = time.split(':').map(Number);
-  const total = Math.max(0, (h ?? 0) * 60 + (m ?? 0) - 30);
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-};
-
 /** Como o ajuste está agora, no mesmo formato do pedido: é o que "Desfazer" devolve. */
 export function settingNow(change: ChatSettingChange, deps: SettingDeps): ChatSettingChange {
   const { settings } = deps;
   switch (change.kind) {
-    case 'day-log': {
-      const day = dayLogSettingsOf(settings);
-      return { kind: 'day-log', on: day.on, at: day.at };
-    }
     case 'mute':
       return { kind: 'mute', groups: [...(settings.mutedAlerts ?? [])], muted: true };
     case 'function':
       return { kind: 'function', functionId: change.functionId, hidden: deps.hidden.includes(change.functionId as AppFunctionId) };
     case 'sound':
       return { kind: 'sound', on: settings.sound };
-    case 'read-aloud':
-      return { kind: 'read-aloud', on: settings.conversation.readAloud };
     case 'workday':
       return { kind: 'workday', start: settings.workday.start, end: settings.workday.end };
     case 'max-tasks':
@@ -69,12 +55,10 @@ function mutedAfter(change: Extract<ChatSettingChange, { kind: 'mute' }>, before
   return ALERT_GROUPS.filter((group) => set.has(group));
 }
 
-/** O ajuste em palavras: "Lembrete de registrar o dia às 17:30". `as` é como ele fica depois do pedido. */
+/** O ajuste em palavras: "Dia de trabalho das 09:00 às 18:00". `as` é como ele fica depois do pedido. */
 export function describeSetting(change: ChatSettingChange, deps: SettingDeps, as: 'now' | 'after'): string {
   const value = as === 'now' ? settingNow(change, deps) : change;
   switch (value.kind) {
-    case 'day-log':
-      return s.dayLog(value.on, value.at ?? dayLogSettingsOf(deps.settings).at);
     case 'mute': {
       const groups = as === 'now' ? value.groups : mutedAfter(value, deps.settings.mutedAlerts ?? []);
       if (as === 'after' && value.onlyProduction) return s.onlyProduction;
@@ -84,8 +68,6 @@ export function describeSetting(change: ChatSettingChange, deps: SettingDeps, as
       return s.fn(t.chat.functionName[value.functionId as AppFunctionId] ?? value.functionId, value.hidden);
     case 'sound':
       return s.sound(value.on);
-    case 'read-aloud':
-      return s.readAloud(value.on);
     case 'workday':
       return s.workday(value.start ?? deps.settings.workday.start, value.end ?? deps.settings.workday.end);
     case 'max-tasks':
@@ -102,11 +84,6 @@ export async function applySetting(
 ): Promise<void> {
   const { api, settings } = deps;
   switch (change.kind) {
-    case 'day-log': {
-      const day = dayLogSettingsOf(settings);
-      await api.saveSettings({ dayLog: { ...day, on: change.on, ...(change.at ? { at: change.at } : {}) } });
-      return;
-    }
     case 'mute':
       await api.saveSettings({ mutedAlerts: mutedAfter(change, settings.mutedAlerts ?? []) });
       return;
@@ -115,9 +92,6 @@ export async function applySetting(
       return;
     case 'sound':
       await api.saveSettings({ sound: change.on });
-      return;
-    case 'read-aloud':
-      await api.saveSettings({ conversation: { ...settings.conversation, readAloud: change.on } });
       return;
     case 'workday':
       await api.saveSettings({ workday: { start: change.start ?? settings.workday.start, end: change.end ?? settings.workday.end } });

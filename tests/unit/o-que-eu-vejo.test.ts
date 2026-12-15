@@ -16,7 +16,6 @@ describe('"O que eu vejo" e a pergunta do papel (ideia 10)', () => {
     expect(blockOnlyFunction('feed')).toBe('feed');
     expect(blockOnlyFunction('awsCost')).toBeUndefined();
     expect(screenFunctionOfBlock('awsCost')).toBe('costs');
-    expect(screenFunctionOfBlock('checkin')).toBe('checkin');
-    expect(LISTED_FUNCTIONS.map((fn) => fn.id)).toEqual(['plan', 'brain', 'firstDay', 'costs', 'quality', 'environments', 'checkin', 'voice']);
+    expect(LISTED_FUNCTIONS.map((fn) => fn.id)).toEqual(['plan', 'brain', 'firstDay', 'costs', 'quality', 'environments', 'voice']);
   });
 });

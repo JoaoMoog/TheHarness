@@ -20,7 +20,6 @@ import { withWorkLog } from '../domain/tasks/work-log';
 import { withFlowLog } from '../domain/tasks/flow-time';
 import { withDidLog } from '../domain/habits/recipes';
 import * as change from '../domain/tasks/transitions';
-import { conversationActions } from './checkin/conversation';
 import type { ChangeContext, Changed } from '../domain/tasks/transitions';
 import { autoActions } from './tasks/auto';
 import { teamsActions } from './tasks/teams';
@@ -255,7 +254,6 @@ const KEPT = [
   'briefing',
   'audit',
   'brainStudy',
-  'dayLog',
   'alerts',
   'doneForYou',
   'workLog',
@@ -736,19 +734,6 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const myDay = myDayActions({ read: () => snapshot, write: update, context, services });
   // Os agentes automáticos: o que o app faz sozinho, no modo que a pessoa escolheu na tela Agentes.
   const autopilot = autopilotActions({ read: () => snapshot, write: update, context, services, agents, drift, freshness, sendToCards, refill: true });
-  // A Conversa: as perguntas do dia, as respostas entendidas, cada mudança com "Desfazer".
-  const conversation = conversationActions({
-    read: () => snapshot,
-    write: update,
-    context,
-    services,
-    sendToCards,
-    received: (inboxId) => automatic.received(inboxId),
-    undoTask: (taskId) => automatic.undoTask(taskId),
-    undoCardMove: (taskId) => board.undoCardMove(taskId),
-  });
-  // O app fechou no meio de uma Conversa: o que foi dito sobre onde a pessoa parou chega aos cards agora.
-  update(change.releaseHeldNotes(snapshot));
   // As notas que a pessoa muda na pasta do Cérebro, num editor, são dela: o app as aceita.
   const stopWatching = loaded.readOnly ? undefined : brain.watch?.((outside) => update(brainFromOutside(snapshot, outside, context())));
   // O que estava na fila do Automático quando o app fechou continua; o que foi interrompido é dito como tal.
@@ -1086,7 +1071,6 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       clearInterval(promotionTimer);
       clearTimeout(firstPromotionCheck);
       clearTimeout(firstModels);
-      conversation.dispose();
     },
     ...cards,
     chooseLocalAiFiles: localAi.chooseLocalAiFiles,
@@ -1094,15 +1078,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     removeLocalAi: localAi.removeLocalAi,
     testLocalAi: localAi.testLocalAi,
     ...voice,
-    startConversation: conversation.startConversation,
-    answerConversation: conversation.answerConversation,
-    skipQuestion: conversation.skipQuestion,
-    undoConversationChange: conversation.undoConversationChange,
-    acceptConversationChange: conversation.acceptConversationChange,
-    endConversation: conversation.endConversation,
     ...followUp,
-    dayLogReminded: conversation.dayLogReminded,
-    snoozeDayLog: conversation.snoozeDayLog,
     // Um modelo apontado em Administração (IA_LOCAL_MODELO, IA_LOCAL_BUSCA) vale na hora, sem abrir o app de novo.
     async setVariable(name, value) {
       await connected.setVariable(name, value);

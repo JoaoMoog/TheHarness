@@ -46,8 +46,8 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   await expect(window.getByRole('dialog')).toHaveCount(0);
   await window.getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
   await window.getByRole('region', { name: /^Você está em: / }).getByRole('link').first().click();
-  // Nada pergunta onde a pessoa parou: quem pergunta é o check-in, quando a pessoa a abre.
-  await expect(window.getByText('Ainda sem "onde parei". O check-in pergunta.')).toBeVisible();
+  // Nada pergunta onde a pessoa parou: a tarefa só diz que falta.
+  await expect(window.getByText('Ainda sem "onde parei".')).toBeVisible();
 
   // Fechar o app deixa tudo no arquivo.
   await launched.app.close();

@@ -6,14 +6,13 @@ import type { AzureCard } from '../../domain/tasks/cards';
 import type { ForecastItem } from '../../domain/tasks/forecast';
 import type { TeamsMessage } from '../../domain/tasks/teams';
 import { SAMPLE_GROUP_CHATS } from './teams';
-import type { AiModelInfo, AzureProject, LocalAiState, QuestionKind } from '../../domain/model';
+import type { AiModelInfo, AzureProject, LocalAiState } from '../../domain/model';
 import type {
   AzureRepository,
   CardComment,
   CardNow,
   CardState,
   LocalAiService,
-  ConversationInput,
   OrganizeInput,
   PrevalidationAnswer,
   PrevalidationInput,
@@ -1224,11 +1223,6 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
         return { answer: JSON.stringify(pretendOrganize(input)), credits: 0.6, model: input.model };
       },
-      async interpretAnswer(input, signal) {
-        await abortable(delay * 0.8, signal);
-        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
-        return { answer: JSON.stringify(pretendInterpret(input)), credits: 0.4, model: input.model };
-      },
       async describePullRequest(input, signal) {
         await abortable(delay * 0.5, signal);
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
@@ -2059,85 +2053,6 @@ function pretendAws(delay: number, fail?: ConnectError['kind'], awsWay?: () => s
 
 /** O que a voz de mentira "ouve": sempre a mesma resposta, um instante depois. */
 export const PRETEND_HEARD = 'Parei na validação do valor, falta subir para homologação.';
-
-/**
- * O que o protótipo "ouve" numa Conversa, para cada tipo de pergunta: não há
- * microfone, então a resposta é uma provável.
- */
-export const PRETEND_ANSWERS: Readonly<Record<QuestionKind, string>> = {
-  'new-card': 'Sim, pode começar por ele agora.',
-  start: 'Sim, vou começar por ela.',
-  due: 'Está quase: falta subir para homologação, deve sair hoje à tarde.',
-  questions: 'Já mandei hoje cedo.',
-  pending: 'Sim, já resolvi.',
-  stopped: PRETEND_HEARD,
-  news: 'A Marina pediu para mudar o filtro do relatório até sexta.',
-  'follow-up': 'É a tarefa do limite do PIX.',
-  day: 'Hoje terminei a validação do valor do PIX e abri o pull request; amanhã subo para homologação.',
-};
-
-/**
- * A IA lendo uma resposta da Conversa, de mentira: o que uma resposta provável
- * a cada tipo de pergunta muda, da lista fechada. Quem pediu vem de
- * "<Nome> pediu …".
- */
-export function pretendInterpret(input: ConversationInput): { heard: string; updates: Array<Record<string, unknown>>; ask: string | null } {
-  const item = (fields: Record<string, unknown>): Record<string, unknown> => ({
-    taskId: null,
-    title: null,
-    acceptance: null,
-    start: null,
-    pendingId: null,
-    text: null,
-    from: null,
-    systemId: null,
-    dueOn: null,
-    priority: null,
-    noteKind: null,
-    ...fields,
-  });
-  const answer = input.answer.trim();
-  const task = input.question.taskId ?? input.openTasks.find((each) => each.current)?.id ?? null;
-  const asked = /^(?:a |o )?([A-ZÁÉÍÓÚÂÊÔÃÕÇ][\p{L}]+(?: [A-ZÁÉÍÓÚÂÊÔÃÕÇ][\p{L}]+)?) pediu (?:para )?(.+)$/u.exec(answer.replace(/\.$/, ''));
-  if (asked) {
-    const [, from = '', what = ''] = asked;
-    const title = `${what.charAt(0).toUpperCase()}${what.slice(1)}`;
-    return {
-      heard: `Você contou uma tarefa nova, pedida por ${from}: ${what}.`,
-      updates: [item({ kind: 'task', title, text: `${title}, como ${from} pediu.`, acceptance: [], from })],
-      ask: `Para "${title}" ficar pronto, o que precisa funcionar?`,
-    };
-  }
-  // O Product Owner completando uma tarefa sem critérios de pronto: a resposta vira o critério.
-  const lacking = input.question.kind === 'follow-up' ? input.openTasks.find((each) => each.id === task && each.cardId === null && each.acceptance.length === 0) : undefined;
-  if (lacking) {
-    return {
-      heard: `Você disse o que precisa ficar pronto em "${lacking.title}".`,
-      updates: [item({ kind: 'details', taskId: lacking.id, acceptance: [answer.replace(/\.$/, '')] })],
-      ask: null,
-    };
-  }
-  switch (input.question.kind) {
-    case 'day':
-      return task
-        ? { heard: `Você registrou o dia: ${answer.replace(/\.$/, '')}.`, updates: [item({ kind: 'stopped', taskId: task, text: answer })], ask: null }
-        : { heard: 'Você registrou o dia.', updates: [], ask: null };
-    case 'stopped':
-    case 'due':
-    case 'follow-up':
-      return task
-        ? { heard: `Você parou assim: ${answer.replace(/\.$/, '')}.`, updates: [item({ kind: 'stopped', taskId: task, text: answer })], ask: null }
-        : { heard: 'Não ficou claro de qual tarefa você fala.', updates: [], ask: 'De qual tarefa você está falando?' };
-    case 'pending': {
-      const first = input.pending.find((each) => each.taskId === task);
-      return first
-        ? { heard: `Você resolveu "${first.text}".`, updates: [item({ kind: 'pending-done', pendingId: first.id })], ask: null }
-        : { heard: 'Nada mudou nas pendências.', updates: [], ask: null };
-    }
-    default:
-      return { heard: input.done.length > 0 ? 'Nada além do que já mudou.' : 'Nada a mudar.', updates: [], ask: null };
-  }
-}
 
 /**
  * A voz, de mentira: não há microfone nem modelo de voz no protótipo, então,

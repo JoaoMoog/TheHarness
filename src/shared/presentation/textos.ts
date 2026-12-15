@@ -2,7 +2,6 @@ import type {
   AgentId,
   AiReviewSeverity,
   AiReviewVerdict,
-  ChangeRefusal,
   CloneProblem,
   ConnectionId,
   ConnectionMethod,
@@ -254,7 +253,6 @@ export const t = {
     },
     inside: (place: string) => `Partes de ${place}`,
     backToBrain: 'Cérebro',
-    conversation: 'Check-in',
     /** A aba da Sala dentro do lugar Sala: o nome inteiro, para não repetir "Sala" ao lado de "Sala". */
     control: 'Sala de controle',
     homeCount: (waiting: number, requests: number) =>
@@ -271,7 +269,6 @@ export const t = {
     allSystems: 'Todos os sistemas',
     search: 'Buscar ou pedir ao Maestro',
     capture: 'Novo pedido ou card',
-    talk: 'Check-in',
     toDark: 'Usar tema escuro',
     toLight: 'Usar tema claro',
   },
@@ -291,19 +288,17 @@ export const t = {
     tasks: 'Tarefas',
     pipelines: 'Pipelines',
     empty: 'Nada encontrado.',
-    hint: 'Enter abre o primeiro resultado. Dá para mandar: "sobe o #4521 hoje às 22h", "manda o #4563 para homolog", "roda a pipeline do boletos", "anota: …", "check-in". Uma pergunta ("o que subiu na quinta?") continua na conversa com o Maestro (Ctrl J).',
+    hint: 'Enter abre o primeiro resultado. Dá para mandar: "sobe o #4521 hoje às 22h", "manda o #4563 para homolog", "roda a pipeline do boletos", "anota: …". Uma pergunta ("o que subiu na quinta?") continua na conversa com o Maestro (Ctrl J).',
     /** "Busca que recebe ordens": a ordem abre a janela certa, já preenchida. */
     command: {
       label: 'Fazer',
       release: (tasks: string, when: string | null) => `Agendar Subida de ${tasks}${when ? `, ${when}` : ''}`,
       promote: (task: string, environment: string) => `Subir ${task} para ${environment}`,
       run: (pipeline: string) => `Rodar a pipeline ${pipeline}`,
-      checkin: 'Começar o check-in',
       capture: (text: string) => `Anotar o pedido: "${text.length > 60 ? `${text.slice(0, 59)}…` : text}"`,
       card: (text: string) => `Montar o card para conferir: "${text.length > 60 ? `${text.slice(0, 59)}…` : text}"`,
       open: (task: string) => `Abrir ${task}`,
       focus: (minutes: number | null) => (minutes ? `Ligar o modo foco por ${minutes} min` : 'Ligar o modo foco'),
-      logDay: 'Registrar o dia',
       daily: 'Ver a daily',
     },
   },
@@ -745,7 +740,6 @@ export const t = {
     title: 'Agora',
     on: 'Agora',
     writing: 'Enviando ao Azure…',
-    talk: 'Check-in',
     focus: 'Fazer agora',
     focusNamed: (title: string) => `Fazer agora: ${title}`,
     isOn: 'Você está nesta tarefa agora.',
@@ -913,7 +907,7 @@ export const t = {
       notFound: 'Esta tarefa não existe mais.',
       whereIStopped: 'Onde parei',
       stopped: {
-        none: 'Ainda sem "onde parei". O check-in pergunta.',
+        none: 'Ainda sem "onde parei".',
         fix: 'Corrigir',
         fixNamed: 'Corrigir onde parei',
         placeholder: 'Ex.: Tela pronta. Falta tratar o erro de limite.',
@@ -1003,13 +997,13 @@ export const t = {
     intro: 'Tudo o que te pediram e ainda não virou tarefa.',
     empty: 'Nada esperando. Anote um pedido acima.',
     count: (count: number) => plural(count, '1 pedido', `${count} pedidos`),
-    source: { teams: 'Teams', meeting: 'Reunião', other: 'Outro', conversation: 'Check-in' } satisfies Record<InboxSource, string>,
+    source: { teams: 'Teams', meeting: 'Reunião', other: 'Outro', conversation: 'Conversa' } satisfies Record<InboxSource, string>,
     /** Como um pedido é chamado quando ninguém anotou quem pediu. */
     unnamed: {
       teams: 'Mensagem do Teams',
       meeting: 'Pedido de reunião',
       other: 'Anotação',
-      conversation: 'Pedido dito no check-in',
+      conversation: 'Pedido dito na conversa',
     } satisfies Record<InboxSource, string>,
     convert: 'Virar tarefa',
     working: 'Entendendo o pedido…',
@@ -1616,7 +1610,7 @@ export const t = {
     how: 'Como é medido',
     howCopilot: 'GitHub Copilot: os créditos de IA que o próprio Copilot informa em cada resposta (1 crédito = US$ 0,01). No plano Free nada é cobrado.',
     howBedrock: 'Até a versão 0.33 a IA também podia ser o Claude no AWS Bedrock; esses gastos antigos foram contados pelos tokens, pelo preço de tabela. Hoje toda a IA passa pelo seu GitHub Copilot.',
-    howAws: 'O resto da AWS (servidores, banco, CloudWatch) não dá para separar por tarefa, então fica de fora em vez de ser estimado. Organizar um pedido e o Check-in também ficam de fora: acontecem antes de existir a tarefa.',
+    howAws: 'O resto da AWS (servidores, banco, CloudWatch) não dá para separar por tarefa, então fica de fora em vez de ser estimado. Organizar um pedido também fica de fora: acontecem antes de existir a tarefa.',
   },
 
   agents: {
@@ -1716,7 +1710,7 @@ export const t = {
     } satisfies Record<ConnectionId, string>,
     role: {
       copilot: 'Inteligência artificial (toda a IA do app)',
-      bedrock: 'Voz do check-in, produção e custos',
+      bedrock: 'Voz (Polly), produção e custos',
       azure: 'Cards, código e pipelines',
       calendar: 'Calendário e Teams, com um login só',
       folders: 'Onde ficam os repositórios',
@@ -1742,7 +1736,7 @@ export const t = {
     testAi: 'Testar IA',
     testAiOk: 'O Copilot respondeu. A IA está liberada para você.',
     testAwsOk: 'A AWS respondeu: a entrada está valendo.',
-    awsServes: 'Serve a voz do check-in (Amazon Polly), a saúde de produção, os custos da AWS e o especialista em CloudFormation. A IA do app é o seu GitHub Copilot.',
+    awsServes: 'Serve a voz do Maestro (Amazon Polly), a saúde de produção, os custos da AWS e o especialista em CloudFormation. A IA do app é o seu GitHub Copilot.',
     awsSignIn: 'Entrar na AWS',
     awsSignInAgain: 'Entrar na AWS de novo',
     awsSignInIntro:
@@ -2164,8 +2158,6 @@ export const t = {
     capture: 'Novo pedido ou card',
     quit: 'Sair',
     now: (title: string) => `Agora: ${title}`,
-    talk: 'Check-in',
-    dayLog: 'Registrar o dia',
     suggest: 'Por onde começo?',
     tooltipNow: (title: string) => `Maestro · Agora: ${title}`,
     stillHereTitle: 'O Maestro continua aberto',
@@ -2195,7 +2187,7 @@ export const t = {
       `Não consegui ler ${files.length === 1 ? `a nota ${files[0]}` : `${files.length} notas (${files.join(', ')})`} na pasta do Cérebro. Elas ficam como estão até você consertar o cabeçalho ou apagar o arquivo.`,
     shortcutTaken: (name: string, keys: string) =>
       `O atalho ${keys} (${name}) já está em uso por outro programa. Use o botão do app.`,
-    shortcutName: { capture: 'Novo pedido ou card', pause: 'Check-in', magnifier: 'Lupa' },
+    shortcutName: { capture: 'Novo pedido ou card', magnifier: 'Lupa' },
   },
 
   /** As palavras do app enquanto nada está conectado: tudo fica neste computador. */
@@ -2212,10 +2204,10 @@ export const t = {
       'Seus pedidos, pendências e tarefas ficam neste computador. O app só fala com o Azure DevOps e com o GitHub Copilot depois que você conecta, e a IA só recebe algo quando você pede, ou sozinha com o Automático ligado.',
     connectionsIntro: 'Por enquanto o app funciona sozinho, sem conectar em nada. As conexões chegam nas próximas versões.',
     teamsDetail:
-      'Dois jeitos de trazer um pedido: copiar a mensagem e colar no app, ou contar no check-in.',
+      'Para trazer um pedido, copie a mensagem e cole no app, ou fale no microfone do "Novo pedido ou card".',
     comingSoon: {
       copilot: 'Vai organizar pedidos, revisar código e escrever para o cliente.',
-      bedrock: 'Vai ler as perguntas do check-in com a voz do Amazon Polly e olhar a saúde e os custos de produção.',
+      bedrock: 'Vai ler os avisos com a voz do Amazon Polly e olhar a saúde e os custos de produção.',
       azure: 'Vai criar e mover cards, abrir Pull Requests e rodar pipelines.',
       calendar: 'Vai ler as suas reuniões, para pausar a tarefa e saber quanto tempo livre você tem.',
       folders: 'Vai montar a pasta de cada tarefa, com os repositórios na branch certa.',
@@ -2224,28 +2216,13 @@ export const t = {
     } satisfies Record<ConnectionId, string>,
   },
 
-  /** O lembrete de registrar o dia, no horário dos Ajustes (`domain/checkin/day-log`). */
-  dayLog: {
-    notice: {
-      title: 'Hora de registrar o dia',
-      body: 'Conta o que você fez hoje. O Maestro anota em cada tarefa e leva para os cards.',
-    },
-    start: 'Registrar o dia',
-    later: 'Lembrar em 30 min',
-    waiting: 'Hora de registrar o dia: conte o que você fez hoje e o Maestro anota em cada tarefa.',
-    snoozed: (at: string) => `Fica para depois: o lembrete volta às ${at}.`,
-    done: 'Dia registrado hoje.',
-    settings: {
-      title: 'Lembrete para registrar o dia',
-      hint: 'No horário marcado, um aviso do Windows abre o check-in em "O que você fez hoje?". O que você contar vira o "onde parei" de cada tarefa e vai para os cards. Durante uma reunião, o aviso espera ela acabar; com o dia já registrado, ele não aparece.',
-      at: 'Às',
-      days: 'Nos dias',
-      weekdays: ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'],
-      weekdayNames: ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'],
-      next: (when: string) => `Próximo lembrete: ${when}.`,
-      doneToday: 'Hoje o dia já foi registrado.',
-      none: 'Nenhum dia marcado: o lembrete não aparece.',
-    },
+  /** Os dias de trabalho, nos Ajustes (`domain/tasks/workdays`). */
+  workdays: {
+    title: 'Dias de trabalho',
+    hint: 'Os dias em que o Maestro conta o tempo de cada tarefa e monta a daily. O "ontem" da daily é o último destes dias.',
+    weekdays: ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'],
+    weekdayNames: ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'],
+    none: 'Nenhum dia marcado: o tempo de cada tarefa conta todos os dias.',
   },
 
   /** "Meu dia": a daily pronta, as horas no card, a passagem de bastão e a semana em números. */
@@ -2271,7 +2248,7 @@ export const t = {
     todayNone: 'Hoje ainda não há tempo contado: ele conta enquanto uma tarefa é a atual.',
     daily: {
       title: 'Daily pronta',
-      intro: 'Montada com o seu registro do dia, o tempo em cada tarefa, os pull requests, as subidas e os cards. Leia, ajuste e cole no Teams.',
+      intro: 'Montada com o "onde parei" de cada tarefa, o tempo em cada uma, os pull requests, as subidas e os cards. Leia, ajuste e cole no Teams.',
       yesterday: 'Ontem',
       lastDay: (weekday: string) => `Último dia (${weekday})`,
       today: 'Hoje',
@@ -2612,7 +2589,7 @@ export const t = {
       AWS_SECRET_ACCESS_KEY: 'O segredo da chave de acesso acima.',
       AWS_SESSION_TOKEN: 'Só para chaves temporárias (as que começam com ASIA).',
       POLLY_VOZ:
-        'A voz que lê as perguntas do check-in quando a AWS está conectada: Camila, Carolina, Vitória, Leo ou Thiago. Carolina e Leo são as mais novas, mais naturais com números, datas e horários. Usa a entrada na AWS do app (as chaves de acesso, o perfil ou o login no navegador).',
+        'A voz que lê o bom dia e o que o Maestro fala em voz alta, quando a AWS está conectada: Camila, Carolina, Vitória, Leo ou Thiago. Carolina e Leo são as mais novas, mais naturais com números, datas e horários. Usa a entrada na AWS do app (as chaves de acesso, o perfil ou o login no navegador).',
       POLLY_REGIAO: 'Só se o Polly da empresa estiver em outra região que a da AWS_REGION.',
       SAUDE_JANELA_MINUTOS:
         'Por quantos minutos, depois de uma Subida ficar no ar, o app olha os alarmes e os logs de produção na AWS. 0 desliga a conferida.',
@@ -3301,7 +3278,7 @@ export const t = {
       edit: 'sua mudança',
       file: 'você escreveu',
       code: 'a IA viu no código',
-      conversation: 'você disse num check-in',
+      conversation: 'você disse numa conversa',
       study: 'lido do projeto',
       said: (by?: string) => (by ? `dito por ${by}` : 'dito numa mensagem'),
       saidUnconfirmed: (by?: string) => (by ? `dito por ${by}, não confirmado` : 'dito numa mensagem, não confirmado'),
@@ -3320,7 +3297,7 @@ export const t = {
       file: 'o arquivo que você escreveu',
       code: 'a IA lendo o código',
       message: (by?: string) => (by ? `a mensagem de ${by}` : 'uma mensagem'),
-      conversation: 'o check-in',
+      conversation: 'uma conversa',
       study: 'a leitura do projeto',
       studyAi: 'a IA lendo o projeto',
     },
@@ -3433,106 +3410,14 @@ export const t = {
     } satisfies Record<Exclude<HeardProblem, 'stopped'>, string>,
   },
 
+  /** A conversa com o Maestro: como ela ouve o que você fala. */
   conversation: {
-    /** As perguntas, lidas em voz alta: só títulos de tarefas e números de cards, nunca o nome de uma reunião. */
-    ask: {
-      newCard: (card: number, title: string) => `Chegou o card ${card}, "${title}". Vai começar por ele agora? Se sim, o card vai para "em andamento".`,
-      start: (title: string, why: string) => `Que tal começar por "${title}"? ${why} Vai começar por ela?`,
-      due: (title: string) => `"${title}" vence hoje. Como está?`,
-      questions: (title: string, count: number, to?: string) =>
-        `A pré-validação de "${title}" deixou ${plural(count, '1 dúvida', `${count} dúvidas`)} para ${to ?? 'quem pediu'}. Você já mandou?`,
-      pendingOne: (title: string, item: string) => `Em "${title}", a pendência "${item}" foi resolvida?`,
-      pendingMany: (title: string, items: readonly string[], count: number) =>
-        `"${title}" tem ${count} pendências: ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(items.map((item) => `"${item}"`))}${count > items.length ? ' e outras' : ''}. Alguma foi resolvida?`,
-      stopped: (title: string) => `Onde você parou em "${title}"?`,
-      news: 'O que tem de novo? Me conta as tarefas que chegaram ou que você começou.',
-      day: 'Hora de registrar o dia. O que você fez hoje? Conta tarefa por tarefa: o que andou, onde parou, o que terminou e o que ficou esperando alguém.',
-    },
-    title: 'Check-in',
-    hint: 'Conte o que tem de novo, como contaria para o seu Product Owner: as tarefas que chegaram, as que você começou, onde parou. O app cria as tarefas, pergunta o que falta e atualiza o resto; cada mudança tem Desfazer.',
-    start: 'Fazer check-in',
-    again: 'Novo check-in',
-    you: 'Você',
     byVoice: 'falado',
-    typed: 'digitado',
-    skipped: 'Pulada.',
-    waiting: 'Na fila para entender…',
-    understanding: 'Entendendo…',
-    heard: (text: string) => `Entendi: ${text}`,
-    failed: 'A IA não conseguiu entender esta resposta. Ficou o que as regras entendem.',
-    noAi: 'Sem o GitHub Copilot, ficou o que as regras entendem.',
-    typeLabel: 'Sua resposta',
-    placeholder: 'Escreva a resposta…',
-    placeholderVoice: 'Escreva ou fale…',
-    talk: 'Falar a resposta',
-    quickReplies: 'Respostas rápidas',
-    logLabel: 'Conversa do check-in',
-    maestro: 'Maestro',
-    preparing: 'Preparando as perguntas…',
-    close: 'Fechar',
-    closeKeeps: 'Fechar não encerra: o check-in espera você voltar.',
-    continue: 'Continuar o check-in',
-    send: 'Enviar',
-    skip: 'Pular',
-    end: 'Encerrar',
-    youSaid: 'Você disse',
-    sendingIn: (seconds: number) => `Vai em ${seconds} s.`,
-    correct: 'Corrigir',
-    done: 'Era isso. Encerre quando quiser: o que você disse sobre onde parou vai para os cards.',
-    ending: 'Encerrando: esperando a IA terminar de entender…',
-    ended: 'Check-in encerrado.',
-    summary: 'O que o check-in mudou',
-    nothingChanged: 'Nada mudou.',
-    credits: (credits: number) =>
-      credits === 0
-        ? 'Não usou créditos de IA.'
-        : `Usou ${decimal(credits)} ${credits === 1 ? 'crédito' : 'créditos'} de IA (contam no mês, não no limite do dia do Automático).`,
-    privacy: 'O áudio fica no computador e não é guardado: para a IA vai só o texto. Com a voz do Amazon Polly, a pergunta vai para a AWS para ser lida.',
-    voiceOff: 'Responda digitando. Para responder falando, traga o arquivo da voz em Ajustes › IA local.',
-    undo: 'Desfazer',
-    undone: 'Desfeito.',
-    openInAzure: 'Abrir no Azure',
-    change: {
-      stopped: (title: string, text: string) => `Onde parei em "${title}": ${text}`,
-      focus: (title: string) => `Agora você está em "${title}".`,
-      conclude: (title: string) => `Concluir "${title}"?`,
-      pendingAdd: (title: string, text: string) => `Pendência nova em "${title}": ${text}`,
-      pendingDone: (text: string) => `Pendência resolvida: ${text}`,
-      request: (text: string, from?: string) => `Pedido novo em Pedidos${from ? `, de ${from}` : ''}: ${text}`,
-      task: (title: string, from?: string, started?: boolean) =>
-        `Tarefa nova${from ? `, pedida por ${from}` : ''}: "${title}"${started ? '. Agora você está nela.' : '.'}`,
-      details: (title: string, what: readonly string[]) =>
-        `Completei "${title}": ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(what)}.`,
-      detailParts: { summary: 'a descrição', acceptance: 'o que precisa ficar pronto', requestedBy: 'quem pediu', systemId: 'o sistema' },
-      due: (title: string, day: string | null) => (day ? `Prazo de "${title}": ${day}.` : `"${title}" ficou sem prazo.`),
-      priority: (title: string, priority: 1 | 2 | 3) => `Urgência de "${title}": ${priority === 1 ? 'alta' : priority === 2 ? 'normal' : 'baixa'}.`,
-      remember: (text: string) => `Para lembrar: ${text}`,
-      questionsSent: (title: string) => `As dúvidas de "${title}" foram marcadas como enviadas.`,
-      seenCard: (title: string) => `O card de "${title}" foi visto.`,
-      unknownTask: 'uma tarefa',
-    },
-    offer: {
-      stopped: (title: string) => `Guardar como onde parou em "${title}"`,
-      request: 'Virar pedido',
-    },
-    refused: {
-      'task-gone': 'Não mudei: a tarefa já foi concluída ou não existe.',
-      'unknown-pending': 'Não mudei: essa pendência não é da tarefa.',
-      'card-owns-it': 'Não mudei: prazo e urgência são do card. Mude no Azure.',
-      'already-there': 'Não mudei: isso já está nas tarefas ou nos Pedidos.',
-      'nothing-to-do': 'Já estava assim.',
-      judge: 'O Cérebro não guardou: parece ordem, segredo, dado pessoal ou coisa só de hoje.',
-      'too-many': 'Não mudei: mudanças demais numa resposta só.',
-    } satisfies Record<ChangeRefusal, string>,
     settings: {
-      title: 'Check-in',
-      hint: 'Como o check-in fala com você e ouve o que você responde.',
-      readAloud: 'Ler as perguntas em voz alta',
-      readAloudHint: 'Com uma voz neural que roda neste computador (ou a do Windows, enquanto ela não foi baixada). Fica quieta durante as reuniões.',
+      title: 'Voz e conversa',
+      hint: 'Como o Maestro ouve o que você fala pelo microfone e quando ele fala com você.',
       sendAlone: 'Enviar sozinho quando eu parar de falar',
       sendAloneHint: 'A resposta vai 2 segundos depois que você para de falar. Nesse tempo, dá para corrigir.',
-      shortcut: 'Atalho do check-in',
-      shortcutHint: 'Abre o check-in de qualquer janela.',
     },
   },
 
@@ -3637,7 +3522,7 @@ export const t = {
       current: 'Tarefa atual',
       brain: 'Cérebro',
       localAi: 'IA local',
-      checkin: 'Check-in',
+      voice: 'Voz e conversa',
       release: 'Subidas para produção',
       app: 'Aparência e atalhos',
     },

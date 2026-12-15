@@ -22,7 +22,6 @@ import { readRemembered, useRemembered, useRememberedFlag } from '@/lib/remember
 import { c } from './shared';
 import { ActionBar, LiveClock, Stats } from './actions';
 import { CurrentTask, MyTasks } from './my-tasks';
-import { CheckIn } from './check-in';
 import { Forecasts } from './forecasts';
 import { ActivityBlock, HealthBlock } from './merged';
 import { DaySentenceLine } from './day-sentence';
@@ -46,7 +45,6 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, (props: { shown: readonly RoomBlockId
   needsMe: NowCard,
   tasks: MyTasks,
   team: TeamPanel,
-  checkin: CheckIn,
   myDay: MyDayPanel,
   // Mora dentro do "Agora" (NowCard): veja INSIDE_NOW.
   incidents: () => null,
@@ -245,7 +243,7 @@ export function ControlRoomScreen(): ReactNode {
   const moment = useRoomMoment();
   const quiet = isQuiet(layout);
   const [opened] = useOpenedBlocks();
-  // No Simples, o que é do momento do dia (a daily de manhã, registrar o dia no fim) entra também; no "Do meu jeito", só se a pessoa não escondeu.
+  // No Simples, o que é do momento do dia (a daily de manhã, as horas no fim) entra também; no "Do meu jeito", só se a pessoa não escondeu.
   const chosen = visibleBlocks(layout, 'main');
   const extra = moment && layout.mode === 'simple' ? MOMENT_BLOCKS[moment].filter((block) => !chosen.includes(block)) : [];
   const candidates = ownBlocks(shownBlocks([...chosen, ...extra], off));

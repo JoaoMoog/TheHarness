@@ -746,18 +746,6 @@ export interface MaestroApi {
   /** Para a transcrição em andamento. */
   cancelTranscription(): Promise<void>;
 
-  /* A Conversa: perguntas sobre o dia, os cards e as tarefas, respondidas por voz ou digitadas. */
-
-  /**
-   * Abre uma Conversa: as perguntas deste horário do dia, uma de cada vez. O modelo de voz carrega antes.
-   * Com `day`, para registrar o dia: começa por "O que você fez hoje?" (num check-in já aberto, ela vem em seguida).
-   */
-  startConversation(options?: { day?: boolean }): Promise<void>;
-  /** O lembrete de registrar o dia apareceu: hoje ele não aparece de novo, a não ser pelo "Lembrar mais tarde". */
-  dayLogReminded(): Promise<void>;
-  /** "Lembrar mais tarde": o lembrete de registrar o dia volta daqui a `minutes` minutos (padrão: 30). */
-  snoozeDayLog(minutes?: number): Promise<void>;
-
   /* Parado e prazos: quem a tarefa espera, a cobrança e o aviso de prazo (`domain/tasks/follow-up`). */
 
   /**
@@ -785,16 +773,6 @@ export interface MaestroApi {
   endFocusMode(): Promise<void>;
   /** "Visto": o resumo do que chegou durante o foco some. */
   dismissFocusSummary(): Promise<void>;
-  /** A resposta à pergunta da tela, falada ou digitada. A próxima pergunta vem na hora. */
-  answerConversation(text: string, by: 'voice' | 'typed'): Promise<void>;
-  /** "Pular": a próxima pergunta. */
-  skipQuestion(): Promise<void>;
-  /** "Desfazer" uma mudança que a Conversa fez, enquanto ela está aberta e nada mudou essa mudança desde então. */
-  undoConversationChange(changeId: string): Promise<void>;
-  /** O clique que uma mudança esperava: "Começar", "Virar pedido", "Guardar como onde parou". */
-  acceptConversationChange(changeId: string): Promise<void>;
-  /** "Encerrar": as respostas que ainda estão sendo lidas ganham um minuto, e o que foi dito chega aos cards. */
-  endConversation(): Promise<void>;
 
   /* A caixa de avisos e "O que o Maestro fez por você". */
 

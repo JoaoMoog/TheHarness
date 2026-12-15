@@ -27,7 +27,6 @@ const MARK = 'maestro-ajustes';
 /** Os ajustes gerais que fazem sentido em outro computador. A pasta das tarefas e o "iniciar com o Windows" são deste. */
 const GENERAL_KEYS = [
   'captureShortcut',
-  'pauseShortcut',
   'maxTasksInProgress',
   'automatic',
   'followBranch',
@@ -37,7 +36,7 @@ const GENERAL_KEYS = [
   'learnAlone',
   'learnFromMessages',
   'conversation',
-  'dayLog',
+  'workdays',
   'mutedAlerts',
   'askFlowOnFocus',
   'magnifierShortcut',

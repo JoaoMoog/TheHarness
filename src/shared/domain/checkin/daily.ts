@@ -1,6 +1,6 @@
 import type { Snapshot } from '../snapshot';
 import type { Task } from '../model';
-import { dayLogSettingsOf } from './day-log';
+import { workdaysOf } from '../tasks/workdays';
 import { durationText, minutesByTask } from '../tasks/work-log';
 import { isSameDay, parseLocalDate, toLocalDateString } from '../../kernel/time';
 import { t } from '../../presentation/textos';
@@ -10,7 +10,7 @@ import { t } from '../../presentation/textos';
  * sem IA e sem gastar nada. A pessoa lê, ajusta e cola no Teams.
  *
  * - Ontem (o último dia de trabalho): as tarefas em que ela mexeu, com o "onde
- *   parei" daquele dia (o registro do dia), ou o que aconteceu nelas (pull
+ *   parei" daquele dia, ou o que aconteceu nelas (pull
  *   request, subida, card movido), e o tempo contado em cada uma.
  * - Hoje: a tarefa atual, as outras em andamento, o que vence hoje e as Subidas
  *   marcadas para hoje.
@@ -39,9 +39,9 @@ const MOST = 6;
 /** O que o histórico anota sem dizer nada a quem ouve a daily. */
 const QUIET = new Set<string>([t.history.stoppedNote, t.history.pendingAdded]);
 
-/** O último dia de trabalho antes de `now`: sexta, numa segunda. Os dias de trabalho são os do lembrete do dia. */
+/** O último dia de trabalho antes de `now`: sexta, numa segunda. Os dias de trabalho são os dos Ajustes. */
 export function previousWorkday(settings: Daily['settings'], now: Date): string {
-  const weekdays = new Set(dayLogSettingsOf(settings).weekdays);
+  const weekdays = new Set(workdaysOf(settings));
   for (let back = 1; back <= 7; back++) {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
     if (weekdays.size === 0 || weekdays.has(day.getDay())) return toLocalDateString(day);
@@ -133,7 +133,7 @@ export function dailyText(report: DailyReport, now: Date): string {
   // Títulos com dois-pontos, sem marcação: colado no Teams, "**" apareceria como está.
   const part = (title: string, lines: readonly DailyLine[], empty: string): string[] => [`${title}:`, ...(lines.length > 0 ? lines.map((line) => `- ${line.text}`) : [`- ${empty}`])];
   const yesterday = parseLocalDate(report.yesterday);
-  const name = calendarDaysAgo(yesterday, now) === 1 ? d.yesterday : d.lastDay(t.dayLog.settings.weekdayNames[yesterday.getDay()] ?? '');
+  const name = calendarDaysAgo(yesterday, now) === 1 ? d.yesterday : d.lastDay(t.workdays.weekdayNames[yesterday.getDay()] ?? '');
   return [...part(name, report.done, d.nothingDone), '', ...part(d.today, report.today, d.nothingToday), '', ...part(d.blockedTitle, report.blocked, d.nothingBlocked)].join('\n');
 }
 

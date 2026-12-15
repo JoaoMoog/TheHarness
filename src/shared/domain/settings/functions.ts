@@ -24,7 +24,6 @@ export type AppFunctionId =
   | 'health'
   | 'team'
   | 'myDay'
-  | 'checkin'
   | 'voice'
   | 'feed'
   | 'forecasts';
@@ -35,7 +34,7 @@ export interface AppFunction {
   screens: readonly ScreenId[];
   /** Os blocos que somem da Sala. */
   blocks: readonly RoomBlockId[];
-  /** Tem um modal próprio, que abre por cima de uma tela (o check-in, o Plano da semana, o Primeiro dia): conta como uma função com tela. */
+  /** Tem um modal próprio, que abre por cima de uma tela (o Plano da semana, o Primeiro dia): conta como uma função com tela. */
   window?: true;
 }
 
@@ -55,7 +54,6 @@ export const APP_FUNCTIONS: readonly AppFunction[] = [
   { id: 'health', screens: [], blocks: ['health'] },
   { id: 'team', screens: [], blocks: ['team'] },
   { id: 'myDay', screens: [], blocks: ['myDay'] },
-  { id: 'checkin', screens: [], blocks: ['checkin'], window: true },
   { id: 'voice', screens: [], blocks: [] },
   { id: 'feed', screens: [], blocks: ['feed'] },
   { id: 'forecasts', screens: [], blocks: ['forecasts'] },
@@ -94,7 +92,7 @@ export function shownBlocks(blocks: readonly RoomBlockId[], hidden: readonly App
  * "O que eu vejo" (0.36.0): Funções e "Sala do meu jeito" viraram uma lista
  * só. Um bloco da Sala que é a função inteira (o time, o Meu dia, a saúde...)
  * tem uma chave só, a do bloco; a lista de funções fica com o que é tela, a
- * voz e o check-in.
+ * voz.
  */
 
 /** A função que é só um bloco da Sala, sem tela: a chave do bloco liga e desliga a função inteira. */
@@ -102,7 +100,7 @@ export function blockOnlyFunction(block: RoomBlockId): AppFunctionId | undefined
   return APP_FUNCTIONS.find((fn) => !ownsPlace(fn) && fn.blocks.includes(block))?.id;
 }
 
-/** A função com tela que leva o bloco junto (Custos leva o custo da AWS; o Check-in leva o bloco dele). */
+/** A função com tela que leva o bloco junto (Custos leva o custo da AWS). */
 export function screenFunctionOfBlock(block: RoomBlockId): AppFunctionId | undefined {
   return APP_FUNCTIONS.find((fn) => ownsPlace(fn) && fn.blocks.includes(block))?.id;
 }

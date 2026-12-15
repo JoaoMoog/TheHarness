@@ -3,7 +3,6 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { layoutForRole } from '@shared/domain/control/roles';
 import type { RoomRole } from '@shared/domain/control/roles';
-import { dayLogSettingsOf } from '@shared/domain/checkin/day-log';
 import type { ConnectionId } from '@shared/domain/connections/model';
 import { Button, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
@@ -11,7 +10,6 @@ import { navigate } from '@/lib/router';
 import { useRoomLayout } from '@/lib/room-layout';
 import { addMessages, newThread, openChat, updateMessage } from '@/lib/chat';
 import type { ChatMessage, FirstDayStep } from '@/lib/chat';
-import { halfHourBefore } from '@/lib/chat-settings';
 import { endTour } from '@/lib/tour';
 import { t } from '@/textos';
 
@@ -230,7 +228,7 @@ export function FirstDayStepView({ message, active }: { message: ChatMessage; ac
     );
   }
 
-  // A hora em que o dia termina: o dia de trabalho e o lembrete de registrar o dia meia hora antes.
+  // A hora em que o dia termina: o fim do dia de trabalho.
   return (
     <div className="flex flex-col gap-2" data-first-day="end-of-day">
       {question}
@@ -241,13 +239,11 @@ export function FirstDayStepView({ message, active }: { message: ChatMessage; ac
               key={end}
               size="sm"
               onClick={() => {
-                const remind = halfHourBefore(end);
-                const day = dayLogSettingsOf(snapshot.settings);
                 void api
-                  .saveSettings({ workday: { ...snapshot.settings.workday, end }, dayLog: { ...day, on: true, at: remind } })
+                  .saveSettings({ workday: { ...snapshot.settings.workday, end } })
                   .then(() => notify(t.chat.setting.applied))
                   .catch(() => undefined);
-                answer(message, end, 'done', [fd.endOfDaySet(end, remind), fd.done, fd.tourHint].join(' '));
+                answer(message, end, 'done', [fd.endOfDaySet(end), fd.done, fd.tourHint].join(' '));
               }}
             >
               {end}

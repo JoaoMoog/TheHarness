@@ -18,6 +18,19 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.61.0',
+    items: [
+      {
+        title: 'O check-in saiu',
+        text: 'O botão Check-in, a conversa dele com perguntas lidas em voz alta e o lembrete "Registrar o dia" saíram: pedidos e cards já nascem no "Novo pedido ou card", escrevendo ou falando. O Meu dia continua igual, e no fim do dia ele lembra das horas que ainda não foram para o card. O bom dia falado e a voz do Polly ficam.',
+      },
+      {
+        title: 'Dias de trabalho nos Ajustes',
+        text: 'Os dias em que o Maestro conta o tempo de cada tarefa e monta a daily ficam em Ajustes, logo abaixo do horário de trabalho. Na barra de tarefas do Windows, o botão do meio agora abre "Novo pedido ou card".',
+      },
+    ],
+  },
+  {
     version: '0.60.0',
     items: [
       {

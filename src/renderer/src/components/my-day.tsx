@@ -3,7 +3,7 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { durationText, hoursWaiting, minutesByTask } from '@shared/domain/tasks/work-log';
 import { weekReady } from '@shared/domain/tasks/week';
-import { dayLogStatus } from '@shared/domain/checkin/day-log';
+import { dayMoment } from '@shared/domain/control/moment';
 import { toLocalDateString } from '@shared/kernel/time';
 import { Panel, cx } from '@/components/kit';
 import { HelpTip } from '@/components/help';
@@ -38,8 +38,8 @@ function Tile({ icon, label, hint, onOpen, highlight, testId }: { icon: ReactNod
 
 /**
  * "Meu dia", na Sala de controle: a daily pronta, as horas para os cards, a
- * semana em números e a passagem de bastão. Depois do registro do dia, lembra
- * das horas por lançar; na sexta à tarde, da semana.
+ * semana em números e a passagem de bastão. No fim do dia, lembra das horas
+ * por lançar; na sexta à tarde, da semana.
  */
 export function MyDayPanel(): ReactNode {
   const { snapshot, now, open } = useApp();
@@ -47,7 +47,8 @@ export function MyDayPanel(): ReactNode {
   const today = toLocalDateString(now);
   const counted = [...minutesByTask(snapshot, [today], now).values()].reduce((sum, minutes) => sum + minutes, 0);
   const waiting = snapshot.features.cards ? hoursWaiting(snapshot, now) : 0;
-  const dayDone = dayLogStatus(snapshot, now) === 'done';
+  // No fim do dia, as horas que ainda não foram para o card ganham destaque.
+  const evening = dayMoment(snapshot.settings, now) === 'evening';
   const friday = weekReady(now, snapshot.settings.workday);
   const go = (overlay: Overlay) => () => open(overlay);
 
@@ -67,7 +68,7 @@ export function MyDayPanel(): ReactNode {
         <p className="text-sm text-muted-foreground" data-testid="my-day-today">
           {counted >= 1 ? m.today(durationText(counted)) : m.todayNone}
         </p>
-        {waiting > 0 && dayDone ? (
+        {waiting > 0 && evening ? (
           <p aria-live="polite" className="rounded-md bg-kind-card/10 px-3 py-2 text-sm">
             {m.hoursWaiting(waiting)}
           </p>
@@ -84,7 +85,7 @@ export function MyDayPanel(): ReactNode {
             icon={<Timer className="size-4" />}
             label={m.actions.hours}
             hint={m.actions.hoursHint}
-            highlight={waiting > 0 && dayDone}
+            highlight={waiting > 0 && evening}
             onOpen={go({ kind: 'hours' })}
           />
           <Tile testId="open-week" icon={<ChartColumn className="size-4" />} label={m.actions.week} hint={m.actions.weekHint} highlight={friday} onOpen={go({ kind: 'week' })} />

@@ -13,14 +13,10 @@ export interface TrayActions {
   open: () => void;
   capture: () => void;
   quit: () => void;
-  /** Os atalhos como estão agora, para mostrar ao lado das ações. `pause` é o que abre o check-in. */
-  shortcuts: () => { capture: string; pause: string };
+  /** O atalho como está agora, para mostrar ao lado da ação. */
+  shortcuts: () => { capture: string };
   /** A tarefa atual. */
   now: () => { title: string } | null;
-  /** Abre o app no check-in. */
-  talk: () => void;
-  /** Abre o app no check-in, em "O que você fez hoje?". */
-  dayLog: () => void;
   /** Abre o app onde ele diz por onde começar. */
   suggest: () => void;
   /** O modo foco: `true` enquanto vale, e o que fazer ao clicar (começar ou terminar). */
@@ -51,8 +47,6 @@ export function createTray(actions: TrayActions): Tray | null {
     const now = actions.now();
     const task: Electron.MenuItemConstructorOptions[] = [
       ...(now === null ? [] : [{ label: t.tray.now(now.title), enabled: false }]),
-      { label: `${t.tray.talk}\t${keys.pause}`, click: actions.talk },
-      { label: t.tray.dayLog, click: actions.dayLog },
       { label: t.tray.suggest, click: actions.suggest },
       { label: actions.focus.on() ? t.focusMode.end : t.focusMode.start, click: actions.focus.toggle },
     ];

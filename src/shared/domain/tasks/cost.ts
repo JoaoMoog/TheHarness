@@ -19,7 +19,7 @@ const SPEND_DAYS = 60;
  *
  * O resto da AWS (servidores, banco, CloudWatch) não tem como ser separado por
  * tarefa e fica de fora, em vez de ser estimado sem base. Organizar um pedido
- * e o Check-in também ficam de fora: acontecem antes de existir uma tarefa.
+ * também ficam de fora: acontecem antes de existir uma tarefa.
  */
 
 /** O trabalho da IA que gerou o gasto. */

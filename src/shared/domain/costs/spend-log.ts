@@ -9,7 +9,7 @@ import { aiTarget } from '../ai/ai-provider';
  * O livro-caixa da IA: tudo o que a IA gastou, dia a dia, para o painel de
  * custos. A conta de cada tarefa (`domain/tasks/cost`) diz quanto UMA tarefa
  * custou; este livro diz quanto o MÊS custou, inclusive o que não é de tarefa
- * nenhuma (organizar um pedido, ler o Teams, o Check-in, o Cérebro lendo um
+ * nenhuma (organizar um pedido, ler o Teams, o Cérebro lendo um
  * repositório).
  *
  * Cada dia guarda os créditos (1 crédito = US$ 0,01), sem arredondar, com as
@@ -35,7 +35,7 @@ export type SpendArea =
   | 'explain'
   /** A revisão da IA de um pull request de outra pessoa. */
   | 'pr-review'
-  /** O Check-in (a Conversa). */
+  /** O check-in, que saiu na 0.61.0: fica para os gastos antigos. */
   | 'checkin'
   /** O Cérebro lendo um repositório. */
   | 'brain'

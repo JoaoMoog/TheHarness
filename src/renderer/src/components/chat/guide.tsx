@@ -32,7 +32,6 @@ const tab = (id: string): string => `[data-guide-tab="${id}"]`;
 /** Os passos de cada lugar: um para cada texto em t.chat.guide.places. */
 export const GUIDE_STEPS: Readonly<Record<GuidePlaceId, readonly GuideStep[]>> = {
   'schedule-release': [{ targets: ['[data-guide="more-actions"]'], route: ROOM }, { targets: ['[data-guide="schedule-release"]'] }],
-  checkin: [{ targets: ['[data-guide="checkin"]'] }],
   capture: [{ targets: ['[data-guide="capture"]'] }],
   alerts: [{ targets: ['[data-alerts-button]'] }],
   approve: [{ targets: ['[data-alerts-button]'] }],

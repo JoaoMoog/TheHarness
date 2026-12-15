@@ -8,7 +8,7 @@ import { openMoreActions, openSideTab, openTab, showQuietBlocks, openAsk } from 
  */
 
 test.describe('Sala equilibrada', () => {
-  test('a coluna da esquerda fica em abas, e o check-in e o Meu dia vão para a direita', async ({ page }) => {
+  test('a coluna da esquerda fica em abas, e o Meu dia vai para a direita', async ({ page }) => {
     await page.goto('/#sala');
     const tabs = page.getByRole('tablist', { name: 'Partes da coluna da esquerda' });
     // Parado e prazos foi para a caixa "Precisa de mim" (0.29.0): na coluna ficam as tarefas e o time.
@@ -18,9 +18,8 @@ test.describe('Sala equilibrada', () => {
 
     await openSideTab(page, 'O time');
     await expect(page.getByRole('region', { name: 'Minhas tarefas' })).toHaveCount(0);
-    // O check-in e o Meu dia continuam na tela, do lado direito (fora do fim do dia, guardados em "Para depois").
+    // O Meu dia continua na tela, do lado direito (fora da manhã e do fim do dia, guardado em "Para depois").
     await showQuietBlocks(page);
-    await expect(page.getByRole('heading', { name: 'Check-in com o Maestro' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Meu dia' })).toBeVisible();
 
     // A aba escolhida fica lembrada.

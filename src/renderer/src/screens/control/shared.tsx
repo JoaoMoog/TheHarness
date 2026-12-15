@@ -13,7 +13,7 @@ import type { Kind } from '@/components/kind';
  *
  * A Sala de controle: todas as funções do app numa tela só. No alto, as ações
  * diretas e os números de agora; à esquerda, as tarefas da pessoa (anotar,
- * comentar no card, onde parei) e o check-in; à direita, a linha do tempo do
+ * comentar no card, onde parei); à direita, a linha do tempo do
  * dia, o fluxo ao vivo, a saúde de cada repositório por ambiente, o que a IA
  * deixou pronto para aprovar e a previsão de prazo de cada sistema. O detalhe
  * de qualquer coisa abre numa janela por cima, sem sair daqui.

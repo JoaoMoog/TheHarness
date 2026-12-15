@@ -352,7 +352,7 @@ test.describe('começar uma tarefa', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Aprovação em lote' })).toBeVisible();
   });
 
-  test('"onde parei" é corrigido na tarefa e aparece na primeira tela; sem ele, o check-in pergunta', async ({ page }) => {
+  test('"onde parei" é corrigido na tarefa e aparece na primeira tela; sem ele, a tarefa diz que falta', async ({ page }) => {
     await page.goto('/#tarefa-4521');
     const fix = page.getByRole('button', { name: 'Corrigir onde parei' });
     await fix.click();
@@ -380,7 +380,7 @@ test.describe('começar uma tarefa', () => {
     await page.goto('/#tarefa-4533');
     await page.getByRole('button', { name: 'Fazer agora: Aviso de pagamento recusado' }).click();
     await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
-    await expect(page.getByText('Ainda sem "onde parei". O check-in pergunta.')).toBeVisible();
+    await expect(page.getByText('Ainda sem "onde parei".')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Corrigir onde parei' })).toHaveCount(0);
   });
 });

@@ -3,7 +3,7 @@ import type { BrowserWindow, NativeImage } from 'electron';
 import type { TaskbarState } from '@shared/domain/control/taskbar';
 import { sameTaskbar } from '@shared/domain/control/taskbar';
 import { t } from '@shared/presentation/textos';
-import { TONE_RGB, approveGlyph, checkInGlyph, dotPng, focusGlyph } from './glyphs';
+import { TONE_RGB, approveGlyph, captureGlyph, dotPng, focusGlyph } from './glyphs';
 
 /**
  * O Maestro na barra de tarefas do Windows (0.49.0): a bolinha de estado no
@@ -17,19 +17,19 @@ import { TONE_RGB, approveGlyph, checkInGlyph, dotPng, focusGlyph } from './glyp
 
 export interface TaskbarActions {
   approve: () => void;
-  checkIn: () => void;
+  capture: () => void;
   focus: () => void;
 }
 
 const image = (png: Buffer): NativeImage => nativeImage.createFromBuffer(png, { scaleFactor: 2 });
 
-let icons: { dots: Record<TaskbarState['tone'], NativeImage>; approve: NativeImage; checkIn: NativeImage; focus: NativeImage } | null = null;
+let icons: { dots: Record<TaskbarState['tone'], NativeImage>; approve: NativeImage; capture: NativeImage; focus: NativeImage } | null = null;
 
 function iconsOnce(): NonNullable<typeof icons> {
   icons ??= {
     dots: { calm: image(dotPng(TONE_RGB.calm)), warn: image(dotPng(TONE_RGB.warn)), bad: image(dotPng(TONE_RGB.bad)) },
     approve: image(approveGlyph()),
-    checkIn: image(checkInGlyph()),
+    capture: image(captureGlyph()),
     focus: image(focusGlyph()),
   };
   return icons;
@@ -49,7 +49,7 @@ export function showOnTaskbar(window: BrowserWindow, state: TaskbarState, action
   window.setThumbnailToolTip(tb.summary(state));
   window.setThumbarButtons([
     { tooltip: tb.approveCount(state.approvals), icon: drawn.approve, click: actions.approve },
-    { tooltip: tb.checkIn, icon: drawn.checkIn, click: actions.checkIn },
+    { tooltip: tb.capture, icon: drawn.capture, click: actions.capture },
     { tooltip: state.focus ? tb.focusEnd : tb.focusStart, icon: drawn.focus, click: actions.focus },
   ]);
 }

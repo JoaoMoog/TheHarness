@@ -97,7 +97,7 @@ export interface CostDashboard {
   bySystem: Array<CostSlice & { name?: string }>;
   byType: CostSlice[];
   tasks: TaskCostRow[];
-  /** O que foi gasto fora de tarefa (organizar pedido, Teams, Check-in...). */
+  /** O que foi gasto fora de tarefa (organizar pedido, Teams, conversa...). */
   outsideTasks: number;
   deliveries: Deliveries;
   /** O livro começou depois do início do período: os números de antes não existem. */

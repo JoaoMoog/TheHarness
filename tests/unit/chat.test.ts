@@ -39,7 +39,8 @@ const fakes = (): Services => createFakeServices({ delayMs: 0, projects: () => s
 
 describe('a conversa entende o que a pessoa quer', () => {
   it('um ajuste dito em palavras vira o ajuste, com o valor certo', () => {
-    expect(settingChangeOf('lembra de registrar o dia às 17h30')).toEqual({ kind: 'day-log', on: true, at: '17:30' });
+    expect(settingChangeOf('meu dia termina às 18h')).toEqual({ kind: 'workday', end: '18:00' });
+    expect(settingChangeOf('lembra de registrar o dia às 17h30')).toBeNull();
     expect(settingChangeOf('só me avisa de produção')).toMatchObject({ kind: 'mute', onlyProduction: true, muted: true });
     expect(settingChangeOf('esconde o Cérebro')).toMatchObject({ kind: 'function', hidden: true });
     expect(settingChangeOf('tema claro')).toEqual({ kind: 'theme', theme: 'light' });

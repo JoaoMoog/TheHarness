@@ -27,7 +27,7 @@ const context = (now = NOW) => ({ now: now.toISOString(), newId: (prefix: string
 const empty = (): Snapshot => ({ ...buildSampleSnapshot(NOW), alerts: [], settings: { ...buildSampleSnapshot(NOW).settings, mutedAlerts: [] } });
 
 const health: AlertDraft = { key: 'health:rel-1@x', group: 'health', title: 'Produção com problema', body: 'Depois da Subida: 14 erros.', tone: 'danger', system: true };
-const day: AlertDraft = { key: 'day-log:2026-12-10', group: 'day', title: 'Hora de registrar o dia', body: 'Conta o que você fez hoje.', tone: 'info', system: true };
+const day: AlertDraft = { key: 'costs:2026-12-10', group: 'costs', title: 'Gasto da IA perto do limite', body: 'Já foi 80% do orçamento do mês.', tone: 'info', system: true };
 
 describe('a caixa de avisos', () => {
   it('guarda um aviso uma vez só, pela chave, e conta como não lido', () => {
@@ -49,30 +49,30 @@ describe('a caixa de avisos', () => {
   });
 
   it('um grupo silenciado guarda os avisos já como vistos e não conta no sino', () => {
-    const muted = muteAlertGroup(addAlerts(empty(), [day], context()), 'day', true, NOW.toISOString());
+    const muted = muteAlertGroup(addAlerts(empty(), [day], context()), 'costs', true, NOW.toISOString());
     // O que o grupo tinha de novo passa a visto.
     expect(unreadAlerts(muted)).toHaveLength(0);
     // O que chega depois também entra visto.
-    const later = addAlerts(muted, [{ ...day, key: 'day-log:2026-12-11' }], context());
+    const later = addAlerts(muted, [{ ...day, key: 'costs:2026-12-11' }], context());
     expect(later.alerts).toHaveLength(2);
     expect(later.alerts!.every((alert) => alert.readAt)).toBe(true);
-    expect(alertSections(later)[0]).toMatchObject({ group: 'day', muted: true, unread: 0 });
+    expect(alertSections(later)[0]).toMatchObject({ group: 'costs', muted: true, unread: 0 });
     // Voltar a avisar não muda o que já estava.
-    const unmuted = muteAlertGroup(later, 'day', false, NOW.toISOString());
+    const unmuted = muteAlertGroup(later, 'costs', false, NOW.toISOString());
     expect(unmuted.settings.mutedAlerts).toEqual([]);
   });
 
   it('separa por grupo, na ordem de importância, e filtra só os não lidos', () => {
     const snapshot = addAlerts(empty(), [day, health], context());
-    expect(alertSections(snapshot).map((section) => section.group)).toEqual(['health', 'day']);
-    const read = markAlertsRead(snapshot, [snapshot.alerts!.find((alert) => alert.group === 'day')!.id], NOW.toISOString());
+    expect(alertSections(snapshot).map((section) => section.group)).toEqual(['health', 'costs']);
+    const read = markAlertsRead(snapshot, [snapshot.alerts!.find((alert) => alert.group === 'costs')!.id], NOW.toISOString());
     expect(alertSections(read, 'unread').map((section) => section.group)).toEqual(['health']);
   });
 
   it('esquece o que tem mais de 30 dias', () => {
     const old = addAlerts(empty(), [{ ...health, at: new Date(2026, 9, 1).toISOString() }], context());
     const later = addAlerts(old, [day], context());
-    expect(later.alerts!.map((alert) => alert.group)).toEqual(['day']);
+    expect(later.alerts!.map((alert) => alert.group)).toEqual(['costs']);
   });
 });
 
@@ -116,7 +116,7 @@ describe('o aviso do Windows passa pela caixa', () => {
   it('é guardado e aparece no Windows; silenciado, fica só na caixa', async () => {
     const box = host(empty());
     expect(box.actions.recordAlert(health)).toBe(true);
-    await box.actions.muteAlertGroup('day', true);
+    await box.actions.muteAlertGroup('costs', true);
     expect(box.actions.recordAlert(day)).toBe(false);
     expect(box.get().alerts).toHaveLength(2);
     expect(unreadAlerts(box.get()).map((alert) => alert.group)).toEqual(['health']);
@@ -125,18 +125,18 @@ describe('o aviso do Windows passa pela caixa', () => {
 
 describe('a caixa no arquivo de dados', () => {
   it('vai e volta igual, com os grupos silenciados', () => {
-    const snapshot = muteAlertGroup(addAlerts(empty(), [health, day], context()), 'day', true, NOW.toISOString());
+    const snapshot = muteAlertGroup(addAlerts(empty(), [health, day], context()), 'costs', true, NOW.toISOString());
     const back = toSnapshot(migrate(JSON.parse(JSON.stringify(toPersisted(snapshot, NOW)))));
     expect(back.alerts).toEqual(snapshot.alerts);
-    expect(back.settings.mutedAlerts).toEqual(['day']);
+    expect(back.settings.mutedAlerts).toEqual(['costs']);
   });
 
   it('um arquivo de antes da caixa abre sem ela, e um aviso estranho fica de fora', () => {
     const persisted = toPersisted(empty(), NOW) as unknown as Record<string, unknown>;
     const { alerts: _gone, ...before } = persisted;
     expect(toSnapshot(migrate(before)).alerts).toBeUndefined();
-    const odd = toSnapshot(migrate({ ...before, alerts: [{ id: 'x', key: 'k', group: 'nada', at: NOW.toISOString(), title: 'a', body: 'b' }], settings: { ...(before['settings'] as object), mutedAlerts: ['day', 'nada'] } }));
+    const odd = toSnapshot(migrate({ ...before, alerts: [{ id: 'x', key: 'k', group: 'nada', at: NOW.toISOString(), title: 'a', body: 'b' }], settings: { ...(before['settings'] as object), mutedAlerts: ['costs', 'nada'] } }));
     expect(odd.alerts).toEqual([]);
-    expect(odd.settings.mutedAlerts).toEqual(['day']);
+    expect(odd.settings.mutedAlerts).toEqual(['costs']);
   });
 });

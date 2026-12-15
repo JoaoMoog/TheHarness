@@ -20,7 +20,7 @@ import { RouteTrail } from '@/components/journey';
 import { useNeedLine, useNeedsMe } from '@/components/needs-me';
 import { useNow } from '@/components/now';
 import { useToggleFocus, useFocusMode } from '@/components/focus-mode';
-import { useApp, useDayLog, useStartTask } from '@/lib/app';
+import { useApp, useStartTask } from '@/lib/app';
 import { useHiddenFunctions } from '@/lib/functions';
 import { ProductionIncidents } from '@/components/production-incidents';
 import { isBlockHidden } from '@shared/domain/settings/functions';
@@ -204,28 +204,6 @@ function DailyView({ item, big, onLater }: ViewProps<'daily'>): ReactNode {
   );
 }
 
-function LogDayView({ item, big, onLater }: ViewProps<'log-day'>): ReactNode {
-  const dayLog = useDayLog();
-  return (
-    <ItemLayout
-      item={item}
-      big={big}
-      onLater={onLater}
-      view={{
-        kind: s.now.kind['log-day'],
-        title: s.now.logDay.title,
-        plainTitle: s.now.logDay.title,
-        detail: s.now.logDay.why,
-        actions: (
-          <Button size="sm" variant={big ? 'primary' : undefined} icon={<Moon aria-hidden className="size-4" />} onClick={dayLog}>
-            {s.now.logDay.action}
-          </Button>
-        ),
-      }}
-    />
-  );
-}
-
 /** Quantos trabalhos parados a linha nomeia; o resto vira "e mais N". */
 const RESUME_NAMED = 3;
 
@@ -375,8 +353,6 @@ function NowItemView({ item, big, onLater }: { item: NowItem; big: boolean; onLa
       return <SuggestView item={item} big={big} onLater={onLater} />;
     case 'daily':
       return <DailyView item={item} big={big} onLater={onLater} />;
-    case 'log-day':
-      return <LogDayView item={item} big={big} onLater={onLater} />;
     case 'resume':
       return <ResumeView item={item} big={big} onLater={onLater} />;
     case 'recipe-run':
@@ -390,7 +366,6 @@ function NowItemView({ item, big, onLater }: { item: NowItem; big: boolean; onLa
 
 function ItemIcon({ item }: { item: NowItem }): ReactNode {
   if (item.kind === 'daily') return <Sunrise aria-hidden className="size-5 shrink-0 text-kind-card" />;
-  if (item.kind === 'log-day') return <Moon aria-hidden className="size-5 shrink-0 text-kind-request" />;
   if (item.kind === 'resume') return <RotateCcw aria-hidden className="size-5 shrink-0 text-warning" />;
   if (item.kind === 'recipe-run' || item.kind === 'recipe-suggest') return <ListChecks aria-hidden className="size-5 shrink-0 text-kind-request" />;
   if (item.kind === 'delivered') return <PartyPopper aria-hidden className="size-5 shrink-0 text-kind-release" />;

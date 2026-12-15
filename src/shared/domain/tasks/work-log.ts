@@ -1,7 +1,7 @@
 import type { Snapshot } from '../snapshot';
 import type { HoursSent, Settings, Task, WorkSpan } from '../model';
 import { parseLocalDate, toLocalDateString } from '../../kernel/time';
-import { dayLogSettingsOf } from '../checkin/day-log';
+import { workdaysOf } from './workdays';
 
 /**
  * O tempo em cada tarefa, sem cronômetro: a tarefa atual (`focus`) já diz em
@@ -19,7 +19,7 @@ export const WORK_LOG_DAYS = 60;
 const SHORTEST_MS = 60_000;
 /**
  * Um pedaço mais longo que isto atravessou a noite (o app ficou com a tarefa
- * atual de um dia para o outro): ele só conta nos dias de trabalho do lembrete.
+ * atual de um dia para o outro): ele só conta nos dias de trabalho.
  */
 const OVERNIGHT_MS = 16 * 3_600_000;
 
@@ -70,7 +70,7 @@ export function daysBetween(from: string, to: string): string[] {
 export function minutesByTask(snapshot: Pick<Snapshot, 'workLog' | 'focus' | 'settings'>, days: readonly string[], now: Date): Map<string, number> {
   const totals = new Map<string, number>();
   const spans = spansOf(snapshot, now);
-  const weekdays = new Set(dayLogSettingsOf(snapshot.settings).weekdays);
+  const weekdays = new Set(workdaysOf(snapshot.settings));
   for (const day of days) {
     const [start, end] = workWindow(day, snapshot.settings.workday);
     const workDay = weekdays.has(parseLocalDate(day).getDay());
@@ -99,13 +99,13 @@ export function durationText(minutes: number): string {
 /** As horas, com vírgula: "1,5 h". */
 export const hoursText = (hours: number): string => `${hours.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} h`;
 
-/** Uma linha de "Horas do dia": a tarefa, o tempo contado, o que foi dito no registro do dia e se já foi para o card. */
+/** Uma linha de "Horas do dia": a tarefa, o tempo contado, o "onde parei" de hoje e se já foi para o card. */
 export interface HoursRow {
   task: Task;
   minutes: number;
   /** As horas sugeridas: o tempo contado, em quartos de hora. */
   suggested: number;
-  /** O "onde parei" dito hoje (no registro do dia, por exemplo). */
+  /** O "onde parei" dito hoje . */
   note?: string;
   /** O que já foi para o card neste dia. */
   sent?: HoursSent;
@@ -137,7 +137,7 @@ export function hoursOfDay(snapshot: Pick<Snapshot, 'workLog' | 'focus' | 'setti
   return rows.sort((a, b) => b.minutes - a.minutes || a.task.title.localeCompare(b.task.title));
 }
 
-/** As horas de hoje que ainda não foram para o card: o lembrete de lançar, depois do registro do dia. */
+/** As horas de hoje que ainda não foram para o card: o lembrete de lançar, no fim do dia. */
 export function hoursWaiting(snapshot: Pick<Snapshot, 'workLog' | 'focus' | 'settings' | 'tasks'>, now: Date): number {
   return hoursOfDay(snapshot, toLocalDateString(now), now).filter((row) => row.hasCard && !row.sent && row.suggested > 0).length;
 }

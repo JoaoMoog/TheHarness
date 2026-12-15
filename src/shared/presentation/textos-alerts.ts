@@ -45,7 +45,6 @@ export const alertTexts = {
     branches: 'Branches e código',
     tasks: 'Tarefas e prazos',
     costs: 'Custos',
-    day: 'Registrar o dia',
   } satisfies Record<AlertGroup, string>,
   groupHint: {
     health: 'Alarmes e erros em produção depois de uma Subida.',
@@ -57,7 +56,6 @@ export const alertTexts = {
     branches: 'Branch atrasada ou com conflito, commits que não voltaram para a dev.',
     tasks: 'Prazo chegando ou vencido, card novo, tarefa parada.',
     costs: 'O gasto da IA perto do orçamento do mês, ou no ritmo de passar dele.',
-    day: 'A hora de contar o que você fez hoje.',
   } satisfies Record<AlertGroup, string>,
   /** Para a tela de Ajustes: o que cada grupo faz quando está ligado. */
   settings: {

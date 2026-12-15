@@ -15,7 +15,7 @@ import { focusModeOn } from './focus-mode';
  * - a própria barra do ícone enche enquanto uma pipeline roda, como um
  *   download, e fica vermelha quando a última que rodou falhou há pouco;
  * - a miniatura diz tudo isso numa frase e tem três botões: Aprovar (abre a
- *   lista, nunca aprova nada sozinho), Check-in e Foco.
+ *   lista, nunca aprova nada sozinho), Novo pedido e Foco.
  *
  * Tudo por regra, sem IA. Aqui só se decide o que mostrar; desenhar no Windows
  * é com `main/platform/taskbar`.

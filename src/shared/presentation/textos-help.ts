@@ -52,11 +52,6 @@ export const helpTexts = {
       what: 'Em que branch cada colega está mexendo, lido do Azure DevOps.',
       todo: 'Antes de testar em homologação, avise o time daqui, para ninguém subir por cima do seu teste.',
     },
-    checkin: {
-      title: 'Check-in com o Maestro',
-      what: 'Uma conversa de um minuto: o que você fez e o que vem depois, escrevendo ou falando.',
-      todo: 'O Maestro anota em cada tarefa. No horário dos Ajustes, ele lembra de registrar o dia.',
-    },
     followUps: {
       title: 'Parado e prazos',
       what: 'As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado.',
@@ -184,7 +179,7 @@ export const helpTexts = {
     },
     needsMe: {
       title: 'Agora e Precisa de mim',
-      what: 'No alto da Sala, "Agora" mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily ou registrar o dia. Embaixo, as próximas. O sino abre a caixa inteira.',
+      what: 'No alto da Sala, "Agora" mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily. Embaixo, as próximas. O sino abre a caixa inteira.',
       todo: 'Aperte o botão do cartão: resolveu, aparece a próxima. "Depois" tira da frente só por hoje. A meta é chegar a "Nada esperando você agora".',
     },
     ready: {
@@ -292,11 +287,6 @@ export const helpTexts = {
       'onde-parei': {
         term: 'Onde parei',
         meaning: 'Uma nota curta do ponto em que você deixou a tarefa, para voltar a ela sem precisar lembrar.',
-      },
-      'check-in': {
-        term: 'Check-in',
-        meaning: 'Uma conversa curta com o Maestro sobre o que você fez e o que vem depois. O que mudou vai para as tarefas.',
-        aliases: ['registrar o dia'],
       },
       agente: {
         term: 'Agente',

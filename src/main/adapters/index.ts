@@ -228,7 +228,7 @@ export function createServices(secrets: Secrets | null): Services {
     }
   };
 
-  // A voz do check-in pela AWS: a entrada na AWS do app, na região dela (ou na POLLY_REGIAO).
+  // A voz do Polly pela AWS: a entrada na AWS do app, na região dela (ou na POLLY_REGIAO).
   polly = createPollyVoice({
     settings: () => ({
       region: variable('POLLY_REGIAO') ?? variable('AWS_REGION') ?? 'us-east-1',

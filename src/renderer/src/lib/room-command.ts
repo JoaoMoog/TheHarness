@@ -4,7 +4,7 @@ import type { Snapshot } from '@shared/domain/snapshot';
 import { taskRoute } from '@shared/contracts/routes';
 import { dayAndTime, clock } from '@shared/presentation/format/dates';
 import { closeDialogThen } from '@/components/kit';
-import { useApp, useDayLog, useTalk } from '@/lib/app';
+import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 
@@ -28,16 +28,12 @@ export function commandLabel(command: RoomCommand, snapshot: Pick<Snapshot, 'tas
       return s.promote(ref(command.taskId), t.environment[command.environment]);
     case 'run':
       return s.run(snapshot.pipelines.find((each) => each.id === command.pipelineId)?.name ?? '');
-    case 'checkin':
-      return s.checkin;
     case 'capture':
       return s.capture(command.text);
     case 'open':
       return s.open(ref(command.taskId));
     case 'focus':
       return s.focus(command.minutes ?? null);
-    case 'log-day':
-      return s.logDay;
     case 'daily':
       return s.daily;
     case 'card':
@@ -48,7 +44,7 @@ export function commandLabel(command: RoomCommand, snapshot: Pick<Snapshot, 'tas
 /**
  * Como o pedido acontece: `confirm`, abre a janela certa já preenchida e a
  * pessoa confirma lá; `open`, só abre algo para ver; `start`, começa na hora
- * (uma conversa, o modo foco), e dá para parar quando quiser.
+ * (o modo foco), e dá para parar quando quiser.
  */
 export type CommandHow = 'confirm' | 'open' | 'start';
 
@@ -63,8 +59,6 @@ export function commandHow(command: RoomCommand): CommandHow {
     case 'open':
     case 'daily':
       return 'open';
-    case 'checkin':
-    case 'log-day':
     case 'focus':
       return 'start';
   }
@@ -77,8 +71,6 @@ export function commandHow(command: RoomCommand): CommandHow {
  */
 export function useObey(): (order: RoomCommand, from?: Element | null) => void {
   const { api, snapshot, open, notify } = useApp();
-  const talk = useTalk();
-  const dayLog = useDayLog();
   return useCallback(
     (order: RoomCommand, from: Element | null = null) => {
       switch (order.kind) {
@@ -93,12 +85,6 @@ export function useObey(): (order: RoomCommand, from?: Element | null) => void {
           return;
         case 'capture':
           open({ kind: 'capture', pasted: order.text });
-          return;
-        case 'checkin':
-          closeDialogThen(from, talk);
-          return;
-        case 'log-day':
-          closeDialogThen(from, dayLog);
           return;
         case 'daily':
           open({ kind: 'daily' });
@@ -121,6 +107,6 @@ export function useObey(): (order: RoomCommand, from?: Element | null) => void {
         }
       }
     },
-    [api, snapshot.tasks, open, notify, talk, dayLog],
+    [api, snapshot.tasks, open, notify],
   );
 }

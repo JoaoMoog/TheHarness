@@ -50,7 +50,6 @@ import { sampleTimeline } from './timeline';
 import { learningActions } from '../../application/learning/learning';
 import { localAiActions, localAiRound } from '../../application/ai/local-ai';
 import { voiceActions } from '../../application/checkin/voice';
-import { conversationActions } from '../../application/checkin/conversation';
 import { cardActions } from '../../application/tasks/cards';
 import { cardPreviewOf } from '../../domain/tasks/cards';
 import { teamsActions } from '../../application/tasks/teams';
@@ -66,14 +65,13 @@ import { inboxActions } from '../../application/control/inbox';
 import { featuresOf } from '../../domain/connections/features';
 import type { FeatureId } from '../../domain/connections/features';
 import { advanceRun, environmentReached, initialStageStates } from '../../domain/delivery/pipeline';
-import { currentTurn } from '../../domain/checkin/conversation-state';
 import { focusTask } from '../../domain/tasks/focus-state';
 import { withWorkLog } from '../../domain/tasks/work-log';
 import { withFlowLog } from '../../domain/tasks/flow-time';
 import { withDidLog } from '../../domain/habits/recipes';
 import * as change from '../../domain/tasks/transitions';
 import type { ChangeContext, Changed } from '../../domain/tasks/transitions';
-import { PRETEND_ANSWERS, PRETEND_LOCAL_AI, createFakeServices } from './fake-services';
+import { PRETEND_LOCAL_AI, createFakeServices } from './fake-services';
 import { buildSampleSnapshot, cardOf } from './snapshot';
 import { t } from '../../presentation/textos';
 import { dayAndTime } from '../../presentation/format/dates';
@@ -444,17 +442,6 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     }
   }
   const voice = voiceActions({ services });
-  // A Conversa roda o mesmo código do app, com a voz e a IA de mentira.
-  const { dispose: _end, ...conversation } = conversationActions({
-    read: () => snapshot,
-    write: (next) => update(next),
-    context,
-    services,
-    sendToCards,
-    received: (inboxId) => automatic.received(inboxId),
-    undoTask: (taskId) => automatic.undoTask(taskId),
-    undoCardMove: (taskId) => board.undoCardMove(taskId),
-  });
 
   /** O que o organizador fez, para a tela Agentes. */
   function organizerDid(task: Task): AgentActivity {
@@ -572,13 +559,6 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     refreshConnectionWatch: appTools.refreshConnectionWatch,
     setTokenExpiry: appTools.setTokenExpiry,
     ...voice,
-    // Numa Conversa, o protótipo "ouve" uma resposta provável para a pergunta da tela.
-    async transcribe(samples) {
-      const kind = currentTurn(snapshot)?.question.kind;
-      const heard = await voice.transcribe(samples);
-      return kind && !('problem' in heard) ? { ...heard, text: PRETEND_ANSWERS[kind] } : heard;
-    },
-    ...conversation,
     // O app faz isso sozinho enquanto o computador descansa; o protótipo, quando alguém pede.
     async pretendLocalAiRound() {
       await localAiRound({ read: () => snapshot, write: (next) => update(next), services, context, now }, AbortSignal.timeout(60_000));

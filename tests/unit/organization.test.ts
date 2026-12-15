@@ -166,7 +166,7 @@ describe('Sala do meu jeito', () => {
     expect(moveBlock(COMPLETE_LAYOUT, 'tasks', -1)).toBe(COMPLETE_LAYOUT);
     expect(moveBlock(COMPLETE_LAYOUT, 'forecasts', 1)).toBe(COMPLETE_LAYOUT);
     const upTwice = moveBlock(moveBlock(COMPLETE_LAYOUT, 'health', -1), 'health', -1);
-    expect(visibleBlocks(upTwice, 'main')).toEqual(['timeline', 'checkin', 'health', 'myDay', 'feed', 'services', 'awsCost', 'forecasts']);
+    expect(visibleBlocks(upTwice, 'main')).toEqual(['timeline', 'health', 'myDay', 'feed', 'services', 'awsCost', 'forecasts']);
   });
 
   it('voltar a "Do meu jeito" recupera o que foi escolhido', () => {
@@ -175,9 +175,9 @@ describe('Sala do meu jeito', () => {
     expect(visibleBlocks(back, 'side')).toEqual(['tasks']);
   });
 
-  it('Sala equilibrada: à esquerda só as abas das tarefas; o check-in e o Meu dia à direita, e só os fixos não recolhem', () => {
+  it('Sala equilibrada: à esquerda só as abas das tarefas; o Meu dia à direita, e só os fixos não recolhem', () => {
     expect(visibleBlocks(COMPLETE_LAYOUT, 'side')).toEqual(['tasks', 'team']);
-    expect(visibleBlocks(COMPLETE_LAYOUT, 'main').slice(0, 3)).toEqual(['timeline', 'checkin', 'myDay']);
+    expect(visibleBlocks(COMPLETE_LAYOUT, 'main').slice(0, 2)).toEqual(['timeline', 'myDay']);
     expect(canCollapse('timeline')).toBe(true);
     expect(canCollapse('myDay')).toBe(true);
     expect(canCollapse('tasks')).toBe(false);

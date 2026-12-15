@@ -56,11 +56,11 @@ export function canCollapse(block: RoomBlockId): boolean {
  * viraram um bloco só, "Precisa de mim" (`needsMe`): os primeiros da caixa do
  * sino, onde cada um desses continua inteiro, como um filtro.
  */
-export type RoomBlockId = 'stats' | 'needsMe' | 'tasks' | 'team' | 'checkin' | 'myDay' | 'incidents' | 'timeline' | 'feed' | 'health' | 'services' | 'awsCost' | 'forecasts';
+export type RoomBlockId = 'stats' | 'needsMe' | 'tasks' | 'team' | 'myDay' | 'incidents' | 'timeline' | 'feed' | 'health' | 'services' | 'awsCost' | 'forecasts';
 export type RoomColumn = 'top' | 'side' | 'main';
 export type RoomMode = 'simple' | 'complete' | 'custom';
 
-export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'needsMe', 'stats', 'tasks', 'team', 'timeline', 'checkin', 'myDay', 'feed', 'health', 'services', 'awsCost', 'forecasts'];
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'needsMe', 'stats', 'tasks', 'team', 'timeline', 'myDay', 'feed', 'health', 'services', 'awsCost', 'forecasts'];
 export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
 
 export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
@@ -68,8 +68,7 @@ export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
   needsMe: 'top',
   tasks: 'side',
   team: 'side',
-  // O check-in e o Meu dia ficam à direita: a coluna da esquerda é das tarefas, em abas (Sala equilibrada).
-  checkin: 'main',
+  // O Meu dia fica à direita: a coluna da esquerda é das tarefas, em abas (Sala equilibrada).
   myDay: 'main',
   incidents: 'top',
   timeline: 'main',

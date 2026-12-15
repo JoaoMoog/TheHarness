@@ -82,7 +82,7 @@ test.describe('conectar com um botão', () => {
     await page.goto('/#conexoes');
     const aws = card(page, 'AWS');
     await expect(aws.getByText('Desconectado')).toBeVisible();
-    await expect(aws).toContainText('Voz do check-in, produção e custos');
+    await expect(aws).toContainText('Voz (Polly), produção e custos');
     // Região e perfil ficam guardados em "Outras formas de entrar"; o caminho principal não pede nada, nem modelo de IA.
     await expect(aws.getByLabel('Região da AWS')).toBeHidden();
     await expect(aws.getByLabel('Modelo')).toHaveCount(0);

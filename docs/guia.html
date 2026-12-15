@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.60.0</title>
+<title>Guia do Maestro 0.61.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -154,7 +154,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <tr><td>Novidades</td><td>O que mudou desde o seu último &quot;Visto&quot;: build quebrado, card que mudou no Azure, PR esperando você, Subida que entrou no ar. Com a IA ligada, ela diz por onde começar.</td><td>Siga a ordem do &quot;Comece por&quot; e clique em &quot;Visto&quot; quando terminar de ler.</td></tr>
 <tr><td>Minhas tarefas</td><td>Em cima, a tarefa em que você está e onde parou. Embaixo, as outras em árvore: iniciativa, épico, feature.</td><td>Comente direto no card, anote um pedido que chegou ou abra a árvore inteira em &quot;Ver maior&quot;.</td></tr>
 <tr><td>O time agora</td><td>Em que branch cada colega está mexendo, lido do Azure DevOps.</td><td>Antes de testar em homologação, avise o time daqui, para ninguém subir por cima do seu teste.</td></tr>
-<tr><td>Check-in com o Maestro</td><td>Uma conversa de um minuto: o que você fez e o que vem depois, escrevendo ou falando.</td><td>O Maestro anota em cada tarefa. No horário dos Ajustes, ele lembra de registrar o dia.</td></tr>
 <tr><td>Parado e prazos</td><td>As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado.</td><td>Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência.</td></tr>
 <tr><td>Meu dia</td><td>A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app.</td><td>Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo.</td></tr>
 <tr><td>Erros em produção</td><td>Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um.</td><td>Crie o card de bug com um clique, ou deixe o Maestro criar e começar a investigação sozinho (Ajustes).</td></tr>
@@ -193,7 +192,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <tr><td>Agentes da tarefa</td><td>Todos os agentes que trabalham nesta tarefa, um por linha, na ordem do fluxo: o nome, em que pé está, quanto já gastou e um botão. Abra a linha para ver o resultado ou pedir de novo. O CloudFormation e o analista de dados sobem para o alto quando o card fala de AWS ou de dados. O resultado de cada um fica guardado no computador; da análise no banco fica só a conclusão e o SQL, nunca o que o banco devolveu.</td><td>Para tudo andar sozinho, use &quot;Deixar os agentes fazerem&quot;. Se o app fechou no meio, a linha diz &quot;Parou quando o app fechou&quot;: clique em Retomar. O que é do Automático (validar e corrigir um bug, o roteiro em homologação) volta sozinho, uma vez só.</td></tr>
 <tr><td>Quanto o Maestro consulta</td><td>Quantos pedidos o app faz a cada serviço (Azure DevOps, Microsoft 365, Datadog, AWS, GitHub), hora a hora. A situação vem do próprio serviço: quando ele diz que está perto do limite ou manda esperar, aparece aqui e no sino.</td><td>Nada a fazer quando está tudo &quot;Tranquilo&quot;. Perto do limite, o Maestro já confere menos vezes sozinho até passar. Na bateria, deixe ligado &quot;Conferir menos vezes na bateria&quot; para economizar.</td></tr>
 <tr><td>O que eu vejo</td><td>Um lugar só para o que aparece no app: o seu papel (que monta a Sala), cada bloco da Sala com a ordem, as telas e funções que dá para esconder, e como a Sala se comporta. Uma tela desligada some do menu, da busca e do passeio.</td><td>Escolha o seu papel e desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. &quot;Mostrar tudo&quot; desfaz tudo de uma vez.</td></tr>
-<tr><td>Agora e Precisa de mim</td><td>No alto da Sala, &quot;Agora&quot; mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily ou registrar o dia. Embaixo, as próximas. O sino abre a caixa inteira.</td><td>Aperte o botão do cartão: resolveu, aparece a próxima. &quot;Depois&quot; tira da frente só por hoje. A meta é chegar a &quot;Nada esperando você agora&quot;.</td></tr>
+<tr><td>Agora e Precisa de mim</td><td>No alto da Sala, &quot;Agora&quot; mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily. Embaixo, as próximas. O sino abre a caixa inteira.</td><td>Aperte o botão do cartão: resolveu, aparece a próxima. &quot;Depois&quot; tira da frente só por hoje. A meta é chegar a &quot;Nada esperando você agora&quot;.</td></tr>
 <tr><td>Antes da homologação</td><td>As tarefas abertas e o que falta na lista de pronto de cada uma (testes, revisão, roteiro). É a aba Qualidade de cada tarefa, vista de cima.</td><td>Comece pela tarefa com mais itens faltando. Clique nela para abrir direto na aba Qualidade.</td></tr>
 <tr><td>Pôr à prova</td><td>Mostra o que funciona no seu ambiente de verdade. &quot;Conferir de verdade&quot; faz uma leitura inofensiva em cada serviço conectado. O modo ensaio segura o que seria escrito lá fora (post no Teams, card, PR, pipeline, push, o rascunho do CloudFormation na AWS) e mostra o que iria. A conferência também cobre a voz do Polly, as skills dos agentes e o Maestro no VS Code. &quot;Já rodou de verdade&quot; lista cada função e se ela já deu certo neste computador.</td><td>Clique em Conferir de verdade e resolva o que ficar vermelho. Ligue o ensaio dos serviços em que ainda não confia, use o app normalmente e veja em &quot;O que o ensaio segurou&quot;. Quando estiver certo, desligue a chave daquele serviço.</td></tr>
 </tbody></table></div>
@@ -206,6 +205,11 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.61.0</h3>
+<ul class="news">
+<li><b>O check-in saiu.</b> O botão Check-in, a conversa dele com perguntas lidas em voz alta e o lembrete &quot;Registrar o dia&quot; saíram: pedidos e cards já nascem no &quot;Novo pedido ou card&quot;, escrevendo ou falando. O Meu dia continua igual, e no fim do dia ele lembra das horas que ainda não foram para o card. O bom dia falado e a voz do Polly ficam.</li>
+<li><b>Dias de trabalho nos Ajustes.</b> Os dias em que o Maestro conta o tempo de cada tarefa e monta a daily ficam em Ajustes, logo abaixo do horário de trabalho. Na barra de tarefas do Windows, o botão do meio agora abre &quot;Novo pedido ou card&quot;.</li>
+</ul>
 <h3>0.60.0</h3>
 <ul class="news">
 <li><b>Buscar e pedir num campo só.</b> O campo &quot;Buscar ou pedir ao Maestro&quot; no alto faz as duas coisas: acha um card, um PR ou uma tela, e também entende pedidos como &quot;sobe o #4521 hoje às 22h&quot;. O pedido aparece antes de fazer e nada acontece sem você confirmar. A caixa repetida dentro do &quot;Agora&quot; saiu.</li>
@@ -226,15 +230,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <h3>0.57.0</h3>
 <ul class="news">
 <li><b>Criar card falando, agora dentro do Anotar pedido.</b> Menos botões na Sala: o microfone fica ao lado do texto no &quot;Anotar pedido&quot; (a tecla M abre já ouvindo). Fale, confira o texto e escolha: guardar o pedido, virar tarefa ou &quot;Criar card no Azure&quot;, que monta o rascunho com tipo, título e onde o card fica na árvore. Só o seu clique em &quot;Criar&quot; manda para o Azure.</li>
-</ul>
-<h3>0.56.0</h3>
-<ul class="news">
-<li><b>Respostas rápidas com certeza.</b> As mensagens do Teams ganham uma triagem rápida pelo seu GitHub Copilot: é pedido? que tipo de card? é urgente? de qual sistema? Cada resposta mostra a certeza em %. Abaixo de 75% ela fica amarela e o Maestro pergunta a você antes de seguir. Na aba Agentes da tarefa, &quot;Quem pega este card&quot; mostra a chance de cada fluxo.</li>
-<li><b>Comparar dois modelos no mesmo card.</b> Nos cartões dos agentes, &quot;Comparar modelos&quot; lê o mesmo card com o modelo de hoje e com outro, só lendo, e mostra lado a lado a nota do juiz, o custo e o tempo. &quot;Usar este&quot; troca o modelo do agente.</li>
-<li><b>Revisão do jeito de cada repositório.</b> Na revisão da IA, escolha por repositório se quer ver tudo, só o que trava e o que pede atenção, ou só o que trava. O resto fica recolhido numa linha que abre se você quiser.</li>
-<li><b>Agentes do VS Code no Maestro.</b> Cole em Ajustes o endereço que &quot;code agent host&quot; mostra (só deste computador). O &quot;Trabalhando agora&quot; mostra os agentes abertos no VS Code com o card ligado, e o que eles esperam (rodar um comando, mexer num arquivo) vai para &quot;Para aprovar&quot;: aprovar ou recusar aqui responde lá. Experimental.</li>
-<li><b>Cartão do card no Copilot do VS Code.</b> Com o Maestro ligado ao VS Code, perguntar &quot;como está o card 4521?&quot; mostra um cartão com o estado, o PR, a pipeline e a próxima Subida, e o botão &quot;Abrir no Maestro&quot; leva direto à tarefa. Nada é escrito pelo VS Code.</li>
-<li><b>AGENTS.md escrito pelo Cérebro.</b> No Cérebro, &quot;Escrever AGENTS.md&quot; monta o arquivo que ensina qualquer agente (o Copilot dos colegas, inclusive) como o repositório funciona: comandos, branches e o que o time já sabe. Você confere e edita num modal; aprovado em &quot;Para aprovar&quot;, vira um PR no Azure Repos.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -258,7 +253,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <dt>Tarefa</dt><dd>O seu trabalho no Maestro sobre um card: a branch, o onde parei, os agentes e a subida. Um pedido vira card, e o card vira tarefa quando você começa.</dd>
 <dt>Pedido</dt><dd>Algo que chegou por mensagem, Teams ou conversa e ainda não é card. A IA organiza e você cria o card com um clique.</dd>
 <dt>Onde parei</dt><dd>Uma nota curta do ponto em que você deixou a tarefa, para voltar a ela sem precisar lembrar.</dd>
-<dt>Check-in</dt><dd>Uma conversa curta com o Maestro sobre o que você fez e o que vem depois. O que mudou vai para as tarefas.</dd>
 <dt>Agente</dt><dd>Uma IA com uma função só: organizar pedidos, revisar código, corrigir um build, escrever um roteiro de teste.</dd>
 <dt>Fluxo de agentes</dt><dd>A sequência de agentes que trabalha num tipo de card, como bug ou feature, com as paradas em que espera o seu ok.</dd>
 <dt>Automático</dt><dd>O modo em que os agentes trabalham sozinhos e deixam tudo pronto em &quot;Para aprovar&quot;. Nada é enviado sem você.</dd>
@@ -351,7 +345,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.60.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.61.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

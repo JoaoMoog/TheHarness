@@ -199,14 +199,6 @@ const LISTED_METHODS = [
   'removeLocalAi',
   'testLocalAi',
   'transcribe',
-  'startConversation',
-  'answerConversation',
-  'skipQuestion',
-  'undoConversationChange',
-  'acceptConversationChange',
-  'endConversation',
-  'dayLogReminded',
-  'snoozeDayLog',
   'allowSecretFindings',
   'dismissSecretScan',
   'exportSettings',
@@ -325,11 +317,9 @@ export interface SpeechBridge {
 }
 
 /** Algo pedido ao app de fora da janela dele: um atalho que vale no sistema todo, ou a bandeja. */
-/** "capture": abre "Novo pedido ou card". "talk": abre o check-in. `open-task`: mostra uma tarefa, pedida pelo aviso do canto. */
+/** "capture": abre "Novo pedido ou card". `open-task`: mostra uma tarefa, pedida pelo aviso do canto. */
 export type AppCommand =
   | 'capture'
-  | 'talk'
-  | 'day-log'
   | { kind: 'open-task'; taskId: string }
   | { kind: 'open-releases' }
   /** O botão "Aprovar" da miniatura na barra de tarefas: a lista do "Para aprovar". */

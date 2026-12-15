@@ -3,7 +3,7 @@ import { fromIni, fromNodeProviderChain } from '@aws-sdk/credential-providers';
 import { SignatureV4 } from '@smithy/signature-v4';
 
 /**
- * A voz do Amazon Polly, que lê as perguntas do check-in como uma pessoa: as
+ * A voz do Amazon Polly, que lê em voz alta (o bom dia, o "Ouvir" das respostas) como uma pessoa: as
  * vozes generativas (e, onde elas não existem, as neurais) em português do
  * Brasil. Usa a entrada na AWS do app (as chaves de acesso guardadas pelo
  * app, o perfil do AWS CLI ou o que a AWS já usa neste computador), e passa
@@ -11,7 +11,7 @@ import { SignatureV4 } from '@smithy/signature-v4';
  * certificados do Windows. É o único uso da AWS que lembra IA: a voz. O
  * resto da IA do app é o GitHub Copilot do usuário.
  *
- * O texto da pergunta vai para a AWS para virar som; o som volta e não é
+ * O texto vai para a AWS para virar som; o som volta e não é
  * guardado. Sem a AWS, ou se ela falhar, quem lê é a voz Faber, neste
  * computador.
  */

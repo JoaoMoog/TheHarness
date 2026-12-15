@@ -11,7 +11,6 @@ import { keepTeamsFresh } from './jobs/teams';
 import { keepCardsFresh } from './jobs/cards';
 import { closeNotice, followAutomatic, quietNotices, showFocus } from './platform/notice';
 import { data, dataKept, keepMcpServer, openData, sayProblem, stopMcpServer, wireData } from './app/data';
-import { watchDayLog } from './jobs/day-log';
 import { watchFollowUps } from './jobs/follow-up';
 import { focusModeOn } from '@shared/domain/control/focus-mode';
 import { watchHealthNotices } from './jobs/health-notice';
@@ -233,7 +232,7 @@ let calledFrom: 'hidden' | 'minimized' | null = null;
 /**
  * Traz o app para a frente para fazer uma coisa pedida de fora da janela dele:
  * um atalho, ou a bandeja. "Novo pedido ou card" volta para onde a pessoa estava
- * quando é fechado; a Conversa fica, para mostrar o que mudou.
+ * quando é fechado.
  */
 function summon(window: BrowserWindow, command: AppCommand): void {
   if (window.isDestroyed()) return;
@@ -249,7 +248,6 @@ function summon(window: BrowserWindow, command: AppCommand): void {
 /** Os atalhos globais como estão registrados agora, e se o sistema os deu ao app. */
 const shortcuts = {
   capture: { keys: '', registered: false },
-  pause: { keys: '', registered: false },
   magnifier: { keys: '', registered: false },
 };
 
@@ -305,8 +303,6 @@ function nowForTray(): { title: string } | null {
 function keepShortcutsInStep(window: BrowserWindow): void {
   const actions = {
     capture: (): void => summon(window, 'capture'),
-    // O atalho de pausa mantém o nome nos ajustes; ele abre o check-in.
-    pause: (): void => summon(window, 'talk'),
     // A lupa: o que está copiado, de qualquer programa, vai para o modal "O que eu sei sobre isso".
     magnifier: (): void =>
       void Promise.resolve(clipboard.readText())
@@ -315,8 +311,8 @@ function keepShortcutsInStep(window: BrowserWindow): void {
   };
   const sync = (): void => {
     const { settings } = data().getSnapshot();
-    const wanted = { capture: settings.captureShortcut, pause: settings.pauseShortcut, magnifier: magnifierKeys(settings) };
-    for (const name of ['capture', 'pause', 'magnifier'] as const) {
+    const wanted = { capture: settings.captureShortcut, magnifier: magnifierKeys(settings) };
+    for (const name of ['capture', 'magnifier'] as const) {
       const held = shortcuts[name];
       if (held.keys === wanted[name]) continue;
       if (held.keys) unregisterShortcut(held.keys);
@@ -341,7 +337,7 @@ function keepTaskbarInStep(window: BrowserWindow): void {
       bringUp(window);
       window.webContents.send(CHANNELS.appCommand, { kind: 'open-approvals' } satisfies AppCommand);
     },
-    checkIn: (): void => summon(window, 'talk'),
+    capture: (): void => summon(window, 'capture'),
     focus: (): void => void (focusModeOn(data().getSnapshot(), new Date()) ? data().endFocusMode() : data().startFocusMode()),
   };
   const draw = (): void => {
@@ -492,7 +488,7 @@ if (!app.requestSingleInstanceLock()) {
     if (!app.isPackaged) console.log(`Maestro closed (exit code ${exitCode}).`);
   });
   // Abrir o app de novo enquanto ele roda (pelo menu Iniciar, por exemplo) traz a janela dele para a
-  // frente. Aberto com "--anotar" ou "--check-in", ele vai direto para isso: o menu da barra de tarefas
+  // frente. Aberto com "--anotar", ele vai direto para isso: o menu da barra de tarefas
   // usa esses argumentos, e também pode usá-los qualquer outra coisa capaz de iniciar um programa.
   let mainWindow: BrowserWindow | null = null;
   app.on('second-instance', (_event, argv) => {
@@ -500,8 +496,6 @@ if (!app.requestSingleInstanceLock()) {
     const linked = taskInArgs(argv);
     if (linked) openTaskFromLink(linked);
     else if (argv.includes('--anotar')) summon(mainWindow, 'capture');
-    else if (argv.includes('--check-in')) summon(mainWindow, 'talk');
-    else if (argv.includes('--registrar-dia')) summon(mainWindow, 'day-log');
     else bringUp(mainWindow);
   });
 
@@ -527,12 +521,10 @@ if (!app.requestSingleInstanceLock()) {
           if (mayQuit(mainWindow)) app.quit();
         },
         shortcuts: () => {
-          const { captureShortcut, pauseShortcut } = data().getSnapshot().settings;
-          return { capture: captureShortcut, pause: pauseShortcut };
+          const { captureShortcut } = data().getSnapshot().settings;
+          return { capture: captureShortcut };
         },
         now: nowForTray,
-        talk: () => mainWindow && summon(mainWindow, 'talk'),
-        dayLog: () => mainWindow && summon(mainWindow, 'day-log'),
         suggest: suggestNow,
         focus: {
           on: () => focusModeOn(data().getSnapshot(), new Date()),
@@ -597,8 +589,6 @@ if (!app.requestSingleInstanceLock()) {
         bringUp(window);
         window.webContents.send(CHANNELS.appCommand, { kind: 'open-releases' } satisfies AppCommand);
       });
-      // O lembrete de registrar o dia, no horário dos Ajustes: o aviso abre o check-in em "O que você fez hoje?".
-      watchDayLog(() => summon(window, 'day-log'));
       // Parado e prazos e o modo foco: o prazo perto, o card de outro time que andou, os avisos segurados e o resumo do fim do foco.
       watchFollowUps({
         open: () => !window.isDestroyed() && bringUp(window),
@@ -614,7 +604,7 @@ if (!app.requestSingleInstanceLock()) {
       keepTeamsFresh();
       // O jardineiro do Cérebro, enquanto o computador descansa: no máximo uma vez por hora.
       tendWhenIdle();
-      // As duas coisas mais feitas, a um clique com o botão direito na barra de tarefas.
+      // "Novo pedido ou card", a um clique com o botão direito na barra de tarefas.
       if (app.isPackaged && process.platform === 'win32') {
         const task = (argument: string, title: string): Electron.Task => ({
           program: process.execPath,
@@ -624,7 +614,7 @@ if (!app.requestSingleInstanceLock()) {
           iconPath: process.execPath,
           iconIndex: 0,
         });
-        app.setUserTasks([task('--anotar', t.tray.capture), task('--check-in', t.tray.talk), task('--registrar-dia', t.tray.dayLog)]);
+        app.setUserTasks([task('--anotar', t.tray.capture)]);
       }
     } else if (isTestRun && process.env['HARNESS_LOCAL_AI_NOW'] === '1') {
       // Um teste não espera o computador descansar: uma rodada com a IA local, assim que os modelos forem conhecidos.

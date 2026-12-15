@@ -14,7 +14,7 @@ test.describe('a Sala de controle', () => {
     const actions = page.getByRole('group', { name: 'Ações rápidas' });
     // Duas ações à vista e a busca; o resto (Agendar Subida inclusive) em "Mais ações".
     await expect(actions.getByRole('button', { name: 'Agendar Subida' })).toHaveCount(0);
-    for (const name of ['Novo pedido ou card', 'Check-in', 'Mais ações']) await expect(actions.getByRole('button', { name })).toBeVisible();
+    for (const name of ['Novo pedido ou card', 'Mais ações']) await expect(actions.getByRole('button', { name })).toBeVisible();
     await expect(actions.getByRole('button', { name: 'Rodar pipeline' })).toHaveCount(0);
     await openMoreActions(page);
     const more = page.getByRole('dialog', { name: 'Mais ações' });
@@ -26,7 +26,7 @@ test.describe('a Sala de controle', () => {
     await expect(stats.getByRole('listitem')).toHaveCount(6);
 
     await showQuietBlocks(page);
-    for (const name of ['Minhas tarefas', 'Fluxo ao vivo', 'Saúde por repositório', 'Agora', 'Projetos', 'Check-in com o Maestro']) {
+    for (const name of ['Minhas tarefas', 'Fluxo ao vivo', 'Saúde por repositório', 'Agora', 'Projetos']) {
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     }
     // A Linha do tempo é o outro jeito de ver o Fluxo ao vivo, no mesmo bloco (0.60.0).

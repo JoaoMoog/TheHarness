@@ -12,7 +12,6 @@ import type { PrEnvSettings } from './delivery/pr-environments';
  */
 
 export * from './tasks/model';
-export * from './checkin/model';
 export * from './ai/model';
 export * from './review/model';
 export * from './delivery/model';
@@ -26,7 +25,6 @@ export * from './quality/model';
 import type { AutoModes } from './ai/autopilot';
 import type { AloneKind } from './control/consent';
 import type { AlertGroup } from './control/alerts';
-import type { DayLogSettings } from './checkin/model';
 import type { AgentFlow, AgentGuides, AgentLevels, AgentModels, AiModelCatalog } from './ai/model';
 import type { DoneLists } from './quality/model';
 
@@ -81,7 +79,7 @@ export interface SystemDef {
 
 /** Algo errado com o próprio app que a pessoa precisa saber. */
 export type AppProblem =
-  | { kind: 'shortcut-taken'; shortcut: 'capture' | 'pause' | 'magnifier' }
+  | { kind: 'shortcut-taken'; shortcut: 'capture' | 'magnifier' }
   /** Não deu para ler o arquivo de dados; foi usada uma cópia anterior, então as últimas mudanças podem faltar. */
   | { kind: 'data-restored' }
   /** Não deu para ler o arquivo de dados e não havia cópia; o app começou vazio. O arquivo foi posto de lado. */
@@ -112,7 +110,6 @@ export interface Settings {
   /** Um som suave quando o aviso do canto aparece. Desligado até a pessoa ligar. */
   sound: boolean;
   /** Pergunta onde a pessoa parou na tarefa em que está ("Fui chamado"), de qualquer janela. Nada para. */
-  pauseShortcut: string;
   /** Quando o dia de trabalho da pessoa começa e termina, como "09:00" e "18:00". */
   workday: { start: string; end: string };
   /** O segundo cérebro se preenche sozinho: com o que a pessoa muda, o código que a IA lê e as tarefas terminadas. */
@@ -123,8 +120,8 @@ export interface Settings {
   localAi: { search: boolean; gardener: boolean; voice: boolean };
   /** A voz do Windows que lê em voz alta, pelo nome; vazio para a primeira voz em português do computador. */
   speechVoice: string;
-  /** A Conversa: as perguntas lidas em voz alta, e a resposta enviada sozinha quando a pessoa para de falar. */
-  conversation: { readAloud: boolean; sendAlone: boolean };
+  /** A conversa com o Maestro: a resposta falada vai sozinha quando a pessoa para de falar. */
+  conversation: { sendAlone: boolean };
   /** Os dias em que nada sobe para produção, nem agendado. */
   releaseFreeze: ReleaseFreeze;
   /** O agendador no Azure DevOps: a pipeline que espera a hora marcada e sobe, sem o app aberto. */
@@ -147,8 +144,8 @@ export interface Settings {
   agentModels?: AgentModels;
   /** O nível do modelo de cada agente: Econômico, Equilibrado ou Caprichado. Ausente: o do tamanho do trabalho dele. */
   agentLevels?: AgentLevels;
-  /** O lembrete de registrar o dia (`domain/checkin/day-log`). Ausente: ligado, meia hora antes do fim do dia, de segunda a sexta. */
-  dayLog?: DayLogSettings;
+  /** Os dias de trabalho, 0 é domingo (`domain/tasks/workdays`). Ausente: de segunda a sexta. */
+  workdays?: number[];
   /** Os grupos da caixa de avisos que a pessoa silenciou (`domain/control/alerts`): guardados, sem aviso do Windows nem número no sino. */
   mutedAlerts?: AlertGroup[];
   /** O que é "pronto" para cada tipo de card antes da homologação (`domain/quality/done`). Ausente (ou sem um tipo): a lista de fábrica. */

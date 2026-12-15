@@ -13,7 +13,7 @@ import { readDataAnalysisAnswer } from '@shared/domain/databases/analysis';
 import { readAcceptanceAnswer } from '@shared/domain/quality/acceptance';
 import { readReviewAnswer } from '@shared/domain/review/pr-review';
 import { WRITE_TOOLS, createCodeTools } from './code-tools';
-import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, CONVERSATION_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, PROOF_JUDGE_SCHEMA, briefingPrompt, cardChangePrompt, conversationPrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt, assistPrompt, assistSchema, proofJudgePrompt } from './prompts';
+import { BRIEFING_SCHEMA, CARD_CHANGE_SCHEMA, EXPLAIN_SCHEMA, FAILURE_SCHEMA, ORGANIZE_SCHEMA, PREVALIDATION_SCHEMA, PULL_REQUEST_TEXT_SCHEMA, RELEASE_NOTES_SCHEMA, PROOF_JUDGE_SCHEMA, briefingPrompt, cardChangePrompt, explainPrompt, failurePrompt, organizePrompt, prevalidationPrompt, pullRequestTextPrompt, releaseNotesPrompt, assistPrompt, assistSchema, proofJudgePrompt } from './prompts';
 import type { ProofJudgeInput } from '@shared/application/ai/agent-proof';
 import { readJudgeAnswer } from '@shared/domain/ai/agent-proof';
 import { readGuard } from './read-guard';
@@ -1160,10 +1160,6 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
 
     async organize(input, signal) {
       return quietAnswer({ prompt: organizePrompt(input), schema: ORGANIZE_SCHEMA, model: input.model, what: 'organize' }, signal);
-    },
-
-    async interpretAnswer(input, signal) {
-      return quietAnswer({ prompt: conversationPrompt(input), schema: CONVERSATION_SCHEMA, model: input.model, what: 'conversation' }, signal);
     },
 
     async explainFailure(input, signal) {

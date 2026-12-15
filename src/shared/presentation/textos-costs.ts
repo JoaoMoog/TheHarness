@@ -129,7 +129,7 @@ export const costsTexts = {
     news: 'Resumo das novidades',
     explain: 'Explica pra mim',
     'pr-review': 'Revisar PR de colegas',
-    checkin: 'Check-in',
+    checkin: 'Check-in (até a 0.60)',
     brain: 'Cérebro lendo repositórios',
     people: 'Histórico, wiki e avisos',
     'connection-test': 'Testar conexão',
@@ -148,7 +148,7 @@ export const costsTexts = {
     empty: 'Nenhuma tarefa com gasto de IA neste período.',
     columns: { task: 'Tarefa', cost: 'Custo' },
   },
-  outside: (value: string) => `Fora de tarefa (organizar pedidos, Teams, Check-in, Cérebro): ${value}`,
+  outside: (value: string) => `Fora de tarefa (organizar pedidos, Teams, conversa, Cérebro): ${value}`,
 
   empty: {
     title: 'Ainda não há gasto de IA para mostrar',

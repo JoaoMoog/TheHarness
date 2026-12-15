@@ -26,17 +26,11 @@ export const salaTexts = {
       task: 'Sua tarefa: próximo passo',
       suggest: 'Por onde começar',
       daily: 'Manhã',
-      'log-day': 'Fim do dia',
     },
     daily: {
       title: 'Sua daily está pronta',
       why: 'O que você fez ontem, o que vai fazer hoje e o que está travado, montado sozinho. Leia, ajuste e copie.',
       action: 'Ver a daily',
-    },
-    logDay: {
-      title: 'Registrar o dia',
-      why: 'Dois minutos: o que você fez hoje vira comentário e horas nos cards, enquanto está fresco.',
-      action: 'Registrar agora',
     },
     suggest: { action: 'Começar' },
     open: 'Abrir a tarefa',
@@ -59,7 +53,7 @@ export const salaTexts = {
     why: {
       morning: 'No alto: a daily e por onde começar.',
       day: 'No alto: sua tarefa e o que os agentes estão fazendo.',
-      evening: 'No alto: registrar o dia e passar o bastão.',
+      evening: 'No alto: as horas do dia e passar o bastão.',
     } satisfies Record<DayMoment, string>,
     seeing: (name: string) => `Vendo como a Sala fica: ${name}.`,
     backToNow: 'Voltar para agora',
@@ -72,7 +66,7 @@ export const salaTexts = {
     quiet: 'Esconder o que não tem nada a dizer',
     quietHint: 'Um bloco sem novidade vira um nome na linha "Tudo certo", no pé da Sala. Um clique abre.',
     followDay: 'Acompanhar o momento do dia',
-    followDayHint: 'De manhã, a daily no alto; durante o dia, sua tarefa e os agentes; no fim do dia, registrar o dia.',
+    followDayHint: 'De manhã, a daily no alto; durante o dia, sua tarefa e os agentes; no fim do dia, as horas e passar o bastão.',
   },
 
   trail: {
@@ -101,7 +95,7 @@ export const salaTexts = {
       'roda a pipeline do boletos',
       'foco 30 min',
       'anota: o Carlos pediu o extrato em CSV',
-      'registrar o dia',
+      'ver a daily',
       'por onde começo?',
     ],
   },

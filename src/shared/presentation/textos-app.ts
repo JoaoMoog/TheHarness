@@ -76,7 +76,7 @@ export const appTexts = {
     apply: 'Trazer o que marquei',
     nothingChosen: 'Marque ao menos uma parte.',
     part: {
-      general: { label: 'Ajustes gerais', hint: 'Automático, perguntas, check-in, regras de subida, limites.' },
+      general: { label: 'Ajustes gerais', hint: 'Automático, perguntas, voz, regras de subida, limites.' },
       agents: { label: 'Agentes', hint: 'O que cada agente deve e não deve fazer, e o modelo de cada um.' },
       flows: { label: 'Fluxos de agentes', hint: 'Que agentes rodam em cada tipo de card.' },
       room: { label: 'Sala do meu jeito', hint: 'Que blocos aparecem na Sala, e em que ordem.' },

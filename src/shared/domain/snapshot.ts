@@ -9,8 +9,6 @@ import type {
   BrainEvent,
   BrainNote,
   Connection,
-  Conversation,
-  DayLog,
   DependencyReport,
   DatadogReading,
   DatabaseConnection,
@@ -130,8 +128,6 @@ export interface Snapshot {
   meetings?: Meetings;
   /** A IA local, onde este app pode ter uma (o app de computador, e o protótipo, de mentira). */
   localAi?: LocalAiState;
-  /** O registro do dia: quando o lembrete apareceu e quando foi feito (`domain/checkin/day-log`). */
-  dayLog?: DayLog;
   /** Os alarmes de produção que viraram (ou podem virar) card de bug, os mais novos primeiro (`domain/delivery/incident`). */
   incidents?: ProductionIncident[];
   /** As bibliotecas de cada repositório: as velhas e as com falha conhecida (`domain/delivery/dependencies`). */
@@ -156,8 +152,6 @@ export interface Snapshot {
   databases?: DatabaseConnection[];
   /** As consultas feitas aos bancos, as mais novas primeiro: o SQL e quantas linhas, nunca os dados. */
   databaseLog?: DatabaseQueryLog[];
-  /** A Conversa aberta agora, ou a última, para o resumo. Fica só na memória: nunca no arquivo de dados. */
-  conversation?: Conversation;
   /** O que o app leu para avisar antes de uma conexão cair: a cota do Copilot, os agentes da pipeline (`domain/connections/watch`). Só na memória. */
   /** Quantos pedidos o app fez a cada serviço, hora a hora (`domain/connections/usage`). Só na memória. */
   requestUsage?: UsageLog;

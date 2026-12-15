@@ -2,7 +2,7 @@ import { deflateSync } from 'node:zlib';
 
 /**
  * Os desenhos pequenos da barra de tarefas (0.49.0): a bolinha de estado no
- * canto do ícone e os três ícones dos botões da miniatura (Aprovar, Check-in,
+ * canto do ícone e os três ícones dos botões da miniatura (Aprovar, Novo pedido,
  * Foco). Desenhados aqui, por conta, em vez de arquivos de imagem: são formas
  * simples, ficam nítidos em qualquer escala e não precisam do instalador.
  *
@@ -35,16 +35,7 @@ const segment = (ax: number, ay: number, bx: number, by: number, width: number):
 
 const ring = (cx: number, cy: number, r: number, width: number): Shape => (x, y) => Math.abs(Math.hypot(x - cx, y - cy) - r) - width / 2;
 
-const roundRect = (x0: number, y0: number, x1: number, y1: number, r: number): Shape => (x, y) => {
-  const cx = (x0 + x1) / 2;
-  const cy = (y0 + y1) / 2;
-  const qx = Math.abs(x - cx) - (x1 - x0) / 2 + r;
-  const qy = Math.abs(y - cy) - (y1 - y0) / 2 + r;
-  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
-};
-
 const union = (...shapes: Shape[]): Shape => (x, y) => Math.min(...shapes.map((shape) => shape(x, y)));
-const minus = (a: Shape, b: Shape): Shape => (x, y) => Math.max(a(x, y), -b(x, y));
 
 /** Pinta uma forma num quadrado de `size` pixels, com a borda suave. RGBA, linha por linha. */
 function paint(size: number, layers: ReadonlyArray<{ shape: Shape; rgb: Rgb }>): Uint8Array {
@@ -127,11 +118,9 @@ export function approveGlyph(size = 32): Buffer {
   return encodePng(paint(size, [{ shape: union(segment(0.18, 0.52, 0.4, 0.74, 0.13), segment(0.4, 0.74, 0.82, 0.28, 0.13)), rgb: WHITE }]), size);
 }
 
-/** Check-in: um balão de conversa. */
-export function checkInGlyph(size = 32): Buffer {
-  const bubble = union(roundRect(0.12, 0.16, 0.88, 0.68, 0.14), segment(0.3, 0.6, 0.24, 0.86, 0.12));
-  const lines = union(segment(0.28, 0.36, 0.72, 0.36, 0.08), segment(0.28, 0.5, 0.56, 0.5, 0.08));
-  return encodePng(paint(size, [{ shape: minus(bubble, lines), rgb: WHITE }]), size);
+/** Novo pedido: um mais. */
+export function captureGlyph(size = 32): Buffer {
+  return encodePng(paint(size, [{ shape: union(segment(0.5, 0.2, 0.5, 0.8, 0.12), segment(0.2, 0.5, 0.8, 0.5, 0.12)), rgb: WHITE }]), size);
 }
 
 /** Foco: um alvo. */

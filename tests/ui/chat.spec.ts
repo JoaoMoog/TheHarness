@@ -48,10 +48,10 @@ test.describe('a conversa com o Maestro', () => {
   test('um ajuste por conversa mostra antes e depois, muda e desfaz', async ({ page }) => {
     await page.goto('/');
     await page.keyboard.press('Control+j');
-    await ask(page, 'lembra de registrar o dia às 18h45');
+    await ask(page, 'meu dia termina às 18h45');
     const setting = chat(page).locator('[data-chat-setting]').last();
     await expect(setting).toContainText('Antes');
-    await expect(setting).toContainText('Lembrete de registrar o dia às 18:45');
+    await expect(setting).toContainText('Dia de trabalho: 09:00 às 18:45');
     await setting.getByRole('button', { name: 'Mudar' }).click();
     await expect(setting).toContainText('Pronto, mudei.');
     await setting.getByRole('button', { name: 'Desfazer' }).click();
@@ -126,7 +126,7 @@ test.describe('a conversa com o Maestro', () => {
     await log.locator('[data-first-day="has"]').getByRole('button', { name: 'Seguir' }).click();
     await expect(log).toContainText('A que horas seu dia termina?');
     await log.getByRole('button', { name: '18:00' }).click();
-    await expect(log).toContainText('o lembrete de registrar o dia vem às 17:30');
+    await expect(log).toContainText('Seu dia termina às 18:00.');
     await expect(log).toContainText('Pronto! Arrumei a Sala para o seu papel.');
   });
 

@@ -108,20 +108,6 @@ test('chamado para anotar um pedido enquanto está escondido, o app anota e volt
   expect(await visible(app)).toBe(true);
 });
 
-test('chamado de fora para o check-in, mesmo escondido, ele volta direto para o check-in', async () => {
-  launched = await launchInBackgroundMode();
-  const { app, window } = launched;
-
-  await closeItsWindow(app);
-  await expect.poll(() => visible(app)).toBe(false);
-  await openAgain(app, '--check-in');
-  await expect.poll(() => visible(app)).toBe(true);
-  // A janela do check-in, por cima da Sala.
-  await expect(window.getByRole('dialog', { name: 'Check-in' })).toBeVisible();
-  // Nenhuma camada cobre a tela: o app não lê mais as mensagens da tela.
-  expect(await windowsOpen(app)).toBe(1);
-});
-
 test('uma janela escondida antes do primeiro desenho continua escondida', async () => {
   // Sem esperar a janela aparecer: ela é fechada assim que dá para alcançar a página.
   launched = await launchApp({ env: { HARNESS_TEST_BACKGROUND: '1' } });

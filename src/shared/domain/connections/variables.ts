@@ -69,7 +69,7 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'AWS_ACCESS_KEY_ID', group: 'aws', kind: 'secret', secret: true },
   { name: 'AWS_SECRET_ACCESS_KEY', group: 'aws', kind: 'secret', secret: true },
   { name: 'AWS_SESSION_TOKEN', group: 'aws', kind: 'secret', secret: true },
-  // A voz do Amazon Polly que lê as perguntas do check-in, com a mesma entrada na AWS; a região, se for outra.
+  // A voz do Amazon Polly que lê o bom dia em voz alta, com a mesma entrada na AWS; a região, se for outra.
   { name: 'POLLY_VOZ', group: 'aws', kind: 'text', secret: false, fallback: 'Camila' },
   { name: 'POLLY_REGIAO', group: 'aws', kind: 'region', secret: false, example: 'us-east-1' },
   // A saúde de produção depois da Subida: por quanto tempo olhar (0 desliga), quais alarmes, quais logs e o que é erro.

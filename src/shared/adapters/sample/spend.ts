@@ -32,7 +32,6 @@ const OUTSIDE: ReadonlyArray<[SpendArea, number]> = [
   ['organize', 4],
   ['teams', 2],
   ['news', 3],
-  ['checkin', 5],
   ['pr-review', 18],
   ['brain', 30],
 ];

@@ -10,7 +10,7 @@ import type { ChatRequestDraft, ChatSettingChange, ChatSubject, GuidePlaceId } f
 
 /**
  * O que a pessoa quer com o que escreveu no chat, decidido por regras (sem IA,
- * sem custo), na ordem: um ajuste do app ("lembra de registrar o dia às
+ * sem custo), na ordem: um ajuste do app ("meu dia termina às
  * 17h30"), um pedido de alterar o banco (recusado), algo que escreve fora
  * ("avisa a Marina que…"), "me mostra onde…", uma ordem do app ("sobe o #4521
  * hoje às 22h"). O resto é pergunta, e vai para a IA com os fatos do app.
@@ -65,7 +65,6 @@ const ALERT_WORDS: ReadonlyArray<[RegExp, AlertGroup]> = [
   [/\bbranch/, 'branches'],
   [/\btarefas?\b|\bcards?\b/, 'tasks'],
   [/\bcustos?\b|\bgastos?\b/, 'costs'],
-  [/\bdo dia\b|\bcheck-?in\b/, 'day'],
 ];
 
 /** As palavras de cada função do app que dá para esconder. */
@@ -79,7 +78,6 @@ const FUNCTION_WORDS: ReadonlyArray<[RegExp, AppFunctionId]> = [
   [/\bsaude\b/, 'health'],
   [/\bo time\b|\bequipe\b/, 'team'],
   [/\bmeu dia\b/, 'myDay'],
-  [/\bcheck-?in\b/, 'checkin'],
   [/\bvoz\b|\bmicrofone\b/, 'voice'],
   [/\bfluxo ao vivo\b|\bfluxo\b/, 'feed'],
   [/\bprevis/, 'forecasts'],
@@ -90,13 +88,6 @@ const FUNCTION_WORDS: ReadonlyArray<[RegExp, AppFunctionId]> = [
 /** Um ajuste do app pedido em palavras, ou `null`. Só o que tem um "antes e depois" claro. */
 export function settingChangeOf(text: string): ChatSettingChange | null {
   const words = plain(text);
-
-  // O lembrete de registrar o dia.
-  if (/\blembr|\blembrete\b/.test(words) && /\bregistr|\bo que (eu )?fiz\b|\bdo dia\b/.test(words)) {
-    if (OFF.test(words) || /\bnao me lembr/.test(words)) return { kind: 'day-log', on: false };
-    const at = timeIn(words);
-    return at ? { kind: 'day-log', on: true, at } : { kind: 'day-log', on: true };
-  }
 
   // A caixa de avisos: "só me avisa de produção", "silencia os avisos de custos", "volta a me avisar de tudo".
   if (/\bavis|\bnotific|\bsilenci/.test(words)) {
@@ -119,11 +110,6 @@ export function settingChangeOf(text: string): ChatSettingChange | null {
 
   // O som do aviso do canto.
   if (/\bsom\b|\bsons\b|\bbarulho\b/.test(words) && (OFF.test(words) || ON.test(words))) return { kind: 'sound', on: !OFF.test(words) };
-
-  // O check-in lido em voz alta.
-  if (/\b(ler|le|leia|lendo)\b.*\b(voz alta|perguntas?)\b|\bem voz alta\b/.test(words) && /\bcheck-?in\b|\bperguntas?\b|\bvoz alta\b/.test(words) && !/\bresposta\b/.test(words)) {
-    return { kind: 'read-aloud', on: !OFF.test(words) };
-  }
 
   // O dia de trabalho: "meu dia termina às 18h", "começo às 9h".
   if (/\b(meu dia|expediente|trabalho)\b/.test(words) || /\b(comeco|comeca|entro|termino|termina|acaba|saio)\b/.test(words)) {
@@ -231,7 +217,6 @@ const PLACE_WORDS: ReadonlyArray<[RegExp, GuidePlaceId]> = [
   [/\bagend\w*\b.*\bsubida\b|\bsubida\b.*\bagend|\bsubir para producao\b|\bsubo para producao\b/, 'schedule-release'],
   [/\bhotfix\b/, 'hotfix'],
   [/\bplano da semana\b/, 'week-plan'],
-  [/\bcheck-?in\b|\bregistr\w* o dia\b/, 'checkin'],
   [/\banot\w* (um )?pedido\b|\bnovo pedido\b/, 'capture'],
   [/\baprov/, 'approve'],
   [/\bavisos?\b|\bsino\b|\bnotifica/, 'alerts'],

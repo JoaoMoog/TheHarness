@@ -50,7 +50,6 @@ import type { AzureCard, CardFieldChange, CardState, CardStatus, CardTarget, Car
 import type { ReviewAnswer } from '../domain/review/pr-review';
 import type { AzureDiscovery, AzureRepository, FoundRepository } from '../domain/connections/discovery';
 import type { SentNote } from '../domain/brain/brain-search';
-import type { ConversationInput } from '../domain/checkin/conversation';
 import type { AppUpdateState, UpdateFeed } from '../domain/app/update';
 import type { AgentPoolState, ConnectionWatchReading } from '../domain/connections/watch';
 import type { UsageEvent } from '../domain/connections/usage';
@@ -1210,8 +1209,6 @@ export interface AiService {
   organize(input: OrganizeInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Lê a tarefa comparando com o código dela. `progress` diz o que está lendo agora. */
   prevalidate(input: PrevalidationInput, progress: (text: string) => void, signal: AbortSignal): Promise<PrevalidationAnswer>;
-  /** Lê uma resposta da Conversa e diz o que ela muda, de uma lista fechada. Sem ferramentas: a resposta é só dado. */
-  interpretAnswer?(input: ConversationInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Lê o fim do log de uma execução que falhou e diz, em palavras simples, o que quebrou. Sem ferramentas. */
   explainFailure?(input: FailureInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** "Explica pra mim": diz em linguagem simples o que um commit, pull request ou falha muda e o impacto. Sem ferramentas. */
@@ -1635,4 +1632,3 @@ export type { ReviewAnswer };
 
 export type { AzureDiscovery, AzureRepository, FoundRepository };
 export type { SentNote };
-export type { ConversationInput };

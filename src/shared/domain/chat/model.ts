@@ -157,16 +157,12 @@ export const CHAT_REQUESTS_KEPT = 50;
 
 /** Um ajuste que o chat pode mudar. Cada um tem o antes e o depois em palavras. */
 export type ChatSettingChange =
-  /** O lembrete de registrar o dia: a hora (ou desligar). */
-  | { kind: 'day-log'; on: boolean; at?: string }
   /** Silenciar grupos da caixa de avisos (ou voltar a ouvir). */
   | { kind: 'mute'; groups: string[]; muted: boolean; onlyProduction?: boolean }
   /** Esconder (ou mostrar) uma função do app (Ajustes › Funções). */
   | { kind: 'function'; functionId: string; hidden: boolean }
   /** O som do aviso do canto. */
   | { kind: 'sound'; on: boolean }
-  /** O check-in lido em voz alta. */
-  | { kind: 'read-aloud'; on: boolean }
   /** O fim (ou o começo) do dia de trabalho. */
   | { kind: 'workday'; start?: string; end?: string }
   /** Quantas tarefas ao mesmo tempo. */
@@ -179,7 +175,6 @@ export type ChatSettingChange =
 /** Os lugares que o chat sabe mostrar na tela. */
 export type GuidePlaceId =
   | 'schedule-release'
-  | 'checkin'
   | 'capture'
   | 'alerts'
   | 'approve'
