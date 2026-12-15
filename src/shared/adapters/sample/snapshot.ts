@@ -1260,6 +1260,8 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
     problems: [],
     features: ALL_FEATURES,
     settings: {
+      // Como no time de exemplo: um projeto do Azure só para os cards de todos os sistemas.
+      cardsProject: 'Gestão de Demandas',
       // A lista do Copilot já veio (o Copilot está conectado): cada agente mostra o modelo sugerido; o do especialista em teste a pessoa trocou.
       modelCatalogs: { copilot: { fetchedAt: minutesAgo(now, 50), models: SAMPLE_COPILOT_MODELS } },
       agentModels: { copilot: { tester: { model: 'claude-sonnet-4.6', effort: 'high' } } },

@@ -11,6 +11,7 @@ import { withAutomaticCredits } from '../../domain/tasks/usage';
 import { checkVariable, exportVariables, importVariables, variableValue } from '../../domain/connections/variables';
 import * as brain from '../../domain/brain/brain-state';
 import * as connected from '../../domain/connections/connected-state';
+import { cardsProjectOf, setCardsProject } from '../../domain/connections/cards-project';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { t } from '../../presentation/textos';
 import { aiOf } from '../ai/ai';
@@ -150,7 +151,11 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       if (!found) return;
       const { signedIn, discovery } = found;
       found = null;
-      write(connected.chooseProjects(read(), discovery, input.projects, input.repositories));
+      // O projeto que guarda os cards vem junto da resposta: ele não vira sistema, e os cards de todos moram nele.
+      const cards = input.cardsProject;
+      const before = cards === undefined ? read() : setCardsProject(read(), cards);
+      const chosen = connected.chooseProjects(before, discovery, input.projects, input.repositories);
+      write(cards === undefined ? chosen : setCardsProject(chosen, cards));
       write(
         connected.patchConnection(read(), 'azure', {
           status: 'connected',
@@ -201,7 +206,8 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       const discovery = await azure.discover(signedIn.org);
       if (signal.aborted) return;
       found = { signedIn, discovery };
-      const inUse = new Set(read().systems.flatMap((system) => [system.cards.azureProject, system.code.azureProject]));
+      const inUse = connected.projectsInUse(read());
+      const cardsProject = cardsProjectOf(read());
       const projects = discovery.projects
         .filter((project) => project.boards.length > 0 || project.repositories.length > 0)
         .map((project) => {
@@ -209,12 +215,17 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
             .filter((repository) => repository.project === project.name)
             .map((repository) => repository.name)
             .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-          return { name: project.name, chosen: inUse.has(project.name), ...(repositories.length > 0 ? { repositories } : {}) };
+          return {
+            name: project.name,
+            chosen: inUse.has(project.name),
+            ...(project.boards.length > 0 ? { boards: true } : {}),
+            ...(repositories.length > 0 ? { repositories } : {}),
+          };
         });
       write(
         connected.patchConnection(read(), 'azure', {
           status: 'connecting',
-          step: { kind: 'choose-projects', projects },
+          step: { kind: 'choose-projects', projects, ...(cardsProject ? { cardsProject } : {}) },
           account: signedIn.account,
           method: signedIn.method,
           detail: signedIn.org.replace(/^https?:\/\//, ''),

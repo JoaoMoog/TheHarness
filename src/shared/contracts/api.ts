@@ -131,6 +131,8 @@ export interface ConnectInput {
   projects?: string[];
   /** Os repositórios marcados de cada projeto novo, pelo nome. Um projeto que não está aqui usa todos. */
   repositories?: Record<string, string[]>;
+  /** O projeto que só guarda os cards de todos (vazio: cada projeto guarda os seus). Ausente: fica como está. */
+  cardsProject?: string;
   /** Copilot e Microsoft 365: entrar com um código digitado no site, em vez de entrar pelo navegador. */
   deviceCode?: boolean;
   /** GitHub Copilot: qual conta (github.com, ghe.com ou EMU pelo login da Microsoft) e, com ghe.com, o endereço. */
@@ -576,6 +578,12 @@ export interface MaestroApi {
   savePipelineStages(pipelineId: string, stages: PipelineStage[]): Promise<void>;
 
   saveSystem(system: SystemDef): Promise<void>;
+  /**
+   * Diz qual projeto do Azure só guarda os cards de todos (vazio: cada projeto
+   * guarda os seus). Ele sai de tudo que é de código, e os cards de cada
+   * sistema passam a morar nele (`domain/connections/cards-project`).
+   */
+  setCardsProject(project: string): Promise<void>;
   saveRepository(repository: RepositoryDef): Promise<void>;
   /** As branches de cada repositório, como estão no Azure, para escolher de onde partir ou para onde subir. Por id do repositório. */
   repositoryBranches(repositoryIds: string[]): Promise<Record<string, string[]>>;

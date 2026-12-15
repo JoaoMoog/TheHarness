@@ -211,6 +211,28 @@ describe('"Conectar"', () => {
     expect(await app.actions.cloneRepositories()).toEqual({ cloned: [], failed: [] });
   });
 
+  it('o projeto que só guarda cards não vira sistema e passa a guardar os cards dos outros', async () => {
+    const app = host(fakes());
+    await app.actions.connect('azure', { org: 'empresa' });
+    const step = app.get().connections.find((connection) => connection.id === 'azure')?.step;
+    expect(step?.kind === 'choose-projects' && step.projects.find((project) => project.name === 'Gestão de Demandas')?.boards).toBe(true);
+
+    await app.actions.connect('azure', { projects: ['Pagamentos MM', 'Gestão de Demandas'], cardsProject: 'Gestão de Demandas' });
+    const after = app.get();
+    expect(after.settings.cardsProject).toBe('Gestão de Demandas');
+    expect(after.systems.map((system) => system.name)).toEqual(['Pagamentos MM']);
+    // O time de mesmo nome no projeto dos cards.
+    expect(after.systems[0]!.cards).toEqual({ azureProject: 'Gestão de Demandas', board: 'Pagamentos' });
+    expect(after.repositories.some((repository) => repository.azureProject === 'Gestão de Demandas')).toBe(false);
+
+    // Conectar de novo lembra a escolha, e o projeto dos cards não aparece como "já em uso".
+    app.set(connected.setVariables(app.get(), {}, 'you'));
+    await app.actions.connect('azure');
+    const again = app.get().connections.find((connection) => connection.id === 'azure')?.step;
+    expect(again).toMatchObject({ kind: 'choose-projects', cardsProject: 'Gestão de Demandas' });
+    expect(again?.kind === 'choose-projects' && again.projects.find((project) => project.name === 'Gestão de Demandas')?.chosen).toBe(false);
+  });
+
   it('clona os repositórios que faltam e já os liga ao sistema', async () => {
     const app = host(fakes());
     await app.actions.connect('azure', { org: 'empresa' });

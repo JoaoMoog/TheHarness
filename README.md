@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.62.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.63.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.63.0
+
+- **O projeto que guarda os cards.** Se no seu Azure um projeto existe só para os cards de todos, diga qual é em Conexões › Sistemas (ou ao conectar o Azure). Os cards de cada sistema passam a ser lidos e criados nele, cada um no time de mesmo nome, e ele fica de fora de pipelines, pull requests, saúde, Subidas e divergência.
 
 ### 0.62.0
 

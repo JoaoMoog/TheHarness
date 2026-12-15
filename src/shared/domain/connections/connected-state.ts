@@ -14,6 +14,7 @@ import type {
 import type { PrevalidationAnswer } from '../ai/prevalidation';
 import type { AzureDiscovery, FoundRepository } from './discovery';
 import { sameRepository } from './azure-urls';
+import { boardFor, cardsProjectOf } from './cards-project';
 import { slugify } from '../tasks/naming';
 import { variablesOf } from './variables';
 import type { KeptValue } from './variables';
@@ -105,13 +106,16 @@ export function chooseProjects(
   /** Os repositórios marcados de cada projeto novo, pelo nome. Um projeto que não está aqui usa todos. */
   repositoriesOf: Readonly<Record<string, readonly string[]>> = {},
 ): Snapshot {
-  const inUse = new Set(snapshot.systems.flatMap((system) => [system.cards.azureProject, system.code.azureProject]));
+  const inUse = projectsInUse(snapshot);
+  // O projeto que só guarda cards nunca vira sistema, e os repositórios dele não interessam.
+  const cardsProject = cardsProjectOf(snapshot);
 
   // Todo repositório de um projeto escolhido fica conhecido, com o endereço para onde os clones dele apontam.
   const repositories: RepositoryDef[] = [...snapshot.repositories];
   const taken = new Set(repositories.map((repository) => repository.id));
   const idOf = new Map<string, string>();
   for (const found of discovery.repositories) {
+    if (found.project === cardsProject) continue;
     if (!chosen.includes(found.project) && !inUse.has(found.project)) continue;
     const known = repositories.find(
       (repository) => (repository.remoteUrl && sameRepository(repository.remoteUrl, found.remoteUrl)) ||
@@ -140,7 +144,7 @@ export function chooseProjects(
   const systems: SystemDef[] = [...snapshot.systems];
   const systemIds = new Set(systems.map((system) => system.id));
   for (const name of chosen) {
-    if (inUse.has(name)) continue;
+    if (inUse.has(name) || name === cardsProject) continue;
     const project = discovery.projects.find((candidate) => candidate.name === name);
     if (!project) continue;
     const id = freshId(name, systemIds);
@@ -148,7 +152,9 @@ export function chooseProjects(
     systems.push({
       id,
       name,
-      cards: { azureProject: name, board: project.boards[0] ?? '' },
+      cards: cardsProject
+        ? { azureProject: cardsProject, board: boardFor(name, cardsProject, discovery.projects.find((each) => each.name === cardsProject)?.boards ?? []) }
+        : { azureProject: name, board: project.boards[0] ?? '' },
       code: { azureProject: name },
       pipelines: { azureProject: name },
       repositoryIds: discovery.repositories
@@ -160,6 +166,18 @@ export function chooseProjects(
   }
 
   return { ...snapshot, azureProjects: discovery.projects, repositories, systems };
+}
+
+/**
+ * Os projetos que já são sistemas: o do código de cada um e, quando cada
+ * projeto guarda os seus cards, também o dos cards. O projeto que só guarda
+ * cards não conta: ele não é sistema de ninguém.
+ */
+export function projectsInUse(snapshot: Pick<Snapshot, 'systems' | 'settings'>): Set<string> {
+  const cardsProject = cardsProjectOf(snapshot);
+  return new Set(
+    snapshot.systems.flatMap((system) => [system.code.azureProject, ...(system.cards.azureProject === cardsProject ? [] : [system.cards.azureProject])]).filter(Boolean),
+  );
 }
 
 export function removeSystem(snapshot: Snapshot, systemId: string): Snapshot {

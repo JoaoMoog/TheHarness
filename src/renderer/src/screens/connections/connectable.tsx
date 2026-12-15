@@ -24,6 +24,9 @@ export function Step({ connection }: { connection: Connection & { id: Connectabl
   );
   // Os repositórios marcados de cada projeto novo, pelo nome; um projeto marcado começa com todos.
   const [picked, setPicked] = useState<Record<string, string[]>>({});
+  // O projeto que só guarda os cards dos outros: não vira sistema.
+  const [cardsProject, setCardsProject] = useState(() => (step?.kind === 'choose-projects' ? (step.cardsProject ?? '') : ''));
+  const cardsId = useId();
   if (!step) return null;
   // O login da Microsoft (o calendário e o Azure DevOps) e o do GitHub (o Copilot) têm a mesma cara, cada um com as suas palavras.
   const words =
@@ -43,20 +46,29 @@ export function Step({ connection }: { connection: Connection & { id: Connectabl
   if (step.kind === 'choose-projects') {
     const submit = (event: FormEvent<HTMLFormElement>): void => {
       event.preventDefault();
-      if (chosen.length === 0) {
+      const working = chosen.filter((name) => name !== cardsProject);
+      if (working.length === 0) {
         notify(t.connections.step.noProjects);
         return;
       }
-      const fresh = step.projects.filter((project) => !project.chosen && chosen.includes(project.name) && project.repositories);
+      const fresh = step.projects.filter((project) => !project.chosen && working.includes(project.name) && project.repositories);
       const repositories = Object.fromEntries(fresh.map((project) => [project.name, picked[project.name] ?? project.repositories ?? []]));
-      void api.connect('azure', { projects: chosen, ...(fresh.length > 0 ? { repositories } : {}) });
+      void api.connect('azure', { projects: working, cardsProject, ...(fresh.length > 0 ? { repositories } : {}) });
     };
+    const withBoards = step.projects.filter((project) => project.boards).map((project) => project.name);
     const anyInUse = step.projects.some((project) => project.chosen);
     return (
       <form onSubmit={submit} className="flex flex-col gap-3">
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">{t.connections.step.chooseProjects}</legend>
-          {step.projects.map((project) => (
+          {step.projects.map((project) =>
+            project.name === cardsProject ? (
+              // O projeto dos cards fica na lista, mas não se marca: ele não vira sistema.
+              <div key={project.name} className="flex items-center gap-3 rounded-md border border-dashed border-border px-3.5 py-2.5">
+                <span className="min-w-0 flex-1 font-medium">{project.name}</span>
+                <span className="text-caption text-muted-foreground">{t.connections.step.cardsOnly}</span>
+              </div>
+            ) : (
             <div key={project.name} className="flex flex-col gap-2">
               <label
                 className={cx(
@@ -91,9 +103,25 @@ export function Step({ connection }: { connection: Connection & { id: Connectabl
                 </div>
               ) : null}
             </div>
-          ))}
+            ),
+          )}
           {anyInUse ? <p className="text-caption text-muted-foreground">{t.connections.step.laterInSystems}</p> : null}
         </fieldset>
+        {withBoards.length > 1 ? (
+          <div className="flex flex-col gap-1.5">
+            <Field label={t.connections.cardsProject.question} htmlFor={cardsId}>
+              <Select id={cardsId} value={cardsProject} onChange={(event) => setCardsProject(event.target.value)}>
+                <option value="">{t.connections.cardsProject.none}</option>
+                {withBoards.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <p className="text-caption text-muted-foreground">{t.connections.cardsProject.hint}</p>
+          </div>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="primary" type="submit">
             {t.connections.step.continue}

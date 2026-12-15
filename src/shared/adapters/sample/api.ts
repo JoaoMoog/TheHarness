@@ -69,6 +69,7 @@ import { focusTask } from '../../domain/tasks/focus-state';
 import { withWorkLog } from '../../domain/tasks/work-log';
 import { withFlowLog } from '../../domain/tasks/flow-time';
 import { withDidLog } from '../../domain/habits/recipes';
+import { setCardsProject } from '../../domain/connections/cards-project';
 import * as change from '../../domain/tasks/transitions';
 import type { ChangeContext, Changed } from '../../domain/tasks/transitions';
 import { PRETEND_LOCAL_AI, createFakeServices } from './fake-services';
@@ -888,6 +889,10 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
 
     async saveSettings(patch) {
       update(change.saveSettings(snapshot, patch));
+    },
+
+    async setCardsProject(project) {
+      update(setCardsProject(snapshot, project));
     },
 
     ...connected,

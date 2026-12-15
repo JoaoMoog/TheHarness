@@ -12,7 +12,7 @@ import { ConnectableCard } from './connectable';
 import { RepositoriesCard } from './repositories';
 import { TeamsCard } from './teams';
 import { DatadogCard } from './datadog';
-import { SystemCard } from './systems';
+import { CardsProjectPanel, SystemCard } from './systems';
 import { UsagePanel } from './usage';
 
 const isConnectable = (connection: Connection): connection is Connection & { id: ConnectableId } =>
@@ -58,14 +58,17 @@ export function ConnectionsScreen(): ReactNode {
       {nothingYet ? null : <ProofPanel />}
 
       {/* Dizer onde cada sistema fica só faz sentido quando já existe um Azure para olhar. */}
-      {features.azure && snapshot.systems.length > 0 ? (
+      {features.azure && (snapshot.systems.length > 0 || snapshot.azureProjects.length > 0) ? (
         <section className="flex flex-col gap-4 pt-2">
           <div>
             <h2 className="text-xl font-semibold">{t.connections.systems}</h2>
             <p className="mt-1 text-muted-foreground">{t.connections.systemsIntro}</p>
           </div>
+          {/* Antes dos sistemas: dizer qual projeto só guarda cards muda onde os cards de cada um moram. */}
+          {snapshot.azureProjects.some((project) => project.boards.length > 0) ? <CardsProjectPanel key={snapshot.settings.cardsProject ?? ''} /> : null}
           {snapshot.systems.map((system) => (
-            <SystemCard key={system.id} system={system} />
+            // Quando o projeto dos cards muda, o rascunho de cada sistema recomeça do que ficou valendo.
+            <SystemCard key={`${system.id}:${system.cards.azureProject}:${system.cards.board}`} system={system} />
           ))}
         </section>
       ) : null}

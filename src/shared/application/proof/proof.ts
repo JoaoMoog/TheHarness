@@ -141,7 +141,8 @@ export function proofActions(host: ProofHost): ProofActions {
 
     // Azure DevOps: um card (o de uma tarefa, ou os seus) e as pipelines de um projeto.
     const org = variableValue(snapshot.variables, 'AZURE_DEVOPS_ORG');
-    const project = snapshot.azureProjects[0]?.name;
+    // As pipelines são de um projeto de código: o que só guarda cards não serve para o teste.
+    const project = snapshot.azureProjects.find((each) => each.name !== snapshot.settings.cardsProject)?.name;
     const azure = services.azure;
     const azureSkip = !azure || !connected('azure') ? cc.skip.notConnected(name.azure) : !org ? cc.skip.noOrg : !project ? cc.skip.noProject : null;
     if (azureSkip || !azure || !org || !project) {

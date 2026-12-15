@@ -96,6 +96,11 @@ export type AppProblem =
   | { kind: 'app-error' };
 
 export interface Settings {
+  /**
+   * O projeto do Azure DevOps que só guarda os cards de todos os outros
+   * (`domain/connections/cards-project`). Ausente: cada projeto guarda os seus.
+   */
+  cardsProject?: string;
   /** Abre "Novo pedido ou card" de qualquer janela. */
   captureShortcut: string;
   startWithSystem: boolean;

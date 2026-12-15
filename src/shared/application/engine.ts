@@ -19,6 +19,7 @@ import { focusTask, recoverFocus } from '../domain/tasks/focus-state';
 import { withWorkLog } from '../domain/tasks/work-log';
 import { withFlowLog } from '../domain/tasks/flow-time';
 import { withDidLog } from '../domain/habits/recipes';
+import { setCardsProject } from '../domain/connections/cards-project';
 import * as change from '../domain/tasks/transitions';
 import type { ChangeContext, Changed } from '../domain/tasks/transitions';
 import { autoActions } from './tasks/auto';
@@ -925,6 +926,12 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     repositoryBranches: (repositoryIds) => repositoryBranches(snapshot, services, repositoryIds),
     async saveSettings(patch) {
       update(change.saveSettings(snapshot, patch));
+    },
+
+    async setCardsProject(project) {
+      update(setCardsProject(snapshot, project));
+      // Os cards passam a vir de outro lugar: lidos de novo já, sem esperar a próxima volta.
+      if (azureConnected()) void cards.refreshCards().finally(sendToCards).catch(() => undefined);
     },
 
     ...connected,

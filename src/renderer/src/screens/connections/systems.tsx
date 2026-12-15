@@ -10,6 +10,74 @@ import { RepositoryPicker } from '@/components/repository-picker';
 import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 import { NotCloned } from './shared';
 import { TEST_COMMAND_MAX, testCommandOf, withTestCommand } from '@shared/domain/quality/test-command';
+import { cardsProjectOf } from '@shared/domain/connections/cards-project';
+
+/**
+ * Qual projeto do Azure só guarda os cards dos outros. Escolhido aqui (ou ao
+ * conectar o Azure), ele sai de tudo que é de código e os cards de cada
+ * sistema passam a morar nele.
+ */
+export function CardsProjectPanel(): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const current = cardsProjectOf(snapshot) ?? '';
+  const [draft, setDraft] = useState(current);
+  const [saving, setSaving] = useState(false);
+  const id = useId();
+  const words = t.connections.cardsProject;
+  const withBoards = snapshot.azureProjects.filter((project) => project.boards.length > 0).map((project) => project.name);
+  const options = current && !withBoards.includes(current) ? [current, ...withBoards] : withBoards;
+  // O sistema que era o próprio projeto escolhido sai: ele vira só o lugar dos cards.
+  const leaving = draft
+    ? snapshot.systems.filter((system) => system.code.azureProject === draft && (system.pipelines.azureProject === draft || !system.pipelines.azureProject))
+    : [];
+
+  async function save(): Promise<void> {
+    setSaving(true);
+    try {
+      await api.setCardsProject(draft);
+      notify(words.saved(draft));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Panel aria-labelledby={`${id}-title`}>
+      <div className="flex flex-col gap-3 px-5 py-5">
+        <div>
+          <h3 id={`${id}-title`} className="text-lg font-semibold">
+            {words.question}
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground">{words.hint}</p>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0 flex-1 sm:max-w-sm">
+            <Field label={words.label} htmlFor={`${id}-select`}>
+              <Select id={`${id}-select`} value={draft} onChange={(event) => setDraft(event.target.value)}>
+                <option value="">{words.none}</option>
+                {options.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <Button size="sm" variant={draft !== current ? 'primary' : 'secondary'} disabled={draft === current || saving} onClick={() => void save()}>
+            {words.save}
+          </Button>
+        </div>
+        {draft !== current && leaving.length > 0 ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {words.removes(leaving.map((system) => system.name).join(', '))}
+          </p>
+        ) : current && draft === current ? (
+          <p className="text-sm text-muted-foreground">{words.current(current)}</p>
+        ) : null}
+      </div>
+    </Panel>
+  );
+}
 
 /** Uma das perguntas de "onde ele fica?" de um sistema. */
 function Where({
@@ -18,6 +86,7 @@ function Where({
   project,
   projects,
   onProject,
+  fixed,
   children,
 }: {
   id: string;
@@ -25,15 +94,20 @@ function Where({
   project: string;
   projects: string[];
   onProject: (project: string) => void;
+  /** O projeto não se escolhe aqui (o que guarda os cards vale para todos): diz onde se muda. */
+  fixed?: string;
   children?: ReactNode;
 }): ReactNode {
   // Um projeto que não está mais na lista continua aparecendo, para nada mudar sozinho.
   const options = project && !projects.includes(project) ? [project, ...projects] : projects;
   return (
     <div className="grid items-end gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)]">
-      <p className="self-center font-medium">{question}</p>
+      <p className="flex flex-col self-center font-medium">
+        {question}
+        {fixed ? <span className="text-caption font-normal text-muted-foreground">{fixed}</span> : null}
+      </p>
       <Field label={t.connections.project} htmlFor={id}>
-        <Select id={id} value={project} onChange={(event) => onProject(event.target.value)}>
+        <Select id={id} value={project} disabled={Boolean(fixed)} onChange={(event) => onProject(event.target.value)}>
           {options.map((name) => (
             <option key={name} value={name}>
               {name}
@@ -121,10 +195,13 @@ export function SystemCard({ system }: { system: SystemDef }): ReactNode {
   const aiId = useId();
   // A chave da IA fica guardada no instante em que é virada; só o resto espera o "Salvar".
   const dirty = JSON.stringify({ ...draft, aiAllowed: system.aiAllowed }) !== JSON.stringify(system);
+  const cardsProject = cardsProjectOf(snapshot);
+  // O projeto que só guarda cards fica de fora do código e das pipelines.
   const projects = snapshot.azureProjects;
+  const codeProjects = projects.filter((project) => project.name !== cardsProject);
   const withBoards = projects.filter((project) => project.boards.length > 0).map((project) => project.name);
-  const withCode = projects.filter((project) => project.repositories.length > 0).map((project) => project.name);
-  const withPipelines = projects.filter((project) => project.pipelines.length > 0).map((project) => project.name);
+  const withCode = codeProjects.filter((project) => project.repositories.length > 0).map((project) => project.name);
+  const withPipelines = codeProjects.filter((project) => project.pipelines.length > 0).map((project) => project.name);
   const boards = projects.find((project) => project.name === draft.cards.azureProject)?.boards ?? [];
   const boardOptions = draft.cards.board && !boards.includes(draft.cards.board) ? [draft.cards.board, ...boards] : boards;
   const repositories = snapshot.repositories.filter((repository) => system.repositoryIds.includes(repository.id));
@@ -199,12 +276,13 @@ export function SystemCard({ system }: { system: SystemDef }): ReactNode {
               question={t.connections.whereCards}
               project={draft.cards.azureProject}
               projects={withBoards}
+              {...(cardsProject && draft.cards.azureProject === cardsProject ? { fixed: t.connections.cardsProject.fixed } : {})}
               onProject={(azureProject) => {
                 const first = projects.find((project) => project.name === azureProject)?.boards[0] ?? '';
                 setDraft({ ...draft, cards: { azureProject, board: first } });
               }}
             >
-              <Field label={t.connections.board} htmlFor={`cards-board-${system.id}`}>
+              <Field label={cardsProject && draft.cards.azureProject === cardsProject ? t.connections.cardsProject.team : t.connections.board} htmlFor={`cards-board-${system.id}`}>
                 <Select
                   id={`cards-board-${system.id}`}
                   value={draft.cards.board}

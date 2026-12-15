@@ -39,8 +39,14 @@ export type ConnectionStep =
   /**
    * Em quais projetos do Azure a pessoa trabalha; os que já estão em uso vêm marcados.
    * `repositories`: os repositórios de cada um, para escolher quais o app usa.
+   * `boards`: o projeto tem quadros, então pode ser o que guarda os cards.
+   * `cardsProject`: o projeto que hoje guarda os cards de todos, se há um.
    */
-  | { kind: 'choose-projects'; projects: Array<{ name: string; chosen: boolean; repositories?: string[] }> };
+  | {
+      kind: 'choose-projects';
+      projects: Array<{ name: string; chosen: boolean; boards?: boolean; repositories?: string[] }>;
+      cardsProject?: string;
+    };
 
 /** Por que uma conexão precisa de atenção. Cada motivo é dito em palavras simples, com o que fazer. */
 export type ConnectionProblemKind =

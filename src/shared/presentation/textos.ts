@@ -1908,6 +1908,7 @@ export const t = {
       /** Depois de marcar um projeto novo: quais repositórios dele o app usa. */
       repositoriesOf: (project: string) => `Repositórios de ${project} que o Maestro vai usar`,
       laterInSystems: 'Os repositórios dos projetos já em uso são escolhidos em Sistemas, mais abaixo.',
+      cardsOnly: 'só guarda os cards',
       /** O login da AWS no navegador: não há código para digitar. */
       aws: {
         waitingBrowser: 'Termine o login da AWS no navegador que abriu e escolha a sessão do console. Depois volte para cá.',
@@ -2106,6 +2107,19 @@ export const t = {
     removedSystem: (name: string) => `${name} removido.`,
     addSystems: 'Escolher projetos',
     systems: 'Sistemas',
+    /** O projeto do Azure que só guarda os cards de todos os outros (`domain/connections/cards-project`). */
+    cardsProject: {
+      question: 'Algum projeto só guarda os cards dos outros?',
+      hint: 'Em muitos times, um projeto do Azure existe só para os cards. Os cards de todos os sistemas passam a ser lidos e criados nele, e ele fica de fora de pipelines, pull requests, saúde, Subidas e divergência.',
+      label: 'Projeto que guarda os cards',
+      none: 'Nenhum: cada projeto guarda os seus',
+      save: 'Usar este projeto',
+      saved: (project: string) => (project ? `Os cards agora ficam em ${project}.` : 'Cada projeto volta a guardar os próprios cards.'),
+      removes: (systems: string) => `O sistema ${systems} sai da lista: ele vira só o lugar dos cards. As tarefas e notas ficam.`,
+      current: (project: string) => `Os cards de todos os sistemas ficam em ${project}.`,
+      fixed: 'Definido em "Projeto que guarda os cards", acima.',
+      team: 'Time (quadro)',
+    },
     systemsIntro: 'O Maestro descobre tudo sozinho pelo Azure. A branch você escolhe na hora: ao começar a tarefa e ao agendar a Subida.',
     /** O cartão do sistema enxuto: o que foi descoberto em linhas, e o resto num clique. */
     simple: {

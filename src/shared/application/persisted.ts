@@ -1204,6 +1204,7 @@ export function readSettings(value: unknown): Settings {
   const limit = Number(value['maxTasksInProgress']);
   return {
     captureShortcut: text(value['captureShortcut'], DEFAULT_SETTINGS.captureShortcut),
+    ...(text(value['cardsProject']).trim() ? { cardsProject: text(value['cardsProject']).trim().slice(0, 200) } : {}),
     startWithSystem: value['startWithSystem'] === true,
     maxTasksInProgress: Number.isInteger(limit) && limit >= 1 && limit <= 20 ? limit : DEFAULT_SETTINGS.maxTasksInProgress,
     tasksFolder: text(value['tasksFolder']),

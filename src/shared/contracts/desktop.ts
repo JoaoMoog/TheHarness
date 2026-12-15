@@ -131,6 +131,7 @@ const LISTED_METHODS = [
   'runPipeline',
   'savePipelineStages',
   'saveSystem',
+  'setCardsProject',
   'saveRepository',
   'repositoryBranches',
   'saveSettings',
