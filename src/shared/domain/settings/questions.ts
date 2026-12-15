@@ -4,11 +4,10 @@ import { checkVariable, variableDef, variableValue } from '../connections/variab
 /**
  * Ajustes em perguntas: as variáveis que mudam como o Maestro trabalha (não
  * como ele se conecta) viram perguntas em português, com respostas prontas e
- * um bom padrão. As mesmas variáveis continuam em Ajustes › Avançado, com o
- * nome técnico, para quem quiser; o que se responde aqui é o que fica lá.
+ * um bom padrão. Elas não se repetem no Avançado.
  *
  * O que só serve para conectar (endereços, IDs, tokens, pastas, regiões) não
- * vira pergunta: os botões de Conexões preenchem, e o Avançado mostra.
+ * vira pergunta: os logins e os cartões de Conexões preenchem.
  */
 
 export type QuestionGroupId = 'ai' | 'quality' | 'spend' | 'health' | 'requests';
@@ -53,19 +52,13 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
   },
   {
     id: 'quality',
-    questions: [
-      choice('CRITERIOS_VIRAM_TESTES'),
-      choice('PRONTO_ANTES_HML'),
-      number('PR_LIMITE_LINHAS', 'lines', 20_000),
-      choice('TESTES_DO_QUE_MUDOU'),
-      choice('REVISAO_PELO_RISCO'),
-      number('REVISAO_RISCO_BAIXO_ATE', 'points', 100),
-      number('REVISAO_RISCO_ALTO_DESDE', 'points', 100),
-    ],
+    // Só as duas que mudam o dia a dia (0.68.0). O tamanho do PR, os testes do que mudou e a revisão
+    // pelo risco ficam no padrão; um valor já dado a eles continua valendo.
+    questions: [choice('PRONTO_ANTES_HML'), choice('CRITERIOS_VIRAM_TESTES')],
   },
   {
     id: 'spend',
-    // Um orçamento só (0.36.0): o limite do dia e o teto por trabalho saem dele, e os dois em créditos ficam em Avançado.
+    // Um orçamento só (0.36.0): o limite do dia e o teto por trabalho saem dele (os dois em créditos não aparecem mais, 0.68.0).
     questions: [number('IA_ORCAMENTO_MES', 'dollars', 1_000_000)],
   },
   {

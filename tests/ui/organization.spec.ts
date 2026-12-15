@@ -69,7 +69,7 @@ test.describe('o menu com quatro lugares', () => {
 });
 
 test.describe('Ajustes em perguntas', () => {
-  test('responder uma pergunta muda o mesmo valor do Avançado, e dá para voltar ao padrão', async ({ page }) => {
+  test('responder uma pergunta guarda a resposta, e dá para voltar ao padrão', async ({ page }) => {
     await page.goto('/#ajustes');
     const questions = page.getByRole('region', { name: 'Como o Maestro trabalha para você' });
     await expect(questions).toBeVisible();
@@ -89,17 +89,11 @@ test.describe('Ajustes em perguntas', () => {
     await expect(questions.getByText('US$ 200,00 por mês')).toBeVisible();
     await budget.press('Enter');
 
-    // No Avançado, os mesmos valores, com o nome técnico.
+    // O que tem pergunta não se repete no Avançado (0.68.0).
     await page.getByRole('navigation', { name: 'Partes de Ajustes' }).getByRole('link', { name: 'Avançado' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Avançado' })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: /Revisão da IA antes de subir/ })).toHaveValue('avisar');
-    await expect(page.getByRole('textbox', { name: /Orçamento da IA por mês/ })).toHaveValue('200');
-
-    // A busca do Avançado acha pelo nome técnico ou pelo que faz.
-    await page.getByRole('searchbox', { name: 'Procurar pelo nome ou pelo que faz' }).fill('proxy');
-    await expect(page.getByText('1 de')).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'Rede' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'Azure DevOps' })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: /Revisão da IA antes de subir/ })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: /Orçamento da IA por mês/ })).toHaveCount(0);
 
     await page.getByRole('navigation', { name: 'Partes de Ajustes' }).getByRole('link', { name: 'Geral' }).click();
     await questions.getByRole('button', { name: 'Voltar ao padrão: A IA revisa o pull request antes de uma subida?' }).click();

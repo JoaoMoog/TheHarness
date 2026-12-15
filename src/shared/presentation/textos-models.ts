@@ -23,7 +23,7 @@ export const modelTexts = {
     'Cada agente tem um nível: Econômico, Equilibrado ou Caprichado. O app escolhe o modelo do nível na lista da sua conta do GitHub Copilot, e o nível continua valendo quando a lista muda. Mude o nível em "Editar" de cada agente.',
   provider: { copilot: 'GitHub Copilot' } satisfies Record<AiProviderId, string>,
   listFrom: (provider: string, models: number, ago: string) => `${models === 1 ? '1 modelo' : `${models} modelos`} na sua conta do ${provider}, lista de ${ago}.`,
-  noList: (provider: string) => `O app ainda não tem a lista de modelos do ${provider}. Enquanto isso, todos os agentes usam o modelo de Ajustes › Avançado.`,
+  noList: (provider: string) => `O app ainda não tem a lista de modelos do ${provider}. Enquanto isso, o Copilot escolhe o modelo de cada agente.`,
   noAi: 'Conecte o GitHub Copilot em Conexões para cada agente ter o modelo dele.',
   refresh: 'Atualizar lista',
   refreshing: 'Buscando…',
@@ -51,7 +51,7 @@ export const modelTexts = {
   useLevel: (level: string, label: string) => `Pelo nível (${level}): ${label}`,
   pinned: (label: string) => `Fixado: ${label}. O nível só volta a valer quando você tirar o modelo fixado.`,
   gone: (name: string) => `${name} não está mais na sua conta: voltou ao sugerido.`,
-  adminModel: (model: string) => (model === 'auto' ? 'O de Ajustes › Avançado (o Copilot escolhe)' : `O de Ajustes › Avançado (${model})`),
+  adminModel: (model: string) => (model === 'auto' ? 'O Copilot escolhe' : `O fixado nos ajustes (${model})`),
   // O diálogo de editar o agente.
   section: 'Modelo de IA',
   sectionIntro: (weight: string) => `${weight}. O sugerido sai da lista da sua conta (categoria, preço e raciocínio).`,
@@ -68,5 +68,5 @@ export const modelTexts = {
   dollars: (input: number, output: number) =>
     `US$ ${input.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} / ${output.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} por milhão de tokens`,
   saved: 'Modelo do agente salvo.',
-  noListHere: 'Sem a lista de modelos ainda: o agente usa o modelo de Ajustes › Avançado.',
+  noListHere: 'Sem a lista de modelos ainda: o Copilot escolhe o modelo do agente.',
 };

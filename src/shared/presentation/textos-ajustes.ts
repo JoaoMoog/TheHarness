@@ -87,7 +87,7 @@ export const questionTexts = {
   },
   advancedTitle: 'Avançado',
   advancedIntro:
-    'Mexa aqui só se a TI pedir ou se algo das Conexões não deu certo. O que tem pergunta em Geral muda aqui também.',
+    'Só o que a TI costuma passar e nenhum login preenche. Os logins ficam em Conexões; o jeito de trabalhar, em Geral.',
 };
 
 export const roomLayoutTexts = {

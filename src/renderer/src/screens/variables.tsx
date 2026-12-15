@@ -1,18 +1,16 @@
-import { ClipboardPaste, Copy, Lock, Search } from 'lucide-react';
-import { matches } from '@shared/kernel/page';
-import { QUESTION_VARIABLES } from '@shared/domain/settings/questions';
+import { ClipboardPaste, Copy, Lock } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Variable } from '@shared/domain/model';
-import { VARIABLES, VARIABLE_GROUPS, checkVariable, variableDef } from '@shared/domain/connections/variables';
+import { ADVANCED_GROUPS, ADVANCED_VARIABLES, VARIABLES, checkVariable, variableDef } from '@shared/domain/connections/variables';
 import { Button, CancelButton, Field, Panel, Pill, Modal, TextArea, TextInput, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
- * Ajustes › Administração: o que o app usa para se conectar, editado como as
- * variáveis de um arquivo `.env`. "Conectar" preenche essas variáveis; a pessoa
- * pode mudar qualquer uma. Os segredos só vão, e nunca mais aparecem.
+ * Ajustes › Avançado: o pouco que nenhum login nem cartão de Conexões preenche
+ * (o proxy, as atualizações, os filtros de produção, a IA local), editado como as
+ * variáveis de um arquivo `.env`. Os segredos só vão, e nunca mais aparecem.
  */
 
 
@@ -23,18 +21,13 @@ function Name({ id, variable }: { id: string; variable: Variable }): ReactNode {
       <h3 id={id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.9375rem] font-semibold">
         {t.variables.label[variable.name] ?? variable.name}
         {/* Um segredo diz, mais adiante, se está guardado; de onde ele veio não importa. */}
-        {variableDef(variable.name)?.secret ? null : <Pill tone="neutral">{t.variables.source[variable.source]}</Pill>}
+        {variableDef(variable.name)?.secret || (variable.source === 'default' && variableDef(variable.name)?.fallback === undefined) ? null : (
+          // Vazio, sem valor padrão, não diz "Padrão": o que aparece no campo é só um exemplo.
+          <Pill tone="neutral">{t.variables.source[variable.source]}</Pill>
+        )}
       </h3>
       <p className="font-mono text-[0.75rem] text-muted-foreground">{variable.name}</p>
       <p className="mt-1 text-sm text-muted-foreground">{t.variables.hint[variable.name]}</p>
-      {QUESTION_VARIABLES.includes(variable.name) ? (
-        <p className="mt-1 text-caption text-muted-foreground">
-          {t.variables.alsoAsked}{' '}
-          <a href="#ajustes" className="font-medium text-primary hover:underline">
-            {t.questions.ask[variable.name]}
-          </a>
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -193,12 +186,6 @@ function SecretRow({ variable }: { variable: Variable }): ReactNode {
 
 export function VariablesPanel(): ReactNode {
   const { api, snapshot, open, notify } = useApp();
-  const [query, setQuery] = useState('');
-  const searchId = useId();
-  // Procura pelo nome técnico, pelo nome simples, pela explicação e pela pergunta de Geral.
-  const found = (name: string): boolean =>
-    matches(query, name, t.variables.label[name], t.variables.hint[name], t.questions.ask[name]);
-  const shown = VARIABLES.filter((def) => found(def.name)).length;
 
   async function copy(): Promise<void> {
     const text = await api.exportVariables();
@@ -207,12 +194,9 @@ export function VariablesPanel(): ReactNode {
   }
 
   return (
-    <div className="flex max-w-5xl flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 flex-1 basis-80">
-          <h2 className="text-xl font-semibold">{t.variables.title}</h2>
-          <p className="mt-1 text-muted-foreground">{t.variables.intro}</p>
-        </div>
+    <div className="flex max-w-5xl flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 flex-1 basis-80 text-sm text-muted-foreground">{t.variables.intro}</p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" icon={<Copy aria-hidden className="size-4" />} onClick={() => void copy()}>
             {t.variables.copy}
@@ -223,46 +207,32 @@ export function VariablesPanel(): ReactNode {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <label htmlFor={searchId} className="sr-only">
-          {t.variables.search}
-        </label>
-        <div className="relative w-full max-w-md">
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <TextInput
-            id={searchId}
-            type="search"
-            value={query}
-            placeholder={t.variables.search}
-            onChange={(event) => setQuery(event.target.value)}
-            className="w-full pl-9"
-          />
-        </div>
-        <p aria-live="polite" className="text-caption text-muted-foreground">
-          {query.trim() ? t.variables.found(shown, VARIABLES.length) : t.variables.total(VARIABLES.length)}
-        </p>
-      </div>
-
-      {VARIABLE_GROUPS.map((group) => {
-        const inGroup = VARIABLES.filter((def) => def.group === group && found(def.name));
-        if (inGroup.length === 0) return null;
-        return (
-          <Panel key={group} aria-labelledby={`variables-${group}`} className="divide-y divide-border">
-            <h2 id={`variables-${group}`} className="px-5 py-3.5 text-base font-semibold">
-              {t.variables.group[group]}
-            </h2>
-            {inGroup.map((def) => {
-              const variable = snapshot.variables.find((candidate) => candidate.name === def.name);
-              if (!variable) return null;
-              return def.secret ? (
-                <SecretRow key={def.name} variable={variable} />
-              ) : (
-                <PlainRow key={`${def.name}-${variable.source}-${variable.value ?? ''}`} variable={variable} />
-              );
-            })}
-          </Panel>
-        );
-      })}
+      {/*
+        Só o que nenhum login, cartão de Conexões ou pergunta de Geral preenche
+        (veja ADVANCED_VARIABLES): poucos valores, num cartão só, separados pelo assunto.
+      */}
+      <Panel aria-label={t.variables.title} className="divide-y divide-border">
+        {ADVANCED_GROUPS.map((group) => {
+          const inGroup = VARIABLES.filter((def) => def.group === group && ADVANCED_VARIABLES.includes(def.name));
+          if (inGroup.length === 0) return null;
+          return (
+            <section key={group} aria-labelledby={`variables-${group}`} className="divide-y divide-border">
+              <h2 id={`variables-${group}`} className="bg-muted/50 px-5 py-2 text-sm font-semibold text-muted-foreground">
+                {t.variables.advancedGroup[group] ?? t.variables.group[group]}
+              </h2>
+              {inGroup.map((def) => {
+                const variable = snapshot.variables.find((candidate) => candidate.name === def.name);
+                if (!variable) return null;
+                return def.secret ? (
+                  <SecretRow key={def.name} variable={variable} />
+                ) : (
+                  <PlainRow key={`${def.name}-${variable.source}-${variable.value ?? ''}`} variable={variable} />
+                );
+              })}
+            </section>
+          );
+        })}
+      </Panel>
     </div>
   );
 }

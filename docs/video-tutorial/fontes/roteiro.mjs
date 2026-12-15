@@ -212,13 +212,13 @@ export const CAPS = [
 ]},
 // ───────────────────────────── 14
 { id: 'ajustes', chap: 'Ajustes', url: '#ajustes', steps: [
- { lab: 'Ajustes em perguntas', cam: 'full', say: 'Os Ajustes são perguntas, cada uma com um bom padrão já escolhido. O índice à esquerda leva a cada parte: Automático, perguntas, tarefa atual, o que é pronto, Cérebro, agentes, check-in, Subidas, aparência e atalhos, outro computador, e versão.' },
+ { lab: 'Ajustes em perguntas', cam: 'full', say: 'Os Ajustes são perguntas, cada uma com um bom padrão já escolhido. O índice à esquerda leva a cada parte: Automático, perguntas, tarefa atual, o que é pronto, Cérebro, agentes, Subidas, aparência, outro computador, e versão.' },
  { lab: 'O Automático', ring: box('Hoje: 0 de'), say: 'No Automático, o limite do dia sai do orçamento do mês: o que sobra, dividido pelos dias úteis que faltam. E O que vai para o GitHub Copilot mostra exatamente o que sai do computador.' },
  { lab: 'A IA corrige o build?', ring: (p) => p.getByText('Quando o build da sua tarefa quebra, a IA corrige?').last().locator('xpath=ancestor::*[self::section or self::fieldset or self::div][2]'), say: 'Cada pergunta tem as respostas possíveis. Por exemplo: quando o build quebra, a IA corrige? O padrão é pedir o seu ok em Para aprovar.' },
- { lab: 'A voz', ring: (p) => p.getByText('Qual voz lê as perguntas do check-in?').last().locator('xpath=ancestor::*[self::section or self::fieldset or self::div][2]'), say: 'Aqui você escolhe a voz que lê o check-in: Camila, Carolina, Vitória, Leo ou Thiago, do Amazon Polly. Ouvir cinco segundos toca um exemplo.' },
- { lab: 'Seu horário', ring: box('Seu horário'), say: 'Em Seu horário, o começo e o fim do dia, os dias de trabalho, e o lembrete de registrar o dia.' },
+ { lab: 'Qualidade', ring: (p) => p.getByRole('region', { name: 'Qualidade antes da homologação' }), say: 'A qualidade antes da homologação tem só duas perguntas: se a lista de pronto segura a subida, e se os critérios de aceite viram testes quando a tarefa começa. O resto fica no padrão.' },
+ { lab: 'Seu horário', ring: box('Seu horário'), say: 'Em Seu horário, o começo e o fim do dia, e os dias de trabalho.' },
  { lab: 'O que eu vejo', go: '#ajustes-funcoes', ring: box('Sala pronta por papel'), say: 'Em O que eu vejo, você escolhe o papel que monta a Sala, liga e desliga cada bloco e cada tela, e muda a ordem. Nada é apagado: ao ligar de novo, volta como estava. Mostrar tudo desfaz tudo de uma vez.' },
- { lab: 'Avançado', go: '#ajustes-avancado', cam: 'full', say: 'E em Avançado ficam as configurações cruas, com busca, para quem precisa de um ajuste fino. No dia a dia, as perguntas bastam.' },
+ { lab: 'Avançado', go: '#ajustes-avancado', cam: 'full', say: 'E em Avançado fica só o pouco que a TI costuma passar: o proxy da empresa, as atualizações, os filtros de produção e a IA local. Os logins ficam em Conexões, e no dia a dia as perguntas bastam.' },
 ]},
 // ───────────────────────────── 15
 { id: 'fora', chap: 'Fora da tela', url: '#sala', steps: [

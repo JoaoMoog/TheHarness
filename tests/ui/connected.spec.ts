@@ -150,39 +150,54 @@ test.describe('conectar com um botão', () => {
 });
 
 test.describe('Ajustes › Avançado', () => {
-  test('edita os valores como um arquivo .env, confere os valores e guarda os tokens num sentido só', async ({ page }) => {
+  test('mostra só o que nenhum login preenche, confere os valores e guarda os tokens num sentido só', async ({ page }) => {
     await page.goto('/#ajustes');
     await page.getByRole('navigation', { name: 'Partes de Ajustes' }).getByRole('link', { name: 'Avançado' }).click();
     const panel = page.getByRole('main');
-    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Variáveis', 'Azure DevOps', 'Repositórios', 'Qualidade antes da homologação', 'Inteligência artificial', 'GitHub Copilot', 'AWS', 'Datadog', 'Microsoft 365', 'IA local', 'Rede', 'O próprio Maestro']);
+    // O que o login, os cartões de Conexões e as perguntas de Geral preenchem não aparece mais (0.68.0).
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Rede da empresa', 'Atualizações do Maestro', 'Motor do Copilot', 'Produção na AWS', 'Datadog', 'IA local']);
+    await expect(panel.getByRole('textbox', { name: /Endereço da organização/ })).toHaveCount(0);
+    await expect(panel.getByText('AZURE_DEVOPS_PAT')).toHaveCount(0);
+    await expect(panel.getByText('PR_LIMITE_LINHAS')).toHaveCount(0);
+    await expect(panel.getByRole('searchbox')).toHaveCount(0);
 
-    const org = panel.getByRole('textbox', { name: /Endereço da organização/ });
-    await expect(org).toHaveValue('https://dev.azure.com/empresa');
-    await org.fill('isto não é endereço');
-    await org.press('Enter');
-    await expect(panel.getByText('Não parece um endereço. Exemplo: https://dev.azure.com/empresa')).toBeVisible();
-    await org.fill('dev.azure.com/OutraEmpresa');
-    await org.press('Enter');
-    await expect(page.getByRole('status')).toContainText('Endereço da organização salvo.');
-    await expect(org).toHaveValue('https://dev.azure.com/outraempresa');
+    const tag = panel.getByRole('textbox', { name: /Custo da AWS: tag do sistema/ });
+    await tag.fill('sistema');
+    await tag.press('Enter');
+    await expect(page.getByRole('status')).toContainText('Custo da AWS: tag do sistema salvo.');
+    await expect(tag).toHaveValue('sistema');
 
     // Um token entra uma vez e nunca mais aparece.
-    await panel.getByRole('button', { name: /^(Trocar|Guardar): Token pessoal do Azure DevOps$/ }).click();
-    const token = panel.getByRole('textbox', { name: /Token pessoal do Azure DevOps/ });
-    await expect(token).toHaveAttribute('type', 'password');
-    await token.fill('um-token-de-mentira');
+    await panel.getByRole('button', { name: /^(Trocar|Guardar): Proxy$/ }).click();
+    const proxy = panel.getByRole('textbox', { name: /^Proxy/ });
+    await expect(proxy).toHaveAttribute('type', 'password');
+    await proxy.fill('http://usuario:senha@proxy:8080');
     await panel.getByRole('button', { name: 'Guardar', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText('Token pessoal do Azure DevOps guardado, cifrado.');
-    await expect(page.getByText('um-token-de-mentira')).toHaveCount(0);
-    await expect(page.locator('input[value="um-token-de-mentira"]')).toHaveCount(0);
+    await expect(page.getByRole('status')).toContainText('Proxy guardado, cifrado.');
+    await expect(page.locator('input[value="http://usuario:senha@proxy:8080"]')).toHaveCount(0);
 
-    // A configuração de um colega: o que é conhecido é aplicado, os tokens ficam de fora.
+    // A configuração de um colega: o que é conhecido é aplicado, mesmo o que não aparece mais; os tokens ficam de fora.
     await panel.getByRole('button', { name: 'Colar configuração' }).click();
     const paste = page.getByRole('dialog', { name: 'Colar configuração' });
-    await paste.getByLabel('Configuração').fill('AZURE_DEVOPS_ORG=https://dev.azure.com/empresa\nCOPILOT_GITHUB_TOKEN=ghp_nada\nCOPILOT_LIMITE_CREDITOS=35\n');
+    await paste.getByLabel('Configuração').fill('AZURE_DEVOPS_ORG=https://dev.azure.com/empresa\nCOPILOT_GITHUB_TOKEN=ghp_nada\nSAUDE_LOGS=/ecs/portal-prod\n');
     await paste.getByRole('button', { name: 'Aplicar' }).click();
     await expect(page.getByRole('status')).toContainText('2 valores aplicados; ignorados: COPILOT_GITHUB_TOKEN.');
-    await expect(panel.getByRole('textbox', { name: /Limite por pré-validação/ })).toHaveValue('35');
+    await expect(panel.getByRole('textbox', { name: /Saúde: grupos de logs/ })).toHaveValue('/ecs/portal-prod');
+  });
+});
+
+test.describe('o token pessoal saiu do Avançado', () => {
+  test('fica em "Outras formas de entrar", no cartão do Azure DevOps, e nunca mais aparece', async ({ page }) => {
+    await page.goto('/#conexoes');
+    const azure = page.locator('#connection-azure');
+    await azure.getByRole('button', { name: 'Desconectar' }).click();
+    await azure.getByText('Outras formas de entrar').click();
+    const token = azure.getByLabel('Token pessoal do Azure DevOps');
+    await expect(token).toHaveAttribute('type', 'password');
+    await expect(azure.getByRole('button', { name: 'Entrar com o token' })).toBeDisabled();
+    await token.fill('um-token-de-mentira');
+    await azure.getByRole('button', { name: 'Entrar com o token' }).click();
+    await expect(page.locator('input[value="um-token-de-mentira"]')).toHaveCount(0);
   });
 });
 

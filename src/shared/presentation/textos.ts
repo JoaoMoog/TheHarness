@@ -436,7 +436,7 @@ export const t = {
     change: 'Mudar',
     changeNamed: (repository: string) => `Mudar como testar ${repository}`,
     suggested: 'Achei no repositório:',
-    hint: 'Vale só para este repositório e roda na pasta dele. Vazio volta ao padrão (TESTES_COMANDO, em Avançado, ou o que o app descobre sozinho).',
+    hint: 'Vale só para este repositório e roda na pasta dele. Vazio volta ao que o app descobre sozinho.',
     noSuggestion: 'Não achei package.json, .sln, .csproj, pom.xml nem gradle aqui. Escreva o comando que você roda no terminal, na pasta do repositório.',
     saved: (repository: string) => `Guardado: ${repository} se testa assim. Peça a revisão de novo para rodar.`,
     cleared: (repository: string) => `${repository} volta ao comando padrão.`,
@@ -1746,6 +1746,17 @@ export const t = {
     awsSignInIntro:
       'O navegador abre o login da AWS. Entre como no console e escolha a sessão (o seu perfil de dev, por exemplo). O app guarda o login e renova sozinho, sem terminal e sem chave para colar.',
     awsMoreOptions: 'Outras formas de entrar e opções',
+    /** "Outras formas de entrar" do Azure DevOps e do Copilot: um token, quando o login no navegador não dá. */
+    tokenWay: {
+      title: 'Outras formas de entrar',
+      azureHint:
+        'Só se o login da Microsoft não der certo neste computador. Crie um token pessoal no Azure DevOps (Configurações do usuário › Tokens de acesso pessoal) com Work Items, Code, Build e Project.',
+      githubHint: 'Só se a empresa bloquear o login pelo navegador. Um token do GitHub da conta que tem a licença do Copilot.',
+      azureLabel: 'Token pessoal do Azure DevOps',
+      githubLabel: 'Token do GitHub',
+      already: 'Já há um token guardado. Um novo troca o antigo.',
+      use: 'Entrar com o token',
+    },
     awsUseProfile: 'Conectar com perfil',
     awsRegion: 'Região da AWS',
     awsRegionHint: 'A região da AWS da empresa: us-east-1, sa-east-1…',
@@ -1877,7 +1888,7 @@ export const t = {
         'Em Autenticação, ligue "Permitir fluxos de cliente público". É o que deixa usar "Usar um código" quando o navegador não volta para o app.',
         'Em Permissões de API › Adicionar uma permissão › Microsoft Graph › Permissões delegadas, marque as da lista abaixo. Nenhuma permissão de aplicativo.',
         'Se a empresa não deixa cada pessoa aprovar sozinha, um administrador clica em "Conceder consentimento do administrador".',
-        'Na Visão geral, copie o "ID do aplicativo (cliente)" e cole no campo abaixo. O ID do diretório (tenant) é opcional, em Ajustes › Avançado › AZURE_TENANT_ID.',
+        'Na Visão geral, copie o "ID do aplicativo (cliente)" e cole no campo abaixo.',
       ],
       permissionsTitle: 'Permissões delegadas do Microsoft Graph',
       permissions: [
@@ -1937,16 +1948,16 @@ export const t = {
       'github-host-missing': ['Falta o endereço do GitHub da empresa.', 'Escreva o endereço como aparece no navegador, como https://empresa.ghe.com.'],
       'az-missing': [
         'Não encontrei o Azure CLI neste computador.',
-        'Instale o Azure CLI e clique em Conectar de novo. Se não puder instalar, use um token pessoal em Ajustes › Avançado.',
+        'Instale o Azure CLI e clique em Conectar de novo. Se não puder instalar, use um token pessoal em "Outras formas de entrar", logo abaixo.',
       ],
       'az-login-failed': ['O login da Microsoft não terminou.', 'Clique em Conectar de novo e termine o login na janela que abrir.'],
       'blocked-by-company': [
         'As regras da empresa bloquearam este acesso.',
-        'O cliente não permite entrar por este caminho neste computador. Tente um token pessoal em Ajustes › Avançado, ou fale com a TI.',
+        'O cliente não permite entrar por este caminho neste computador. Tente um token pessoal em "Outras formas de entrar", logo abaixo, ou fale com a TI.',
       ],
       'token-invalid': [
         'O token não foi aceito.',
-        'Ele pode ter vencido ou estar sem as permissões certas. Crie outro e troque em Ajustes › Avançado.',
+        'Ele pode ter vencido ou estar sem as permissões certas. Crie outro e troque em "Outras formas de entrar", logo abaixo.',
       ],
       'no-access': [
         'Sua conta não tem acesso a esta organização.',
@@ -1966,7 +1977,7 @@ export const t = {
       ],
       'github-login-failed': [
         'O login no GitHub não terminou.',
-        'Clique em Conectar de novo. Se a empresa bloquear o código, use um token do GitHub em Ajustes › Avançado.',
+        'Clique em Conectar de novo. Se a empresa bloquear o código, use um token do GitHub em "Outras formas de entrar", logo abaixo.',
       ],
       'copilot-policy': [
         'A consultoria ainda não liberou o Copilot fora do editor.',
@@ -1983,7 +1994,7 @@ export const t = {
       'm365-consent': ['A TI ainda não aprovou este aplicativo.', 'Peça à TI a aprovação de administrador. A mensagem abaixo diz o que falta.'],
       'm365-app-unknown': [
         'A Microsoft não achou este aplicativo na empresa.',
-        'Confira o ID do aplicativo e o diretório (AZURE_TENANT_ID) em Ajustes › Avançado. Se estiverem certos, mande a mensagem abaixo à TI.',
+        'Confira o ID do aplicativo. Se estiver certo, mande a mensagem abaixo à TI.',
       ],
       'm365-blocked': [
         'As regras de acesso da empresa bloquearam o login.',
@@ -2495,15 +2506,11 @@ export const t = {
   /** Ajustes › Avançado: o que o app usa para se conectar, como um arquivo `.env`. */
   variables: {
     tab: 'Avançado',
-    search: 'Procurar pelo nome ou pelo que faz',
-    found: (shown: number, total: number) => `${shown} de ${total} valores`,
-    total: (total: number) => `${total} valores`,
-    alsoAsked: 'Também em Geral, como pergunta:',
     generalTab: 'Geral',
     tabs: 'Partes dos ajustes',
     title: 'Variáveis',
     intro:
-      'O que o app usa para se conectar, como num arquivo .env. O botão Conectar preenche sozinho; você pode mudar qualquer valor aqui.',
+      'Como num arquivo .env. Copie para passar a um colega; os tokens nunca vão junto.',
     group: {
       azure: 'Azure DevOps',
       repos: 'Repositórios',
@@ -2517,6 +2524,15 @@ export const t = {
       network: 'Rede',
       app: 'O próprio Maestro',
     } satisfies Record<VariableGroup, string>,
+    /** Os títulos no Avançado, onde cada grupo tem só um ou dois valores. */
+    advancedGroup: {
+      network: 'Rede da empresa',
+      app: 'Atualizações do Maestro',
+      copilot: 'Motor do Copilot',
+      aws: 'Produção na AWS',
+      datadog: 'Datadog',
+      'local-ai': 'IA local',
+    } as Partial<Record<VariableGroup, string>>,
     label: {
       AZURE_DEVOPS_ORG: 'Endereço da organização',
       AZURE_TENANT_ID: 'Diretório da empresa (tenant)',
@@ -2720,7 +2736,7 @@ export const t = {
     problem: {
       'not-allowed': 'A IA ainda não pode ler o código deste sistema. Libere em Conexões, no sistema.',
       'no-code': 'Nenhum repositório deste sistema está no seu computador. Clone e clique em "Procurar de novo" em Conexões.',
-      'over-limit': 'Chegou ao limite de créditos antes de terminar. Aumente o limite em Ajustes › Avançado, se quiser.',
+      'over-limit': 'Chegou ao limite de créditos antes de terminar. O limite sai do orçamento do mês, em Ajustes › Geral.',
       policy: 'A consultoria ainda não liberou o Copilot fora do editor.',
       'unreadable-answer': 'A resposta da IA veio de um jeito que não entendi. Tente de novo.',
       timeout: 'A IA demorou demais e foi interrompida.',
@@ -2965,7 +2981,7 @@ export const t = {
     problem: {
       'not-allowed': 'A IA ainda não pode ler o código deste sistema. Libere em Conexões, no sistema.',
       'no-code': 'Nenhum repositório deste sistema está no seu computador. Clone em Conexões › Pastas do computador.',
-      'over-limit': 'Chegou ao limite de créditos antes de terminar. Aumente o limite em Ajustes › Avançado, se quiser.',
+      'over-limit': 'Chegou ao limite de créditos antes de terminar. O limite sai do orçamento do mês, em Ajustes › Geral.',
       policy: 'A empresa ainda não liberou a IA fora do editor.',
       'unreadable-answer': 'A resposta da IA veio de um jeito que não entendi. Tente de novo.',
       timeout: 'A IA demorou demais e foi interrompida.',

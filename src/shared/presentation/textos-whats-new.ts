@@ -18,6 +18,26 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.68.0',
+    items: [
+      {
+        title: 'Avançado enxuto',
+        text: 'A aba Avançado dos Ajustes ficou só com o que a TI costuma passar: proxy, atualizações, motor do Copilot, filtros de produção e do Datadog e a IA local. O que o login e os cartões de Conexões já preenchem saiu dela; os valores que você já tinha continuam valendo.',
+        go: { label: 'Abrir o Avançado', to: { screen: 'settings', part: 'advanced' } },
+      },
+      {
+        title: 'Token só se o login não der',
+        text: 'Se o login da Microsoft ou do GitHub não funcionar no seu computador, o token pessoal agora fica em "Outras formas de entrar", no próprio cartão do Azure DevOps ou do GitHub Copilot.',
+        go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
+      },
+      {
+        title: 'Qualidade em duas perguntas',
+        text: 'Em Geral, a qualidade antes da homologação ficou com duas perguntas: se a lista de "pronto" segura a subida e se os critérios de aceite viram testes. O resto segue no padrão.',
+        go: { label: 'Abrir os Ajustes', to: { screen: 'settings' } },
+      },
+    ],
+  },
+  {
     version: '0.67.0',
     items: [
       {

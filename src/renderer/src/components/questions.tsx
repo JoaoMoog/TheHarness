@@ -167,8 +167,8 @@ function QuestionTitle({ question, htmlFor }: { question: Question; htmlFor?: st
   );
 }
 
-/** Os grupos de cada coluna: o que é da IA de um lado, qualidade e produção do outro. */
-const LEFT: readonly QuestionGroupId[] = ['ai', 'spend', 'requests'];
+/** Os grupos de cada coluna: a IA e o gasto de um lado; qualidade, produção e pedidos do outro (0.68.0). */
+const LEFT: readonly QuestionGroupId[] = ['ai', 'spend'];
 /** Um grupo novo, que ninguém pôs à esquerda, vai para a direita: nenhum fica de fora. */
 const QUESTION_COLUMNS: ReadonlyArray<readonly QuestionGroupId[]> = [LEFT, QUESTION_GROUPS.map((group) => group.id).filter((id) => !LEFT.includes(id))];
 

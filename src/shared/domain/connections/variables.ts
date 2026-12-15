@@ -131,6 +131,30 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'REVISAO_RISCO_ALTO_DESDE', group: 'quality', kind: 'number', secret: false, fallback: '60', min: 1 },
 ];
 
+/**
+ * O que a aba Avançado mostra (0.68.0): só o que nenhum login, cartão de
+ * Conexões ou pergunta de Geral preenche, o que a TI costuma passar. As outras
+ * variáveis continuam valendo quando já têm um valor (guardado, levado de outro
+ * computador ou colado numa configuração), só não aparecem mais na tela.
+ */
+export const ADVANCED_VARIABLES: readonly string[] = [
+  'HTTPS_PROXY',
+  'ATUALIZACOES',
+  'ATUALIZACOES_TOKEN',
+  'COPILOT_MOTOR',
+  'SAUDE_ALARMES',
+  'SAUDE_LOGS',
+  'AWS_CUSTO_TAG',
+  'DATADOG_SERVICOS',
+  'DATADOG_MONITORES',
+  'IA_LOCAL_MODELO',
+  'IA_LOCAL_BUSCA',
+  'IA_LOCAL_VOZ',
+];
+
+/** Os grupos do Avançado, na ordem da tela: a rede e o app primeiro, que é o que a TI mais passa. */
+export const ADVANCED_GROUPS: readonly VariableGroup[] = ['network', 'app', 'copilot', 'aws', 'datadog', 'local-ai'];
+
 export const VARIABLE_GROUPS: readonly VariableGroup[] = ['azure', 'repos', 'quality', 'ai', 'copilot', 'aws', 'datadog', 'microsoft', 'local-ai', 'network', 'app'];
 
 const BY_NAME = new Map(VARIABLES.map((variable) => [variable.name, variable]));

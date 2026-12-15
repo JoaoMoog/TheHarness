@@ -387,6 +387,7 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
     );
   } else {
     body = (
+      <>
       <form
         className="flex flex-col gap-3"
         onSubmit={(event) => {
@@ -501,6 +502,18 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
           </div>
         )}
       </form>
+      {isAzure || connection.id === 'copilot' ? (
+        <TokenWay
+          connection={connection}
+          onConnect={() =>
+            run('connect', () =>
+              api.connect(connection.id, isAzure ? { org } : { githubLogin, ...(githubLogin === 'ghe' ? { githubHost } : {}) }),
+            )
+          }
+          busy={busy === 'connect'}
+        />
+      ) : null}
+      </>
     );
   }
 
@@ -509,5 +522,71 @@ export function ConnectableCard({ connection }: { connection: Connection & { id:
       <CardHeader connection={connection} />
       {body}
     </li>
+  );
+}
+
+/**
+ * "Outras formas de entrar": um token, para quando o login no navegador não dá
+ * (a empresa bloqueia, o Azure CLI não existe). Antes ficava em Ajustes ›
+ * Avançado; agora fica no cartão, onde o erro aparece. O token vai para o cofre
+ * e nunca volta para a tela.
+ */
+function TokenWay({
+  connection,
+  onConnect,
+  busy,
+}: {
+  connection: Connection & { id: ConnectableId };
+  onConnect: () => Promise<void>;
+  busy: boolean;
+}): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const tokenId = useId();
+  const [token, setToken] = useState('');
+  if (!api.setSecret) return null;
+  const isAzure = connection.id === 'azure';
+  const w = t.connections.tokenWay;
+  const name = isAzure ? 'AZURE_DEVOPS_PAT' : 'COPILOT_GITHUB_TOKEN';
+  const kept = snapshot.variables.find((variable) => variable.name === name)?.set ?? false;
+
+  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    const value = token.trim();
+    if (!value || !api.setSecret) return;
+    setToken('');
+    try {
+      await api.setSecret(name, value);
+      // O Azure DevOps só usa o token pessoal quando a entrada diz "pat".
+      if (isAzure) await api.setVariable('AZURE_DEVOPS_ENTRADA', 'pat');
+    } catch {
+      notify(t.variables.secretNotKept);
+      return;
+    }
+    await onConnect();
+  }
+
+  return (
+    <details className="rounded-md border border-border px-3.5 py-2.5">
+      <summary className="cursor-pointer text-sm font-medium">{w.title}</summary>
+      <form className="mt-3 flex flex-col gap-3" onSubmit={(event) => void submit(event)}>
+        <p className="text-caption text-muted-foreground">{isAzure ? w.azureHint : w.githubHint}</p>
+        <Field label={isAzure ? w.azureLabel : w.githubLabel} hint={kept ? w.already : undefined} htmlFor={tokenId}>
+          <TextInput
+            id={tokenId}
+            type="password"
+            value={token}
+            placeholder={kept ? '••••••••' : undefined}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => setToken(event.target.value)}
+          />
+        </Field>
+        <div>
+          <Button size="sm" type="submit" busy={busy} disabled={!token.trim()}>
+            {w.use}
+          </Button>
+        </div>
+      </form>
+    </details>
   );
 }
