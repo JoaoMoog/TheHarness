@@ -21,10 +21,16 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.52.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.53.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.53.0
+
+- **Passo a passo da subida.** Ao agendar uma Subida, o Maestro monta a ordem e a hora de cada passo: avisar o time, rodar os scripts de banco (que você roda e marca feito, porque os agentes só leem o banco), subir cada repositório na vez dele (infraestrutura e APIs antes das telas) e conferir produção. Você sobe e desce passos, muda os minutos, junta dois repositórios e escreve passos seus. "Copiar passo a passo" leva o texto para o Teams ou uma GMUD.
+- **Cada repositório sobe na vez dele.** Com o passo a passo, o pull request de um repositório só junta na hora dele e depois que o anterior ficou no ar. Se uma pipeline falhar, os passos seguintes esperam. Quando um passo é seu, a Subida espera e o aviso aparece em "Precisa de mim".
+- **Da homologação à Subida.** Quando quem testou aprova no grupo de homologação, a "Subida sugerida" em "Para aprovar" diz quem aprovou e abre o agendamento com a hora, as tarefas e o passo a passo já preenchidos. Recusada, ela só volta quando outra tarefa for aprovada.
 
 ### 0.52.0
 

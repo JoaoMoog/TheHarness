@@ -1,4 +1,5 @@
 import { readPremortem } from '../../domain/delivery/premortem';
+import { readRunbook, reflow, runbookStaged, stepReady, validRunbook } from '../../domain/delivery/runbook';
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, ReleaseNotes, ReleaseRollback, ReleaseSchedulerRun, RepositoryDef, Task } from '../../domain/model';
 import { mainSuspect } from '../../domain/delivery/diagnosis';
@@ -304,7 +305,8 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
           title: t.releaseWork.prTitle(release.name),
           description: `${t.releaseWork.prDescription(tasks.map((task) => task.title), branch.leftOut.length, waits ? scheduledFor : undefined, releaseOf(id)?.freezeOverride, branch.commit)}\n\n${t.releaseWork.notesInPr(notes.text, notes.technical, notes.by === 'ai')}`,
           workItemIds: cards,
-          autoComplete: !waits && missing.length === 0,
+          // Com o passo a passo, cada repositório junta na hora dele: quem liga o "juntar sozinho" é a conferida.
+          autoComplete: !waits && missing.length === 0 && !runbookStaged(release.runbook),
         });
         branch.pullRequest = pr;
       }
@@ -316,7 +318,8 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     if (waits) {
       const armed = setRelease(id, { status: 'armed', branches: [...branches] });
       if (armed) setProd(armed, { status: 'scheduled', scheduledFor, problem: undefined, pullRequests }, t.releaseWork.history.armed(release.name));
-      await handOver(id);
+      // O agendador no Azure sobe tudo de uma vez: um passo a passo em etapas fica com o app.
+      if (!runbookStaged(release.runbook)) await handOver(id);
       return;
     }
     const opened = setRelease(id, { status: 'pr-open', branches: [...branches] });
@@ -357,11 +360,19 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     }
     // Falta a volta de um script de banco (BANCO_VOLTA em "exigir"): o pull request espera por ela.
     const held = Boolean(armed.dbHold?.missing.length);
+    const staged = runbookStaged(armed.runbook);
+    const branches = armed.branches.map((branch) => ({ ...branch, ...(branch.pullRequest ? { pullRequest: { ...branch.pullRequest } } : {}) }));
     for (const { branch, info } of states) {
+      // Com o passo a passo, só o repositório cuja vez chegou; os outros esperam a conferida.
+      if (staged && !repoReady(armed, branch.repository)) continue;
       // Alguém já juntou à mão: a pipeline espera a hora marcada, que é agora.
-      if (info.status === 'active' && !held) await azure.setAutoComplete(org, projectOf(branch.repository), branch.repository, branch.pullRequest!.id);
+      if (info.status === 'active' && !held) {
+        await azure.setAutoComplete(org, projectOf(branch.repository), branch.repository, branch.pullRequest!.id);
+        const mine = branches.find((each) => each.repository === branch.repository)?.pullRequest;
+        if (mine) mine.armed = true;
+      }
     }
-    const opened = setRelease(id, { status: 'pr-open', problem: undefined });
+    const opened = setRelease(id, { status: 'pr-open', problem: undefined, branches });
     if (opened) {
       const pullRequests = opened.branches.flatMap((branch) => (branch.pullRequest ? [{ repository: branch.repository, ...branch.pullRequest }] : []));
       setProd(opened, { status: 'pr-open', scheduledFor: undefined, problem: undefined, pullRequests }, t.releaseWork.history.released(opened.name));
@@ -615,6 +626,111 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     }
   }
 
+  /* ------------------------------------------- o passo a passo, na hora */
+
+  /** O passo do repositório pode começar: a hora dele chegou e os de antes terminaram. Sem passo no roteiro, sobe com o primeiro. */
+  function repoReady(release: Release, repository: string): boolean {
+    const steps = release.runbook?.steps ?? [];
+    const index = steps.findIndex((step) => step.kind === 'deploy' && step.repository === repository);
+    if (index < 0) return true;
+    return stepReady({ ...release, scheduledFor: release.scheduledFor ?? release.createdAt }, index, new Date(host.context().now), read().runs);
+  }
+
+  /** Roda a pipeline de produção de um repositório da Subida, no commit que o pull request dele criou. Sem pipeline, nada. */
+  async function runOne(release: Release, branch: ReleaseBranch, org: string, azure: AzureService): Promise<string | undefined> {
+    if (!azure.runPipeline) return undefined;
+    const found = prodPipelines(release).each.find((each) => each.branch.repository === branch.repository);
+    if (!found) return undefined;
+    const commit = branch.pullRequest?.mergeCommit;
+    const run = await azure.runPipeline(org, found.pipeline.azureProject, found.pipeline.azureId!, { branch: branch.base, stagesToSkip: found.skip, ...(commit ? { commit } : {}) });
+    const id = `azr-${run.id}`;
+    const started: PipelineRun = {
+      id,
+      pipelineId: found.pipeline.id,
+      branch: branch.base,
+      upToStageId: found.deployId,
+      startedAt: host.context().now,
+      startedBy: t.promotionWork.startedBy,
+      status: 'running',
+      stages: Object.fromEntries(found.pipeline.stages.map((stage) => [stage.id, found.skip.includes(stage.technicalName) ? 'skipped' : 'waiting'] as const)),
+      taskId: release.taskIds[0],
+      azureRunId: run.id,
+      url: run.url,
+    };
+    write({ ...read(), runs: [started, ...read().runs.filter((each) => each.id !== id)] });
+    return id;
+  }
+
+  /**
+   * A Subida em etapas, pelo passo a passo: a cada conferida, o repositório
+   * cuja vez chegou (hora e passos de antes feitos) ganha o "juntar sozinho";
+   * o que juntou já roda a pipeline dele; uma pipeline que falha para tudo o
+   * que vem depois. Quando todos juntaram, segue como a Subida de sempre.
+   */
+  async function conduct(release: Release, org: string, azure: AzureService): Promise<void> {
+    const id = release.id;
+    const branches = release.branches.map((branch) => ({ ...branch, ...(branch.pullRequest ? { pullRequest: { ...branch.pullRequest } } : {}) }));
+    for (const branch of branches) if (branch.runId) await host.refreshRun(branch.runId);
+    const runs = read().runs;
+    const runIds = (): string[] => branches.flatMap((branch) => (branch.runId ? [branch.runId] : []));
+    const broken = branches.find((branch) => branch.runId && runs.find((run) => run.id === branch.runId)?.status === 'failed');
+    if (broken) {
+      const problem = t.runbook.stoppedAfterFailure(broken.repository);
+      const failed = setRelease(id, { branches, runIds: runIds(), status: 'pipeline-failed', problem });
+      if (failed) setProd(failed, { status: 'pipeline-failed', problem }, t.promotionWork.history.pipelineFailed(t.environment.prod));
+      return;
+    }
+    let abandoned = false;
+    let moved: { branch: ReleaseBranch; info: PullRequestInfo; project: string } | undefined;
+    for (const branch of branches) {
+      const pr = branch.pullRequest;
+      if (!pr || pr.done) continue;
+      const project = projectOfRepository(branch.repository);
+      const info = await prInfo(org, azure, project, branch.repository, pr.id);
+      if (info.status === 'completed') {
+        pr.done = true;
+        if (info.mergeCommit) pr.mergeCommit = info.mergeCommit;
+      }
+      if (info.status === 'abandoned') abandoned = true;
+      if (movedFrom(branch, info)) moved ??= { branch, info, project };
+    }
+    if (moved) {
+      setRelease(id, { branches });
+      return refuseMoved(id, moved.branch, moved.info, org, azure, moved.project);
+    }
+    if (abandoned) {
+      setRelease(id, { branches });
+      return fail(id, t.promotionWork.abandoned);
+    }
+    // O que juntou publica já: o próximo repositório espera ele ficar no ar.
+    for (const branch of branches) {
+      if (branch.pullRequest?.done && !branch.runId) {
+        const runId = await runOne(release, branch, org, azure);
+        if (runId) branch.runId = runId;
+      }
+    }
+    const view = setRelease(id, { branches, runIds: runIds() }) ?? release;
+    const held = Boolean(view.dbHold?.missing.length);
+    for (const branch of branches) {
+      const pr = branch.pullRequest;
+      if (!pr || pr.done || pr.armed || held || !azure.setAutoComplete) continue;
+      if (!repoReady(view, branch.repository)) continue;
+      await azure.setAutoComplete(org, projectOfRepository(branch.repository), branch.repository, pr.id);
+      pr.armed = true;
+    }
+    const all = branches.every((branch) => !branch.pullRequest || branch.pullRequest.done);
+    if (!all) {
+      setRelease(id, { branches });
+      return;
+    }
+    const merged = setRelease(id, { branches, runIds: runIds() });
+    if (!merged) return;
+    setProd(merged, {}, t.promotionWork.history.merged(t.environment.prod));
+    if (runIds().length === 0) return recordRuns(merged, [], prodPipelines(merged).without);
+    const running = setRelease(id, { status: 'pipeline-running', runIds: runIds() });
+    if (running) setProd(running, { status: 'pipeline-running', runIds: runIds() }, t.promotionWork.history.pipelineStarted(t.environment.prod));
+  }
+
   async function checkOnce(): Promise<void> {
     const azure = services.azure;
     const org = orgOf();
@@ -639,6 +755,8 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
         } else if (release.status === 'armed') {
           if (late) miss(id);
           else if (due) await letItMerge(id);
+        } else if (release.status === 'pr-open' && runbookStaged(release.runbook) && (azure.pullRequestInfo || azure.pullRequestStatus)) {
+          await conduct(release, org, azure);
         } else if (release.status === 'pr-open' && (azure.pullRequestInfo || azure.pullRequestStatus)) {
           const branches = release.branches.map((branch) => ({ ...branch, ...(branch.pullRequest ? { pullRequest: { ...branch.pullRequest } } : {}) }));
           let abandoned = false;
@@ -805,7 +923,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       }
     },
 
-    async createRelease({ taskIds, scheduledFor, freezeOverride, target, premortem }) {
+    async createRelease({ taskIds, scheduledFor, freezeOverride, target, premortem, runbook }) {
       needAzure('createPullRequest');
       if (!services.repos?.buildRelease) throw new NotAvailableError('buildRelease');
       const snapshot = read();
@@ -834,6 +952,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
         branches: [],
         ...(override ? { freezeOverride: override } : {}),
         ...(premortem ? { premortem: readPremortem(premortem) ?? premortem } : {}),
+        ...checkedRunbook(runbook, now),
       };
       write({ ...read(), releases: [release, ...(read().releases ?? [])] });
       setProd(
@@ -878,8 +997,8 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       if (scheduledFor !== undefined) {
         const moved = setRelease(releaseId, { scheduledFor, status: built ? 'armed' : 'scheduled', problem: undefined, freezeOverride: override });
         if (moved) setProd(moved, { status: 'scheduled', scheduledFor, problem: undefined }, t.releaseWork.history.rescheduled(moved.name));
-        if (built) await handOver(releaseId);
-        else void startBuild(releaseId);
+        if (built && !runbookStaged(moved?.runbook)) await handOver(releaseId);
+        else if (!built) void startBuild(releaseId);
         return;
       }
       // Agora: sem hora marcada, ela segue como uma Subida de agora.
@@ -905,6 +1024,14 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       disposed = true;
     },
   };
+}
+
+/** O passo a passo conferido pela pessoa, pronto para guardar; um que não vale fica de fora (a Subida sobe tudo de uma vez). */
+function checkedRunbook(value: unknown, now: string): { runbook?: Release['runbook'] } {
+  const read = readRunbook(value);
+  if (!read) return {};
+  const steps = reflow(read.steps.map(({ done: _done, ...step }) => step));
+  return validRunbook(steps) ? {} : { runbook: { ...read, steps, checkedAt: now } };
 }
 
 /** Produção está congelada naquele dia, e ninguém disse por que subir mesmo assim. */

@@ -1,4 +1,5 @@
 import type { Premortem } from './premortem';
+import type { ReleaseRunbook } from './runbook';
 /** O modelo deste contexto: a Subida, a saúde de produção, o histórico e as pipelines. O resto do modelo está em `domain/model.ts`. */
 import type { EnvironmentId } from '../model';
 
@@ -68,7 +69,9 @@ export interface ReleaseBranch {
   /** A tarefa e o commit que não entraram limpos, e os arquivos em conflito. */
   conflict?: { taskId: string; commit: CommitRef; files: string[] };
   /** `mergeCommit`: o commit que o pull request criou em produção, onde a pipeline roda. */
-  pullRequest?: { id: number; url: string; done?: boolean; mergeCommit?: string };
+  pullRequest?: { id: number; url: string; done?: boolean; mergeCommit?: string; armed?: boolean };
+  /** Com o roteiro passo a passo: a execução da pipeline de produção deste repositório, que começou assim que o pull request dele juntou. */
+  runId?: string;
 }
 
 /** Uma Subida para produção: algumas tarefas aprovadas, numa branch de release por repositório. */
@@ -107,6 +110,8 @@ export interface Release {
   dbHold?: { missing: string[]; at: string };
   /** O pré-mortem feito ao agendar: os três jeitos de dar errado e os sinais que o app vigia depois (`domain/delivery/premortem`). */
   premortem?: Premortem;
+  /** O roteiro: a ordem e a hora de cada passo, montado pelo agente e conferido pela pessoa (`domain/delivery/runbook`). */
+  runbook?: ReleaseRunbook;
 }
 
 /** O script que desfaz um script de banco, escrito pela pessoa ou sugerido pela IA e conferido por ela. */

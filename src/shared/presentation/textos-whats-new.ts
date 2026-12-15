@@ -18,6 +18,23 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.53.0',
+    items: [
+      {
+        title: 'Passo a passo da subida',
+        text: 'Ao agendar uma Subida, o Maestro monta a ordem e a hora de cada passo: avisar o time, rodar os scripts de banco (que você roda e marca feito, porque os agentes só leem o banco), subir cada repositório na vez dele (infraestrutura e APIs antes das telas) e conferir produção. Você sobe e desce passos, muda os minutos, junta dois repositórios e escreve passos seus. "Copiar passo a passo" leva o texto para o Teams ou uma GMUD.',
+      },
+      {
+        title: 'Cada repositório sobe na vez dele',
+        text: 'Com o passo a passo, o pull request de um repositório só junta na hora dele e depois que o anterior ficou no ar. Se uma pipeline falhar, os passos seguintes esperam. Quando um passo é seu, a Subida espera e o aviso aparece em "Precisa de mim".',
+      },
+      {
+        title: 'Da homologação à Subida',
+        text: 'Quando quem testou aprova no grupo de homologação, a "Subida sugerida" em "Para aprovar" diz quem aprovou e abre o agendamento com a hora, as tarefas e o passo a passo já preenchidos. Recusada, ela só volta quando outra tarefa for aprovada.',
+      },
+    ],
+  },
+  {
     version: '0.52.0',
     items: [
       {

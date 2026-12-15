@@ -11,7 +11,7 @@ import { WeekPlanDialog } from '@/screens/week-plan';
 import { FirstDayDialog } from '@/screens/first-day';
 import { IncidentDialog } from '@/screens/incident';
 import { IncidentsDialog } from '@/components/production-incidents';
-import { ConsentDialog, ReleaseDialog, RescheduleReleaseDialog, ScheduleReleaseDialog } from './release';
+import { ConsentDialog, ReleaseDialog, RescheduleReleaseDialog, RunbookDialog, ScheduleReleaseDialog } from './release';
 import { PeekDialog, PeekListDialog, PickPipelineDialog } from './control';
 import { AttachDialog, ImageDialog } from './pending';
 import { CaptureDialog } from './requests';
@@ -67,6 +67,8 @@ export function Overlays(): ReactNode {
       return <ReleaseDialog taskIds={overlay.taskIds} scheduledFor={overlay.scheduledFor} />;
     case 'reschedule-release':
       return <RescheduleReleaseDialog releaseId={overlay.releaseId} />;
+    case 'runbook':
+      return <RunbookDialog key={overlay.releaseId} releaseId={overlay.releaseId} />;
     case 'run':
       return <RunDialog pipelineId={overlay.pipelineId} taskId={overlay.taskId} environment={overlay.environment} />;
     case 'paste-variables':

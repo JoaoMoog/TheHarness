@@ -921,6 +921,15 @@ export type AssistInput =
       model: string;
     }
   | {
+      /** O passo a passo da Subida: a ordem e a duração de cada passo, a partir do que as regras montaram. Nenhum código. */
+      kind: 'runbook';
+      tasks: Array<{ title: string; repositories: string[]; card?: number }>;
+      steps: Array<{ id: string; kind: string; title: string; minutes: number; repository?: string; detail?: string }>;
+      /** "repositório:caminho (N linhas)". */
+      files: string[];
+      model: string;
+    }
+  | {
       /** A conversa com o Maestro: a pergunta, as últimas mensagens e os fatos do app que podem responder. Nenhum código. */
       kind: 'chat';
       question: string;

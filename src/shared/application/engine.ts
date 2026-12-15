@@ -86,6 +86,7 @@ import { TIMELINE_EVERY_MS, dayOf, frameKey, frameOf, timelineDay } from '../dom
 import { withPremortemWatch } from '../domain/delivery/premortem';
 import { specActions } from './ai/spec';
 import { premortemActions } from './delivery/premortem';
+import { runbookActions } from './delivery/runbook';
 import { hotspotsActions } from './delivery/hotspots';
 import { forecastActions } from './tasks/forecast';
 import type { Services } from './ports';
@@ -706,6 +707,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // IA que pensa antes (a especificação, o pré-mortem) e ver o tempo (arquivos quentes, a previsão).
   const spec = specActions({ read: () => snapshot, write: update, context, services });
   const premortem = premortemActions({ read: () => snapshot, write: update, context, services, assessRisk: (input) => risk.assessRisk(input) });
+  const runbook = runbookActions({ read: () => snapshot, write: update, context, services, assessRisk: (input) => risk.assessRisk(input) });
   const hotspots = hotspotsActions({ read: () => snapshot, write: update, context, services });
   const forecast = forecastActions({ read: () => snapshot, context, services });
   // A caixa de avisos e o "Desfazer" do que os agentes fizeram sozinhos.
@@ -830,6 +832,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     approveSpec: spec.approveSpec,
     dropSpec: spec.dropSpec,
     premortemFor: premortem.premortemFor,
+    runbookFor: runbook.runbookFor,
+    saveRunbook: runbook.saveRunbook,
+    markRunbookStep: runbook.markRunbookStep,
     readHotspots: hotspots.readHotspots,
     wantReviewer: hotspots.wantReviewer,
     forecastCard: forecast.forecastCard,

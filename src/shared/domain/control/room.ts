@@ -6,6 +6,7 @@ import { workTasks } from '../tasks/card-tree';
 import { waitingReviews } from '../review/review-requests';
 import { RELEASE_ACTIVE } from '../delivery/release';
 import { planRelease } from '../delivery/release-plan';
+import { personStepWaiting, stepAt } from '../delivery/runbook';
 import { calendarDaysBetween, isSameDay, parseLocalDate, startOfDay } from '../../kernel/time';
 import { matches } from '../../kernel/page';
 import { deliveredToTell, liveAtOf } from '../delivery/tell-requester';
@@ -390,6 +391,8 @@ export type Approval =
   | { kind: 'request'; at: string; inboxId: string; from?: string; title: string }
   /** A Subida sugerida: as tarefas aprovadas, numa boa hora. */
   | { kind: 'release-plan'; at: string; taskIds: string[]; scheduledFor?: string }
+  /** A Subida está esperando um passo da pessoa no passo a passo (o script de banco, um passo que ela escreveu). */
+  | { kind: 'runbook-step'; at: string; releaseId: string; release: string; stepId: string; title: string }
   /** Chegou em produção e quem pediu ainda não sabe: a mensagem já está pronta para copiar. */
   | { kind: 'tell-requester'; at: string; task: Task; who: string }
   /** A wiki do sistema pode ganhar esta entrega: `ready` quando a proposta da IA já está escrita. */
@@ -406,6 +409,8 @@ export function approvalKeyOf(item: Approval): string {
       return `request:${item.inboxId}`;
     case 'release-plan':
       return `release-plan:${item.taskIds.join(',')}`;
+    case 'runbook-step':
+      return `runbook-step:${item.releaseId}:${item.stepId}`;
     case 'card-message':
       return `card-message:${item.task.id}:${item.messageId}`;
     case 'build-fix':
@@ -471,7 +476,18 @@ export function forApproval(snapshot: Snapshot, now: Date, systemId: string | nu
     }
   }
   const plan = planRelease(snapshot, now, systemId);
-  if (plan && plan.taskIds.length > 0) items.push({ kind: 'release-plan', at: now.toISOString(), taskIds: plan.taskIds, ...(plan.scheduledFor ? { scheduledFor: plan.scheduledFor } : {}) });
+  if (plan && plan.taskIds.length > 0) {
+    // A hora do de acordo mais novo: recusada, a sugestão só volta quando outra tarefa for aprovada.
+    const at = plan.taskIds.map((id) => snapshot.tasks.find((task) => task.id === id)?.consent?.at ?? '').sort().at(-1) || now.toISOString();
+    items.push({ kind: 'release-plan', at, taskIds: plan.taskIds, ...(plan.scheduledFor ? { scheduledFor: plan.scheduledFor } : {}) });
+  }
+  for (const release of snapshot.releases ?? []) {
+    const step = personStepWaiting(release, now, snapshot.runs);
+    if (!step) continue;
+    const taskShown = release.taskIds.some((id) => shown(snapshot.tasks.find((task) => task.id === id)?.systemId));
+    if (!taskShown) continue;
+    items.push({ kind: 'runbook-step', at: stepAt(release.scheduledFor ?? release.createdAt, step), releaseId: release.id, release: release.name, stepId: step.id, title: step.title });
+  }
   items.push(...proposals(snapshot, now, systemId));
   // O que a conversa com o Maestro pediu vale em qualquer sistema: foi a pessoa que pediu.
   for (const request of waitingChatRequests(snapshot.chatRequests)) items.push({ kind: 'chat-request', at: request.at, request });

@@ -1,3 +1,4 @@
+import { homologCode } from '@shared/domain/delivery/homolog-group';
 import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { approvalKeyOf, forApproval } from '@shared/domain/control/room';
@@ -27,7 +28,7 @@ export function approvalKind(item: Approval): Kind {
   if (item.kind === 'drift-back' || item.kind === 'hotfix-back') return 'pr';
   if (item.kind === 'homolog-post' || item.kind === 'card-sync' || item.kind === 'incident') return 'card';
   if (item.kind === 'chat-request') return item.request.kind === 'teams-message' || item.request.kind === 'teams-post' ? 'request' : 'card';
-  return item.kind === 'request' ? 'request' : item.kind === 'teams-card' ? 'card' : item.kind === 'release-plan' ? 'release' : item.kind === 'fix' ? 'agent' : item.kind === 'pr-replies' ? 'pr' : 'card';
+  return item.kind === 'request' ? 'request' : item.kind === 'teams-card' ? 'card' : item.kind === 'release-plan' || item.kind === 'runbook-step' ? 'release' : item.kind === 'fix' ? 'agent' : item.kind === 'pr-replies' ? 'pr' : 'card';
 }
 
 /** Quantos pedidos de aprovação cabem de uma vez; o resto fica nas páginas seguintes. */
@@ -50,6 +51,15 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
   const a = c.approvals;
   const k = t.consent;
   const taskRef = (task: Task): string => `${cardRef(task)} ${task.title}`.trim();
+  /** Quem aprovou no grupo de homologação (ou em outro lugar, pelo de acordo do cliente). */
+  const homologBridge = (taskIds: readonly string[]): string | null => {
+    const approved = taskIds.flatMap((id) => snapshot.tasks.filter((task) => task.id === id && task.consent?.kind === 'client'));
+    if (approved.length === 0) return null;
+    // O de acordo que veio do grupo leva o código da tarefa (#H-1234) na evidência.
+    const inGroup = approved.filter((task) => task.consent!.evidence.includes(homologCode(task)));
+    if (approved.length > 1) return inGroup.length === approved.length ? t.homologBridge.approvedMany(approved.length) : t.homologBridge.consentMany(approved.length);
+    return inGroup.length === 1 ? t.homologBridge.approvedBy(approved[0]!.consent!.by) : t.homologBridge.consentBy(approved[0]!.consent!.by);
+  };
   function lines(item: Approval): Omit<ApprovalLine, 'opensDialog' | 'effect'> {
     switch (item.kind) {
       case 'bug-fix':
@@ -107,9 +117,17 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
       case 'release-plan':
         return {
           title: a.releasePlan(item.taskIds.length),
-          detail: a.releasePlanDetail(item.scheduledFor ? dayAndTime(item.scheduledFor, now).toLowerCase() : null),
+          detail: [homologBridge(item.taskIds), a.releasePlanDetail(item.scheduledFor ? dayAndTime(item.scheduledFor, now).toLowerCase() : null)].filter(Boolean).join(' · '),
           action: a.schedule,
           run: () => open({ kind: 'schedule-release', taskIds: item.taskIds, ...(item.scheduledFor ? { scheduledFor: item.scheduledFor } : {}) }),
+        };
+      case 'runbook-step':
+        return {
+          title: t.runbook.waitingYou(item.title),
+          detail: `${item.release} · ${t.runbook.waitingYouDetail}`,
+          action: t.runbook.see,
+          // Abre o passo a passo: marcar feito um script de banco é decisão de quem rodou, nunca em lote.
+          run: () => open({ kind: 'peek', target: { kind: 'release', releaseId: item.releaseId } }),
         };
       case 'tell-requester':
         return {
@@ -127,7 +145,7 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
       }
     }
   }
-  const opensDialog = (item: Approval): boolean => item.kind === 'release-plan' || item.kind === 'fix' || item.kind === 'tell-requester' || (item.kind === 'wiki' && item.ready);
+  const opensDialog = (item: Approval): boolean => item.kind === 'release-plan' || item.kind === 'runbook-step' || item.kind === 'fix' || item.kind === 'tell-requester' || (item.kind === 'wiki' && item.ready);
   function effect(item: Approval): string[] {
     const e = k.effect;
     switch (item.kind) {
@@ -169,6 +187,8 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
         return [e.tell];
       case 'release-plan':
         return [e.releasePlan];
+      case 'runbook-step':
+        return [e.runbookStep];
       case 'chat-request':
         return [chatRequestEffect(item.request)];
     }

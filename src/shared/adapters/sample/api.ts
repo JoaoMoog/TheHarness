@@ -32,6 +32,7 @@ import { habitsActions } from '../../application/habits/habits';
 import { withSampleDeliveries } from './deliveries';
 import { specActions } from '../../application/ai/spec';
 import { premortemActions } from '../../application/delivery/premortem';
+import { runbookActions } from '../../application/delivery/runbook';
 import { hotspotsActions } from '../../application/delivery/hotspots';
 import { forecastActions } from '../../application/tasks/forecast';
 import { withPremortemWatch } from '../../domain/delivery/premortem';
@@ -354,6 +355,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   // A especificação, o pré-mortem, os arquivos quentes e a previsão: o mesmo código do app, com o Git, o Azure e a IA de mentira.
   const spec = specActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const premortem = premortemActions({ read: () => snapshot, write: (next) => update(next), context, services, assessRisk: (input) => risk.assessRisk(input) });
+  const runbook = runbookActions({ read: () => snapshot, write: (next) => update(next), context, services, assessRisk: (input) => risk.assessRisk(input) });
   const hotspots = hotspotsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const forecast = forecastActions({ read: () => snapshot, context, services });
   const contents = releaseContentsActions({ read: () => snapshot, services, now: () => context().now });
@@ -664,6 +666,9 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     approveSpec: spec.approveSpec,
     dropSpec: spec.dropSpec,
     premortemFor: premortem.premortemFor,
+    runbookFor: runbook.runbookFor,
+    saveRunbook: runbook.saveRunbook,
+    markRunbookStep: runbook.markRunbookStep,
     readHotspots: hotspots.readHotspots,
     wantReviewer: hotspots.wantReviewer,
     forecastCard: forecast.forecastCard,

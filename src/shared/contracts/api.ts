@@ -52,6 +52,7 @@ import type { ReleaseContents } from '../domain/delivery/release-contents';
 import type { CardStateResult, CardStatus } from '../domain/tasks/cards';
 import type { SpecLists } from '../domain/ai/spec';
 import type { Premortem } from '../domain/delivery/premortem';
+import type { ReleaseRunbook } from '../domain/delivery/runbook';
 import type { TimelineDay } from '../domain/control/time-machine';
 import type { CardForecast } from '../domain/tasks/forecast';
 import type { LocalSettings, TransferPartId, TransferPartSummary, TransferProblem, TransferResult } from '../domain/settings/transfer';
@@ -228,6 +229,8 @@ export interface ReleaseInput {
   target?: string;
   /** O pré-mortem visto ao agendar; com `watch`, o app vigia os sinais depois que ela ficar no ar. */
   premortem?: Premortem;
+  /** O passo a passo conferido pela pessoa: a ordem e a hora de cada passo. */
+  runbook?: ReleaseRunbook;
 }
 
 /** As horas de uma tarefa num dia, conferidas pela pessoa, para o campo Completed Work do card. */
@@ -414,6 +417,12 @@ export interface MaestroApi {
   dropSpec(taskId: string): Promise<void>;
   /** O pré-mortem de uma Subida antes de agendar: os três jeitos mais prováveis de dar errado, com sinal e plano. Nada é guardado. */
   premortemFor(input: { taskIds: string[] }): Promise<Premortem>;
+  /** O passo a passo de uma Subida antes de agendar: a ordem e a hora de cada passo, pelas regras ou pelo Copilot. Nada é guardado. */
+  runbookFor(input: { taskIds: string[]; premortem?: boolean }): Promise<ReleaseRunbook>;
+  /** Guarda o passo a passo mudado de uma Subida que ainda não começou. */
+  saveRunbook(input: { releaseId: string; runbook: ReleaseRunbook }): Promise<void>;
+  /** Marca (ou desmarca) um passo da pessoa como feito: o Maestro segue para o próximo. */
+  markRunbookStep(input: { releaseId: string; stepId: string; done: boolean }): Promise<void>;
   /** Lê de novo o Git dos repositórios (todos, sem `repositoryIds`) para os arquivos quentes, quando a leitura está velha (ou com `force`). */
   readHotspots(input?: { repositoryIds?: string[]; force?: boolean }): Promise<void>;
   /** Quer (ou não quer mais) alguém como revisor do pull request da tarefa: entra primeiro quando ele abrir. Nada é enviado agora. */

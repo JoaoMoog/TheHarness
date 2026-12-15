@@ -14,6 +14,9 @@ import { freezeText, zonedWhen } from '@shared/presentation/format/freeze';
 import { Button, CancelButton, Code, Field, Modal, Pill, Segmented, TextArea, TextInput, cx } from '@/components/kit';
 import { ReleaseRisk } from '@/components/release-risk';
 import { PremortemPanel } from '@/components/premortem';
+import { RunbookPanel, RunbookSteps } from '@/components/runbook';
+import type { ReleaseRunbook } from '@shared/domain/delivery/runbook';
+import { runbookStaged, validRunbook } from '@shared/domain/delivery/runbook';
 import type { Premortem } from '@shared/domain/delivery/premortem';
 import { BranchChoice } from '@/components/branch-choice';
 import type { BranchFrom } from '@shared/domain/tasks/naming';
@@ -203,7 +206,8 @@ export function ReleaseDialog({ taskIds, scheduledFor: suggested }: { taskIds: s
   const frozen = freezeReason(scheduledFor ?? now, snapshot.settings.releaseFreeze);
   const blocked = (when === 'later' && !scheduledFor) || (frozen !== null && !override.trim()) || targetMissing(target);
   const [premortem, setPremortem] = useState<Premortem | undefined>(undefined);
-  const freezeOverride = { ...(frozen ? { freezeOverride: override.trim() } : {}), ...targetOf(target), ...(premortem ? { premortem } : {}) };
+  const [runbook, setRunbook] = useState<ReleaseRunbook | undefined>(undefined);
+  const freezeOverride = { ...(frozen ? { freezeOverride: override.trim() } : {}), ...targetOf(target), ...(premortem ? { premortem } : {}), ...(runbook ? { runbook } : {}) };
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -251,6 +255,7 @@ export function ReleaseDialog({ taskIds, scheduledFor: suggested }: { taskIds: s
           </ul>
         </section>
         <ReleaseTarget taskIds={taskIds} value={target} onChange={setTarget} />
+        <RunbookPanel taskIds={taskIds} scheduledFor={scheduledFor} name={name} onChange={setRunbook} />
         <ReleaseRisk taskIds={taskIds} environment="prod" at={scheduledFor ?? now} />
         <PremortemPanel taskIds={taskIds} onChange={setPremortem} />
         <section className="flex flex-col gap-2">
@@ -381,6 +386,7 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
   const [override, setOverride] = useState('');
   const [target, setTarget] = useState<BranchFrom>({ environment: 'prod' });
   const [premortem, setPremortem] = useState<Premortem | undefined>(undefined);
+  const [runbook, setRunbook] = useState<ReleaseRunbook | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const scheduledFor = slot === 'pick' ? (pickedAt && chosenTime(isoToZoned(pickedAt), now) ? pickedAt : null) : chosenTime(dateTime, now);
   const frozen = scheduledFor ? freezeReason(scheduledFor, snapshot.settings.releaseFreeze) : null;
@@ -397,7 +403,7 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
     if (blocked || !scheduledFor) return;
     setBusy(true);
     try {
-      await api.createRelease({ taskIds: chosen, scheduledFor, ...(frozen ? { freezeOverride: override.trim() } : {}), ...targetOf(target), ...(premortem ? { premortem } : {}) });
+      await api.createRelease({ taskIds: chosen, scheduledFor, ...(frozen ? { freezeOverride: override.trim() } : {}), ...targetOf(target), ...(premortem ? { premortem } : {}), ...(runbook ? { runbook } : {}) });
       notify(s.scheduled(dayAndTime(scheduledFor, now).toLowerCase()));
       close();
     } finally {
@@ -427,7 +433,7 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
       title={s.title}
       kind="release"
       onClose={close}
-      width="lg"
+      width="xl"
       footer={
         <>
           <CancelButton />
@@ -445,7 +451,7 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
         </>
       }
     >
-      <form id="schedule-release-form" onSubmit={submit} className="grid gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <form id="schedule-release-form" onSubmit={submit} className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         <div className="flex min-w-0 flex-col gap-5">
           <p className="font-semibold">{s.heading}</p>
           <fieldset className="flex min-w-0 flex-col gap-2">
@@ -551,19 +557,83 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
           <section className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold text-foreground">{s.auto}</h3>
             <ol className="flex flex-col gap-1.5 border-l-2 border-kind-release/50 pl-3">
-              {steps.map((step) => (
-                <li key={step.kind} className="flex gap-2 text-sm">
-                  <span className={cx('w-28 shrink-0 font-mono text-caption whitespace-nowrap', step.kind === 'if-worse' ? 'text-destructive' : 'text-kind-release')}>{stepTime(step)}</span>
-                  <span>{stepText(step)}</span>
-                </li>
-              ))}
+              {steps
+                .filter((step) => step.kind === 'build-now' || (!runbook && step.kind !== 'if-worse'))
+                .map((step) => (
+                  <li key={step.kind} className="flex gap-2 text-sm">
+                    <span className="w-28 shrink-0 font-mono text-caption whitespace-nowrap text-kind-release">{stepTime(step)}</span>
+                    <span>{stepText(step)}</span>
+                  </li>
+                ))}
             </ol>
-            <p className="text-caption text-muted-foreground">{snapshot.settings.releaseScheduler?.enabled ? s.onAzure : s.keepOpen}</p>
           </section>
+          <RunbookPanel taskIds={chosen} scheduledFor={scheduledFor} name={name} onChange={setRunbook} />
+          {steps
+            .filter((step) => step.kind === 'if-worse')
+            .map((step) => (
+              <p key={step.kind} className="flex gap-2 text-sm">
+                <span className="shrink-0 font-mono text-caption text-destructive">{stepTime(step)}</span>
+                <span>{stepText(step)}</span>
+              </p>
+            ))}
+          <p className="text-caption text-muted-foreground">{runbook && runbookStaged(runbook) ? t.runbook.staged : snapshot.settings.releaseScheduler?.enabled ? s.onAzure : s.keepOpen}</p>
           {chosen.length > 0 && scheduledFor ? <ReleaseRisk taskIds={chosen} environment="prod" at={scheduledFor} /> : null}
           <PremortemPanel taskIds={chosen} onChange={setPremortem} />
         </div>
       </form>
+    </Modal>
+  );
+}
+
+/* ----------------------------------------- "Mudar passo a passo" */
+
+/** Muda o passo a passo de uma Subida que ainda não começou: a ordem, os minutos, os passos da pessoa. */
+export function RunbookDialog({ releaseId }: { releaseId: string }): ReactNode {
+  const { api, snapshot, close, notify } = useApp();
+  const release = (snapshot.releases ?? []).find((each) => each.id === releaseId);
+  const [steps, setSteps] = useState(() => release?.runbook?.steps ?? []);
+  const [busy, setBusy] = useState(false);
+  const r = t.runbook;
+  if (!release?.runbook) return null;
+  const runbook = release.runbook;
+  const problem = validRunbook(steps);
+  const base = release.scheduledFor ?? release.createdAt;
+
+  async function save(): Promise<void> {
+    if (problem) return;
+    setBusy(true);
+    try {
+      await api.saveRunbook({ releaseId, runbook: { ...runbook, steps } });
+      notify(r.saved);
+      close();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title={r.editTitle}
+      kind="release"
+      onClose={close}
+      width="lg"
+      footer={
+        <>
+          <CancelButton />
+          <Button variant="primary" busy={busy} disabled={Boolean(problem)} onClick={() => void save()} data-autofocus>
+            {r.save}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p className="flex flex-wrap items-center gap-2">
+          <Code>{release.name}</Code>
+        </p>
+        <RunbookSteps steps={steps} base={base} onSteps={setSteps} />
+        {problem ? <p className="text-caption text-destructive">{r.invalid[problem] ?? problem}</p> : null}
+        <p className="text-caption text-muted-foreground">{runbookStaged({ ...runbook, steps }) ? r.staged : r.allAtOnce}</p>
+      </div>
     </Modal>
   );
 }

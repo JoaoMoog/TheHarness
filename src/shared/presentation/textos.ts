@@ -78,6 +78,7 @@ import { foraDaTelaTexts } from './textos-fora-da-tela';
 import { habitsTexts, ritualsTexts } from './textos-habitos';
 import { pensarTexts } from './textos-pensar';
 import { spokenTexts } from './textos-spoken';
+import { roteiroTexts } from './textos-roteiro';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -147,6 +148,8 @@ export const t = {
   ...pensarTexts,
   /** "Criar card falando": o microfone que vira card no Azure (`textos-spoken.ts`). */
   spoken: spokenTexts,
+  /** O roteiro da Subida e a ponte da homologação até ela (`textos-roteiro.ts`). */
+  ...roteiroTexts,
   homologGroup: homologGroupTexts,
   costs: costsTexts,
   /** Os bancos de dados (`textos-databases.ts`). */

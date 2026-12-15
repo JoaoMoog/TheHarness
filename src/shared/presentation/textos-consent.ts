@@ -63,7 +63,8 @@ export const consentTexts = {
     wikiSuggest: 'A IA escreve a proposta da página aqui no Maestro. Nada vai para a wiki ainda.',
     wikiReady: 'Abre a proposta para você conferir. A wiki só muda quando você salvar lá.',
     tell: 'Abre a mensagem pronta para você copiar e mandar. O Maestro não envia nada.',
-    releasePlan: 'Abre o agendamento para você conferir a hora e as tarefas.',
+    releasePlan: 'Abre o agendamento com a hora, as tarefas e o passo a passo já preenchidos, para você conferir.',
+    runbookStep: 'Abre o passo a passo da Subida. Quando você marcar feito, o Maestro segue para o próximo passo.',
   },
   offReason: {
     manual: 'pedido seu',

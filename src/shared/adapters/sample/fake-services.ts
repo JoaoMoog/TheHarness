@@ -1485,6 +1485,21 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             model: input.model,
           };
         }
+        if (input.kind === 'runbook') {
+          // A IA de mentira: mantém a ordem das regras e diz o porquê de cada passo.
+          return {
+            answer: JSON.stringify({
+              steps: input.steps.map((step) => ({
+                id: step.id,
+                minutes: step.minutes,
+                withPrevious: false,
+                why: step.kind === 'db' ? 'A coluna nova precisa existir antes do código.' : step.kind === 'deploy' ? `${step.repository ?? 'Este'} serve quem vem depois.` : step.kind === 'check' ? 'Só fecha vendo produção bem.' : 'Quem usa fica sabendo antes.',
+              })),
+            }),
+            credits: 0.1,
+            model: input.model,
+          };
+        }
         if (input.kind === 'chat') {
           // A IA de mentira: responde com o primeiro fato que não é a tela, e mostra os que têm cartão.
           const useful = input.facts.filter((fact) => fact.id !== 'screen');

@@ -27,6 +27,8 @@ export type Overlay =
   | { kind: 'consent'; taskId: string }
   | { kind: 'release'; taskIds: string[]; scheduledFor?: string }
   | { kind: 'reschedule-release'; releaseId: string }
+  /** "Mudar passo a passo" de uma Subida que ainda não começou. */
+  | { kind: 'runbook'; releaseId: string }
   | { kind: 'run'; pipelineId: string; taskId?: string; environment?: EnvironmentId }
   | { kind: 'paste-variables' }
   | { kind: 'teach'; noteId?: string; systemId?: string }

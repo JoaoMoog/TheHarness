@@ -1,4 +1,5 @@
 import { MAGNIFIER_SHORTCUT } from '../domain/settings/outside';
+import { readRunbook } from '../domain/delivery/runbook';
 import { readPremortem } from '../domain/delivery/premortem';
 import { readHotspots } from '../domain/delivery/hotspots';
 import type { RepoHeat } from '../domain/delivery/hotspots';
@@ -1176,8 +1177,9 @@ function homologPost(value: unknown): HomologPost | undefined {
 function release(value: unknown): Release[] {
   if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['status'] !== 'string' || !Array.isArray(value['taskIds'])) return [];
   const premortem = readPremortem(value['premortem']);
-  const { premortem: _drop, ...rest } = value as unknown as Release;
-  return [{ ...rest, branches: Array.isArray(value['branches']) ? (value['branches'] as Release['branches']) : [], ...(premortem ? { premortem } : {}) }];
+  const runbook = readRunbook(value['runbook']);
+  const { premortem: _drop, runbook: _dropRunbook, ...rest } = value as unknown as Release;
+  return [{ ...rest, branches: Array.isArray(value['branches']) ? (value['branches'] as Release['branches']) : [], ...(premortem ? { premortem } : {}), ...(runbook ? { runbook } : {}) }];
 }
 
 export function readSettings(value: unknown): Settings {
