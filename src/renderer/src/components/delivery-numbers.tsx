@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { doraReport, worstSystem } from '@shared/domain/delivery/dora';
 import type { DoraPeriod, DoraRelease } from '@shared/domain/delivery/dora';
 import { doraDuration } from '@shared/presentation/textos-dezembro';
@@ -87,16 +88,18 @@ export function DeliveryNumbersPanel(): ReactNode {
           <p className="rounded-md border border-dashed border-border-strong px-4 py-3 text-sm text-muted-foreground">{d.empty}</p>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
               {tiles.map((tile) => (
-                <StatTile key={tile.metric} label={tile.label} value={tile.value} hint={tile.hint} {...(tile.delta ? { delta: tile.delta } : {})} {...(tile.tone ? { tone: tile.tone } : {})}>
+                <StatTile key={tile.metric} label={tile.label} value={tile.value} {...(tile.delta ? { delta: tile.delta } : {})} {...(tile.tone ? { tone: tile.tone } : {})}>
+                  {tile.hint ? <p className="text-caption text-muted-foreground">{tile.hint}</p> : null}
                   <button
                     type="button"
                     onClick={() => setOpen(tile.metric)}
                     aria-label={d.seeReleases(tile.label)}
-                    className="self-start text-caption font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="mt-auto inline-flex items-center gap-0.5 self-start pt-1 text-caption font-medium underline decoration-border-strong underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {d.seeShort}
+                    <ChevronRight aria-hidden className="size-3.5" />
                   </button>
                 </StatTile>
               ))}
