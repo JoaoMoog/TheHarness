@@ -27,7 +27,7 @@ import { ActivityBlock, HealthBlock } from './merged';
 import { DaySentenceLine } from './day-sentence';
 import { CleanupSuggestion } from './cleanup';
 import { markBlockUsed } from '@/lib/usage';
-import { CalmLines, MomentChip, NowCard, useRoomMoment } from './now';
+import { CalmLines, NowCard, useRoomMoment } from './now';
 import { arrangeMain, roomVoices } from '@shared/domain/control/calm';
 import type { BlockVoice } from '@shared/domain/control/calm';
 import { MOMENT_BLOCKS } from '@shared/domain/control/moment';
@@ -275,7 +275,6 @@ export function ControlRoomScreen(): ReactNode {
             <span className="text-sm text-muted-foreground">
               <LiveClock />
             </span>
-            {focusing ? null : <MomentChip />}
           </div>
           <WhatISeeBar />
         </div>

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openNote, openTab } from './tabs';
+import { openNote, openTab, openMyTasks } from './tabs';
 import type { Locator, Page } from '@playwright/test';
 
 /** Um dia daqui a `days` dias (ou o primeiro com aquele dia da semana, 0 = domingo), em Brasília: "2026-12-12" e "12/12". */
@@ -771,13 +771,15 @@ test.describe('configuração', () => {
 
   test('o limite de tarefas ao mesmo tempo muda o que a primeira tela avisa', async ({ page }) => {
     await page.goto('/#sala');
-    await expect(page.getByText('Acima do seu limite de 3 ao mesmo tempo')).toBeVisible();
+    // O aviso do limite mora no "Ver maior" de Minhas tarefas (0.61.0).
+    await expect((await openMyTasks(page)).getByText('Acima do seu limite de 3 ao mesmo tempo')).toBeVisible();
+    await page.keyboard.press('Escape');
     await page.goto('/#ajustes');
     await page.getByRole('button', { name: 'Aumentar' }).click();
     await expect(page.locator('output')).toHaveText('4');
 
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Minhas tarefas' })).toBeVisible();
-    await expect(page.getByText('Acima do seu limite')).toHaveCount(0);
+    await expect((await openMyTasks(page)).getByText('Acima do seu limite')).toHaveCount(0);
   });
 });

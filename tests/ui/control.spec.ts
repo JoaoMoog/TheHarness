@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openMoreActions, openSchedule, showQuietBlocks, showTimeline, openAsk } from './tabs';
+import { openMoreActions, openSchedule, showQuietBlocks, showTimeline, openAsk, openComment } from './tabs';
 
 /** A Sala de controle: a tela inicial, com tudo numa tela só. */
 
@@ -35,7 +35,8 @@ test.describe('a Sala de controle', () => {
     await expect(page.getByRole('heading', { name: 'Fluxo ao vivo', exact: true })).toHaveCount(0);
     // A tarefa atual, com o "onde parei" e o campo para comentar no card.
     await expect(page.getByText('Você está em', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Comentar no card')).toBeVisible();
+    // Comentar no card fica em "Mais" da tarefa (0.61.0).
+    await expect(await openComment(page)).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -81,7 +82,7 @@ test.describe('a Sala de controle', () => {
 
   test('comentar no card manda o comentário e limpa o campo', async ({ page }) => {
     await page.goto('/');
-    await page.getByLabel('Comentar no card').fill('Falta validar o limite noturno com a Marina.');
+    await (await openComment(page)).fill('Falta validar o limite noturno com a Marina.');
     await page.getByRole('button', { name: 'Enviar' }).first().click();
     await expect(page.getByRole('status')).toContainText(/Comentário enviado ao card|Anotado no histórico da tarefa/);
     await expect(page.getByLabel('Comentar no card')).toHaveValue('');

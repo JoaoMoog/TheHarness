@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openMyTasks } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -48,7 +49,10 @@ test('o Microsoft 365 entra uma vez para o calendário e o Teams, e as mensagens
   await expect(report).toContainText('Demorada');
 
   // Rápidas e demoradas separadas com um clique.
-  await page.getByRole('group', { name: 'Mostrar tarefas' }).getByRole('button', { name: 'Rápidas' }).click();
-  await expect(bug).toBeVisible();
-  await expect(report).toHaveCount(0);
+  // No "Ver maior" de Minhas tarefas (0.61.0).
+  const dialog = await openMyTasks(page);
+  await dialog.getByRole('group', { name: 'Mostrar tarefas' }).getByRole('button', { name: 'Rápidas' }).click();
+  const list = dialog.getByRole('list', { name: 'As outras' });
+  await expect(list.getByRole('listitem').filter({ hasText: 'data de vencimento errada' })).toBeVisible();
+  await expect(list.getByRole('listitem').filter({ hasText: 'relatório novo de inadimplência' })).toHaveCount(0);
 });

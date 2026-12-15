@@ -43,10 +43,13 @@ export function dayMoment(settings: Pick<Settings, 'workday'>, now: Date): DayMo
   return 'evening';
 }
 
-/** O que sobe para o alto da área principal em cada momento, nesta ordem. */
+/**
+ * O que sobe para o alto da área principal em cada momento, nesta ordem. Durante o dia
+ * nada entra a mais (0.61.0): o Fluxo ao vivo repetia o que o "Agora" já mostra.
+ */
 export const MOMENT_BLOCKS: Readonly<Record<DayMoment, readonly RoomBlockId[]>> = {
   morning: ['myDay'],
-  day: ['feed'],
+  day: [],
   evening: ['myDay'],
 };
 

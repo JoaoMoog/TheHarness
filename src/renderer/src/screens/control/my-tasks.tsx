@@ -3,7 +3,7 @@ import { ArrowUpFromLine, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Co
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { CardAncestor, InboxItem, Task } from '@shared/domain/model';
-import { groupKeys, isUnder, pathOf, taskTree, visibleRows, workTasks } from '@shared/domain/tasks/card-tree';
+import { groupKeys, isUnder, taskTree, visibleRows, workTasks } from '@shared/domain/tasks/card-tree';
 import type { TreeRow } from '@shared/domain/tasks/card-tree';
 import { ENVIRONMENT_ORDER } from '@shared/domain/model';
 import { daysToDue } from '@shared/domain/control/room';
@@ -77,6 +77,7 @@ function CommentBox({ task }: { task: Task }): ReactNode {
       </label>
       <input
         id={id}
+        autoFocus
         value={text}
         onChange={(event) => setText(event.target.value)}
         placeholder={hasCard ? c.tasks.commentPlaceholder : c.tasks.commentNoCardPlaceholder}
@@ -132,6 +133,7 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
   const [editing, setEditing] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [more, setMore] = useState(false);
+  const [commenting, setCommenting] = useState(false);
   const action = nextAction(task, routeOptionsOf(features));
   // Sem o caminho até a produção (nada conectado), o próximo passo é concluir.
   const routed = routeApplies(task, features);
@@ -159,11 +161,6 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
           <PendingChip task={task} />
           <CardChangedPill task={task} />
         </p>
-        {pathOf(task).length > 0 ? (
-          <p className="truncate text-[0.6875rem] text-muted-foreground" title={rawPath(pathOf(task))}>
-            {rawPath(pathOf(task))}
-          </p>
-        ) : null}
         {routed ? <RouteTrail task={task} now={new Date()} className="mt-1.5" /> : null}
       </div>
       {editing ? (
@@ -179,12 +176,14 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
           )}
         </p>
       )}
-      {/* Com o calendário: livre até quando, a próxima reunião e as de hoje. */}
-      <Today />
+      {/* Com o calendário: livre até quando, numa linha (as reuniões de depois ficam na dica). */}
+      <Today compact />
       <AgentWorking task={task} />
-      <TaskAlerts task={task} alerts={alerts.get(task.id) ?? []} />
+      {/* A Subida de hoje já está no caminho da tarefa: o aviso não repete. */}
+      <TaskAlerts task={task} alerts={(alerts.get(task.id) ?? []).filter((alert) => !(routed && alert.promotionToday))} />
       <WaitingPanel task={task} compact />
-      <CommentBox task={task} />
+      {/* Comentar no card fica em "Mais": a caixa aberta o tempo todo pesava na Sala (0.61.0). */}
+      {commenting ? <CommentBox task={task} /> : null}
       {/* O caminho até a produção e só o próximo passo como botão; o resto fica em "Mais". */}
       <div className="flex flex-wrap items-center gap-2" data-next-step>
         {routed ? <NextStep task={task} action={action} compact /> : conclude}
@@ -204,6 +203,12 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
                   </button>
                 </li>
               ) : null}
+              <li>
+                <button type="button" className={MENU_ITEM} aria-expanded={commenting} onClick={() => setCommenting(!commenting)}>
+                  <MessageSquare aria-hidden className="size-4 text-muted-foreground" />
+                  {c.tasks.commentOnCard}
+                </button>
+              </li>
               <li>
                 <button type="button" className={MENU_ITEM} onClick={() => setEditing(true)}>
                   <NotebookPen aria-hidden className="size-4 text-muted-foreground" />
@@ -595,15 +600,13 @@ function TaskTreeList({ rows, loose, collapsed, className }: { rows: readonly Tr
 const LOOSE_SHOWN = 4;
 
 export function MyTasks(): ReactNode {
-  const { snapshot, open, features, systemId } = useApp();
+  const { open } = useApp();
   const { task } = useNow();
   const id = useId();
-  const [effort, setEffort] = useState<EffortFilter>('all');
   const collapsed = useCollapsed();
-  const { rows, loose } = useMyTaskTree(effort);
-  // Mais tarefas sendo feitas do que o limite dos Ajustes: o aviso fica no título, onde a pessoa olha.
-  const limit = snapshot.settings.maxTasksInProgress;
-  const overLimit = workTasks(snapshot.tasks.filter((each) => systemId === null || each.systemId === systemId)).filter((each) => each.stage === 'doing').length > limit;
+  const { rows, loose } = useMyTaskTree('all');
+  // Na Sala, só a tarefa atual e a árvore. Filtrar, recolher, atualizar do Azure e o aviso do limite
+  // ficam no "Ver maior" (0.61.0): menos botões à vista para quem só quer achar a próxima tarefa.
   return (
     <Panel aria-labelledby={id} data-tour="tasks" className="gap-0 py-0">
       <RoomHeader
@@ -611,43 +614,36 @@ export function MyTasks(): ReactNode {
         icon={<ListTodo aria-hidden className="size-3.5 text-kind-card" />}
         title={c.tasks.title}
         help="tasks"
-        hint={snapshot.settings.automatic ? c.tasks.organized : undefined}
         action={
-          <>
-            {features.cards ? <RefreshCards size="sm" /> : null}
-            <Button size="sm" variant="ghost" icon={<Maximize2 aria-hidden className="size-3.5" />} title={c.tasks.expandHint} onClick={() => open({ kind: 'my-tasks' })}>
-              {c.tasks.expand}
-            </Button>
-          </>
+          <Button size="sm" variant="ghost" icon={<Maximize2 aria-hidden className="size-3.5" />} title={c.tasks.expandHint} onClick={() => open({ kind: 'my-tasks' })}>
+            {c.tasks.expand}
+          </Button>
         }
       />
-      <div className="flex flex-col gap-3 px-4 pb-3">
-        {overLimit ? (
-          <p className="flex items-center gap-1.5 text-caption font-medium text-warning">
-            <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-            {c.tasks.overLimit(limit)}
-          </p>
-        ) : null}
-        {/* Anotar um pedido mora num lugar só: o botão "Novo pedido ou card" no alto da Sala (tecla N). */}
-        {task ? (
-          <CurrentTask task={task} />
-        ) : (
-          <div data-tour="startTask" className="flex flex-col gap-2 rounded-lg border border-dashed border-border-strong p-3.5 text-sm">
-            <p className="font-medium">{c.tasks.noCurrent}</p>
-            <NextSuggestion />
+      {/* Com a largura toda (a Sala simples), a tarefa atual fica à esquerda e a lista à direita. */}
+      <div className="@container">
+        <div className="grid grid-cols-1 @4xl:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] @4xl:items-start">
+          <div className="flex flex-col gap-3 px-4 pb-3">
+            {/* Anotar um pedido mora num lugar só: o botão "Novo pedido ou card" no alto da Sala. */}
+            {task ? (
+              <CurrentTask task={task} />
+            ) : (
+              <div data-tour="startTask" className="flex flex-col gap-2 rounded-lg border border-dashed border-border-strong p-3.5 text-sm">
+                <p className="font-medium">{c.tasks.noCurrent}</p>
+                <NextSuggestion />
+              </div>
+            )}
           </div>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <EffortFilterButtons value={effort} onChange={setEffort} />
-          <ExpandAllButton rows={rows} collapsed={collapsed} />
+          <div className="min-w-0 border-t border-border @4xl:border-t-0 @4xl:border-l">
+            <TaskTreeList rows={rows} loose={loose.slice(0, LOOSE_SHOWN)} collapsed={collapsed} className="max-h-[26rem] overflow-y-auto @4xl:max-h-[32rem]" />
+            {loose.length > LOOSE_SHOWN ? (
+              <button type="button" onClick={() => open({ kind: 'my-tasks' })} className="w-full cursor-pointer border-t border-border px-4 py-2 text-left text-caption font-medium text-primary hover:underline">
+                {c.tasks.moreLoose(loose.length - LOOSE_SHOWN)}
+              </button>
+            ) : null}
+          </div>
         </div>
       </div>
-      <TaskTreeList rows={rows} loose={loose.slice(0, LOOSE_SHOWN)} collapsed={collapsed} className="max-h-[26rem] overflow-y-auto border-t border-border" />
-      {loose.length > LOOSE_SHOWN ? (
-        <button type="button" onClick={() => open({ kind: 'my-tasks' })} className="cursor-pointer border-t border-border px-4 py-2 text-left text-caption font-medium text-primary hover:underline">
-          {c.tasks.moreLoose(loose.length - LOOSE_SHOWN)}
-        </button>
-      ) : null}
     </Panel>
   );
 }
@@ -668,8 +664,11 @@ function CloseOnNavigate(): null {
  * recolhido no painel da Sala também.
  */
 export function MyTasksDialog(): ReactNode {
-  const { close } = useApp();
+  const { close, snapshot, features, systemId } = useApp();
   const { task } = useNow();
+  // Mais tarefas sendo feitas do que o limite dos Ajustes: o aviso mora aqui, junto da lista inteira.
+  const limit = snapshot.settings.maxTasksInProgress;
+  const overLimit = workTasks(snapshot.tasks.filter((each) => systemId === null || each.systemId === systemId)).filter((each) => each.stage === 'doing').length > limit;
   const [effort, setEffort] = useState<EffortFilter>('all');
   const collapsed = useCollapsed();
   const { rows, loose } = useMyTaskTree(effort);
@@ -686,9 +685,18 @@ export function MyTasksDialog(): ReactNode {
             </a>
           </p>
         ) : null}
+        {overLimit ? (
+          <p className="flex items-center gap-1.5 text-caption font-medium text-warning">
+            <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+            {c.tasks.overLimit(limit)}
+          </p>
+        ) : null}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <EffortFilterButtons value={effort} onChange={setEffort} />
-          <ExpandAllButton rows={rows} collapsed={collapsed} />
+          <span className="flex flex-wrap items-center gap-1">
+            {features.cards ? <RefreshCards size="sm" /> : null}
+            <ExpandAllButton rows={rows} collapsed={collapsed} />
+          </span>
         </div>
         <TaskTreeList rows={rows} loose={loose} collapsed={collapsed} className="-mx-6 border-y border-border" />
       </div>

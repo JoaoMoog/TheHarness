@@ -83,7 +83,9 @@ export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
  * O modo Simples: o que precisa da pessoa (os primeiros da caixa), as tarefas (com os pedidos soltos
  * dentro), a linha do tempo, onde estão as próximas Subidas, e os erros em produção (que só aparecem quando há um).
  */
-export const SIMPLE_BLOCKS: readonly RoomBlockId[] = ['needsMe', 'tasks', 'incidents', 'timeline'];
+// A Sala simples (0.61.0): o "Agora" (com os erros em produção) e as tarefas. O resto está a um clique,
+// no "O que eu vejo" ou na Sala completa.
+export const SIMPLE_BLOCKS: readonly RoomBlockId[] = ['needsMe', 'tasks', 'incidents'];
 
 export interface RoomLayout {
   mode: RoomMode;

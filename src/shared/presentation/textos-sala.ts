@@ -21,7 +21,7 @@ export const salaTexts = {
     empty: 'Nada esperando você agora.',
     emptyHint: 'Bom momento para o modo foco na sua tarefa.',
     openBox: 'Abrir a caixa',
-    seeAll: (count: number) => `Ver tudo na caixa (${count})`,
+    seeAll: 'Ver tudo na caixa',
     kind: {
       task: 'Sua tarefa: próximo passo',
       suggest: 'Por onde começar',

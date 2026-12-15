@@ -18,6 +18,23 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.62.0',
+    items: [
+      {
+        title: 'Sala de controle limpa',
+        text: 'A Sala simples agora mostra só o "Agora" (com os erros em produção) e Minhas tarefas, com a tarefa atual à esquerda e a lista à direita. O Fluxo ao vivo, a saúde e os outros blocos continuam a um clique, em "O que eu vejo" ou na Sala completa.',
+      },
+      {
+        title: 'Menos repetição',
+        text: 'O número do que espera você fica só no sino. O alto da Sala mostra o título e a data, sem relógio nem selo do momento. A tarefa atual diz a Subida de hoje uma vez só, a agenda cabe numa linha, e comentar no card ficou em "Mais".',
+      },
+      {
+        title: 'Minhas tarefas mais enxuta',
+        text: 'Filtrar rápidas e demoradas, recolher tudo, atualizar os cards do Azure e o aviso do limite de tarefas ficaram no "Ver maior".',
+      },
+    ],
+  },
+  {
     version: '0.61.0',
     items: [
       {

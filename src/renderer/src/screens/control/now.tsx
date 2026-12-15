@@ -457,9 +457,9 @@ export function NowCard(): ReactNode {
           </h2>
           <HelpTip topic="needsMe" />
         </span>
-        {front ? <span className="text-caption text-muted-foreground tabular-nums">{s.now.position(1, ahead.length)}</span> : null}
         <Button size="sm" variant="ghost" className="ml-auto" icon={<Bell aria-hidden className="size-4" />} onClick={() => open({ kind: 'alerts', tab: 'needs' })}>
-          {needs.length > 0 ? s.now.seeAll(needs.length) : s.now.openBox}
+          {/* O número já está no sino, ao lado: aqui só o caminho (0.61.0). */}
+          {needs.length > 0 ? s.now.seeAll : s.now.openBox}
           <ChevronRight aria-hidden className="size-3.5" />
         </Button>
       </header>

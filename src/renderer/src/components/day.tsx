@@ -21,7 +21,7 @@ const hours = (meeting: Meeting): string => `${clock(new Date(meeting.start))}�
  * e o que vem depois, e as reuniões de hoje numa faixa do começo ao fim do
  * horário de trabalho. Nada quando o calendário não está conectado.
  */
-export function Today({ className }: { className?: string }): ReactNode {
+export function Today({ className, compact = false }: { className?: string; compact?: boolean }): ReactNode {
   const { snapshot, features, now } = useApp();
   if (!features.calendar || !snapshot.meetings) return null;
   const items = snapshot.meetings.items;
@@ -37,6 +37,17 @@ export function Today({ className }: { className?: string }): ReactNode {
   const blocks = end > start ? meetings.map((each) => ({ meeting: each, left: share(Date.parse(each.start)), right: share(Date.parse(each.end)) })).filter((block) => block.right > block.left) : [];
   const nowAt = now.getTime() >= start && now.getTime() <= end ? share(now.getTime()) : null;
   if (!line && blocks.length === 0) return null;
+  const laterText = later.length > 0 ? t.calendar.later(later.map((each) => `${clock(new Date(each.start))} ${subjectOf(each)}`).join(' · ')) : undefined;
+  // Na Sala, uma linha só: as reuniões de depois ficam na dica (0.61.0).
+  if (compact) {
+    return line ? (
+      <p className={cx('flex items-center gap-2 text-caption text-muted-foreground', className)} title={laterText}>
+        <CalendarClock aria-hidden className="size-3.5 shrink-0" />
+        <span className="min-w-0 truncate">{line}</span>
+        {laterText ? <span className="sr-only"> · {laterText}</span> : null}
+      </p>
+    ) : null;
+  }
 
   return (
     <div className={cx('flex flex-col gap-2', className)}>

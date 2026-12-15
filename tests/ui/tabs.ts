@@ -93,3 +93,18 @@ export async function showTimeline(page: Page): Promise<void> {
 export async function showServices(page: Page): Promise<void> {
   await page.getByRole('group', { name: 'Ver a saúde por' }).getByText(/^Datadog/).click();
 }
+
+/** "Ver maior" de Minhas tarefas: filtrar, recolher, atualizar do Azure e o aviso do limite moram ali (0.61.0). */
+export async function openMyTasks(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Ver maior' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Minhas tarefas' });
+  await dialog.waitFor();
+  return dialog;
+}
+
+/** O campo de comentar no card mora em "Mais" da tarefa atual (0.61.0). */
+export async function openComment(page: Page): Promise<Locator> {
+  await page.locator('[data-next-step]').getByRole('button', { name: /^Mais/ }).first().click();
+  await page.getByRole('button', { name: 'Comentar no card' }).click();
+  return page.getByLabel('Comentar no card');
+}

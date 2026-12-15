@@ -20,7 +20,6 @@ test.describe('a Sala mais simples', () => {
     await page.goto('/');
     const card = agora(page);
     await expect(card.locator('[data-now-item]')).toHaveCount(1);
-    await expect(card.getByText(/^1 de \d+$/)).toBeVisible();
     const first = await card.locator('[data-now-item] p').first().innerText();
     await card.getByRole('button', { name: new RegExp(`^Depois: `) }).click();
     await expect(card.locator('[data-now-item] p').first()).not.toHaveText(first);
@@ -38,7 +37,6 @@ test.describe('a Sala mais simples', () => {
   test('de manhã a Sala diz por quê: a daily entra no "Agora" e o Meu dia sobe', async ({ page }) => {
     await clockAt(page, '2026-11-25T12:30:00Z'); // 9:30 em Brasília
     await page.goto('/');
-    await expect(page.locator('[data-moment="morning"]')).toContainText('Manhã');
     await expect(agora(page)).toContainText('Sua daily está pronta');
     await expect(page.locator('#room-my-day')).toBeVisible();
   });
@@ -56,7 +54,6 @@ test.describe('a Sala mais simples', () => {
     await seeing.getByRole('button', { name: 'Como a Sala se comporta' }).click();
     await seeing.getByRole('switch', { name: 'Acompanhar o momento do dia' }).click();
     await page.keyboard.press('Escape');
-    await expect(page.locator('[data-moment]')).toHaveCount(0);
     await expect(page.locator('#room-my-day')).toBeVisible();
   });
 

@@ -139,14 +139,14 @@ describe('Ajustes em perguntas', () => {
 });
 
 describe('Sala do meu jeito', () => {
-  it('a Completa mostra tudo; a Simples, só o que precisa de mim, as tarefas, os erros em produção e a linha do tempo', () => {
+  it('a Completa mostra tudo; a Simples, só o que precisa de mim, as tarefas e os erros em produção (0.61.0)', () => {
     const all = ['top', 'side', 'main'].flatMap((column) => visibleBlocks(COMPLETE_LAYOUT, column as 'top'));
     expect(new Set(all)).toEqual(new Set(ROOM_BLOCKS));
     const simple = setMode(COMPLETE_LAYOUT, 'simple');
     expect(visibleBlocks(simple, 'top')).toEqual(['incidents', 'needsMe']);
     expect(visibleBlocks(simple, 'side')).toEqual(['tasks']);
-    expect(visibleBlocks(simple, 'main')).toEqual(['timeline']);
-    expect(hiddenCount(simple)).toBe(ROOM_BLOCKS.length - 4);
+    expect(visibleBlocks(simple, 'main')).toEqual([]);
+    expect(hiddenCount(simple)).toBe(ROOM_BLOCKS.length - 3);
   });
 
   it('esconder um bloco passa para "Do meu jeito", partindo do que se via', () => {

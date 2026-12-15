@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { roomStats } from '@shared/domain/control/room';
 import { dollarsOf } from '@shared/domain/tasks/cost';
-import { clock, dayAndTime, longDate, timeAgo } from '@shared/presentation/format/dates';
+import { dayAndTime, longDate, timeAgo } from '@shared/presentation/format/dates';
 import { Button, cx } from '@/components/kit';
 import { Kbd } from '@/components/ui/kbd';
 import { useNow } from '@/components/now';
@@ -200,14 +200,8 @@ export function LiveClock(): ReactNode {
   }, []);
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-success uppercase" title={c.liveHint}>
-        <span aria-hidden className="size-2 animate-pulse rounded-full bg-success" />
-        {c.live}
-      </span>
-      <time dateTime={time.toISOString()} className="font-mono text-base font-semibold text-foreground tabular-nums">
-        {clock(time)}
-      </time>
-      <span>{longDate(time)}</span>
+      {/* Só a data (0.61.0): o "AO VIVO" e o relógio repetiam o relógio do Windows. */}
+      <time dateTime={time.toISOString()}>{longDate(time)}</time>
     </span>
   );
 }

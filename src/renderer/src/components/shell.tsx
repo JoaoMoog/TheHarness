@@ -264,7 +264,9 @@ function SideNav({ route }: { route: Route }): ReactNode {
       >
         <Icon aria-hidden className={cx('size-[1.125rem] shrink-0', active ? 'text-sidebar-primary' : 'text-muted-foreground')} />
         {narrow ? null : <span className="min-w-0 flex-1 truncate">{p.label}</span>}
-        {count > 0 ? (
+        {/* Na própria Sala o número já está no sino: o menu não repete (só o leitor de tela ouve). */}
+        {count > 0 && active ? <span className="sr-only">{t.nav.homeCount(waiting, requests)}</span> : null}
+        {count > 0 && !active ? (
           <span
             className={cx(
               'grid h-5 min-w-5 place-items-center rounded-full bg-foreground px-1.5 text-xs font-medium text-background tabular-nums',

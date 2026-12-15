@@ -56,6 +56,7 @@ export const controlTexts = {
     noStopped: 'Sem "onde parei" ainda. Anote antes de sair da tarefa.',
     commentLabel: 'Comentar no card',
     commentPlaceholder: 'Comentar no card…',
+    commentOnCard: 'Comentar no card',
     commentNoCardPlaceholder: 'Anotar na tarefa…',
     commentSend: 'Enviar',
     commented: 'Comentário enviado ao card.',

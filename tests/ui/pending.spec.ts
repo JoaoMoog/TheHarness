@@ -16,7 +16,9 @@ test.describe('a primeira tela de relance', () => {
     // Não há uma lista à parte do que precisa da pessoa: está em cada tarefa.
     await expect(page.getByRole('heading', { level: 2, name: 'Precisa de você' })).toHaveCount(0);
     // A tarefa atual: a subida marcada para hoje e as pendências dela.
-    await expect(current(page)).toContainText(/Subida para Homologação marcada para hoje às \d\d:\d\d/);
+    // A Subida de hoje aparece uma vez só, no caminho da tarefa (0.61.0).
+    await expect(current(page)).toContainText(/Subida marcada para hoje \d\d:\d\d/);
+    await expect(current(page)).not.toContainText('marcada para hoje às');
     await expect(current(page)).toContainText('2 pendências');
     // A execução que quebrou vai para a linha da tarefa, já explicada, com o caminho para ver por quê.
     const broken = row(page, 'Aprovação em lote');

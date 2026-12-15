@@ -60,6 +60,8 @@ export interface Alert {
   updateFrom?: string;
   /** Pronta para homologação: o cartão oferece subir, com a janela de sempre. */
   promoteHml?: boolean;
+  /** Uma Subida marcada para hoje: o caminho da tarefa já diz isso, então a Sala não repete. */
+  promotionToday?: boolean;
   /** Um lugar do app que explica o alerta, como a execução que quebrou. */
   to?: Route;
 }
@@ -167,6 +169,7 @@ export function useTaskAlerts(): ReadonlyMap<string, Alert[]> {
       if (item.kind === 'fix-ready' && item.url) alert.url = item.url;
       if (item.kind === 'branch-behind' && item.conflicts.length === 0) alert.updateFrom = item.base;
       if (item.kind === 'homologation-ready') alert.promoteHml = true;
+      if (item.kind === 'promotion-today') alert.promotionToday = true;
       byTask.set(item.taskId, [...(byTask.get(item.taskId) ?? []), alert]);
     }
     return byTask;
