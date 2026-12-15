@@ -1,4 +1,5 @@
 import { agentsMdByRules } from '../../domain/brain/agents-md';
+import { sampleBuildSummaries } from './pipelines';
 import type { DecisionAnswer, DecisionInput } from '../../domain/ai/decisions';
 import { titleFromSpeech } from '../../domain/tasks/spoken-cards';
 import type { AzureCard } from '../../domain/tasks/cards';
@@ -667,6 +668,10 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           stages,
           url: `https://dev.azure.com/${org}/${encodeURIComponent(project)}/_build/results?buildId=${runId}`,
         };
+      },
+      async latestPipelineRuns(_org, project, pipelineIds) {
+        await abortable(delay / 4);
+        return sampleBuildSummaries(new Date(), project, pipelineIds);
       },
       async reviewRequests(org, projects) {
         await abortable(delay / 4);

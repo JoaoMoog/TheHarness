@@ -679,6 +679,7 @@ test.describe('pipelines', () => {
 
   test('uma etapa pode ganhar um nome simples', async ({ page }) => {
     await page.goto('/#pipeline-portal-web');
+    await page.getByRole('dialog', { name: 'portal-web' }).getByText('Nomes simples e ambientes das etapas').click();
     await page.getByRole('button', { name: 'Editar etapas' }).click();
     await page.getByLabel('Nome simples: UnitTests').fill('Rodar os testes');
     await page.getByRole('button', { name: 'Salvar etapas' }).click();

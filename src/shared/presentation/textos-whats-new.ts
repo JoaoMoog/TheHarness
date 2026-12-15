@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.58.0',
+    items: [
+      {
+        title: 'Pipelines numa linha só',
+        text: 'Cada pipeline virou uma linha, agrupada por projeto, com as que rodaram por último no alto. A faixa de etapas mostra onde cada uma parou (falhou, esperando aprovação ou rodando), sem clicar. As execuções agora vêm do Azure DevOps, de qualquer pessoa, e não só das que o Maestro começou. Clique numa linha para abrir o detalhe num modal.',
+        go: { label: 'Abrir Pipelines', to: { screen: 'pipelines' } },
+      },
+    ],
+  },
+  {
     version: '0.57.0',
     items: [
       {

@@ -1,6 +1,6 @@
 import { ChevronRight, ExternalLink, GitBranch, KeyRound, LoaderCircle, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { Pipeline, PipelineRun, PipelineStage, RunStatus } from '@shared/domain/model';
+import type { Pipeline, PipelineRun, PipelineStage, RunStatus, StageRunState } from '@shared/domain/model';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { buildFixModeOf, fixableFailure } from '@shared/domain/delivery/build-failure';
 import { screenTestOfRun } from '@shared/domain/quality/screen-test';
@@ -18,25 +18,77 @@ export function RunStatusPill({ status }: { status: RunStatus }): ReactNode {
   return <Pill tone={RUN_TONE[status]}>{t.pipelines.status[status]}</Pill>;
 }
 
-/** Como uma pipeline funciona: as etapas em ordem, cada uma com o seu nome simples. */
-export function StageFlow({ stages }: { stages: readonly PipelineStage[] }): ReactNode {
+/** O estado de uma etapa numa execução, com "esperando aprovação" separado de "não rodou". */
+export function stageStateIn(run: PipelineRun | undefined, stageId: string): StageRunState | 'approval' | undefined {
+  if (!run) return undefined;
+  if (run.awaitingApproval === stageId && run.status === 'running') return 'approval';
+  return run.stages[stageId];
+}
+
+const FLOW_STATE: Record<StageRunState | 'approval', string> = {
+  done: 'border-success/60 bg-success/10',
+  running: 'border-[color:var(--kind-pipeline)] bg-[color-mix(in_oklab,var(--kind-pipeline)_12%,transparent)]',
+  failed: 'border-destructive bg-destructive/10',
+  approval: 'border-warning bg-warning/10',
+  waiting: 'border-border bg-card',
+  skipped: 'border-dashed border-border bg-transparent opacity-70',
+};
+
+/**
+ * Como uma pipeline funciona: as etapas em ordem, cada uma com o seu nome
+ * simples. Com `run`, cada etapa mostra como foi nessa execução.
+ */
+export function StageFlow({ stages, run }: { stages: readonly PipelineStage[]; run?: PipelineRun }): ReactNode {
   return (
     <ol className="flex flex-wrap items-stretch gap-y-2">
-      {stages.map((stage, index) => (
-        <li key={stage.id} className="flex items-center">
-          {index > 0 ? <ChevronRight aria-hidden className="mx-1 size-4 shrink-0 text-muted-foreground" /> : null}
-          <div
-            className={cx(
-              'flex flex-col gap-0.5 rounded-md border px-3 py-2',
-              stage.environment ? 'border-border-strong bg-card' : 'border-border bg-muted',
-            )}
-          >
-            <span className="text-sm font-medium">{stage.label}</span>
-            <Code className="text-muted-foreground">{stage.technicalName}</Code>
-          </div>
-        </li>
-      ))}
+      {stages.map((stage, index) => {
+        const state = stageStateIn(run, stage.id);
+        return (
+          <li key={stage.id} className="flex items-center" data-state={state}>
+            {index > 0 ? <ChevronRight aria-hidden className="mx-1 size-4 shrink-0 text-muted-foreground" /> : null}
+            <div
+              className={cx(
+                'flex flex-col gap-0.5 rounded-md border px-3 py-2',
+                state ? FLOW_STATE[state] : stage.environment ? 'border-border-strong bg-card' : 'border-border bg-muted',
+              )}
+            >
+              <span className="text-sm font-medium">
+                {stage.label}
+                {state ? <span className="sr-only">: {stateWord(state)}</span> : null}
+              </span>
+              <Code className="text-muted-foreground">{stage.technicalName}</Code>
+            </div>
+          </li>
+        );
+      })}
     </ol>
+  );
+}
+
+function stateWord(state: StageRunState | 'approval'): string {
+  return state === 'approval' ? t.pipelines.board.approvalWord : t.pipelines.stageState[state];
+}
+
+/**
+ * A faixa de etapas de uma linha do quadro: um segmento por etapa, com a
+ * etapa onde a execução parou marcada. O nome de cada uma aparece ao passar
+ * o mouse; quem lê a tela ouve a frase da linha.
+ */
+export function StageTrack({ pipeline, run, stoppedAt }: { pipeline: Pipeline; run?: PipelineRun; stoppedAt?: string }): ReactNode {
+  return (
+    <span className="stage-track" aria-hidden>
+      {pipeline.stages.map((stage) => {
+        const state = run ? (stageStateIn(run, stage.id) ?? 'skipped') : 'none';
+        return (
+          <span
+            key={stage.id}
+            data-state={state}
+            data-stop={stage.id === stoppedAt ? 'true' : undefined}
+            title={run ? `${stage.label}: ${stateWord(state as StageRunState | 'approval')}` : stage.label}
+          />
+        );
+      })}
+    </span>
   );
 }
 
@@ -79,13 +131,23 @@ export function RunRow({
           {upTo ? <span className="text-sm text-muted-foreground">{t.pipelines.upTo(upTo.label)}</span> : null}
         </div>
         <span className="text-caption text-muted-foreground">
-          {timeAgo(run.startedAt, now)} · {t.pipelines.by(run.startedBy)}
+          {timeAgo(run.startedAt, now)}
+          {run.startedBy ? ` · ${t.pipelines.by(run.startedBy)}` : ''}
         </span>
       </div>
-      <RunStatusPill status={run.status} />
-      <div className="col-span-2">
-        <StageBar pipeline={pipeline} run={run} />
-      </div>
+      <span className="flex items-center gap-2">
+        {run.canceled ? <Pill tone="neutral">{t.pipelines.board.state.canceled}</Pill> : <RunStatusPill status={run.status} />}
+        {run.url ? (
+          <a href={run.url} target="_blank" rel="noreferrer" className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t.pipelines.board.openInAzure} title={t.pipelines.board.openInAzure}>
+            <ExternalLink aria-hidden className="size-3.5" />
+          </a>
+        ) : null}
+      </span>
+      {Object.keys(run.stages).length > 0 ? (
+        <div className="col-span-2">
+          <StageBar pipeline={pipeline} run={run} />
+        </div>
+      ) : null}
       <RunFailure run={run} />
     </div>
   );

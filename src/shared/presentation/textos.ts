@@ -34,6 +34,7 @@ import type { MicProblem } from '../domain/checkin/voice';
 import type { AiSpendKind } from '../domain/tasks/cost';
 import type { SpendProviderId } from '../domain/connections/model';
 import type { RiskLevel, SensitiveKind } from '../domain/delivery/risk';
+import type { BoardFilter, BoardState } from '../domain/delivery/pipeline-board';
 import { autopilotTexts } from './textos-autopilot';
 import { controlTexts } from './textos-control';
 import { questionTexts, roomLayoutTexts } from './textos-ajustes';
@@ -1197,8 +1198,48 @@ export const t = {
 
   pipelines: {
     title: 'Pipelines',
-    intro: 'Veja como cada pipeline funciona, rode e acompanhe.',
+    intro: 'Uma pipeline por linha: as que rodaram por último no alto e a etapa em que cada uma parou.',
     howItWorks: 'Como funciona',
+    /** O quadro: uma linha por pipeline, agrupadas por projeto (`domain/delivery/pipeline-board`). */
+    board: {
+      search: 'Procurar pipeline ou branch',
+      show: 'Mostrar',
+      filter: { all: 'Todas', attention: 'Pedem atenção', running: 'Rodando', failed: 'Falharam' } satisfies Record<BoardFilter, string>,
+      state: {
+        running: 'Rodando',
+        approval: 'Esperando aprovação',
+        failed: 'Falhou',
+        canceled: 'Cancelada',
+        succeeded: 'Terminou bem',
+        never: 'Ainda não rodou',
+      } satisfies Record<BoardState, string>,
+      /** O que vem antes do nome da etapa, ao lado da faixa. */
+      where: {
+        running: 'Agora em',
+        approval: 'Parada em',
+        failed: 'Parou em',
+        canceled: 'Parou em',
+        succeeded: 'Foi até',
+        never: '',
+      } satisfies Record<BoardState, string>,
+      approvalWord: 'esperando aprovação',
+      whole: 'o fim',
+      noStages: 'etapas ainda não lidas',
+      group: (count: number, ago: string | undefined) =>
+        `${plural(count, '1 pipeline', `${count} pipelines`)}${ago ? ` · última execução ${ago}` : ''}`,
+      never: (count: number) => `Nunca rodaram (${count})`,
+      onlyNever: 'Nenhuma pipeline deste projeto rodou ainda.',
+      nothing: 'Nenhuma pipeline com esse filtro.',
+      refresh: 'Atualizar',
+      readAt: (ago: string) => `Lido do Azure ${ago}`,
+      notRead: 'As execuções do Azure ainda não foram lidas.',
+      problem: (projects: string) => `Não deu para ler: ${projects}. Ficou o que se sabia.`,
+      openInAzure: 'Abrir no Azure DevOps',
+      lastRun: 'Última execução',
+      lastRunBy: (branch: string, by: string, ago: string) => [branch, by, ago].filter(Boolean).join(' · '),
+      pager: (project: string) => `Pipelines de ${project}`,
+      stagesNames: 'Nomes simples e ambientes das etapas',
+    },
     stages: 'Etapas',
     simpleName: 'Nome simples',
     technicalName: 'Nome na pipeline',

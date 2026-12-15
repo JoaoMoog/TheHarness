@@ -648,6 +648,8 @@ export interface MaestroApi {
   checkDrift(): Promise<void>;
   /** Lê de novo, agora, o que o time está fazendo e os avisos de homologação. */
   refreshTeam(): Promise<void>;
+  /** Lê de novo, agora, as últimas execuções de cada pipeline no Azure DevOps. */
+  refreshPipelineRuns(): Promise<void>;
   /** Marca um aviso de homologação para o time: um card no Azure DevOps que todo mundo vê. */
   createHomologNotice(input: HomologNoticeInput): Promise<void>;
   /** Encerra um aviso de homologação antes da hora (fecha o card dele). */

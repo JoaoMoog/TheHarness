@@ -1,11 +1,12 @@
 import type { AzureProject, CardAncestor, CardCategory, FinishedWork, ReviewRequest } from '@shared/domain/model';
 import { CardChangedError, CardRefusedError, ConnectError, VoteRefusedError, isAbort } from '@shared/application/ports';
 import { voteOf } from '@shared/domain/review/review-requests';
-import type { AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, CardTypeInfo, StepReporter } from '@shared/application/ports';
+import type { AzureBuildSummary, AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, CardTypeInfo, StepReporter } from '@shared/application/ports';
 import type { CardChild, CardTransitions } from '@shared/domain/tasks/cards';
 import { PACE_DAYS, leavesOf } from '@shared/domain/tasks/forecast';
 import type { ForecastItem } from '@shared/domain/tasks/forecast';
 import { runStateOf, stagesInYaml } from '@shared/domain/delivery/pipeline';
+import type { TimelineRecord as AzureTimelineRecord } from '@shared/domain/delivery/pipeline';
 import { SCHEDULER_NAME, SCHEDULER_PATH, SCHEDULER_VERSION_LINE, SCHEDULER_YAML } from '@shared/domain/delivery/scheduler-yaml';
 import { LOG_TAIL_LINES, logTail } from '@shared/domain/delivery/build-failure';
 import { findSecretsInLog } from '@shared/domain/delivery/log-secrets';
@@ -1348,10 +1349,59 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       const [{ data: build }, { data: timeline }] = await Promise.all([
         http.json<{ status?: string; result?: string; _links?: { web?: { href?: string } } }>(`${at}?${API}`, { auth: authorization }),
         http
-          .json<{ records?: Array<{ type?: string; identifier?: string; name?: string; state?: string; result?: string }> }>(`${at}/timeline?${API}`, { auth: authorization })
+          .json<{ records?: AzureTimelineRecord[] }>(`${at}/timeline?${API}`, { auth: authorization })
           .catch(() => ({ data: { records: [] } })),
       ]);
       return runStateOf(build, timeline.records ?? [], `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${runId}`);
+    },
+
+    async latestPipelineRuns(org, project, pipelineIds, perPipeline, signal) {
+      type Build = {
+        id?: number;
+        buildNumber?: string;
+        status?: string;
+        result?: string;
+        sourceBranch?: string;
+        queueTime?: string;
+        startTime?: string;
+        finishTime?: string;
+        definition?: { id?: number };
+        requestedFor?: { displayName?: string };
+        _links?: { web?: { href?: string } };
+      };
+      const authorization = await auth(signal);
+      const found: AzureBuildSummary[] = [];
+      // A lista de pipelines vai no endereço: em pedaços, para o endereço não ficar longo demais.
+      for (let start = 0; start < pipelineIds.length; start += 40) {
+        const ids = pipelineIds.slice(start, start + 40);
+        const { data } = await http.json<{ value?: Build[] }>(
+          `${base(org)}/${encodeURIComponent(project)}/_apis/build/builds?definitions=${ids.join(',')}&maxBuildsPerDefinition=${perPipeline}&queryOrder=queueTimeDescending&${API}`,
+          { auth: authorization, signal },
+        );
+        for (const build of data.value ?? []) {
+          if (build.id === undefined || build.definition?.id === undefined) continue;
+          const status: AzureBuildSummary['status'] =
+            build.status !== 'completed'
+              ? 'running'
+              : build.result === 'succeeded' || build.result === 'partiallySucceeded'
+                ? 'succeeded'
+                : build.result === 'canceled'
+                  ? 'canceled'
+                  : 'failed';
+          found.push({
+            id: build.id,
+            pipelineId: build.definition.id,
+            ...(build.buildNumber ? { number: build.buildNumber } : {}),
+            status,
+            branch: (build.sourceBranch ?? '').replace(/^refs\/heads\//, ''),
+            startedAt: build.startTime ?? build.queueTime ?? '',
+            ...(build.finishTime && status !== 'running' ? { finishedAt: build.finishTime } : {}),
+            ...(build.requestedFor?.displayName ? { by: build.requestedFor.displayName } : {}),
+            url: build._links?.web?.href ?? `${base(org)}/${encodeURIComponent(project)}/_build/results?buildId=${build.id}`,
+          });
+        }
+      }
+      return found.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
     },
 
     async reviewRequests(org, projects, signal) {

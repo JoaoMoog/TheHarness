@@ -21,10 +21,14 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.57.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.58.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.58.0
+
+- **Pipelines numa linha só.** Cada pipeline virou uma linha, agrupada por projeto, com as que rodaram por último no alto. A faixa de etapas mostra onde cada uma parou (falhou, esperando aprovação ou rodando), sem clicar. As execuções agora vêm do Azure DevOps, de qualquer pessoa, e não só das que o Maestro começou. Clique numa linha para abrir o detalhe num modal.
 
 ### 0.57.0
 
@@ -346,7 +350,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 | Primeiro dia | Um guia para quem chega no time: como roda o sistema, onde fica cada coisa, regras, quem sabe o quê e uma primeira tarefa pequena. | Escolha o sistema, monte o guia e mande para a pessoa nova. Quanto mais o Cérebro sabe, melhor o guia. |
 | Subidas | O caminho até a produção: as Subidas marcadas, o que está pronto para subir e o histórico. | Agende uma Subida para a melhor hora. O Maestro respeita as janelas de congelamento. |
 | Ambientes | O que está em desenvolvimento, homologação e produção, lado a lado, e o que só existe num deles. | Quando aparecer um commit fora do lugar, leve-o de volta para a dev. |
-| Pipelines | As pipelines do Azure DevOps dos seus sistemas e cada vez que elas rodaram. | Rode uma pipeline numa branch ou veja por que uma execução falhou. |
+| Pipelines | Uma pipeline por linha, agrupadas por projeto do Azure DevOps: a última execução de cada uma (de qualquer pessoa) e a etapa em que parou. | Use "Pedem atenção" para ver as que falharam ou esperam aprovação. Clique numa linha para ver as etapas e rodar. |
 | Agentes | Os agentes de IA que trabalham com você, o que cada um deve e não deve fazer, e o modelo de cada um. | Edite um agente ou o fluxo de um tipo de card para mudar como a IA trabalha. |
 | Cérebro | O que a IA sabe dos seus projetos: o que ela leu dos repositórios e o que você ensinou. | Ensine algo novo ou corrija uma nota; os agentes leem daqui antes de trabalhar. |
 | Custos | Quanto a IA gastou, se o mês cabe no orçamento e em que trabalho, sistema e tarefa o dinheiro foi. | Defina um orçamento para o sino avisar antes de passar. Se um trabalho gasta demais, troque o modelo do agente em Agentes. |

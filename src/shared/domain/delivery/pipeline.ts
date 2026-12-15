@@ -125,12 +125,27 @@ export function stagesToSkipFor(
   return [...before, ...after].map((stage) => stage.technicalName);
 }
 
-/** Uma execução do Azure (o build e a linha do tempo dele) no formato do app. */
+/** Um registro da linha do tempo de uma execução do Azure (stage, job, tarefa ou aprovação). */
+export interface TimelineRecord {
+  id?: string;
+  parentId?: string;
+  type?: string;
+  identifier?: string;
+  name?: string;
+  state?: string;
+  result?: string;
+}
+
+/**
+ * Uma execução do Azure (o build e a linha do tempo dele) no formato do app.
+ * `awaiting` é o stage parado esperando uma aprovação (ou outra conferência
+ * do Azure), pelo nome técnico.
+ */
 export function runStateOf(
   build: { status?: string; result?: string; _links?: { web?: { href?: string } } },
-  records: ReadonlyArray<{ type?: string; identifier?: string; name?: string; state?: string; result?: string }>,
+  records: readonly TimelineRecord[],
   fallbackUrl: string,
-): { status: RunStatus; stages: Record<string, StageRunState>; url: string } {
+): { status: RunStatus; stages: Record<string, StageRunState>; url: string; awaiting?: string; canceled?: true } {
   const stages: Record<string, StageRunState> = {};
   for (const record of records) {
     if (record.type !== 'Stage') continue;
@@ -149,7 +164,30 @@ export function runStateOf(
   }
   const status: RunStatus =
     build.status !== 'completed' ? 'running' : build.result === 'succeeded' || build.result === 'partiallySucceeded' ? 'succeeded' : 'failed';
-  return { status, stages, url: build._links?.web?.href ?? fallbackUrl };
+  const awaiting = status === 'running' ? awaitingStage(records) : undefined;
+  return {
+    status,
+    stages,
+    url: build._links?.web?.href ?? fallbackUrl,
+    ...(awaiting ? { awaiting } : {}),
+    ...(build.status === 'completed' && build.result === 'canceled' ? { canceled: true as const } : {}),
+  };
+}
+
+/** O stage com uma conferência do Azure em andamento (aprovação, validação manual): subindo pelos pais até o stage. */
+function awaitingStage(records: readonly TimelineRecord[]): string | undefined {
+  const byId = new Map(records.filter((record) => record.id).map((record) => [record.id!, record]));
+  const waiting = records.find(
+    (record) =>
+      record.state === 'inProgress' &&
+      (record.type?.startsWith('Checkpoint') || (record.type === 'Task' && /manualvalidation|aprova|approv/i.test(record.name ?? ''))),
+  );
+  let at = waiting;
+  for (let hops = 0; at && hops < 6; hops += 1) {
+    if (at.type === 'Stage') return at.identifier ?? at.name;
+    at = at.parentId ? byId.get(at.parentId) : undefined;
+  }
+  return undefined;
 }
 
 /**

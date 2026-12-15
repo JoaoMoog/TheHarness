@@ -176,6 +176,7 @@ const LISTED_METHODS = [
   'updateTaskBranch',
   'checkDrift',
   'refreshTeam',
+  'refreshPipelineRuns',
   'createHomologNotice',
   'endHomologNotice',
   'bringBackDrift',

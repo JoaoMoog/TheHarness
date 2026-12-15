@@ -1,4 +1,5 @@
 import { ALL_FEATURES } from '../../domain/connections/features';
+import { samplePipelineRuns, samplePipelinesOfTeam } from './pipelines';
 import { withSampleUsage } from './usage';
 import { withSampleSpend } from './spend';
 import type { Snapshot } from '../../contracts/api';
@@ -964,7 +965,7 @@ function sampleAudit(snapshot: Snapshot): AuditEntry[] {
 
 export function buildSampleSnapshot(now: Date): Snapshot {
   const snapshot = buildSampleSnapshotWithoutAudit(now);
-  const full: Snapshot = withSampleSpend({ ...snapshot, audit: sampleAudit(snapshot), team: sampleTeam(now, snapshot.repositories), homologNotices: sampleNotices(now) }, now);
+  const full: Snapshot = withSampleSpend({ ...snapshot, audit: sampleAudit(snapshot), team: sampleTeam(now, snapshot.repositories), homologNotices: sampleNotices(now), pipelineRuns: { checkedAt: minutesAgo(now, 1), runs: samplePipelineRuns(now) } }, now);
   return withSampleUsage({ ...full, alerts: sampleAlerts(full, now), doneForYou: sampleDone(full, now) }, now);
 }
 
@@ -1064,6 +1065,8 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
       ]),
       pipeline('approver-api', APPROVER, 'Approver'),
       pipeline('approver-web', APPROVER, 'Approver'),
+      // As do time, com o fluxo longo (pacote H e N): veja ./pipelines.
+      ...samplePipelinesOfTeam(),
     ],
     releases: [],
     audit: [],

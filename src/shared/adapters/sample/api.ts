@@ -7,6 +7,7 @@ import { newsActions } from '../../application/tasks/news';
 import { freshnessActions } from '../../application/tasks/freshness';
 import { driftActions } from '../../application/delivery/drift';
 import { teamActions } from '../../application/delivery/team';
+import { pipelineHistoryActions } from '../../application/delivery/pipeline-history';
 import { resolveLogLeak } from '../../domain/delivery/log-secrets';
 import { noticeForTask } from '../../domain/delivery/homolog-notice';
 import { riskActions } from '../../application/delivery/risk';
@@ -361,6 +362,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const freshness = freshnessActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const drift = driftActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const team = teamActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const pipelineHistory = pipelineHistoryActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const risk = riskActions({ read: () => snapshot, services });
   // A especificação, o pré-mortem, os arquivos quentes e a previsão: o mesmo código do app, com o Git, o Azure e a IA de mentira.
   const spec = specActions({ read: () => snapshot, write: (next) => update(next), context, services });
@@ -960,6 +962,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     updateTaskBranch: freshness.updateTaskBranch,
     checkDrift: drift.checkDrift,
     refreshTeam: team.refreshTeam,
+    refreshPipelineRuns: pipelineHistory.refreshPipelineRuns,
     createHomologNotice: team.createHomologNotice,
     endHomologNotice: team.endHomologNotice,
     bringBackDrift: drift.bringBackDrift,

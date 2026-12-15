@@ -177,6 +177,26 @@ export interface AzureRunState {
   /** Cada stage, pelo nome técnico. */
   stages: Record<string, StageRunState>;
   url: string;
+  /** O stage parado esperando uma aprovação no Azure, pelo nome técnico. */
+  awaiting?: string;
+  /** A execução foi cancelada (o status fica `failed`). */
+  canceled?: true;
+}
+
+/** Uma execução de pipeline como a lista do Azure a diz, sem os stages (`pipelineRun` traz esses). */
+export interface AzureBuildSummary {
+  id: number;
+  /** O número da pipeline no Azure (a definição). */
+  pipelineId: number;
+  /** O nome da execução, como o Azure numera (20261215.3). */
+  number?: string;
+  status: 'running' | 'succeeded' | 'failed' | 'canceled';
+  branch: string;
+  /** ISO: quando começou (ou entrou na fila). */
+  startedAt: string;
+  finishedAt?: string;
+  by?: string;
+  url: string;
 }
 
 export interface SchedulerRunState {
@@ -404,6 +424,8 @@ export interface AzureService {
   runPipelineWith?(org: string, project: string, pipelineId: number, input: { branch: string; parameters: Record<string, string> }): Promise<{ id: number; url: string }>;
   /** Como está uma execução, stage por stage. */
   pipelineRun?(org: string, project: string, runId: number): Promise<AzureRunState>;
+  /** As últimas execuções de cada pipeline (até `perPipeline` de cada), de todo mundo, as mais novas primeiro. */
+  latestPipelineRuns?(org: string, project: string, pipelineIds: number[], perPipeline: number, signal?: AbortSignal): Promise<AzureBuildSummary[]>;
   /** Os pull requests ativos, de outras pessoas, em que quem está conectado é revisor. */
   reviewRequests?(org: string, projects: string[], signal?: AbortSignal): Promise<Array<Omit<ReviewRequest, 'id' | 'ai'>>>;
   /**

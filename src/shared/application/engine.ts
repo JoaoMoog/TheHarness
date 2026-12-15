@@ -75,6 +75,7 @@ import { newsActions } from './tasks/news';
 import { freshnessActions } from './tasks/freshness';
 import { driftActions } from './delivery/drift';
 import { teamActions } from './delivery/team';
+import { pipelineHistoryActions } from './delivery/pipeline-history';
 import { riskActions } from './delivery/risk';
 import { releaseContentsActions } from './delivery/release-contents';
 import { startActions } from './tasks/start';
@@ -580,6 +581,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const drift = driftActions({ read: () => snapshot, write: update, context, services });
   // O time: as branches de cada pessoa e os avisos de homologação, lidos do Azure DevOps.
   const team = teamActions({ read: () => snapshot, write: update, context, services });
+  // As últimas execuções de cada pipeline, de todo mundo: a tela de Pipelines mostra onde cada uma parou.
+  const pipelineHistory = pipelineHistoryActions({ read: () => snapshot, write: update, context, services });
   const risk = riskActions({ read: () => snapshot, services });
   const contents = releaseContentsActions({ read: () => snapshot, services, now: () => context().now });
   // Parado e prazos: quem a tarefa espera (e o card de outro time, vigiado), e o modo foco.
@@ -637,6 +640,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await freshness.tick().catch(() => undefined);
     await drift.tick().catch(() => undefined);
     await team.tick().catch(() => undefined);
+    await pipelineHistory.tick().catch(() => undefined);
     // Os cards de outros times que as tarefas esperam: cada um a cada poucos minutos.
     await followUp.refreshWaitingCards().catch(() => undefined);
     // Os agentes automáticos: não seguram a próxima conferida (um trabalho da IA pode levar minutos).
@@ -1002,6 +1006,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     sendReviewReplies: autopilot.sendReviewReplies,
     checkDrift: drift.checkDrift,
     refreshTeam: team.refreshTeam,
+    refreshPipelineRuns: pipelineHistory.refreshPipelineRuns,
     createHomologNotice: team.createHomologNotice,
     endHomologNotice: team.endHomologNotice,
     bringBackDrift: drift.bringBackDrift,

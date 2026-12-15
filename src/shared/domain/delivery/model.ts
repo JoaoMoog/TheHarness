@@ -380,6 +380,14 @@ export interface PipelineRun {
   retryOf?: string;
   /** Senha ou chave que apareceu no log que o Maestro leu (`domain/delivery/log-secrets`). */
   logLeak?: RunLogLeak;
+  /** O número que o Azure deu à execução (20261215.3). */
+  number?: string;
+  /** Quando terminou, se já terminou. */
+  finishedAt?: string;
+  /** Cancelada no Azure: o status fica `failed`. */
+  canceled?: true;
+  /** O stage (id) parado esperando uma aprovação no Azure. */
+  awaitingApproval?: string;
 }
 
 /** De onde veio a falha de uma execução, no entender da IA. */

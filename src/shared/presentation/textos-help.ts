@@ -134,8 +134,8 @@ export const helpTexts = {
     },
     pipelines: {
       title: 'Pipelines',
-      what: 'As pipelines do Azure DevOps dos seus sistemas e cada vez que elas rodaram.',
-      todo: 'Rode uma pipeline numa branch ou veja por que uma execução falhou.',
+      what: 'Uma pipeline por linha, agrupadas por projeto do Azure DevOps: a última execução de cada uma (de qualquer pessoa) e a etapa em que parou.',
+      todo: 'Use "Pedem atenção" para ver as que falharam ou esperam aprovação. Clique numa linha para ver as etapas e rodar.',
     },
     agents: {
       title: 'Agentes',

@@ -787,6 +787,57 @@ body {
     }
   }
 
+  /* A faixa de etapas de uma linha do quadro de pipelines: a etapa onde parou fica mais alta. */
+  .stage-track {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    block-size: 14px;
+  }
+
+  .stage-track > span {
+    flex: 1;
+    min-inline-size: 0.5rem;
+    max-inline-size: 3rem;
+    block-size: 6px;
+    border-radius: 3px;
+    background: var(--border-strong);
+  }
+
+  .stage-track > span[data-state='done'] {
+    background: var(--success);
+  }
+
+  .stage-track > span[data-state='failed'] {
+    background: var(--destructive);
+  }
+
+  .stage-track > span[data-state='running'] {
+    background: var(--kind-pipeline);
+  }
+
+  .stage-track > span[data-state='approval'] {
+    background: var(--warning);
+  }
+
+  .stage-track > span[data-state='skipped'],
+  .stage-track > span[data-state='none'] {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  .stage-track > span[data-stop='true'] {
+    block-size: 14px;
+    border-radius: 4px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .stage-track > span[data-state='running'],
+    .stage-track > span[data-state='approval'] {
+      animation: working 1.2s ease-in-out infinite alternate;
+    }
+  }
+
   /* --------------------------------------------------------- medidor */
 
   .meter {

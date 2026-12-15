@@ -90,6 +90,8 @@ export interface Snapshot {
   drift?: RepositoryDrift[];
   /** O que o time está fazendo: as branches de cada pessoa, lidas do Azure DevOps de tempos em tempos. Só na memória. */
   team?: TeamActivity;
+  /** As últimas execuções de cada pipeline, de todo mundo, lidas do Azure DevOps (`application/delivery/pipeline-history`). Só na memória. */
+  pipelineRuns?: { checkedAt: string; runs: PipelineRun[]; problems?: string[] };
   /** Os avisos de homologação do time (cards no Azure DevOps): valendo, por vir e os que acabaram há pouco. Só na memória. */
   homologNotices?: HomologNotice[];
   /** "Explica pra mim": o que a IA disse de um commit, pull request ou falha, as mais novas primeiro. Só na memória. */

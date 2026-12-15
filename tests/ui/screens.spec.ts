@@ -142,8 +142,8 @@ test.describe('andar pelo app', () => {
 
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Entregas' }).click();
     await page.getByRole('navigation', { name: 'Partes de Entregas' }).getByRole('link', { name: 'Pipelines' }).click();
-    await expect(page.getByRole('link', { name: /approver-api/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /portal-api/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^approver-web/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^portal-api/ })).toHaveCount(0);
   });
 });
 
