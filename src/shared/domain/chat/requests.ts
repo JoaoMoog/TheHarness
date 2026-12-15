@@ -12,7 +12,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const text = (value: unknown, max: number): string | undefined => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined);
 
 const STATUSES: readonly ChatRequest['status'][] = ['waiting', 'done', 'refused', 'failed'];
-const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery'];
+const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain'];
 
 function batchOf(value: unknown): RequestBatch | undefined {
   if (!isRecord(value)) return undefined;
@@ -49,6 +49,13 @@ function draftOf(value: Record<string, unknown>): ChatRequestDraft | null {
       const message = text(value['text'], 8000);
       const image = typeof value['image'] === 'string' && value['image'].length <= REQUEST_IMAGE_MAX && /^[A-Za-z0-9+/=]+$/.test(value['image']) ? value['image'] : undefined;
       return to && chatId && message ? { kind: 'teams-post', to, chatId, text: message, ...(image ? { image } : {}) } : null;
+    }
+    case 'agents-md': {
+      const repositoryId = text(value['repositoryId'], 200);
+      const repository = text(value['repository'], 200);
+      // Só enquanto espera ou para lembrar o que foi: o texto do arquivo, no tamanho de um AGENTS.md.
+      const message = typeof value['text'] === 'string' && value['text'].trim() ? value['text'].slice(0, 12_000) : undefined;
+      return repositoryId && repository && message ? { kind: 'agents-md', repositoryId, repository, text: message } : null;
     }
     default:
       return null;

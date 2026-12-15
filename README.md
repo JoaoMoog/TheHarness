@@ -21,10 +21,28 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.54.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.56.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.56.0
+
+- **Respostas rápidas com certeza.** As mensagens do Teams ganham uma triagem rápida pelo seu GitHub Copilot: é pedido? que tipo de card? é urgente? de qual sistema? Cada resposta mostra a certeza em %. Abaixo de 75% ela fica amarela e o Maestro pergunta a você antes de seguir. Na aba Agentes da tarefa, "Quem pega este card" mostra a chance de cada fluxo.
+- **Comparar dois modelos no mesmo card.** Nos cartões dos agentes, "Comparar modelos" lê o mesmo card com o modelo de hoje e com outro, só lendo, e mostra lado a lado a nota do juiz, o custo e o tempo. "Usar este" troca o modelo do agente.
+- **Revisão do jeito de cada repositório.** Na revisão da IA, escolha por repositório se quer ver tudo, só o que trava e o que pede atenção, ou só o que trava. O resto fica recolhido numa linha que abre se você quiser.
+- **Agentes do VS Code no Maestro.** Cole em Ajustes o endereço que "code agent host" mostra (só deste computador). O "Trabalhando agora" mostra os agentes abertos no VS Code com o card ligado, e o que eles esperam (rodar um comando, mexer num arquivo) vai para "Para aprovar": aprovar ou recusar aqui responde lá. Experimental.
+- **Cartão do card no Copilot do VS Code.** Com o Maestro ligado ao VS Code, perguntar "como está o card 4521?" mostra um cartão com o estado, o PR, a pipeline e a próxima Subida, e o botão "Abrir no Maestro" leva direto à tarefa. Nada é escrito pelo VS Code.
+- **AGENTS.md escrito pelo Cérebro.** No Cérebro, "Escrever AGENTS.md" monta o arquivo que ensina qualquer agente (o Copilot dos colegas, inclusive) como o repositório funciona: comandos, branches e o que o time já sabe. Você confere e edita num modal; aprovado em "Para aprovar", vira um PR no Azure Repos.
+
+### 0.55.0
+
+- **Dossiê da tarefa no card.** Na aba Detalhes da tarefa, "Dossiê da tarefa" junta num arquivo só a especificação, o pré-mortem, as decisões que você tomou e os testes. "Anexar ao card" pede sua aprovação e manda para o Azure como dossie-<card>-v1.html; quando algo muda, o Maestro avisa que o card está atrás e oferece a versão nova.
+- **Senha vazada no log da pipeline.** Quando o Maestro lê o log de uma pipeline que falhou e acha algo com cara de senha ou chave, a execução ganha um aviso vermelho com o passo, a linha e o trecho escondido, e o sino avisa. O valor nunca é guardado. Troque a chave, marque a variável como secreta e clique em "Já resolvi".
+- **Alertas de segurança do Azure.** Na aba Qualidade da tarefa, os alertas de segurança avançada do Azure DevOps (código, bibliotecas e segredos) dos arquivos que a tarefa mexe, os mais graves primeiro. "Pedir correção" vai para "Para aprovar" e o agente corrige pelo seu GitHub Copilot. Sem a segurança avançada ligada no repositório, o bloco só explica como ligar.
+- **Teste de tela que se conserta.** Quando a pipeline quebra num teste de tela do Playwright porque um botão ou texto mudou, a execução mostra "Consertar o teste de tela". Com sua aprovação, o agente roda só aquele teste no seu computador, conserta e roda de novo; se a falha for do app e não do teste, ele avisa em vez de mexer.
+- **Os 4 números de entrega.** No alto de Inteligência › Aprender: quantas Subidas por semana, quanto tempo do código até produção, quantas deram problema (volta, erro em produção ou hotfix) e quanto tempo para resolver, comparando com os 30 dias anteriores. "Ver as Subidas" mostra de onde veio cada número.
+- **Vozes Leo e Carolina.** Em Ajustes › Voz, duas vozes novas do Amazon Polly em português: Leo e Carolina. "Ouvir 5 segundos" toca um exemplo antes de escolher.
 
 ### 0.54.0
 

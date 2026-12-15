@@ -115,6 +115,8 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'HTTPS_PROXY', group: 'network', kind: 'secret', secret: true },
   { name: 'ATUALIZACOES', group: 'app', kind: 'text', secret: false, fallback: 'github:JoaoMoog/TheHarness', example: 'https://bucket.s3.sa-east-1.amazonaws.com/maestro' },
   { name: 'ATUALIZACOES_TOKEN', group: 'app', kind: 'secret', secret: true },
+  // Os agentes do VS Code (Agent Host Protocol): o endereço do host deste computador, que leva o token dele.
+  { name: 'VSCODE_AGENT_HOST', group: 'app', kind: 'secret', secret: true, example: 'ws://127.0.0.1:…' },
   // Qualidade antes da homologação (`domain/quality`).
   // Os critérios de aceite viram cenários e testes: "ao-comecar" quando a tarefa começa, "propor" só pelo botão.
   { name: 'CRITERIOS_VIRAM_TESTES', group: 'quality', kind: 'choice', secret: false, fallback: 'ao-comecar', options: ['ao-comecar', 'propor', 'desligado'] },

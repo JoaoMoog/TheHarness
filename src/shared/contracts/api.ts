@@ -274,6 +274,52 @@ export interface HandoffResult {
  * responde a ele a partir da memória; o motor vai responder por IPC. As telas
  * nunca sabem com qual dos dois estão falando.
  */
+/** Um lado de "Comparar com outro modelo": o que o modelo disse que faria, o custo, o tempo e a nota do juiz. */
+export interface ModelComparisonSide {
+  /** O modelo pedido (como os Ajustes guardam: "nome#effort=..."). */
+  model: string;
+  /** O modelo que respondeu, quando o Copilot diz. */
+  answered?: string;
+  status: 'done' | 'failed';
+  said?: string;
+  findings?: number;
+  files?: number;
+  credits: number;
+  seconds: number;
+  /** A nota do juiz, de 0 a 10, e por quê. */
+  score?: number;
+  why?: string;
+  problem?: string;
+}
+
+export interface ModelComparison {
+  agent: string;
+  taskId: string;
+  /** O atual primeiro, depois o outro. */
+  sides: [ModelComparisonSide, ModelComparisonSide];
+}
+
+/** O AGENTS.md que o Cérebro propôs, para a pessoa conferir e editar antes de mandar para aprovar. */
+export interface AgentsMdProposal {
+  repositoryId: string;
+  repository: string;
+  text: string;
+  /** `ai`: o Copilot escreveu, com o Cérebro; `rules`: as regras, sem IA. */
+  by: 'ai' | 'rules';
+  /** O repositório já tem um AGENTS.md: o proposto atualiza. */
+  exists: boolean;
+  /** Para que branch o PR vai. */
+  target: string;
+}
+
+/** A resposta de "Quem pega este card": a chance de cada fluxo, a mais alta primeiro. */
+export type WhoTakesCard =
+  | { kind: 'answered'; model: string; picks: Array<{ flowId: string; certainty: number }> }
+  /** A conta ainda não tem as perguntas rápidas (prévia do Copilot). */
+  | { kind: 'unavailable' }
+  | { kind: 'no-ai' }
+  | { kind: 'failed' };
+
 export interface MaestroApi {
   /** Precisa devolver o mesmo objeto até alguma coisa mudar. */
   getSnapshot(): Snapshot;
@@ -638,6 +684,16 @@ export interface MaestroApi {
   sendReviewReplies(taskId: string): Promise<void>;
   /** Para o agente que está trabalhando na tarefa. */
   stopAgentWork(taskId: string, work: 'reproduction' | 'fix' | 'testPlan'): Promise<void>;
+  /** "Comparar com outro modelo": o modelo atual do agente e `other` leem o mesmo card, só lendo. Nada é escrito; volta quando os dois terminam. */
+  compareModels(input: { agent: string; taskId: string; other: string }): Promise<ModelComparison>;
+  /** "Escrever AGENTS.md": o Cérebro (com o Copilot, ou as regras) escreve o arquivo do repositório. Nada sai do app. */
+  proposeAgentsMd(repositoryId: string): Promise<AgentsMdProposal>;
+  /** "Mandar para aprovar": o AGENTS.md conferido vira um pedido em "Para aprovar"; aprovado, abre o PR. */
+  sendAgentsMd(repositoryId: string, text: string): Promise<void>;
+  /** Aprova ou recusa o que um agente do VS Code espera (Agent Host Protocol). 'gone': já não esperava. */
+  answerVsCodeAgent(pendingId: string, approve: boolean): Promise<'answered' | 'gone'>;
+  /** "Quem pega este card": uma pergunta rápida por fluxo de agentes ao modelo de decisão do Copilot. Nada é guardado nem começa. */
+  whoTakesCard(taskId: string): Promise<WhoTakesCard>;
   /** "Deixar os agentes fazerem": roda o fluxo de agentes da tarefa (o do tipo do card, ou `flowId`), um agente depois do outro. Volta na hora. */
   runAgentFlow(taskId: string, flowId?: string): Promise<void>;
   /** Para o fluxo de agentes da tarefa e o agente que estiver trabalhando nele. */

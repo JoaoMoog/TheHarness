@@ -18,6 +18,9 @@ import { ORGANIZE_TIMEOUT_MS } from '../connections/connected';
 import { ConnectError, isAbort } from '../ports';
 import type { Services } from '../ports';
 import { aiOf } from '../ai/ai';
+import { isLow, surelyNotARequest, triageNeedsLook, triageQuestions } from '../../domain/ai/decisions';
+import type { RequestTriage } from '../../domain/ai/decisions';
+import type { TaskDraft } from '../../domain/model';
 import { cardTypeNames } from './card-types';
 
 /**
@@ -58,6 +61,17 @@ const OVERLAP_MS = 2 * 60_000;
 /** Quantas mensagens já lidas o app lembra, para não ler de novo uma que não era pedido. */
 const MAX_TRIAGED = 500;
 
+/**
+ * O rascunho do organizador, completado com o que as perguntas rápidas
+ * responderam com certeza: o tipo do card, quando ele não disse, e a urgência.
+ */
+export function withTriage(draft: TaskDraft, quick: RequestTriage | null): TaskDraft {
+  if (!quick) return draft;
+  const type = quick.cardType && !isLow(quick.cardType.certainty) && !draft.cardType ? { cardType: quick.cardType.value } : {};
+  const urgent = quick.urgent?.value && !isLow(quick.urgent.certainty) && draft.priority === undefined ? { priority: 1 as const } : {};
+  return { ...draft, ...type, ...urgent };
+}
+
 export function teamsActions(host: TeamsHost): TeamsActions {
   const { read, write, services } = host;
   const now = (): Date => new Date(host.context().now);
@@ -93,15 +107,38 @@ export function teamsActions(host: TeamsHost): TeamsActions {
     }
   }
 
+  /**
+   * As perguntas rápidas (modelos de decisão do Copilot): vira card? de que
+   * tipo? é urgente? de que sistema? Cada resposta com a certeza. `null` quando
+   * a conta não tem o recurso (prévia) ou ele falhou: aí só o organizador decide.
+   */
+  async function quickLook(item: InboxItem, cardTypes: string[]): Promise<RequestTriage | null> {
+    const snapshot = read();
+    const ai = aiOf(services, snapshot);
+    if (!ai?.service.decide || !snapshot.features.organize) return null;
+    const asked = triageQuestions(item.text, item.from, cardTypes, snapshot.systems);
+    try {
+      const result = await ai.service.decide(asked.input, AbortSignal.timeout(ORGANIZE_TIMEOUT_MS));
+      if (!result) return null;
+      spend(result.credits);
+      return asked.read(result);
+    } catch {
+      return null;
+    }
+  }
+
   /** Um grupo de mensagens: lido, e posto onde deve ficar. `true` quando virou pedido. */
   async function handle(batch: TeamsBatch, cardTypes: string[]): Promise<boolean> {
     const context = host.context();
     const item: InboxItem = { id: context.newId('in'), ...inboxInputOf(batch) };
-    const organized = await triage(item, cardTypes);
+    const quick = await quickLook(item, cardTypes);
+    // Com certeza não é pedido: nem a conversa do organizador (mais cara) é feita.
+    const organized = surelyNotARequest(quick) ? null : await triage(item, cardTypes);
     if (disposed) return false;
     // Lida enquanto outra leitura a registrava: a mesma mensagem nunca entra duas vezes.
     if (batch.messageIds.some((id) => seenMessageIds(read()).has(id))) return false;
-    if (organized?.kind === 'not-a-request' || (!organized && !looksLikeRequest(batch.text))) return false;
+    if (surelyNotARequest(quick) || organized?.kind === 'not-a-request' || (!organized && !quick && !looksLikeRequest(batch.text))) return false;
+    if (quick) item.triage = quick;
 
     const latest = read();
     if (organized?.kind === 'follow-up') {
@@ -113,11 +150,13 @@ export function teamsActions(host: TeamsHost): TeamsActions {
       return true;
     }
     // Um pedido do Teams sempre tem prazo: o que a mensagem disse, ou um que o Maestro dá pelo tamanho (e diz que deu).
-    const suggestion = withDue(organized?.kind === 'new' ? organized.draft : rulesDraft(item, latest, now()), now());
+    const suggestion = withTriage(withDue(organized?.kind === 'new' ? organized.draft : rulesDraft(item, latest, now()), now()), quick);
     const from = organized?.kind === 'new' && organized.requestedBy ? organized.requestedBy : item.from;
-    write({ ...latest, inbox: [{ ...item, ...(from ? { from } : {}), suggestion }, ...latest.inbox] });
+    const systemId = item.systemId ?? (quick?.system && !isLow(quick.system.certainty) ? quick.system.value : undefined);
+    write({ ...latest, inbox: [{ ...item, ...(from ? { from } : {}), ...(systemId ? { systemId } : {}), suggestion }, ...latest.inbox] });
     write(recordDone(read(), { kind: 'request-made', text: t.done.did.requestMade(from ?? ''), undo: { kind: 'discard-request', inboxId: item.id } }, host.context()));
-    host.received(item.id);
+    // Uma resposta com pouca certeza (amarela): o Automático não pega o pedido sozinho; ele espera a pessoa olhar.
+    if (!triageNeedsLook(quick)) host.received(item.id);
     return true;
   }
 

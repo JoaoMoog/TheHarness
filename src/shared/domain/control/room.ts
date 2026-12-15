@@ -1,3 +1,5 @@
+import { pendingOf } from '../vscode/agents';
+import type { VsCodePending, VsCodeSession } from '../vscode/agents';
 import type { Snapshot } from '../snapshot';
 import { waitingSecurityFix } from '../quality/security-alerts';
 import { screenTestOfRun } from '../quality/screen-test';
@@ -409,6 +411,8 @@ export type Approval =
   | { kind: 'security-fix'; at: string; task: Task; alertId: number; title: string }
   /** Um teste de tela do Playwright quebrou na pipeline: o conserto pelo agente espera o ok (`domain/quality/screen-test`). */
   | { kind: 'screen-heal'; at: string; task: Task; runId: string; file: string }
+  /** Um agente do VS Code espera o ok para seguir (rodar um comando, mexer num arquivo): aprovar aqui é aprovar lá. */
+  | { kind: 'vscode'; at: string; session: VsCodeSession; pending: VsCodePending }
   /** O que o Maestro faria sozinho e espera o ok (`domain/control/proposals`). */
   | Proposal;
 
@@ -441,6 +445,8 @@ export function approvalKeyOf(item: Approval): string {
       return `incident:${item.incidentId}`;
     case 'chat-request':
       return `chat-request:${item.request.id}`;
+    case 'vscode':
+      return `vscode:${item.pending.id}`;
     default:
       return `${item.kind}:${item.task.id}`;
   }
@@ -519,6 +525,11 @@ export function forApproval(snapshot: Snapshot, now: Date, systemId: string | nu
   items.push(...proposals(snapshot, now, systemId));
   // O que a conversa com o Maestro pediu vale em qualquer sistema: foi a pessoa que pediu.
   for (const request of waitingChatRequests(snapshot.chatRequests)) items.push({ kind: 'chat-request', at: request.at, request });
+  // O que os agentes do VS Code esperam: no sistema da tarefa ligada, ou em qualquer um quando não há tarefa.
+  for (const { session, pending } of pendingOf(snapshot.vscodeAgents)) {
+    const task = session.taskId ? snapshot.tasks.find((each) => each.id === session.taskId) : undefined;
+    if (!task || shown(task.systemId)) items.push({ kind: 'vscode', at: pending.at, session, pending });
+  }
   // O que a pessoa recusou não volta, até mudar (`dismissKeyOf`).
   const dismissed = new Set(snapshot.settings.dismissedApprovals ?? []);
   return items.filter((item) => !dismissed.has(dismissKeyOf(item))).sort((a, b) => b.at.localeCompare(a.at));

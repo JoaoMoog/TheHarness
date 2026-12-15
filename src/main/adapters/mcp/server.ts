@@ -4,6 +4,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { Snapshot } from '@shared/domain/snapshot';
 import { READ_TOOLS, answerRead } from '@shared/domain/mcp/read-tools';
+import { CARD_APP_MIME, CARD_APP_URI, cardAppHtml } from '@shared/domain/mcp/card-app';
 
 /**
  * O Maestro como servidor MCP, só de leitura, para o Copilot do VS Code (ou
@@ -18,6 +19,10 @@ import { READ_TOOLS, answerRead } from '@shared/domain/mcp/read-tools';
  *   - só as quatro ferramentas de leitura de `read-tools`: nada muda, nada sai
  *     para o Azure, a AWS ou a IA;
  *   - desligado até a pessoa ligar em Ajustes.
+ *
+ * MCP Apps: `ver_tarefa` vem com um cartão (`ui://maestro/cartao-tarefa`) que o
+ * editor mostra junto da resposta, com o botão "Abrir no Maestro". O cartão só
+ * mostra; não chama ferramentas nem rede (CSP sem domínio nenhum).
  *
  * Fala as duas versões do protocolo: a 2026-07-28, sem sessão e sem
  * "initialize" (cada pedido diz a versão em `_meta`), e a 2025-11-25, que os
@@ -97,7 +102,21 @@ function shaped(result: Record<string, unknown>, version: string, cacheable = fa
 }
 
 const toolList = (): Array<Record<string, unknown>> =>
-  READ_TOOLS.map((tool) => ({ name: tool.name, title: tool.title, description: tool.description, inputSchema: tool.inputSchema, annotations: { readOnlyHint: true, openWorldHint: false } }));
+  READ_TOOLS.map((tool) => ({
+    name: tool.name,
+    title: tool.title,
+    description: tool.description,
+    inputSchema: tool.inputSchema,
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    // A chave nova e a antiga, para os editores de antes da versão estável das MCP Apps.
+    ...(tool.app ? { _meta: { ui: { resourceUri: tool.app }, 'ui/resourceUri': tool.app } } : {}),
+  }));
+
+const CAPABILITIES = { tools: { listChanged: false }, resources: { listChanged: false } };
+
+const appResource = { uri: CARD_APP_URI, name: 'cartao-tarefa', title: 'Cartão da tarefa', description: 'O cartão de uma tarefa do Maestro, com o botão para abrir o app nela.', mimeType: CARD_APP_MIME };
+/** Sem domínio nenhum: o cartão não carrega nada de fora. */
+const appMeta = { ui: { csp: { connectDomains: [], resourceDomains: [] }, prefersBorder: false } };
 
 /** Responde um pedido JSON-RPC. `null` para uma notificação (sem resposta). */
 export function handleRpc(request: JsonRpc, snapshot: () => Snapshot, header?: string, appVersion = '1'): Record<string, unknown> | null {
@@ -113,9 +132,9 @@ export function handleRpc(request: JsonRpc, snapshot: () => Snapshot, header?: s
   const info = { ...SERVER_INFO, version: appVersion };
   switch (request.method) {
     case 'server/discover':
-      return rpcResult(id, shaped({ supportedVersions: [...VERSIONS], capabilities: { tools: { listChanged: false } }, serverInfo: info, instructions: INSTRUCTIONS }, LATEST, true));
+      return rpcResult(id, shaped({ supportedVersions: [...VERSIONS], capabilities: CAPABILITIES, serverInfo: info, instructions: INSTRUCTIONS }, LATEST, true));
     case 'initialize':
-      return rpcResult(id, { protocolVersion: (VERSIONS as readonly string[]).includes(asked ?? '') ? asked : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: info, instructions: INSTRUCTIONS });
+      return rpcResult(id, { protocolVersion: (VERSIONS as readonly string[]).includes(asked ?? '') ? asked : VERSIONS[1], capabilities: CAPABILITIES, serverInfo: info, instructions: INSTRUCTIONS });
     case 'ping':
       return rpcResult(id, {});
     case 'tools/list':
@@ -124,7 +143,16 @@ export function handleRpc(request: JsonRpc, snapshot: () => Snapshot, header?: s
       const name = request.params?.['name'];
       const answer = typeof name === 'string' ? answerRead(snapshot(), name, request.params?.['arguments']) : undefined;
       if (!answer) return rpcError(id, -32602, `Unknown tool: ${String(name)}`);
-      return rpcResult(id, shaped({ content: [{ type: 'text', text: answer.text }], isError: answer.isError }, version));
+      return rpcResult(id, shaped({ content: [{ type: 'text', text: answer.text }], ...(answer.structured ? { structuredContent: answer.structured } : {}), isError: answer.isError }, version));
+    }
+    case 'resources/list':
+      return rpcResult(id, shaped({ resources: [{ ...appResource, _meta: appMeta }] }, version, true));
+    case 'resources/templates/list':
+      return rpcResult(id, shaped({ resourceTemplates: [] }, version, true));
+    case 'resources/read': {
+      const uri = request.params?.['uri'];
+      if (uri !== CARD_APP_URI) return rpcError(id, -32002, 'Resource not found', { uri });
+      return rpcResult(id, shaped({ contents: [{ uri: CARD_APP_URI, mimeType: CARD_APP_MIME, text: cardAppHtml(), _meta: appMeta }] }, version, true));
     }
     default:
       return rpcError(id, -32601, 'Method not found');

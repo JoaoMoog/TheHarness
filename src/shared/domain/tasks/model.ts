@@ -1,3 +1,4 @@
+import type { RequestTriage } from '../ai/decisions';
 import type { TaskSpec } from '../ai/spec';
 import type { TaskSecurity } from '../quality/security-alerts';
 import type { TaskDossier } from './dossier';
@@ -809,6 +810,8 @@ export interface InboxItem {
   systemId?: string;
   /** Preenchido quando o agente organizador já leu o pedido. */
   suggestion?: TaskDraft;
+  /** As perguntas rápidas do Copilot (vira card? tipo? urgente? sistema?), cada resposta com a certeza. */
+  triage?: RequestTriage;
   /** Presente quando o pedido foi pego da tela. */
   images?: CapturedImage[];
   /** As mensagens do chat de que ele foi feito, quando o leitor as reconheceu. */

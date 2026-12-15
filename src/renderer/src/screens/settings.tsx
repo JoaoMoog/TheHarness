@@ -1,6 +1,7 @@
 import { RecipesPanel } from '@/components/habits';
 import { CircleHelp, Copy, FolderOpen, Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
 import { magnifierKeys, morningVoiceOn } from '@shared/domain/settings/outside';
+import { localHostAddress } from '@shared/domain/vscode/agents';
 import { useEffect, useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { LocalAiChoice, LocalAiModel, LocalAiPurpose, Settings } from '@shared/domain/model';
@@ -568,8 +569,78 @@ function AgentSupportPanel(): ReactNode {
           <Switch checked={on} onChange={(mcpServer) => save({ mcpServer })} labelledBy={ids.mcp} />
         </div>
         {on && url ? <p className="basis-full text-caption text-muted-foreground">{a.mcpWhere(url)}</p> : null}
+        {on ? <p className="basis-full text-caption text-muted-foreground">{t.dezembro.mcpApps.hint}</p> : null}
       </Row>
+      <VsCodeHostRow />
     </Panel>
+  );
+}
+
+/**
+ * Os agentes do VS Code (Agent Host Protocol): o endereço que "code agent host"
+ * mostra, guardado cifrado como VSCODE_AGENT_HOST. Só endereço deste computador.
+ */
+function VsCodeHostRow(): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const titleId = useId();
+  const inputId = useId();
+  const [address, setAddress] = useState('');
+  const [busy, setBusy] = useState(false);
+  const v = t.dezembro.vscode;
+  const saved = snapshot.variables.find((each) => each.name === 'VSCODE_AGENT_HOST')?.set === true;
+  const reading = snapshot.vscodeAgents;
+  const valid = localHostAddress(address) !== null;
+  const typed = address.trim().length > 0;
+  function keep(value: string | null): void {
+    setBusy(true);
+    void api
+      .setVariable('VSCODE_AGENT_HOST', value)
+      .then(() => setAddress(''))
+      .catch(() => notify(v.unreachable))
+      .finally(() => setBusy(false));
+  }
+  const state = !saved && !reading ? null : !reading ? v.connecting : reading.status === 'connected' ? v.connected(reading.sessions.length) : reading.status === 'bad-version' ? v.badVersion : v.unreachable;
+  return (
+    <Row title={v.connection} hint={`${v.connectionHint} ${v.experimental}`} titleId={titleId}>
+      {saved ? (
+        <Button size="sm" busy={busy} onClick={() => keep(null)}>
+          {v.disconnect}
+        </Button>
+      ) : null}
+      <div className="flex basis-full flex-col gap-1.5">
+        {state ? <p className="text-caption text-muted-foreground" data-vscode-host-state>{state}</p> : <p className="text-caption text-muted-foreground">{v.how}</p>}
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (valid) keep(address.trim());
+          }}
+        >
+          <label htmlFor={inputId} className="sr-only">
+            {v.address}
+          </label>
+          <TextInput
+            id={inputId}
+            className="min-w-0 flex-1 basis-60 font-mono text-sm"
+            value={address}
+            placeholder={v.addressPlaceholder}
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={typed && !valid ? true : undefined}
+            aria-describedby={typed && !valid ? `${inputId}-problem` : undefined}
+            onChange={(event) => setAddress(event.target.value)}
+          />
+          <Button size="sm" type="submit" disabled={!valid} busy={busy}>
+            {saved ? v.change : v.connect}
+          </Button>
+        </form>
+        {typed && !valid ? (
+          <p id={`${inputId}-problem`} className="text-caption text-destructive">
+            {v.onlyLocal}
+          </p>
+        ) : null}
+      </div>
+    </Row>
   );
 }
 

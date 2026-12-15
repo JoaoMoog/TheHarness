@@ -33,6 +33,7 @@ import { createTray, removeTray, sayStillHere, setTrayTitle } from './platform/t
 import { forgetTaskbar, showOnTaskbar } from './platform/taskbar';
 import { taskbarState } from '@shared/domain/control/taskbar';
 import { MAGNIFIER_MAX_CHARS } from '@shared/domain/control/magnifier';
+import { DEEP_LINK_SCHEME, taskOfDeepLink } from '@shared/domain/mcp/card-app';
 import { magnifierKeys } from '@shared/domain/settings/outside';
 import { mayQuit, stopWatchingReleases, watchScheduledReleases } from './jobs/releases';
 
@@ -449,6 +450,34 @@ async function thinkNowForTest(): Promise<void> {
 registerImageScheme();
 app.setAppUserModelId(APP_ID);
 
+/**
+ * `maestro://tarefa/<id>`: o botão "Abrir no Maestro" do cartão que o VS Code
+ * mostra (MCP Apps). O sistema abre o app com o endereço; o app vai para a
+ * tarefa. Nada além de abrir uma tarefa passa por aqui.
+ */
+if (!isTestRun && !isSmokeRun) {
+  if (app.isPackaged) app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
+  else if (process.argv[1]) app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME, process.execPath, [join(process.cwd(), process.argv[1])]);
+}
+const taskInArgs = (argv: readonly string[]): string | null => {
+  for (const arg of argv) {
+    const taskId = arg.startsWith(`${DEEP_LINK_SCHEME}:`) ? taskOfDeepLink(arg) : null;
+    if (taskId) return taskId;
+  }
+  return null;
+};
+let openTaskFromLink: (taskId: string) => void = () => undefined;
+// No macOS o endereço chega por evento, não pelos argumentos.
+let linkBeforeReady: string | null = taskInArgs(process.argv);
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  const taskId = taskOfDeepLink(url);
+  if (taskId) {
+    linkBeforeReady = taskId;
+    openTaskFromLink(taskId);
+  }
+});
+
 if (!app.requestSingleInstanceLock()) {
   // Sem isto, o terminal só mostra o app fechando, sem dizer por quê.
   console.log('Maestro is already running (another window or the tray holds it): this one closes and brings that one up.');
@@ -468,7 +497,9 @@ if (!app.requestSingleInstanceLock()) {
   let mainWindow: BrowserWindow | null = null;
   app.on('second-instance', (_event, argv) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    if (argv.includes('--anotar')) summon(mainWindow, 'capture');
+    const linked = taskInArgs(argv);
+    if (linked) openTaskFromLink(linked);
+    else if (argv.includes('--anotar')) summon(mainWindow, 'capture');
     else if (argv.includes('--check-in')) summon(mainWindow, 'talk');
     else if (argv.includes('--registrar-dia')) summon(mainWindow, 'day-log');
     else bringUp(mainWindow);
@@ -527,6 +558,16 @@ if (!app.requestSingleInstanceLock()) {
     wireData(window);
     wireWindowControls(window);
     wireReading(window);
+    openTaskFromLink = (taskId) => {
+      if (window.isDestroyed()) return;
+      linkBeforeReady = null;
+      bringUp(window);
+      window.webContents.send(CHANNELS.appCommand, { kind: 'open-task', taskId } satisfies AppCommand);
+    };
+    if (linkBeforeReady) {
+      const taskId = linkBeforeReady;
+      window.webContents.once('did-finish-load', () => setTimeout(() => openTaskFromLink(taskId), 300));
+    }
     followAutomatic({
       // "Abrir tarefa" no canto: o app aparece naquela tarefa, e fica.
       open: (taskId) => {

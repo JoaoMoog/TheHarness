@@ -276,7 +276,7 @@ function RequestAction({ requestId }: { requestId: string }): ReactNode {
       ) : text ? (
         <blockquote className="border-l-2 border-border pl-3 text-sm break-words">{chatRequestDetail(request)}</blockquote>
       ) : null}
-      <span className="text-caption text-muted-foreground">{r.effect[request.kind === 'teams-message' ? 'teams' : request.kind === 'card-comment' ? 'comment' : 'incident']}</span>
+      <span className="text-caption text-muted-foreground">{r.effect[request.kind === 'teams-message' ? 'teams' : request.kind === 'card-comment' ? 'comment' : request.kind === 'agents-md' ? 'agentsMd' : 'incident']}</span>
       <RequestStatus request={request} />
       {request.status === 'waiting' ? (
         <div className="flex flex-wrap gap-2">

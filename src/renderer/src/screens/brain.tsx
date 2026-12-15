@@ -1,3 +1,4 @@
+import { AgentsMdButton } from '@/components/agents-md';
 import { Brain, Flame, FolderGit2, FolderOpen, List, Network, Plus, RefreshCw, Search, Sparkles, Undo2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -455,6 +456,7 @@ export function BrainScreen(): ReactNode {
               </Button>
             ) : null}
             <FirstDayLink />
+            <AgentsMdButton />
             <Button variant="ghost" icon={<Flame aria-hidden className="size-4" />} onClick={() => open({ kind: 'hotspots' })}>
               {t.hotspots.short}
             </Button>

@@ -57,6 +57,8 @@ export interface RepositoryDef {
   environmentBranches: Record<EnvironmentId, string>;
   /** Como este repositório se testa (`domain/quality/test-command`). Ausente: TESTES_COMANDO, ou o que o app descobre sozinho. */
   testCommand?: string;
+  /** O que a revisão mostra deste repositório (`domain/review/review-filter`). Ausente: tudo. */
+  reviewShows?: 'all' | 'blockers-and-warnings' | 'blockers';
 }
 
 /**

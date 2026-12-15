@@ -1,5 +1,8 @@
 import type { SecurityAlert } from '../domain/quality/security-alerts';
 import type { LogLeak } from '../domain/delivery/log-secrets';
+import type { DecisionInput, DecisionResult } from '../domain/ai/decisions';
+import type { ProofJudgeInput } from './ai/agent-proof';
+import type { AgentsMdFacts } from '../domain/brain/agents-md';
 import type { ForecastData } from '../domain/tasks/forecast';
 import type { FileHeat } from '../domain/delivery/hotspots';
 import type { FoundBranch, TeamBuild, TeamPullRequest } from '../domain/delivery/team';
@@ -51,6 +54,7 @@ import type { ConversationInput } from '../domain/checkin/conversation';
 import type { AppUpdateState, UpdateFeed } from '../domain/app/update';
 import type { AgentPoolState, ConnectionWatchReading } from '../domain/connections/watch';
 import type { UsageEvent } from '../domain/connections/usage';
+import type { VsCodeAgentsReading } from '../domain/vscode/agents';
 
 /**
  * O que o motor pede ao mundo de fora: o Azure DevOps, os repositórios deste
@@ -566,6 +570,14 @@ export interface ReposService {
    * servidor (`base`), mais o que ainda não tem commit quando ela está aberta.
    */
   outgoingDiff?(input: { path: string; worktree?: boolean; branch?: string; base?: string; signal?: AbortSignal }): Promise<string>;
+  /**
+   * Um arquivo só (o AGENTS.md), numa branch nova a partir de `base` como está
+   * no servidor, numa pasta à parte: grava, faz o commit e envia. O clone da
+   * pessoa não muda. `changed: false` quando o arquivo já era assim.
+   */
+  commitFile?(input: { path: string; base: string; branch: string; file: { path: string; content: string }; message: string; signal?: AbortSignal }): Promise<{ changed: boolean }>;
+  /** O texto de um arquivo do clone (até 100 mil caracteres); `null` quando ele não existe. Só lê. */
+  readFile?(input: { path: string; file: string }): Promise<string | null>;
   /** Envia os commits da branch para o servidor (git push). Arquivos sem commit ficam: `uncommitted` diz quantos. */
   pushBranch?(input: { path: string; branch: string; signal?: AbortSignal }): Promise<{ uncommitted: number }>;
   branchWork?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ changedFiles: number; unsent: number }>;
@@ -1016,6 +1028,15 @@ export type AssistInput =
       model: string;
     }
   | {
+      /**
+       * AGENTS.md escrito pelo Cérebro: o que o Maestro sabe de um repositório (notas, comando de teste, branches)
+       * vira o arquivo curto que diz a qualquer agente como o projeto funciona. Nenhum código vai junto.
+       */
+      kind: 'agents-md';
+      facts: AgentsMdFacts;
+      model: string;
+    }
+  | {
       /** O plano da semana: as regras já sugeriram pessoa e leva; a IA ajusta quem faz e explica. Nenhum código. */
       kind: 'week-plan';
       cards: Array<{ id: number; title: string; type: string; system?: string; areas: string[]; person?: string; clashes: number[]; wave: number }>;
@@ -1155,6 +1176,14 @@ export interface AiService {
   test(): Promise<{ model: string; credits: number }>;
   /** Os modelos que a conta da pessoa pode usar neste provedor, com o que ele diz de cada um (`domain/ai/agent-models`). */
   listModels?(): Promise<AiModelInfo[]>;
+  /**
+   * Perguntas rápidas de sim ou não (os modelos de decisão do Copilot): até 32
+   * perguntas fechadas de uma vez, cada resposta com a chance. `null` quando a
+   * conta ainda não tem um modelo de decisão (prévia): aí a conversa de sempre decide.
+   */
+  decide?(input: DecisionInput, signal: AbortSignal): Promise<DecisionResult | null>;
+  /** O juiz da prova dos agentes: a nota de 0 a 10 de uma resposta, por um modelo barato. Sem ferramentas. */
+  judge?(input: ProofJudgeInput, model: string, signal: AbortSignal): Promise<{ score: number; why: string; credits: number; model: string }>;
   /** Lê um pedido e diz o que ele é: uma tarefa nova, uma pendência de uma em andamento, ou nem é um pedido. */
   organize(input: OrganizeInput, signal: AbortSignal): Promise<OrganizeAnswer>;
   /** Lê a tarefa comparando com o código dela. `progress` diz o que está lendo agora. */
@@ -1523,6 +1552,21 @@ export interface ExtraProbes {
   mcp?(): Promise<{ on: false } | { on: true; tools: number; address: string }>;
 }
 
+/**
+ * Os agentes do VS Code deste computador, pelo Agent Host Protocol
+ * (`domain/vscode/agents`). Só lê o estado e responde a um pedido que a pessoa
+ * aprovou ou recusou no Maestro; nunca começa trabalho no VS Code.
+ */
+export interface VsCodeAgentsService {
+  /** Liga ao host (o endereço guardado) e chama `onChange` a cada mudança; `null` quando não há endereço. */
+  watch(onChange: (reading: VsCodeAgentsReading | null) => void): void;
+  /** Liga de novo: o endereço mudou, ou a pessoa pediu. */
+  refresh(): Promise<void>;
+  /** Aprova ou recusa um pedido do agente. false: o pedido já não está esperando. */
+  answer(input: { session: string; chat: string; turnId: string; toolCallId: string; approve: boolean }): Promise<boolean>;
+  stop(): Promise<void>;
+}
+
 export interface Services {
   /** Leituras extras de "Pôr à prova" (só o app de computador). */
   probes?: ExtraProbes;
@@ -1543,6 +1587,8 @@ export interface Services {
   teams?: TeamsService;
   /** O Datadog: a saúde dos serviços, os monitores em alerta e, para os agentes, o MCP. */
   datadog?: DatadogService;
+  /** Os agentes do VS Code deste computador (Agent Host Protocol). */
+  vscodeAgents?: VsCodeAgentsService;
   localAi?: LocalAiService;
   voice?: VoiceService;
   /** A atualização do próprio app. */

@@ -27,6 +27,8 @@ import { createAwsConsoleLogin } from './aws/console-login';
 import { createCopilotService } from './ai/copilot';
 import { createAgentSupport } from './ai/agent-support';
 import { createDatadogService } from './datadog/datadog';
+import { createVsCodeAgents } from './vscode/agent-host';
+import type { VsCodeAgentsService } from '@shared/application/ports';
 import { createDatadogOAuth } from './datadog/oauth';
 import { parseDatadogUrl } from '@shared/domain/delivery/datadog';
 import { createDatabaseService } from './databases/databases';
@@ -115,8 +117,14 @@ const fakeAws = isTest && process.env['HARNESS_AWS_URL'] ? { url: process.env['H
 /** E o login da Microsoft do Azure DevOps. */
 const entraAuthority = (isTest && process.env['HARNESS_ENTRA_AUTHORITY']) || undefined;
 
-/** Para o motor da IA; chame quando o app estiver fechando. */
-export const stopServices = (): Promise<void> => copilot?.dispose() ?? Promise.resolve();
+/** A ligação com o host de agentes do VS Code, para fechar junto com o app. */
+let vscodeAgents: VsCodeAgentsService | null = null;
+
+/** Para o motor da IA e a ligação com o VS Code; chame quando o app estiver fechando. */
+export const stopServices = async (): Promise<void> => {
+  await vscodeAgents?.stop().catch(() => undefined);
+  await (copilot?.dispose() ?? Promise.resolve());
+};
 
 /** Um valor de Ajustes › Administração, como está agora. */
 const variable = (name: string): string | undefined => {
@@ -535,6 +543,8 @@ export function createServices(secrets: Secrets | null): Services {
     }),
     azure,
     datadog,
+    // Os agentes do VS Code: só o host deste computador, pelo endereço guardado em VSCODE_AGENT_HOST.
+    vscodeAgents: (vscodeAgents = createVsCodeAgents({ address: () => secrets?.get('VSCODE_AGENT_HOST'), note: (what, detail) => note(what, detail) })),
     databases,
     // As bibliotecas de cada clone: a versão mais nova (npm, NuGet, PyPI, Go) e as falhas conhecidas (OSV). Só nomes e versões saem do computador.
     dependencies: createDependencyService({ fetch: fetchHere as typeof fetch, note: (what, detail) => note(what, detail) }),

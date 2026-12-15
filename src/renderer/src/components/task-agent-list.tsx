@@ -1,10 +1,11 @@
+import { WhoTakesCard } from '@/components/certainty';
 import { ChevronDown, Play, RotateCcw, Square } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Task } from '@shared/domain/model';
 import { agentRowState, agentSpent, taskAgentOrder } from '@shared/domain/ai/task-agents';
 import type { AgentRowState, FirstReason, TaskAgent } from '@shared/domain/ai/task-agents';
-import { flowActive, flowFor, stepsDone } from '@shared/domain/ai/flows';
+import { flowActive, flowFor, flowsOf, stepsDone } from '@shared/domain/ai/flows';
 import { flowInterrupted } from '@shared/domain/ai/resume';
 import { agentsCanRead } from '@shared/domain/databases/model';
 import { questionOf } from '@shared/domain/databases/analysis';
@@ -265,6 +266,8 @@ function FlowHeader({ task, quiet }: { task: Task; quiet: boolean }): ReactNode 
         <Button size="sm" variant={quiet ? 'secondary' : 'primary'} disabled={Boolean(why)} title={why ?? undefined} icon={<Play aria-hidden className="size-4" />} onClick={() => void start()}>
           {t.flows.task.run(flow.name)}
         </Button>
+        {/* Com mais de um fluxo, o Copilot diz qual combina com o card (perguntas rápidas). */}
+        {flowsOf(snapshot.settings).length > 1 ? <WhoTakesCard task={task} disabledWhy={why} /> : null}
       </div>
     );
   }

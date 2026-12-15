@@ -7,6 +7,12 @@
 appId: dev.harness.desktop
 productName: Maestro
 
+# "Abrir no Maestro" no cartão que o VS Code mostra: maestro://tarefa/<id> abre o app naquela tarefa.
+protocols:
+  - name: Maestro
+    schemes:
+      - maestro
+
 directories:
   output: release
   buildResources: build

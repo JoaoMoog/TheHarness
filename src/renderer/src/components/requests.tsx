@@ -6,6 +6,7 @@ import { suggestTitle } from '@shared/domain/tasks/request';
 import { SOURCE_ICON } from '@/components/capture';
 import { Avatar, Button, Panel, Tag, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
+import { TriageAnswers } from '@/components/certainty';
 import { t } from '@/textos';
 
 /**
@@ -62,6 +63,8 @@ export function RequestCard({ item, compact = false }: { item: InboxItem; compac
       <p className={cx('whitespace-pre-line', compact ? 'line-clamp-3 text-sm leading-snug' : 'text-[1.0625rem] leading-relaxed')} title={compact ? item.text : undefined}>
         {item.text}
       </p>
+
+      <TriageAnswers item={item} />
 
       {image ? (
         <button

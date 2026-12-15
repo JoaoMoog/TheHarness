@@ -8,6 +8,7 @@ import { findingCounts } from '@shared/domain/review/pr-review';
 import { Button, Panel, PanelHeader, Pill } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { Explain } from '@/components/explain';
+import { FilteredFindings } from '@/components/review-findings';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -87,20 +88,24 @@ function OneReview({ task, environment, promotion }: { task: Task; environment: 
               .join(' · ')}
           </p>
           {review.findings.length > 0 ? (
-            <ul className="flex flex-col gap-2 text-sm" aria-label={r.findingsTitle}>
-              {review.findings.map((finding, index) => (
-                <li key={index} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <Pill tone={SEVERITY_TONE[finding.severity]}>{r.severity[finding.severity]}</Pill>
-                  {finding.repository || finding.path ? (
-                    <code className="rounded bg-muted px-1 py-0.5 text-caption [overflow-wrap:anywhere]">
-                      {[finding.repository, finding.path].filter(Boolean).join('/')}
-                      {finding.line ? `:${finding.line}` : ''}
-                    </code>
-                  ) : null}
-                  <span className="min-w-0 flex-1 basis-60">{finding.text}</span>
-                </li>
-              ))}
-            </ul>
+            <FilteredFindings findings={review.findings} repositories={(promotion.pullRequests ?? []).map((pr) => pr.repository)}>
+              {(shown) => (
+                <ul className="flex flex-col gap-2 text-sm" aria-label={r.findingsTitle}>
+                  {shown.map((finding, index) => (
+                    <li key={index} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                      <Pill tone={SEVERITY_TONE[finding.severity]}>{r.severity[finding.severity]}</Pill>
+                      {finding.repository || finding.path ? (
+                        <code className="rounded bg-muted px-1 py-0.5 text-caption [overflow-wrap:anywhere]">
+                          {[finding.repository, finding.path].filter(Boolean).join('/')}
+                          {finding.line ? `:${finding.line}` : ''}
+                        </code>
+                      ) : null}
+                      <span className="min-w-0 flex-1 basis-60">{finding.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </FilteredFindings>
           ) : null}
           {review.overriddenAt ? <p className="text-sm text-muted-foreground">{r.overridden}</p> : null}
         </>

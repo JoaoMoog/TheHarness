@@ -188,6 +188,7 @@ export const appVariableLabels: Record<string, string> = {
   SEGREDOS_NO_CODIGO: 'Segredo no código antes de enviar',
   ATUALIZACOES: 'De onde vêm as atualizações',
   ATUALIZACOES_TOKEN: 'Token para baixar as atualizações',
+  VSCODE_AGENT_HOST: 'Endereço do host de agentes do VS Code',
 };
 
 export const appVariableHints: Record<string, string> = {
@@ -197,4 +198,6 @@ export const appVariableHints: Record<string, string> = {
     'De onde o app baixa as versões novas. "github:dono/repositorio" (padrão: as versões do GitHub do Maestro) ou o endereço https de uma pasta da empresa (um bucket do S3, um servidor) com o latest.yml e o instalador.',
   ATUALIZACOES_TOKEN:
     'Só se o repositório das versões for privado: um token do GitHub com leitura de conteúdo (Contents: Read) só daquele repositório. Num endereço da empresa, vai como "Authorization: Bearer".',
+  VSCODE_AGENT_HOST:
+    'O endereço que "code agent host" mostra no terminal (ws://127.0.0.1:…, com o token). Com ele, o "Trabalhando agora" mostra os agentes do VS Code e o "Para aprovar" o que eles esperam. Só endereço deste computador.',
 };

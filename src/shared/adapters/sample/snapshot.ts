@@ -1016,6 +1016,14 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
         receivedAt: minutesAgo(now, 40),
         systemId: PORTAL,
         chat: { name: 'Marina Duarte', id: '19:marina', url: 'https://teams.microsoft.com/l/chat/19%3Amarina/0' },
+        // As perguntas rápidas do Copilot: urgente ficou com pouca certeza ("ainda essa semana"), então o Maestro pergunta.
+        triage: {
+          model: 'copilot-decision-mini',
+          isRequest: { value: true, certainty: 0.97 },
+          cardType: { value: 'Bug', certainty: 0.89 },
+          urgent: { value: true, certainty: 0.64 },
+          system: { value: PORTAL, certainty: 0.93 },
+        },
         suggestion: {
           cardType: 'Bug',
           effort: 'quick',

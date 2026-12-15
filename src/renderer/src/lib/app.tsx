@@ -97,6 +97,10 @@ export type Overlay =
   | { kind: 'spec'; taskId: string; start?: boolean }
   /** Os arquivos que mais quebram e quem conhece, de um sistema (ou de todos). */
   | { kind: 'hotspots'; systemId?: string }
+  /** O AGENTS.md escrito pelo Cérebro, para conferir e mandar para aprovar. */
+  | { kind: 'agents-md'; repositoryId?: string }
+  /** Comparar dois modelos num agente, no mesmo card. */
+  | { kind: 'compare-models'; agent: AgentId; taskId?: string }
   /** A máquina do tempo da Sala. */
   | { kind: 'time-machine' }
   /** "Quando fica pronto?" de uma Feature ou Épico. */

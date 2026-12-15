@@ -1,3 +1,5 @@
+import { AgentsMdDialog } from '@/components/agents-md';
+import { CompareModelsDialog } from '@/components/compare-models';
 import { SpokenCardDialog } from './spoken-card';
 import { SlicesDialog } from '@/components/card-slicing';
 import { PrEnvSettingsDialog } from '@/components/pr-environments';
@@ -133,6 +135,10 @@ export function Overlays(): ReactNode {
       return <PrEnvSettingsDialog />;
     case 'checkin':
       return <CheckInDialog />;
+    case 'agents-md':
+      return <AgentsMdDialog repositoryId={overlay.repositoryId} />;
+    case 'compare-models':
+      return <CompareModelsDialog agent={overlay.agent} taskId={overlay.taskId} />;
     case 'spoken-card':
       return <SpokenCardDialog listen={overlay.listen} text={overlay.text} />;
     case 'work-map':

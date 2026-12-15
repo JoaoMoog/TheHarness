@@ -18,6 +18,38 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.56.0',
+    items: [
+      {
+        title: 'Respostas rápidas com certeza',
+        text: 'As mensagens do Teams ganham uma triagem rápida pelo seu GitHub Copilot: é pedido? que tipo de card? é urgente? de qual sistema? Cada resposta mostra a certeza em %. Abaixo de 75% ela fica amarela e o Maestro pergunta a você antes de seguir. Na aba Agentes da tarefa, "Quem pega este card" mostra a chance de cada fluxo.',
+      },
+      {
+        title: 'Comparar dois modelos no mesmo card',
+        text: 'Nos cartões dos agentes, "Comparar modelos" lê o mesmo card com o modelo de hoje e com outro, só lendo, e mostra lado a lado a nota do juiz, o custo e o tempo. "Usar este" troca o modelo do agente.',
+        go: { label: 'Abrir Agentes', to: { screen: 'agents' } },
+      },
+      {
+        title: 'Revisão do jeito de cada repositório',
+        text: 'Na revisão da IA, escolha por repositório se quer ver tudo, só o que trava e o que pede atenção, ou só o que trava. O resto fica recolhido numa linha que abre se você quiser.',
+      },
+      {
+        title: 'Agentes do VS Code no Maestro',
+        text: 'Cole em Ajustes o endereço que "code agent host" mostra (só deste computador). O "Trabalhando agora" mostra os agentes abertos no VS Code com o card ligado, e o que eles esperam (rodar um comando, mexer num arquivo) vai para "Para aprovar": aprovar ou recusar aqui responde lá. Experimental.',
+        go: { label: 'Ver nos Ajustes', to: { screen: 'settings' } },
+      },
+      {
+        title: 'Cartão do card no Copilot do VS Code',
+        text: 'Com o Maestro ligado ao VS Code, perguntar "como está o card 4521?" mostra um cartão com o estado, o PR, a pipeline e a próxima Subida, e o botão "Abrir no Maestro" leva direto à tarefa. Nada é escrito pelo VS Code.',
+      },
+      {
+        title: 'AGENTS.md escrito pelo Cérebro',
+        text: 'No Cérebro, "Escrever AGENTS.md" monta o arquivo que ensina qualquer agente (o Copilot dos colegas, inclusive) como o repositório funciona: comandos, branches e o que o time já sabe. Você confere e edita num modal; aprovado em "Para aprovar", vira um PR no Azure Repos.',
+        go: { label: 'Abrir o Cérebro', to: { screen: 'brain' } },
+      },
+    ],
+  },
+  {
     version: '0.55.0',
     items: [
       {

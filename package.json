@@ -1,7 +1,7 @@
 {
   "name": "maestro",
   "productName": "Maestro",
-  "version": "0.55.0",
+  "version": "0.56.0",
   "private": true,
   "description": "Mesa de controle para organizar tarefas, subidas e pipelines.",
   "author": "Maestro",
@@ -75,6 +75,7 @@
     "@aws-crypto/sha256-js": "5.2.0",
     "@aws-sdk/credential-providers": "3.1189.0",
     "@aws-sdk/nested-clients": "3.998.7",
+    "@microsoft/agent-host-protocol": "1.1.0",
     "@microsoft/copilot-sdk": "2.0.12",
     "@smithy/signature-v4": "5.7.6",
     "electron-updater": "6.8.11",

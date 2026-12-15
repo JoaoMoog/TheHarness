@@ -6,6 +6,7 @@ import { pickNotes } from '../brain/brain-search';
 import { doneReport, doneListsOf } from '../quality/done';
 import { prLimitOf } from '../quality/rules';
 import { RELEASE_ACTIVE } from '../delivery/release';
+import { CARD_APP_URI, cardFacts, type CardFacts } from './card-app';
 
 /**
  * O que o Copilot do VS Code (ou qualquer cliente MCP) pode perguntar ao
@@ -19,6 +20,8 @@ export interface ReadTool {
   title: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  /** O cartão que o editor mostra com a resposta (MCP Apps), quando a ferramenta tem um. */
+  app?: string;
 }
 
 export const READ_TOOLS: readonly ReadTool[] = [
@@ -43,6 +46,7 @@ export const READ_TOOLS: readonly ReadTool[] = [
       required: ['tarefa'],
       additionalProperties: false,
     },
+    app: CARD_APP_URI,
   },
   {
     name: 'o_que_sobe',
@@ -71,6 +75,8 @@ export const READ_TOOLS: readonly ReadTool[] = [
 export interface ReadAnswer {
   text: string;
   isError: boolean;
+  /** Os mesmos fatos em campos, para o cartão do editor. */
+  structured?: CardFacts;
 }
 
 type ReadSnapshot = Pick<Snapshot, 'tasks' | 'systems' | 'repositories' | 'releases' | 'brain' | 'settings' | 'variables'>;
@@ -161,7 +167,7 @@ function showTask(snapshot: ReadSnapshot, args: Record<string, unknown>): ReadAn
 
   const release = snapshot.releases.find((each) => each.taskIds.includes(task.id) && RELEASE_ACTIVE.includes(each.status));
   if (release) lines.push('', `## Subida`, `${release.name}: ${t.release.status[release.status]}${release.scheduledFor ? `, ${release.scheduledFor}` : ''}`);
-  return { text: lines.join('\n'), isError: false };
+  return { text: lines.join('\n'), isError: false, structured: cardFacts(snapshot, task) };
 }
 
 function whatShips(snapshot: ReadSnapshot): ReadAnswer {
@@ -213,5 +219,5 @@ export function answerRead(snapshot: ReadSnapshot, name: string, args: unknown):
           : name === 'buscar_no_cerebro'
             ? searchBrain(snapshot, given)
             : undefined;
-  return answer ? { ...answer, text: redactSecrets(answer.text) } : undefined;
+  return answer ? { ...answer, text: redactSecrets(answer.text), ...(answer.structured ? { structured: { ...answer.structured, title: redactSecrets(answer.structured.title) } } : {}) } : undefined;
 }

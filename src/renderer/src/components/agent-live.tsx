@@ -1,10 +1,14 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Code2 } from 'lucide-react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { liveSessions } from '@shared/domain/vscode/agents';
+import type { VsCodeAgentState, VsCodeSession } from '@shared/domain/vscode/agents';
 import type { FlowAgentId, Task } from '@shared/domain/model';
 import { FLOW_AGENTS, currentStep, flowActive, progressOf, stepsDone, workRunning } from '@shared/domain/ai/flows';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
-import { Panel, PanelHeader, Pill, cx } from '@/components/kit';
+import { Button, Panel, PanelHeader, Pill, cx } from '@/components/kit';
+import type { Tone } from '@/components/kit';
 import { AGENT_ICON, FlowControls, FlowNow, FlowTrack, RUN_TONE, stepsOfRun } from '@/components/agent-flow';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
@@ -105,6 +109,81 @@ function AloneLine({ task, agent }: { task: Task; agent: FlowAgentId }): ReactNo
   );
 }
 
+const VSCODE_TONE: Record<VsCodeAgentState, Tone> = { working: 'info', waiting: 'warn', idle: 'neutral', error: 'danger' };
+
+/** Um agente aberto no VS Code (Agent Host Protocol): quem é, em que card, e o que espera da pessoa. */
+function VsCodeLine({ session }: { session: VsCodeSession }): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const [busy, setBusy] = useState<string | null>(null);
+  const v = t.dezembro.vscode;
+  const task = session.taskId ? snapshot.tasks.find((each) => each.id === session.taskId) : undefined;
+  const label = session.state === 'waiting' ? v.waiting : session.state === 'working' ? v.working : session.state === 'error' ? v.failed : v.idle;
+  function answer(id: string, approve: boolean): void {
+    setBusy(`${id}:${approve}`);
+    void api
+      .answerVsCodeAgent(id, approve)
+      .then((result) => notify(result === 'gone' ? v.gone : approve ? v.approved : v.refused))
+      .catch(() => notify(t.control.approvals.failed))
+      .finally(() => setBusy(null));
+  }
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3" data-vscode-session={session.uri}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-1.5 py-0.5 text-caption font-medium text-muted-foreground">
+          <Code2 aria-hidden className="size-3.5" />
+          {v.tag}
+        </span>
+        <span className="font-medium">{session.agent}</span>
+        {task ? (
+          <a href={hrefFor(taskRoute(task))} className="min-w-0 truncate text-primary hover:underline">
+            {cardOf(task)} {task.cardId ? task.title : ''}
+          </a>
+        ) : (
+          <span className="min-w-0 truncate text-muted-foreground">{session.title}</span>
+        )}
+        <span className="ml-auto">
+          <Pill tone={VSCODE_TONE[session.state]}>{label}</Pill>
+        </span>
+      </div>
+      {session.activity ? <p className="truncate text-caption text-muted-foreground">{session.activity}</p> : null}
+      {session.pending.map((pending) => (
+        <div key={pending.id} className="flex flex-wrap items-center gap-2 rounded-md bg-warning-soft px-3 py-2">
+          <span className="min-w-0 flex-1 text-sm">{v.wants(pending.title)}</span>
+          <Button size="sm" variant="primary" busy={busy === `${pending.id}:true`} onClick={() => answer(pending.id, true)} aria-label={`${v.approve}: ${pending.title}`}>
+            {v.approve}
+          </Button>
+          <Button size="sm" busy={busy === `${pending.id}:false`} onClick={() => answer(pending.id, false)} aria-label={`${v.refuse}: ${pending.title}`}>
+            {v.refuse}
+          </Button>
+        </div>
+      ))}
+    </li>
+  );
+}
+
+/** Os agentes do VS Code, quando o host deste computador está ligado. */
+function VsCodeAgents(): ReactNode {
+  const { snapshot } = useApp();
+  const reading = snapshot.vscodeAgents;
+  if (!reading) return null;
+  const v = t.dezembro.vscode;
+  if (reading.status !== 'connected') {
+    return <p className="rounded-md border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">{reading.status === 'bad-version' ? v.badVersion : v.unreachable}</p>;
+  }
+  const sessions = liveSessions(reading);
+  if (sessions.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-2" data-vscode-agents>
+      <h3 className="text-caption text-muted-foreground">{v.connection}</h3>
+      <ul className="grid gap-2 lg:grid-cols-2">
+        {sessions.map((session) => (
+          <VsCodeLine key={session.uri} session={session} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function LiveAgentsPanel(): ReactNode {
   const { snapshot } = useApp();
   const tasks = snapshot.tasks;
@@ -137,7 +216,8 @@ export function LiveAgentsPanel(): ReactNode {
             </ul>
           </div>
         ) : null}
-        {flowing.length === 0 && alone.length === 0 ? <p className="rounded-md border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">{t.flows.live.nobody}</p> : null}
+        <VsCodeAgents />
+        {flowing.length === 0 && alone.length === 0 && liveSessions(snapshot.vscodeAgents).length === 0 ? <p className="rounded-md border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">{t.flows.live.nobody}</p> : null}
       </div>
     </Panel>
   );

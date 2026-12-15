@@ -34,6 +34,10 @@ import { chatActions } from '../../application/chat/chat';
 import { habitsActions } from '../../application/habits/habits';
 import { withSampleDeliveries } from './deliveries';
 import { specActions } from '../../application/ai/spec';
+import { decisionActions } from '../../application/ai/decisions';
+import { compareActions } from '../../application/ai/compare';
+import { agentsMdActions } from '../../application/brain/agents-md';
+import { vscodeAgentsActions } from '../../application/ai/vscode-agents';
 import { premortemActions } from '../../application/delivery/premortem';
 import { runbookActions } from '../../application/delivery/runbook';
 import { dbPackageActions } from '../../application/delivery/db-package';
@@ -198,6 +202,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       { name: 'linux-docker', online: 2, offline: 0 },
     ],
     ...(options.appVersion ? { newerVersion: nextMinor(options.appVersion) } : {}),
+    // Os agentes do VS Code do exemplo: o Copilot esperando um ok no card 4521.
+    vscodeAgents: true,
   });
   // A AWS de mentira só tem o Cost Explorer: os alarmes do exemplo já vêm prontos (sampleIncidents).
   // Vigiados como no app: o exemplo também mostra o que já rodou e segura o que o ensaio segura.
@@ -363,6 +369,11 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const dbPackage = dbPackageActions({ read: () => snapshot, services, now: () => context().now });
   const hotspots = hotspotsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const forecast = forecastActions({ read: () => snapshot, context, services });
+  const decisions = decisionActions({ read: () => snapshot, services });
+  const compare = compareActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const agentsMd = agentsMdActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const vscode = vscodeAgentsActions({ read: () => snapshot, write: (next) => update(next), services });
+  vscode.start();
   const contents = releaseContentsActions({ read: () => snapshot, services, now: () => context().now });
   const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // Qualidade antes da homologação: critérios em testes, quem é afetado, o tamanho do PR e a lista de pronto.
@@ -382,7 +393,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     createCard: (taskId) => cards.createCard(taskId),
     runBugFlow: (taskId) => flows.runAgentFlow(taskId, 'bug'),
   });
-  const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told') });
+  const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text) });
   const habits = habitsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // A sala de guerra, o hotfix, a volta do banco e o custo da AWS: o mesmo código do app, com a AWS e o Azure de mentira.
   const warRoom = warRoomActions({ read: () => snapshot, write: (next) => update(next), context, services, createCard: (taskId) => cards.createCard(taskId) });
@@ -729,8 +740,10 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       for (const key of keys) {
         const id = /^chat-request:(.+)@/.exec(key)?.[1];
         if (id) await chat.refuseChatRequest(id);
+        const pending = /^vscode:(.+)@[^@]+$/.exec(key)?.[1];
+        if (pending) await vscode.answerVsCodeAgent(pending, false).catch(() => undefined);
       }
-      update(withDismissed(snapshot, keys.filter((key) => !key.startsWith('chat-request:'))));
+      update(withDismissed(snapshot, keys.filter((key) => !key.startsWith('chat-request:') && !key.startsWith('vscode:'))));
     },
 
     requestReview: codeReview.requestReview,
@@ -960,6 +973,11 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     },
     stopAgentWork: agents.stopAgentWork,
     runAgentFlow: flows.runAgentFlow,
+    whoTakesCard: decisions.whoTakesCard,
+    compareModels: compare.compareModels,
+    proposeAgentsMd: agentsMd.proposeAgentsMd,
+    sendAgentsMd: agentsMd.sendAgentsMd,
+    answerVsCodeAgent: vscode.answerVsCodeAgent,
     stopAgentFlow: flows.stopAgentFlow,
     continueAgentFlow: flows.continueAgentFlow,
     cardMessageAction: autopilot.cardMessageAction,

@@ -111,10 +111,12 @@ export type ChatRequestDraft =
    * retrospectiva, as notas da Subida ou o cartão de entrega. `image` é o PNG
    * do cartão, em base64, só enquanto espera: decidido, ele sai do arquivo.
    */
-  | { kind: 'teams-post'; to: string; chatId: string; text: string; image?: string };
+  | { kind: 'teams-post'; to: string; chatId: string; text: string; image?: string }
+  /** O AGENTS.md que o Cérebro escreveu e a pessoa conferiu: aprovado, vira um PR no repositório (ideia 6 de dezembro). */
+  | { kind: 'agents-md'; repositoryId: string; repository: string; text: string };
 
 /** De onde veio o pedido: a conversa, uma receita, o modo daily, a retrospectiva, as notas ou o cartão de entrega. */
-export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery';
+export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain';
 
 /** Os pedidos que nasceram juntos (uma receita rodada): a caixa "Para aprovar" mostra como um lote. */
 export interface RequestBatch {

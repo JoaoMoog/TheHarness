@@ -80,6 +80,7 @@ import { pensarTexts } from './textos-pensar';
 import { spokenTexts } from './textos-spoken';
 import { roteiroTexts } from './textos-roteiro';
 import { doraTexts, dossierTexts, logSecretTexts, screenTestTexts, securityTexts } from './textos-dezembro';
+import { dezembroTexts } from './textos-dezembro-ia';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -156,6 +157,8 @@ export const t = {
   dossier: dossierTexts,
   security: securityTexts,
   screenTest: screenTestTexts,
+  /** Novidades de dezembro, ideias 1 a 6 (`textos-dezembro-ia.ts`). */
+  dezembro: dezembroTexts,
   homologGroup: homologGroupTexts,
   costs: costsTexts,
   /** Os bancos de dados (`textos-databases.ts`). */

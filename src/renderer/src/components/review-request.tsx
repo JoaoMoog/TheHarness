@@ -1,3 +1,4 @@
+import { FilteredFindings } from '@/components/review-findings';
 import { ExternalLink, LoaderCircle, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { AiReviewVerdict, ReviewRequest } from '@shared/domain/model';
@@ -52,17 +53,21 @@ export function ReviewItem({ request }: { request: ReviewRequest }): ReactNode {
             {ai.summary ? <p className="text-sm">{ai.summary}</p> : null}
             {ai.findings && ai.findings.length > 0 ? (
               <Disclosure summary={r.findings(ai.findings.length)}>
-                <ul className="flex flex-col gap-1.5">
-                  {ai.findings.map((finding) => (
-                    <li key={`${finding.path ?? ''}-${finding.text}`} className="flex items-start gap-1.5">
-                      <ToneIcon tone={finding.severity === 'blocker' ? 'danger' : finding.severity === 'warning' ? 'warn' : 'info'} className="mt-0.5 size-3.5 shrink-0" />
-                      <span>
-                        {finding.text}
-                        {finding.path ? <span className="block font-mono text-caption text-muted-foreground">{`${finding.path}${finding.line ? `:${finding.line}` : ''}`}</span> : null}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <FilteredFindings findings={ai.findings} repositories={[request.repository]}>
+                  {(shown) => (
+                    <ul className="flex flex-col gap-1.5">
+                      {shown.map((finding) => (
+                        <li key={`${finding.path ?? ''}-${finding.text}`} className="flex items-start gap-1.5">
+                          <ToneIcon tone={finding.severity === 'blocker' ? 'danger' : finding.severity === 'warning' ? 'warn' : 'info'} className="mt-0.5 size-3.5 shrink-0" />
+                          <span>
+                            {finding.text}
+                            {finding.path ? <span className="block font-mono text-caption text-muted-foreground">{`${finding.path}${finding.line ? `:${finding.line}` : ''}`}</span> : null}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </FilteredFindings>
               </Disclosure>
             ) : null}
             {outdated ? <p className="text-caption text-muted-foreground">{r.outdated}</p> : null}

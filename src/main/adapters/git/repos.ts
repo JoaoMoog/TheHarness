@@ -304,6 +304,51 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       return { worktree: folder };
     },
 
+    async commitFile({ path, base, branch, file, message, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      // Só um arquivo na raiz ou numa pasta do repositório: nunca fora dele.
+      const relativePath = file.path.replace(/\\/g, '/').replace(/^\/+/, '');
+      if (!relativePath || relativePath.split('/').some((part) => part === '..' || part === '.git')) throw new FixError('unexpected', 'bad path');
+      const inRepo = async (cwd: string, args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd, signal, config, timeoutMs: 10 * 60_000 });
+      const fetched = await inRepo(path, ['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      const folder = join(options.worktrees ?? join(home, '.maestro', 'worktrees'), `${basename(path)}-${branch.replace(/[^\w.-]+/g, '-')}`);
+      if (await stat(folder).then(() => true, () => false)) await inRepo(path, ['worktree', 'remove', '--force', folder]);
+      await inRepo(path, ['worktree', 'prune']);
+      await mkdir(join(folder, '..'), { recursive: true });
+      const added = await inRepo(path, ['worktree', 'add', '--quiet', '--no-track', '-B', branch, folder, `origin/${base}`]);
+      if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+      try {
+        const target = join(folder, ...relativePath.split('/'));
+        await mkdir(join(target, '..'), { recursive: true });
+        await writeFile(target, file.content, 'utf8');
+        const named = (await inRepo(folder, ['config', 'user.email'])).stdout.trim();
+        const identity: Record<string, string> = named ? {} : { 'user.name': 'Maestro', 'user.email': 'maestro@localhost' };
+        await inRepo(folder, ['add', '--', relativePath]);
+        const staged = await inRepo(folder, ['diff', '--cached', '--quiet']);
+        if (staged.code === 0) return { changed: false };
+        const committed = await inRepo(folder, ['commit', '--quiet', '-m', message], identity);
+        if (committed.code !== 0) throw new FixError('unexpected', committed.stderr.trim().slice(0, 300));
+        const pushed = await inRepo(folder, ['push', '--quiet', '--force-with-lease', 'origin', `HEAD:refs/heads/${branch}`], await remoteConfig(signal));
+        if (pushed.code !== 0) throw fixProblem(pushed.stderr, 'push-failed');
+        return { changed: true };
+      } finally {
+        await inRepo(path, ['worktree', 'remove', '--force', folder]).catch(() => undefined);
+      }
+    },
+
+    async readFile({ path, file }) {
+      const relativePath = file.replace(/\\/g, '/').replace(/^\/+/, '');
+      if (!relativePath || relativePath.split('/').some((part) => part === '..' || part === '.git')) return null;
+      try {
+        const text = await readFile(join(path, ...relativePath.split('/')), 'utf8');
+        return text.slice(0, 100_000);
+      } catch {
+        return null;
+      }
+    },
+
     async prepareRevert({ path, base, commit, branch, message, signal }) {
       const git = options.git?.() ?? null;
       if (!git) throw new FixError('git-missing');

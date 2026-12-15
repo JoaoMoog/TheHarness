@@ -3,6 +3,7 @@ import type { Snapshot } from '@shared/contracts/api';
 import type { BrainNote, Task } from '@shared/domain/model';
 import { emptyState, toSnapshot } from '@shared/application/persisted';
 import { answerRead, findTask, READ_TOOLS } from '@shared/domain/mcp/read-tools';
+import { CARD_APP_URI, cardAppHtml, cardFacts, taskDeepLink, taskOfDeepLink } from '@shared/domain/mcp/card-app';
 import { allowedOrigin, createMcpServer, handleRpc, sameToken, vsCodeConfig } from '../../src/main/adapters/mcp/server';
 import type { McpServer } from '../../src/main/adapters/mcp/server';
 
@@ -91,8 +92,42 @@ describe('o Maestro respondendo ao Copilot do VS Code (só leitura)', () => {
     expect(old['result']).not.toHaveProperty('resultType');
 
     expect(handleRpc({ jsonrpc: '2.0', id: 6, method: 'tools/list', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2099-01-01' } } }, snapshot)).toMatchObject({ error: { code: -32022 } });
-    expect(handleRpc({ jsonrpc: '2.0', id: 7, method: 'resources/list' }, snapshot)).toMatchObject({ error: { code: -32601 } });
+    expect(handleRpc({ jsonrpc: '2.0', id: 7, method: 'prompts/list' }, snapshot)).toMatchObject({ error: { code: -32601 } });
     expect(handleRpc({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'apagar' } }, snapshot)).toMatchObject({ error: { code: -32602 } });
+  });
+
+  it('ver_tarefa vem com o cartão do card (MCP Apps), que só mostra e abre o Maestro na tarefa', () => {
+    const snapshot = picture();
+    const list = handleRpc({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, () => snapshot, '2025-11-25')!;
+    const tools = (list['result'] as { tools: Array<{ name: string; _meta?: { ui?: { resourceUri?: string } } }> }).tools;
+    expect(tools.find((tool) => tool.name === 'ver_tarefa')?._meta?.ui?.resourceUri).toBe(CARD_APP_URI);
+    expect(tools.find((tool) => tool.name === 'minhas_tarefas')?._meta).toBeUndefined();
+
+    const resources = handleRpc({ jsonrpc: '2.0', id: 2, method: 'resources/list' }, () => snapshot, '2025-11-25')!;
+    expect(resources).toMatchObject({ result: { resources: [{ uri: CARD_APP_URI, mimeType: 'text/html;profile=mcp-app' }] } });
+    const read = handleRpc({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: CARD_APP_URI } }, () => snapshot, '2025-11-25')!;
+    const html = (read['result'] as { contents: Array<{ text: string; _meta: unknown }> }).contents[0]!;
+    expect(html.text).toContain("'ui/initialize'");
+    expect(html.text).toContain("'ui/open-link'");
+    expect(html.text).not.toMatch(/<script[^>]+src=/);
+    expect(html._meta).toEqual({ ui: { csp: { connectDomains: [], resourceDomains: [] }, prefersBorder: false } });
+    expect(handleRpc({ jsonrpc: '2.0', id: 4, method: 'resources/read', params: { uri: 'ui://outra/coisa' } }, () => snapshot)).toMatchObject({ error: { code: -32002 } });
+
+    const call = handleRpc({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'ver_tarefa', arguments: { tarefa: '123' } } }, () => snapshot, '2025-11-25')!;
+    expect(call).toMatchObject({ result: { structuredContent: { taskId: 't-1', card: 123, title: 'Extrato em PDF sem o total', system: 'Portal do Cliente', link: 'maestro://tarefa/t-1', release: { name: 'release/2026-12-15-1400' } } } });
+    expect(handleRpc({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'o_que_sobe', arguments: {} } }, () => snapshot)!['result']).not.toHaveProperty('structuredContent');
+  });
+
+  it('o endereço maestro:// só abre uma tarefa', () => {
+    expect(taskDeepLink('t-1')).toBe('maestro://tarefa/t-1');
+    expect(taskOfDeepLink('maestro://tarefa/t-1')).toBe('t-1');
+    expect(taskOfDeepLink('MAESTRO://tarefa/t-1/')).toBe('t-1');
+    expect(taskOfDeepLink('maestro://apagar/t-1')).toBeNull();
+    expect(taskOfDeepLink('maestro://tarefa/..%2F..%2Fetc')).toBeNull();
+    expect(taskOfDeepLink('https://exemplo.com/tarefa/t-1')).toBeNull();
+    const facts = cardFacts(picture(), picture().tasks[0]!);
+    expect(facts.environments).toEqual([]);
+    expect(cardAppHtml()).toContain('Abrir no Maestro');
   });
 
   it('só atende com o token e nunca a uma página da web', () => {

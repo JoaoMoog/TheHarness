@@ -31,6 +31,8 @@ export interface ChatHost {
   concludeTask(taskId: string): Promise<void>;
   /** Marca que quem pediu a tarefa foi avisado (a mensagem aprovada era o aviso). */
   tellRequester?(taskId: string): Promise<void>;
+  /** O AGENTS.md aprovado vira um PR no repositório (ideia 6 de dezembro). */
+  publishAgentsMd?(repositoryId: string, text: string): Promise<void>;
 }
 
 export type ChatActions = Pick<MaestroApi, 'chatAsk' | 'requestFromChat' | 'approveChatRequest' | 'refuseChatRequest' | 'editChatRequest'>;
@@ -98,9 +100,10 @@ export function chatActions(host: ChatHost): ChatActions {
     },
 
     async editChatRequest(id, text) {
-      const message = text.trim().slice(0, 4000);
-      if (!message) return;
-      setRequest(id, (request) => (request.status === 'waiting' && 'text' in request ? { ...request, text: message } : request));
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      // O AGENTS.md é um arquivo: cabe mais que uma mensagem.
+      setRequest(id, (request) => (request.status === 'waiting' && 'text' in request ? { ...request, text: trimmed.slice(0, request.kind === 'agents-md' ? 12_000 : 4000) } : request));
     },
 
     async approveChatRequest(id) {
@@ -118,6 +121,9 @@ export function chatActions(host: ChatHost): ChatActions {
           await host.commentOnCard(request.taskId, request.text);
         } else if (request.kind === 'card-done') {
           await host.concludeTask(request.taskId);
+        } else if (request.kind === 'agents-md') {
+          if (!host.publishAgentsMd) throw new Error('O Maestro não consegue abrir o PR por aqui.');
+          await host.publishAgentsMd(request.repositoryId, request.text);
         } else {
           await host.makeIncidentCard(request.incidentId);
         }

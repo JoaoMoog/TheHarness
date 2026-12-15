@@ -1,3 +1,4 @@
+import { FilteredFindings } from '@/components/review-findings';
 import { GuessedDue, WaitingPanel } from '@/components/follow-ups';
 import { BugOriginPanel, TaskJourneyPanel } from '@/components/learning';
 import { SecretScanPanel } from '@/components/secret-scan';
@@ -605,22 +606,26 @@ function Review({ task }: { task: Task }): ReactNode {
           {findings.length > 0 ? (
             <section className="flex flex-col gap-1.5">
               <h3 className="text-sm font-semibold">{c.findings}</h3>
-              <ul className="flex flex-col gap-1.5">
-                {findings.map((finding, index) => (
-                  <li key={index} className="flex items-start gap-2">
-                    <ToneIcon tone={FINDING_TONE[finding.severity]} className="mt-0.5 size-4 shrink-0" />
-                    <span>
-                      {finding.text}
-                      {finding.path ? (
-                        <Code className="ml-1.5 text-muted-foreground">
-                          {finding.path}
-                          {finding.line ? `:${finding.line}` : ''}
-                        </Code>
-                      ) : null}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <FilteredFindings findings={findings} repositories={task.repositories.map((each) => each.repositoryId)}>
+                {(shown) => (
+                  <ul className="flex flex-col gap-1.5">
+                    {shown.map((finding, index) => (
+                      <li key={index} className="flex items-start gap-2">
+                        <ToneIcon tone={FINDING_TONE[finding.severity]} className="mt-0.5 size-4 shrink-0" />
+                        <span>
+                          {finding.text}
+                          {finding.path ? (
+                            <Code className="ml-1.5 text-muted-foreground">
+                              {finding.path}
+                              {finding.line ? `:${finding.line}` : ''}
+                            </Code>
+                          ) : null}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </FilteredFindings>
             </section>
           ) : null}
           {review.at ? <p className="text-caption text-muted-foreground">{timeAgo(review.at, now)}</p> : null}

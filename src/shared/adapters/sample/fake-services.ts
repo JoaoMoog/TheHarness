@@ -1,3 +1,5 @@
+import { agentsMdByRules } from '../../domain/brain/agents-md';
+import type { DecisionAnswer, DecisionInput } from '../../domain/ai/decisions';
 import { titleFromSpeech } from '../../domain/tasks/spoken-cards';
 import type { AzureCard } from '../../domain/tasks/cards';
 import type { ForecastItem } from '../../domain/tasks/forecast';
@@ -36,6 +38,7 @@ import type { AwsAccountService, ExtraProbes, UpdaterService } from '../../appli
 import { pretendAnalysis, pretendDatabaseService } from './databases';
 import { pretendCloudCheck } from './cloudformation';
 import { t } from '../../presentation/textos';
+import type { VsCodeAgentsReading } from '../../domain/vscode/agents';
 
 /**
  * O Azure DevOps, os repositórios do computador e a IA, de mentira. Eles se
@@ -56,6 +59,10 @@ export interface FakeServicesOptions {
   delayMs?: number;
   /** Os projetos que o "Azure" mostra. */
   projects: () => AzureProject[];
+  /** A conta do Copilot sem as perguntas rápidas (a prévia ainda não chegou). */
+  noDecisions?: boolean;
+  /** O host de agentes do VS Code de mentira: duas sessões, uma esperando a pessoa. */
+  vscodeAgents?: boolean;
   /** O que dá errado, para ensaiar. */
   fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; teams?: ConnectError['kind']; datadog?: ConnectError['kind']; clone?: CloneError['kind']; fix?: FixError['kind'] };
   /** As mensagens que o Teams de mentira tem nas conversas da pessoa. */
@@ -186,6 +193,34 @@ const THANKS: ReadonlySet<string> = new Set(['ok', 'okay', 'obrigado', 'obrigada
 
 /** Palavras que têm sentido num título ou num pedido: quatro letras ou mais, e que não sejam "para" ou "como". */
 const meaningful = (text: string): string[] => plainWords(text).filter((word) => word.length > 3 && !SMALL_WORDS.has(word));
+
+/**
+ * As perguntas rápidas de mentira: respostas fixas pelas palavras do texto,
+ * para o protótipo e os testes mostrarem a certeza (alta, e uma amarela).
+ */
+export function pretendDecide(input: DecisionInput): DecisionAnswer[] {
+  const text = input.context.toLowerCase();
+  const chatter = /^(\s*de: [^\n]*\n)?\s*(ok|valeu|obrigad[oa]|bom dia|👍|blz|beleza)[.! ]*$/i.test(input.context.trim());
+  const bugLike = /erro|errad|quebr|falh|não funciona|nao funciona|bug/.test(text);
+  return input.questions.map((question): DecisionAnswer => {
+    if (question.kind === 'boolean') {
+      if (question.name === 'isRequest') return { kind: 'boolean', name: question.name, probability: chatter ? 0.04 : 0.97 };
+      if (question.name === 'urgent') return { kind: 'boolean', name: question.name, probability: /urgente|hoje|parad|produção/.test(text) ? 0.68 : 0.12 };
+      // Quem pega o card: o fluxo de bug para bug, o de feature para o resto.
+      const about = question.instructions.toLowerCase();
+      const fits = bugLike ? about.includes('de bug') : about.includes('de feature');
+      return { kind: 'boolean', name: question.name, probability: fits ? 0.84 : about.includes('ajuste') ? 0.41 : 0.06 };
+    }
+    const found = question.options.find((option) => {
+      const name = (option.description ?? option.value).toLowerCase();
+      return question.name === 'cardType' ? (bugLike ? name === 'bug' : /story|hist|feature|pbi|product/.test(name)) : text.includes(name);
+    });
+    const picked = found ?? question.options[0]!;
+    const top = found ? (question.name === 'cardType' ? 0.91 : 0.88) : 0.55;
+    const rest = question.options.length > 1 ? (1 - top) / (question.options.length - 1) : 0;
+    return { kind: 'choice', name: question.name, value: picked.value, tied: false, probabilities: question.options.map((option) => ({ value: option.value, probability: option.value === picked.value ? top : rest })) };
+  });
+}
 
 /**
  * Um organizador de mentira: regras simples que respondem do jeito que se pede
@@ -1089,6 +1124,13 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         const command = /api$/.test(path) ? 'dotnet test' : 'npm test';
         return { status: 'passed', command, output: [command === 'dotnet test' ? 'Passed!  - Failed: 0, Passed: 48, Skipped: 0, Total: 48' : 'Tests  112 passed (112)'] };
       },
+      async commitFile({ signal }) {
+        await abortable(delay, signal);
+        return { changed: true };
+      },
+      async readFile() {
+        return null;
+      },
       async prepareRevert({ signal }) {
         await abortable(delay, signal);
       },
@@ -1162,6 +1204,12 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay);
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
         return SAMPLE_COPILOT_MODELS;
+      },
+      async decide(input, signal) {
+        await abortable(delay * 0.3, signal);
+        if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
+        if (options.noDecisions) return null;
+        return { model: 'copilot-decision-mini', answers: pretendDecide(input), credits: 0 };
       },
       async organize(input, signal) {
         await abortable(delay, signal);
@@ -1280,6 +1328,9 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             credits: 0.4,
             model: input.model,
           };
+        }
+        if (input.kind === 'agents-md') {
+          return { answer: JSON.stringify({ text: agentsMdByRules(input.facts) }), credits: 0.4, model: input.model };
         }
         if (input.kind === 'spoken-cards') {
           // A IA de mentira tira o começo da fala ("registra uma atividade...") e, com "e outra"/"e outro", faz mais de um card.
@@ -1602,7 +1653,14 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         }
         progress('Escrevendo o que encontrou…');
         await abortable(delay * 0.6, signal);
-        return pretendAnswer(input);
+        const answer = pretendAnswer(input);
+        // Um modelo mais forte (o do "Comparar") lê um pouco mais e custa mais.
+        return /opus|astra|gpt-6\.3/i.test(input.model) ? { ...answer, credits: answer.credits * 4, findings: [...answer.findings, { section: 'risks' as const, text: 'Falta um teste para o desconto no fim do mês: criar antes de mudar.' }] } : answer;
+      },
+      async judge(input, model, signal) {
+        await abortable(delay * 0.3, signal);
+        const score = Math.min(9.6, 6 + input.answer.split('\n').length * 0.3);
+        return { score: Math.round(score * 10) / 10, why: score >= 8 ? 'Cumpre o principal e propõe o teste.' : 'Diz onde mexer, mas não fala do teste.', credits: 0.1, model };
       },
       async reproduce(input, progress, signal) {
         if (options.fail?.ai) throw new ConnectError(options.fail.ai, 'pretend failure');
@@ -1855,6 +1913,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async signOut() {},
     },
+    ...(options.vscodeAgents ? { vscodeAgents: pretendVsCodeAgents() } : {}),
     // O Datadog de mentira: o token é só conferido; os monitores e os erros são os do exemplo.
     datadog: {
       async signIn({ signal, step, login }) {
@@ -2197,5 +2256,54 @@ export function otherTeamCard(id: number): AzureCard {
     url: `https://dev.azure.com/empresa/Pagamentos/_workitems/edit/${id}`,
     changedAt: new Date().toISOString(),
     assignedTo: 'Paula Ribeiro',
+  };
+}
+
+/** O host de agentes do VS Code de mentira: o Copilot no card 4521 esperando para rodar os testes, e o Claude parado na branch do 4498. */
+function pretendVsCodeAgents(): NonNullable<Services['vscodeAgents']> {
+  const at = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
+  let reading: VsCodeAgentsReading = {
+    status: 'connected',
+    at: at(0),
+    sessions: [
+      {
+        uri: 'ahp-session:/copilot-4521',
+        title: '#4521 limite do PIX por horário',
+        agent: 'GitHub Copilot',
+        state: 'waiting',
+        activity: 'Escrevendo os testes do limite da noite',
+        folder: 'D:\\projetos\\portal-api',
+        modifiedAt: at(2),
+        pending: [{ id: 'confirm-1', chat: 'ahp-chat:/copilot-4521', turnId: 'turn-3', toolCallId: 'tool-7', title: 'Rodar no terminal: npm test -- limite-noite', tool: 'Terminal', at: at(1) }],
+      },
+      {
+        uri: 'ahp-session:/claude-4498',
+        title: 'Juros da segunda via',
+        agent: 'Claude',
+        state: 'working',
+        activity: 'Lendo boleto/segunda-via.ts',
+        folder: 'D:\\projetos\\portal-api\\fix-4498-juros-segunda-via',
+        modifiedAt: at(5),
+        pending: [],
+      },
+    ],
+  };
+  let listener: (next: VsCodeAgentsReading | null) => void = () => undefined;
+  return {
+    watch(onChange) {
+      listener = onChange;
+      onChange(reading);
+    },
+    async refresh() {
+      listener(reading);
+    },
+    async answer({ session, toolCallId }) {
+      const found = reading.sessions.find((each) => each.uri === session)?.pending.some((pending) => pending.toolCallId === toolCallId);
+      if (!found) return false;
+      reading = { ...reading, sessions: reading.sessions.map((each) => (each.uri === session ? { ...each, state: 'working' as const, pending: [] } : each)) };
+      listener(reading);
+      return true;
+    },
+    async stop() {},
   };
 }

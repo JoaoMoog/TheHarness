@@ -57,6 +57,7 @@ import type { ChatRequest } from './chat/model';
 import type { DidMark } from './habits/recipes';
 import type { RetroState } from './rituals/retro';
 import type { RepoHeat } from './delivery/hotspots';
+import type { VsCodeAgentsReading } from './vscode/agents';
 
 /** Tudo o que as telas leem, como um retrato coerente. */
 export interface Snapshot {
@@ -135,6 +136,8 @@ export interface Snapshot {
   dependencies?: DependencyReport[];
   /** Os serviços no Datadog: o estado dos monitores e os erros nos logs (`domain/delivery/datadog`). Só na memória. */
   datadog?: DatadogReading;
+  /** Os agentes abertos no VS Code deste computador, pelo Agent Host Protocol (`domain/vscode/agents`). Só na memória. */
+  vscodeAgents?: VsCodeAgentsReading;
   /** O último plano de quem faz o quê na semana (`domain/delivery/week-plan`). */
   weekPlan?: WeekPlan;
   /** O último guia do primeiro dia de quem chega (`domain/brain/first-day`). */

@@ -24,6 +24,7 @@ import { When } from './live-feed';
 export function approvalKind(item: Approval): Kind {
   if (item.kind === 'tell-requester') return 'ok';
   if (item.kind === 'wiki' || item.kind === 'bug-fix' || item.kind === 'build-fix' || item.kind === 'branch-resolution' || item.kind === 'security-fix' || item.kind === 'screen-heal') return 'agent';
+  if (item.kind === 'vscode') return 'agent';
   if (item.kind === 'flaky' || item.kind === 'pr-env-off') return 'release';
   if (item.kind === 'drift-back' || item.kind === 'hotfix-back') return 'pr';
   if (item.kind === 'homolog-post' || item.kind === 'card-sync' || item.kind === 'incident') return 'card';
@@ -84,6 +85,17 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
         return { title: k.item.incident(item.alarm), detail: '', action: k.approve, run: () => api.makeIncidentCard(item.incidentId) };
       case 'chat-request':
         return { title: chatRequestTitle(item.request, snapshot), detail: chatRequestDetail(item.request), action: k.approve, run: () => api.approveChatRequest(item.request.id) };
+      case 'vscode': {
+        const task = item.session.taskId ? snapshot.tasks.find((each) => each.id === item.session.taskId) : undefined;
+        return {
+          title: t.dezembro.vscode.approvalTitle(item.pending.title),
+          detail: `${item.session.agent} · ${task ? taskRef(task) : item.session.title}`,
+          action: k.approve,
+          run: async () => {
+            if ((await api.answerVsCodeAgent(item.pending.id, true)) === 'gone') throw new Error(t.dezembro.vscode.gone);
+          },
+        };
+      }
       case 'fix':
         return { title: a.fix, detail: a.fixDetail(`${cardRef(item.task)} ${item.task.title}`), action: item.url ? a.view : a.approve, run: () => (item.url ? void window.open(item.url, '_blank', 'noreferrer') : navigate(taskRoute(item.task))) };
       case 'pr-replies':
@@ -203,6 +215,8 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
         return [e.runbookStep];
       case 'chat-request':
         return [chatRequestEffect(item.request)];
+      case 'vscode':
+        return [t.dezembro.vscode.effect(item.session.agent, item.pending.tool)];
     }
   }
   return (item) => ({ ...lines(item), opensDialog: opensDialog(item), effect: effect(item) });
@@ -226,6 +240,8 @@ export function chatRequestTitle(request: ChatRequest, snapshot: Pick<Snapshot, 
       return r.teamsPost(request.to, r.teamsPostWhat[request.origin ?? 'chat']);
     case 'incident-card':
       return r.incident((snapshot.incidents ?? []).find((each) => each.id === request.incidentId)?.alarm ?? request.incidentId);
+    case 'agents-md':
+      return r.agentsMd(request.repository);
   }
 }
 
@@ -243,11 +259,14 @@ export function chatRequestEffect(request: ChatRequest): string {
       return request.image ? e.teamsPostImage : e.teamsPost;
     case 'incident-card':
       return e.incident;
+    case 'agents-md':
+      return e.agentsMd;
   }
 }
 
 /** O texto que vai, quando há um. */
-export const chatRequestDetail = (request: ChatRequest): string => ('text' in request ? `"${request.text.length > 280 ? `${request.text.slice(0, 279)}…` : request.text}"` : '');
+export const chatRequestDetail = (request: ChatRequest): string =>
+  request.kind === 'agents-md' ? t.dezembro.agentsMd.approvalDetail : 'text' in request ? `"${request.text.length > 280 ? `${request.text.slice(0, 279)}…` : request.text}"` : '';
 
 /** A chave de uma linha para aprovar, estável entre leituras. */
 export const approvalRowKey = (item: Approval): string => approvalKeyOf(item);

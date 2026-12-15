@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.54.0</title>
+<title>Guia do Maestro 0.56.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -206,6 +206,24 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.56.0</h3>
+<ul class="news">
+<li><b>Respostas rápidas com certeza.</b> As mensagens do Teams ganham uma triagem rápida pelo seu GitHub Copilot: é pedido? que tipo de card? é urgente? de qual sistema? Cada resposta mostra a certeza em %. Abaixo de 75% ela fica amarela e o Maestro pergunta a você antes de seguir. Na aba Agentes da tarefa, &quot;Quem pega este card&quot; mostra a chance de cada fluxo.</li>
+<li><b>Comparar dois modelos no mesmo card.</b> Nos cartões dos agentes, &quot;Comparar modelos&quot; lê o mesmo card com o modelo de hoje e com outro, só lendo, e mostra lado a lado a nota do juiz, o custo e o tempo. &quot;Usar este&quot; troca o modelo do agente.</li>
+<li><b>Revisão do jeito de cada repositório.</b> Na revisão da IA, escolha por repositório se quer ver tudo, só o que trava e o que pede atenção, ou só o que trava. O resto fica recolhido numa linha que abre se você quiser.</li>
+<li><b>Agentes do VS Code no Maestro.</b> Cole em Ajustes o endereço que &quot;code agent host&quot; mostra (só deste computador). O &quot;Trabalhando agora&quot; mostra os agentes abertos no VS Code com o card ligado, e o que eles esperam (rodar um comando, mexer num arquivo) vai para &quot;Para aprovar&quot;: aprovar ou recusar aqui responde lá. Experimental.</li>
+<li><b>Cartão do card no Copilot do VS Code.</b> Com o Maestro ligado ao VS Code, perguntar &quot;como está o card 4521?&quot; mostra um cartão com o estado, o PR, a pipeline e a próxima Subida, e o botão &quot;Abrir no Maestro&quot; leva direto à tarefa. Nada é escrito pelo VS Code.</li>
+<li><b>AGENTS.md escrito pelo Cérebro.</b> No Cérebro, &quot;Escrever AGENTS.md&quot; monta o arquivo que ensina qualquer agente (o Copilot dos colegas, inclusive) como o repositório funciona: comandos, branches e o que o time já sabe. Você confere e edita num modal; aprovado em &quot;Para aprovar&quot;, vira um PR no Azure Repos.</li>
+</ul>
+<h3>0.55.0</h3>
+<ul class="news">
+<li><b>Dossiê da tarefa no card.</b> Na aba Detalhes da tarefa, &quot;Dossiê da tarefa&quot; junta num arquivo só a especificação, o pré-mortem, as decisões que você tomou e os testes. &quot;Anexar ao card&quot; pede sua aprovação e manda para o Azure como dossie-&lt;card&gt;-v1.html; quando algo muda, o Maestro avisa que o card está atrás e oferece a versão nova.</li>
+<li><b>Senha vazada no log da pipeline.</b> Quando o Maestro lê o log de uma pipeline que falhou e acha algo com cara de senha ou chave, a execução ganha um aviso vermelho com o passo, a linha e o trecho escondido, e o sino avisa. O valor nunca é guardado. Troque a chave, marque a variável como secreta e clique em &quot;Já resolvi&quot;.</li>
+<li><b>Alertas de segurança do Azure.</b> Na aba Qualidade da tarefa, os alertas de segurança avançada do Azure DevOps (código, bibliotecas e segredos) dos arquivos que a tarefa mexe, os mais graves primeiro. &quot;Pedir correção&quot; vai para &quot;Para aprovar&quot; e o agente corrige pelo seu GitHub Copilot. Sem a segurança avançada ligada no repositório, o bloco só explica como ligar.</li>
+<li><b>Teste de tela que se conserta.</b> Quando a pipeline quebra num teste de tela do Playwright porque um botão ou texto mudou, a execução mostra &quot;Consertar o teste de tela&quot;. Com sua aprovação, o agente roda só aquele teste no seu computador, conserta e roda de novo; se a falha for do app e não do teste, ele avisa em vez de mexer.</li>
+<li><b>Os 4 números de entrega.</b> No alto de Inteligência › Aprender: quantas Subidas por semana, quanto tempo do código até produção, quantas deram problema (volta, erro em produção ou hotfix) e quanto tempo para resolver, comparando com os 30 dias anteriores. &quot;Ver as Subidas&quot; mostra de onde veio cada número.</li>
+<li><b>Vozes Leo e Carolina.</b> Em Ajustes › Voz, duas vozes novas do Amazon Polly em português: Leo e Carolina. &quot;Ouvir 5 segundos&quot; toca um exemplo antes de escolher.</li>
+</ul>
 <h3>0.54.0</h3>
 <ul class="news">
 <li><b>Pacote H e pacote N de banco.</b> Em dev você roda o script direto; para homologação e produção o banco muda por pacote. O Maestro lê os scripts da entrega no Git e monta um .sql na ordem de rodar, com o cabeçalho (cards, ordem) e a volta de cada script comentada. &quot;Baixar pacote H&quot; aparece ao subir para homologação; &quot;Baixar pacote N&quot;, no passo de banco do passo a passo da subida. Os agentes nunca rodam nada no banco.</li>
@@ -220,21 +238,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <h3>0.52.0</h3>
 <ul class="news">
 <li><b>Criar card falando.</b> Clique no microfone ao lado de &quot;Anotar pedido&quot; (ou aperte M) e fale como falaria com alguém: &quot;registra uma atividade para mim de criação de aprovação&quot;. O Copilot monta o rascunho com tipo, título, descrição, critérios e onde o card fica na árvore (debaixo de qual Feature ou Épico); pode virar mais de um card. Você confere, muda o que quiser e só o seu clique em &quot;Criar&quot; manda para o Azure. A voz vira texto no seu computador; nenhum áudio sai dele.</li>
-</ul>
-<h3>0.51.0</h3>
-<ul class="news">
-<li><b>Especificação antes do código.</b> Antes de o agente de código começar, o Copilot escreve uma folha curta pelo card: o que muda, o que não muda, pronto quando, arquivos e plano. Você muda o que quiser e aprova. O agente segue a folha e avisa se precisar sair dela; no fim aparece &quot;Prometido × feito&quot;. O &quot;pronto quando&quot; vira teste na aba Qualidade e a folha vai no pull request.</li>
-<li><b>Pré-mortem da Subida.</b> Ao agendar uma Subida, o Maestro imagina que deu errado e escreve os 3 jeitos mais prováveis, com como perceber e o plano. Com &quot;Vigiar esses sinais&quot;, ele confere na primeira hora depois de subir e avisa se algum disparar. A sala de guerra já abre com o pré-mortem da Subida suspeita.</li>
-<li><b>Arquivos que mais quebram e quem conhece.</b> Pelo Git dos últimos 60 dias, sem IA: quando a tarefa toca um arquivo com bugs recentes, aparece um aviso com quem mais mexeu nele e &quot;Pedir revisão&quot;. O pedido só vale quando o seu pull request abrir. O mapa por sistema fica no Cérebro, em &quot;Onde dói&quot;.</li>
-<li><b>Máquina do tempo da Sala.</b> Em Mais ações (ou Ctrl K): arraste a régua e veja a Sala como estava ontem às 15h, com os pontinhos do que aconteceu no dia. Só leitura, guardada por 90 dias neste computador.</li>
-<li><b>Quando fica pronto, com chance.</b> No modal de uma Feature ou Épico, &quot;Quando fica pronto?&quot; usa o ritmo real do time nos últimos 2 meses e milhares de simulações: &quot;85% de chance até 23/12, 50% até 19/12&quot;. &quot;Copiar para o gestor&quot; leva o texto pronto e &quot;Como calculei&quot; explica a conta.</li>
-</ul>
-<h3>0.50.0</h3>
-<ul class="news">
-<li><b>Receitas: o que você repete vira um clique.</b> Depois de 3 Subidas em que você fez as mesmas coisas (concluir os cards, postar as notas no grupo do time, avisar quem pediu, o cartão de entrega), o Maestro oferece guardar como receita. Na próxima Subida, o &quot;Agora&quot; mostra &quot;Rodar&quot;: todos os passos vão para &quot;Para aprovar&quot; num lote só, que você aprova de uma vez ou um por um. Nada sai sem o seu ok.</li>
-<li><b>Fixe uma resposta da conversa na Sala.</b> Perguntou algo útil na conversa, como &quot;PRs do Portal esperando revisão há mais de 2 dias&quot;? Clique em &quot;Fixar na Sala&quot; e a resposta vira um bloco que se atualiza sozinho. Cabem 3; o Copilot só entra na primeira vez, se a regra não entender a pergunta. Bloco sem uso por 14 dias sai sozinho.</li>
-<li><b>Modo daily para a tela compartilhada.</b> Em Mais ações › Modo daily: um modal de tela cheia, uma pessoa por vez, com o último dia, o que está fazendo agora e o que travou, tudo tirado do Azure, e um cronômetro de 2 minutos. No fim, a lista dos travados para tratar depois e o resumo para copiar ou postar no grupo do time (com a sua aprovação).</li>
-<li><b>Retrospectiva pronta e cartão de entrega.</b> A retrospectiva junta os números da sprint (o que entrou, onde esperou, o que voltou, como produção ficou) e 3 perguntas para a conversa; o combinado fica guardado e, na próxima, aparece se melhorou. Quando uma Subida vai ao ar bem, o cartão de entrega mostra o que entrou e quem pediu, como imagem para copiar ou postar no grupo do time. O grupo do time se escolhe em Conexões › Teams.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -351,7 +354,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.54.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.56.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

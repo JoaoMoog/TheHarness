@@ -88,6 +88,10 @@ import type { RoomFrame } from '../domain/control/time-machine';
 import { TIMELINE_EVERY_MS, dayOf, frameKey, frameOf, timelineDay } from '../domain/control/time-machine';
 import { withPremortemWatch } from '../domain/delivery/premortem';
 import { specActions } from './ai/spec';
+import { decisionActions } from './ai/decisions';
+import { compareActions } from './ai/compare';
+import { vscodeAgentsActions } from './ai/vscode-agents';
+import { agentsMdActions } from './brain/agents-md';
 import { premortemActions } from './delivery/premortem';
 import { runbookActions } from './delivery/runbook';
 import { dbPackageActions } from './delivery/db-package';
@@ -706,7 +710,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   });
   const cardWriting = cardWritingActions({ read: () => snapshot, write: update, context, services });
   // A conversa com o Maestro: responde com os fatos do app e guarda o que pede para escrever fora, esperando aprovação.
-  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told') });
+  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text) });
   const habits = habitsActions({ read: () => snapshot, write: update, context, services });
   // IA que pensa antes (a especificação, o pré-mortem) e ver o tempo (arquivos quentes, a previsão).
   const spec = specActions({ read: () => snapshot, write: update, context, services });
@@ -715,6 +719,13 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const dbPackage = dbPackageActions({ read: () => snapshot, services, now: () => context().now });
   const hotspots = hotspotsActions({ read: () => snapshot, write: update, context, services });
   const forecast = forecastActions({ read: () => snapshot, context, services });
+  // Perguntas rápidas do Copilot: quem pega este card.
+  const decisions = decisionActions({ read: () => snapshot, services });
+  const compare = compareActions({ read: () => snapshot, write: update, context, services });
+  const agentsMd = agentsMdActions({ read: () => snapshot, write: update, context, services });
+  const vscode = vscodeAgentsActions({ read: () => snapshot, write: update, services });
+  // Os agentes do VS Code: liga ao host deste computador, se a pessoa guardou o endereço.
+  vscode.start();
   // A caixa de avisos e o "Desfazer" do que os agentes fizeram sozinhos.
   const inbox = inboxActions({ read: () => snapshot, write: update, context, services, undoTask: (taskId) => automatic.undoTask(taskId), sendToCards });
   // "Meu dia": as horas no card e a passagem de bastão.
@@ -888,8 +899,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       for (const key of keys) {
         const id = /^chat-request:(.+)@/.exec(key)?.[1];
         if (id) await chat.refuseChatRequest(id);
+        // Recusar o pedido de um agente do VS Code responde "não" lá.
+        const pending = /^vscode:(.+)@[^@]+$/.exec(key)?.[1];
+        if (pending) await vscode.answerVsCodeAgent(pending, false).catch(() => undefined);
       }
-      update(withDismissed(snapshot, keys.filter((key) => !key.startsWith('chat-request:'))));
+      update(withDismissed(snapshot, keys.filter((key) => !key.startsWith('chat-request:') && !key.startsWith('vscode:'))));
     },
     async promote(input) {
       await promotion.promote(input);
@@ -993,6 +1007,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     bringBackDrift: drift.bringBackDrift,
     stopAgentWork: agents.stopAgentWork,
     runAgentFlow: flows.runAgentFlow,
+    whoTakesCard: decisions.whoTakesCard,
+    compareModels: compare.compareModels,
+    proposeAgentsMd: agentsMd.proposeAgentsMd,
+    sendAgentsMd: agentsMd.sendAgentsMd,
+    answerVsCodeAgent: vscode.answerVsCodeAgent,
     makeIncidentCard: incidents.makeIncidentCard,
     ignoreIncident: incidents.ignoreIncident,
     openWarRoom: warRoom.openWarRoom,
@@ -1083,6 +1102,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     async setVariable(name, value) {
       await connected.setVariable(name, value);
       if (services.localAi && LOCAL_AI_VARIABLES.has(name)) await localAi.refresh().catch(fail);
+      if (name === 'VSCODE_AGENT_HOST') await vscode.refresh().catch(fail);
     },
     async importVariables(text) {
       const imported = await connected.importVariables(text);

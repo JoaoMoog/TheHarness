@@ -20,6 +20,7 @@ import { readGuard } from './read-guard';
 import { clipResult, emptyRoot, externalProgress, externalToolsNote } from './external-tools';
 import type { ExternalTool, ExternalToolsFactory } from './external-tools';
 import type { AiModelInfo, ModelStrength } from '@shared/domain/model';
+import type { DecisionAnswer } from '@shared/domain/ai/decisions';
 import { readModelSpec } from '@shared/domain/ai/agent-models';
 import type { AgentId } from '@shared/domain/model';
 import { HELPER_DESCRIPTION, HELPER_NAME, helperPrompt } from './agent-support';
@@ -139,6 +140,10 @@ export interface ClientLike {
       /** Em que unidade vem o preço por token de cada modelo (experimental no SDK). */
       listTokenPriceUnits?(params?: Record<string, unknown>): Promise<{ units?: Array<{ modelId: string; unit: TokenPriceUnit }> }>;
     };
+    /** As perguntas rápidas de sim ou não (modelos de decisão, experimental no SDK 2.0.12+). Sem o recurso ligado na conta, dá erro `notEnabled`/`noModel`. */
+    decisions?: {
+      ask(params: Record<string, unknown>): Promise<{ model: string; answers: SdkDecisionAnswer[]; latencyMs?: number }>;
+    };
     /** A cota da conta (experimental no SDK): as requisições premium, por tipo. Motores antigos não têm. */
     account?: {
       getQuota(params: Record<string, unknown>): Promise<{ quotaSnapshots: Record<string, QuotaSnapshot | undefined> }>;
@@ -149,6 +154,34 @@ export interface ClientLike {
   createSession(config: Record<string, unknown>): Promise<SessionLike>;
   deleteSession?(sessionId: string): Promise<void>;
 }
+
+/** Uma resposta de um modelo de decisão (`DecisionAnswer` do SDK), só o que o app usa. */
+export type SdkDecisionAnswer =
+  | { kind: 'boolean'; name: string; probability: number }
+  | { kind: 'choice'; name: string; value: string; tied?: boolean; probabilities?: Array<{ value: string; probability: number }> }
+  | { kind: 'score' | 'refused'; name: string };
+
+/** As respostas do SDK no formato do app: o que não é sim/não nem escolha vira "recusada". */
+export function decisionAnswersOf(answers: readonly SdkDecisionAnswer[]): DecisionAnswer[] {
+  return answers.map((answer): DecisionAnswer => {
+    if (answer.kind === 'boolean' && typeof answer.probability === 'number') return { kind: 'boolean', name: answer.name, probability: answer.probability };
+    if (answer.kind === 'choice' && typeof answer.value === 'string') {
+      return { kind: 'choice', name: answer.name, value: answer.value, tied: answer.tied === true, probabilities: (answer.probabilities ?? []).filter((each) => typeof each.probability === 'number') };
+    }
+    return { kind: 'refused', name: answer.name };
+  });
+}
+
+/** O tipo do erro de um `decisions.ask` (`DecisionErrorData.kind`), quando o motor diz. */
+export function decisionErrorKind(error: unknown): string | undefined {
+  const data = (error as { data?: { kind?: unknown } } | null)?.data;
+  return typeof data?.kind === 'string' ? data.kind : undefined;
+}
+
+/** A conta não tem (ainda) as perguntas rápidas: a conversa de sempre decide, sem erro para a pessoa. */
+const DECISIONS_OFF = new Set(['notEnabled', 'noModel', 'unauthenticated']);
+/** Quanto o motor espera o modelo de decisão (o SDK aceita de 250 ms a 30 s). */
+const DECISION_TIMEOUT_MS = 8000;
 
 /** O que o SDK diz de cada modelo (`Model` do Copilot SDK), só o que o app usa. */
 export interface SdkModel {
@@ -510,6 +543,8 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
   let current: { key: string; client: ClientLike } | null = null;
   /** O preço e o flex de cada modelo, lidos uma vez por motor: a lista não gasta crédito. */
   let billing: { client: ClientLike; map: Promise<Map<string, ModelBilling>> } | null = null;
+  /** O motor cuja conta não tem as perguntas rápidas (prévia): o app não pergunta de novo até o motor mudar. */
+  let decisionsOff: ClientLike | null = null;
 
   function billingFor(client: ClientLike): Promise<Map<string, ModelBilling>> {
     if (billing?.client === client) return billing.map;
@@ -1089,6 +1124,40 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
       }
     },
 
+    async decide(input, signal) {
+      if (signal.aborted) throw stopped();
+      const client = await ready();
+      const ask = client.rpc?.decisions?.ask;
+      // Motor sem o recurso, ou a conta já disse que não tem: nem pergunta de novo.
+      if (!ask || decisionsOff === client) return null;
+      let aborted: () => void = () => undefined;
+      const onAbort = new Promise<never>((_, reject) => {
+        aborted = () => reject(stopped());
+        signal.addEventListener('abort', aborted, { once: true });
+      });
+      try {
+        const result = await Promise.race([
+          ask({ context: { kind: 'text', text: input.context }, questions: input.questions, timeoutMs: DECISION_TIMEOUT_MS, purpose: input.purpose }),
+          onAbort,
+        ]);
+        // As perguntas e o texto ficam fora do diagnóstico.
+        note('copilot decided', { model: result.model, questions: input.questions.length, latencyMs: result.latencyMs ?? 0 });
+        return { model: result.model, answers: decisionAnswersOf(result.answers ?? []), credits: 0 };
+      } catch (error) {
+        if (signal.aborted || isAbort(error)) throw stopped();
+        const kind = decisionErrorKind(error);
+        if (kind && DECISIONS_OFF.has(kind)) {
+          decisionsOff = client;
+          note('copilot decisions unavailable', { kind });
+          return null;
+        }
+        note('copilot decide failed', { kind: kind ?? 'unknown' });
+        throw copilotProblem(error);
+      } finally {
+        signal.removeEventListener('abort', aborted);
+      }
+    },
+
     async organize(input, signal) {
       return quietAnswer({ prompt: organizePrompt(input), schema: ORGANIZE_SCHEMA, model: input.model, what: 'organize' }, signal);
     },
@@ -1232,6 +1301,13 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         signal,
       );
       return { ...ran.answer, credits: ran.credits, model: ran.model };
+    },
+
+    async judge(input, model, signal) {
+      const asked = await quietAnswer({ prompt: proofJudgePrompt(input), schema: PROOF_JUDGE_SCHEMA, model, what: 'judge a proof answer' }, signal);
+      const judged = readJudgeAnswer(asked.answer);
+      if (!judged) throw new Error('the judge answer could not be read');
+      return { ...judged, credits: asked.credits, model: asked.model };
     },
 
     async judgeProof(input, model, signal) {

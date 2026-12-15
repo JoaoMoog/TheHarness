@@ -1,3 +1,4 @@
+import { CompareButton } from '@/components/compare-models';
 import { BookSearch, ClipboardCheck, CloudCog, Database, FileSearch, FlaskConical, History, ListChecks, PenLine, Pencil, ScanSearch, ShieldCheck, SlidersHorizontal, Workflow, Wrench } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -64,9 +65,12 @@ function Team(): ReactNode {
             <span className="text-caption text-muted-foreground">
               {t.flows.guide.rules(rulesOf(agentGuideOf(snapshot.settings, id).does).length + rulesOf(agentGuideOf(snapshot.settings, id).avoid).length)}
             </span>
-            <Button size="sm" icon={<Pencil aria-hidden className="size-4" />} aria-label={t.flows.guide.edit(t.agents.names[id])} onClick={() => open({ kind: 'agent-guide', agent: id })}>
-              {t.flows.guide.editShort}
-            </Button>
+            <span className="flex flex-wrap items-center justify-end gap-1.5">
+              <CompareButton agent={id} />
+              <Button size="sm" icon={<Pencil aria-hidden className="size-4" />} aria-label={t.flows.guide.edit(t.agents.names[id])} onClick={() => open({ kind: 'agent-guide', agent: id })}>
+                {t.flows.guide.editShort}
+              </Button>
+            </span>
           </span>
         </li>
       ))}

@@ -360,8 +360,31 @@ function request(entry: unknown): InboxItem[] {
       messageIds: someStrings(entry['messageIds']),
       chat: chatOf(entry['chat']),
       auto: inboxAuto(entry['auto']),
+      triage: triageOf(entry['triage']),
     }),
   ];
+}
+
+/** Uma resposta das perguntas rápidas: o que ela diz e a certeza, de 0 a 1. */
+function certainOf<T>(value: unknown, is: (inner: unknown) => inner is T): { value: T; certainty: number } | undefined {
+  if (!isRecord(value) || !is(value['value']) || typeof value['certainty'] !== 'number' || !Number.isFinite(value['certainty'])) return undefined;
+  return { value: value['value'], certainty: Math.min(1, Math.max(0, value['certainty'])) };
+}
+const isBool = (value: unknown): value is boolean => typeof value === 'boolean';
+const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 200;
+
+/** O que as perguntas rápidas do Copilot disseram de um pedido. */
+function triageOf(value: unknown): InboxItem['triage'] {
+  if (!isRecord(value)) return undefined;
+  const isRequest = certainOf(value['isRequest'], isBool);
+  if (!isRequest) return undefined;
+  return compact({
+    model: typeof value['model'] === 'string' ? value['model'].slice(0, 120) : '',
+    isRequest,
+    cardType: certainOf(value['cardType'], isText),
+    urgent: certainOf(value['urgent'], isBool),
+    system: certainOf(value['system'], isText),
+  });
 }
 
 const AUTO_STEPS: readonly InboxAuto['step'][] = ['queued', 'organizing', 'not-a-request', 'failed'];

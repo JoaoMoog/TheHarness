@@ -40,7 +40,9 @@ test.describe('fluxos de agentes', () => {
     await expect(live).toContainText('1 fluxo rodando');
     await expect(live.locator('[data-busy]').first()).toBeVisible();
     await expect(live.locator('[data-task="t-4498"]')).toContainText('Erro ao gerar segunda via de boleto');
-    await expect(live).toContainText('Nenhum agente está trabalhando agora', { timeout: 30_000 });
+    // O fluxo termina; os agentes do VS Code do exemplo continuam ali, cada um no seu card.
+    await expect(live.locator('[data-task="t-4498"]')).toHaveCount(0, { timeout: 30_000 });
+    await expect(live.locator('[data-vscode-agents]')).toContainText('GitHub Copilot');
   });
 
   test('"Não perguntar de novo" desliga a pergunta, e a tela Agentes liga de volta', async ({ page }) => {

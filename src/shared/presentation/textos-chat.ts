@@ -109,7 +109,8 @@ export const chatTexts = {
     incident: (alarm: string) => `Card de bug do erro "${alarm}"`,
     cardDone: (card: string) => `Concluir o card ${card}`,
     teamsPost: (to: string, what: string) => `${what} no grupo ${to}`,
-    teamsPostWhat: { chat: 'Post', recipe: 'Post', daily: 'Resumo da daily', retro: 'Retrospectiva', notes: 'Notas da Subida', delivery: 'Cartão de entrega' },
+    agentsMd: (repository: string) => `PR com o AGENTS.md em ${repository}`,
+    teamsPostWhat: { chat: 'Post', recipe: 'Post', daily: 'Resumo da daily', retro: 'Retrospectiva', notes: 'Notas da Subida', delivery: 'Cartão de entrega', brain: 'AGENTS.md' },
     effect: {
       teams: 'Vai para a conversa do Teams com essa pessoa, como se fosse você.',
       comment: 'Entra como comentário no card, no Azure DevOps.',
@@ -117,6 +118,7 @@ export const chatTexts = {
       cardDone: 'Conclui a tarefa e muda o card para concluído no Azure DevOps.',
       teamsPost: 'Posta no grupo do time no Teams, como se fosse você.',
       teamsPostImage: 'Posta no grupo do time no Teams, com a imagem do cartão, como se fosse você.',
+      agentsMd: 'Abre um pull request no Azure Repos com o AGENTS.md, numa branch própria. O PR ainda passa pela revisão do time.',
     },
     whichIncident: 'De qual erro? Clique com o botão direito no erro em produção e escolha "Perguntar ao Maestro sobre isto", ou diga o nome do alarme.',
     noIncident: 'Este erro não está mais na lista.',
