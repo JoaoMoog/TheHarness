@@ -1,9 +1,10 @@
-import { ExternalLink, ListTree, Lock, RefreshCw } from 'lucide-react';
+import { CalendarClock, ExternalLink, ListTree, Lock, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CardChild, CardStatus } from '@shared/domain/tasks/cards';
 import { endsWork, openChildrenIn } from '@shared/domain/tasks/cards';
 import { taskRoute } from '@shared/contracts/routes';
+import { levelOf } from '@shared/domain/tasks/card-tree';
 import { Button, Modal, Panel, Pill, Select, cx, useDismiss } from '@/components/kit';
 import { CardTypeBadge, levelName } from '@/components/card-tree';
 import { useApp } from '@/lib/app';
@@ -73,6 +74,7 @@ export function CardStatusView({ cardId, version, bare = false }: { cardId: numb
     ) : (
       <>
         <StateChooser status={loaded.status} onChanged={put} onStale={again} />
+        <ForecastLine status={loaded.status} />
         <Children status={loaded.status} />
       </>
     );
@@ -87,6 +89,20 @@ export function CardStatusView({ cardId, version, bare = false }: { cardId: numb
       </header>
       {body}
     </Panel>
+  );
+}
+
+/** Num card de cima (feature, épico, iniciativa): "Quando fica pronto?" abre a previsão com chance. */
+function ForecastLine({ status }: { status: CardStatus }): ReactNode {
+  const { open, features } = useApp();
+  const level = levelOf(status.type);
+  if (!features.cards || (level !== 'feature' && level !== 'epic' && level !== 'initiative')) return null;
+  return (
+    <div>
+      <Button size="sm" variant="secondary" icon={<CalendarClock aria-hidden className="size-4" />} onClick={() => open({ kind: 'forecast', cardId: status.id, title: status.title })} data-forecast-open>
+        {t.forecast.open}
+      </Button>
+    </div>
   );
 }
 

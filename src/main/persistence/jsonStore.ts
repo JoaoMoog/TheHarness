@@ -1,10 +1,12 @@
-import { copyFile, mkdir, readFile, readdir, rename, rm } from 'node:fs/promises';
+import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AppProblem } from '@shared/domain/model';
 import type { Store } from '@shared/application/engine';
 import { NewerVersionError, emptyState, migrate } from '@shared/application/persisted';
 import type { PersistedState } from '@shared/application/persisted';
 import { isMissing, patiently, writeToDisk } from './files';
+import { dayOf as frameDay, keptDay, readFrame } from '@shared/domain/control/time-machine';
+import type { RoomFrame } from '@shared/domain/control/time-machine';
 
 /**
  * Guarda os dados da pessoa num arquivo neste computador.
@@ -21,6 +23,7 @@ import { isMissing, patiently, writeToDisk } from './files';
  * recente.
  *
  *   archive/tarefas-2026.json       o que os agentes fizeram nas tarefas concluídas há muito tempo
+ *   linha-do-tempo/2026-12-14.jsonl os retratos da Sala de cada dia (a máquina do tempo), 90 dias
  *
  * Gravar é barato (0.36): uma gravação que daria no mesmo texto não toca o disco (o progresso de um
  * agente rodando nunca vai para o arquivo: ao abrir de novo, ele é
@@ -79,6 +82,9 @@ export function createJsonStore({ dir, now = () => new Date(), onSaved }: JsonSt
   const previous = `${file}.bak`;
   const backups = join(dir, 'backups');
   const archiveDir = join(dir, 'archive');
+  const timelineDir = join(dir, 'linha-do-tempo');
+  /** O dia em que os retratos velhos já saíram. */
+  let prunedOn = '';
   /** O último texto gravado: igual, não grava de novo. */
   let lastText: string | null = null;
 
@@ -183,6 +189,35 @@ export function createJsonStore({ dir, now = () => new Date(), onSaved }: JsonSt
       }
     },
 
+    async appendTimeline(frame) {
+      // Um arquivo por dia, uma linha por retrato: acrescentar não reescreve nada.
+      await mkdir(timelineDir, { recursive: true });
+      const day = frameDay(frame.at);
+      await appendFile(join(timelineDir, `${day}.jsonl`), `${JSON.stringify(frame)}\n`, 'utf8');
+      // Os dias de mais de 90 dias saem, uma vez por dia.
+      if (prunedOn !== day) {
+        prunedOn = day;
+        const names = await readdir(timelineDir).catch(() => [] as string[]);
+        for (const name of names) {
+          const kept = /^(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(name);
+          if (kept && !keptDay(kept[1]!, now())) await rm(join(timelineDir, name), { force: true }).catch(() => undefined);
+        }
+      }
+    },
+
+    async readTimeline(day) {
+      const days = (await readdir(timelineDir).catch(() => [] as string[]))
+        .flatMap((name) => /^(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(name)?.[1] ?? [])
+        .filter((each) => keptDay(each, now()))
+        .sort();
+      const chosen = day && days.includes(day) ? day : days.at(-1);
+      if (!chosen) return { days: [], frames: [] };
+      const frames = await readFrames(join(timelineDir, `${chosen}.jsonl`));
+      const earlier = days.filter((each) => each < chosen).at(-1);
+      const before = earlier ? (await readFrames(join(timelineDir, `${earlier}.jsonl`))).at(-1) : undefined;
+      return { days, day: chosen, frames, ...(before ? { before } : {}) };
+    },
+
     async readArchive(taskId) {
       const years = (await readdir(archiveDir).catch(() => [] as string[])).filter((name) => /^tarefas-\d{4}\.json$/.test(name)).sort().reverse();
       for (const name of years) {
@@ -206,4 +241,18 @@ async function readArchiveFile(path: string): Promise<Record<string, { at: strin
   const parsed: unknown = JSON.parse(text);
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error(`O arquivo ${path} não é um arquivo de tarefas guardadas.`);
   return parsed as Record<string, { at: string; fields: Record<string, unknown> }>;
+}
+
+/** Os retratos de um dia: uma linha por retrato. Uma linha estragada (o app caiu no meio) fica de fora. */
+async function readFrames(path: string): Promise<RoomFrame[]> {
+  const text = await readFile(path, 'utf8').catch(() => '');
+  return text.split('\n').flatMap((line) => {
+    if (!line.trim()) return [];
+    try {
+      const frame = readFrame(JSON.parse(line));
+      return frame ? [frame] : [];
+    } catch {
+      return [];
+    }
+  });
 }

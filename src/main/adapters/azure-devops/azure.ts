@@ -3,6 +3,8 @@ import { CardChangedError, CardRefusedError, ConnectError, VoteRefusedError, isA
 import { voteOf } from '@shared/domain/review/review-requests';
 import type { AzureCard, AzureDiscovery, AzurePipeline, AzureRepository, AzureService, AzureSignIn, CardNow, CardState, CardTarget, CardTypeInfo, StepReporter } from '@shared/application/ports';
 import type { CardChild, CardTransitions } from '@shared/domain/tasks/cards';
+import { PACE_DAYS, leavesOf } from '@shared/domain/tasks/forecast';
+import type { ForecastItem } from '@shared/domain/tasks/forecast';
 import { runStateOf, stagesInYaml } from '@shared/domain/delivery/pipeline';
 import { SCHEDULER_NAME, SCHEDULER_PATH, SCHEDULER_VERSION_LINE, SCHEDULER_YAML } from '@shared/domain/delivery/scheduler-yaml';
 import { LOG_TAIL_LINES, logTail } from '@shared/domain/delivery/build-failure';
@@ -177,6 +179,8 @@ const personName = (value: unknown): string => {
 
 /** O Azure lê no máximo este tanto de cards num pedido só. */
 const CARDS_PER_READ = 200;
+/** Quantos cards debaixo de uma Feature ou Épico a previsão lê, no máximo. */
+const FORECAST_ITEMS_MAX = 1000;
 /** Os nomes que o Azure dá para o ponto da vida do card em que um estado fica. */
 const CATEGORIES: Readonly<Record<string, CardCategory>> = {
   Proposed: 'proposed',
@@ -871,6 +875,82 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         ...parentOf(fields),
         moves: movesFrom(states, rules, state),
         children: sortChildren(children),
+      };
+    },
+
+    async cardForecast(org, id, signal) {
+      const at = base(org);
+      const authorization = await auth(signal);
+      const { data: top } = await http.json<WorkItemEntry>(`${at}/_apis/wit/workitems/${id}?fields=System.Id,System.TeamProject,System.WorkItemType,System.Title,System.AreaPath&${API}`, { auth: authorization, signal });
+      const fields = top.fields ?? {};
+      const project = text(fields['System.TeamProject']);
+      const area = text(fields['System.AreaPath']) || project;
+      // A árvore inteira debaixo do card (os filhos dos filhos), numa consulta só.
+      const { data: tree } = await http.json<{ workItemRelations?: Array<{ source?: { id?: number } | null; target?: { id?: number } | null }> }>(
+        `${at}/${encodeURIComponent(project)}/_apis/wit/wiql?${API}`,
+        {
+          auth: authorization,
+          signal,
+          method: 'POST',
+          body: { query: `SELECT [System.Id] FROM WorkItemLinks WHERE [Source].[System.Id] = ${Math.trunc(id)} AND [System.Links.LinkType] = 'System.LinkTypes.Hierarchy-Forward' MODE (Recursive)` },
+          repeat: 'read',
+        },
+      );
+      const parentOf = new Map<number, number>();
+      for (const relation of tree.workItemRelations ?? []) {
+        const child = relation.target?.id;
+        const parent = relation.source?.id;
+        if (typeof child === 'number' && typeof parent === 'number' && child !== id) parentOf.set(child, parent);
+      }
+      const ids = [...parentOf.keys()].slice(0, FORECAST_ITEMS_MAX);
+      const found: Array<ForecastItem & { parentId?: number }> = [];
+      for (let start = 0; start < ids.length; start += CARDS_PER_READ) {
+        const batch = ids.slice(start, start + CARDS_PER_READ);
+        const { data } = await http.json<{ value?: Array<WorkItemEntry | null> }>(`${at}/_apis/wit/workitems?ids=${batch.join(',')}&fields=${CHILD_FIELDS.join(',')}&errorPolicy=omit&${API}`, { auth: authorization, signal });
+        for (const entry of data.value ?? []) {
+          if (!entry?.fields) continue;
+          const childProject = text(entry.fields['System.TeamProject']);
+          const type = text(entry.fields['System.WorkItemType']);
+          const state = text(entry.fields['System.State']);
+          const assignedTo = personName(entry.fields['System.AssignedTo']);
+          found.push({
+            id: entry.id,
+            type,
+            title: text(entry.fields['System.Title']).trim() || `Card ${entry.id}`,
+            state,
+            category: await categoryOf(at, childProject, type, state, authorization, signal),
+            ...(assignedTo ? { assignedTo } : {}),
+            ...(parentOf.has(entry.id) && parentOf.get(entry.id) !== id ? { parentId: parentOf.get(entry.id)! } : {}),
+          });
+        }
+      }
+      const items = leavesOf(found).map(({ parentId: _parent, ...item }) => item);
+      // O ritmo: os cards do mesmo tipo dos de ponta, na mesma área, fechados nos últimos dois meses.
+      const types = [...new Set(items.map((item) => item.type))].slice(0, 8);
+      const closed: string[] = [];
+      if (types.length > 0) {
+        const quoted = (value: string): string => `'${value.replace(/'/g, "''")}'`;
+        const closedIds = await idsOf(
+          at,
+          project,
+          `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AreaPath] UNDER ${quoted(area)} AND [System.WorkItemType] IN (${types.map(quoted).join(', ')}) AND [Microsoft.VSTS.Common.ClosedDate] >= @Today - ${PACE_DAYS} ORDER BY [Microsoft.VSTS.Common.ClosedDate] DESC`,
+          authorization,
+          signal,
+        ).catch(() => [] as number[]);
+        for (let start = 0; start < closedIds.length; start += CARDS_PER_READ) {
+          const batch = closedIds.slice(start, start + CARDS_PER_READ);
+          const { data } = await http.json<{ value?: Array<WorkItemEntry | null> }>(`${at}/_apis/wit/workitems?ids=${batch.join(',')}&fields=System.Id,Microsoft.VSTS.Common.ClosedDate&errorPolicy=omit&${API}`, { auth: authorization, signal });
+          for (const entry of data.value ?? []) {
+            const closedAt = text(entry?.fields?.['Microsoft.VSTS.Common.ClosedDate']);
+            if (closedAt) closed.push(closedAt);
+          }
+        }
+      }
+      return {
+        card: { id, type: text(fields['System.WorkItemType']), title: text(fields['System.Title']).trim() || `Card ${id}`, url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${id}` },
+        items,
+        closed,
+        days: PACE_DAYS,
       };
     },
 

@@ -80,6 +80,13 @@ import { localAiActions, localAiRound } from './ai/local-ai';
 import { voiceActions } from './checkin/voice';
 import { toPersisted, toSnapshot } from './persisted';
 import type { PersistedState } from './persisted';
+import type { RoomFrame } from '../domain/control/time-machine';
+import { TIMELINE_EVERY_MS, dayOf, frameKey, frameOf, timelineDay } from '../domain/control/time-machine';
+import { withPremortemWatch } from '../domain/delivery/premortem';
+import { specActions } from './ai/spec';
+import { premortemActions } from './delivery/premortem';
+import { hotspotsActions } from './delivery/hotspots';
+import { forecastActions } from './tasks/forecast';
 import type { Services } from './ports';
 
 export { NotAvailableError } from './ports';
@@ -115,6 +122,10 @@ export interface Store {
   archive?(entries: ReadonlyArray<{ taskId: string; at: string; fields: Record<string, unknown> }>): Promise<void>;
   /** Os campos guardados de uma tarefa, ou `null` quando não há. */
   readArchive?(taskId: string): Promise<Record<string, unknown> | null>;
+  /** Guarda um retrato da Sala na linha do tempo (a máquina do tempo, `domain/control/time-machine`). Os de mais de 90 dias saem. */
+  appendTimeline?(frame: RoomFrame): Promise<void>;
+  /** Os dias com retrato e os retratos de um dia (o mais novo, sem `day`), com o último do dia anterior. */
+  readTimeline?(day?: string): Promise<{ days: string[]; day?: string; frames: RoomFrame[]; before?: RoomFrame }>;
 }
 
 export interface EngineOptions {
@@ -249,6 +260,7 @@ const KEPT = [
   'chatRequests',
   'didLog',
   'retro',
+  'hotspots',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
@@ -405,7 +417,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     // saiu ganha o pedaço em que foi a atual.
     // E a tarefa que mudou de etapa ganha uma marca, para o tempo em cada etapa ("Onde o trabalho espera").
     // E o que a pessoa fez depois de uma Subida conta para as receitas (`domain/habits/recipes`).
-    const next = withDidLog(before, withFlowLog(before, withWorkLog(before, withRoomAlerts(before, withAudit(before, withFeatures, context()), context()), context().now), context().now), context().now);
+    const logged = withDidLog(before, withFlowLog(before, withWorkLog(before, withRoomAlerts(before, withAudit(before, withFeatures, context()), context()), context().now), context().now), context().now);
+    // Os sinais do pré-mortem das Subidas vigiadas: o que disparou vira aviso, uma vez só.
+    const next = withPremortemWatch(logged, context());
     snapshot = next;
     if (before.brain !== next.brain || before.brainLog !== next.brainLog) keepBrain(before, next);
     if (KEPT.some((key) => before[key] !== next[key])) keep();
@@ -513,6 +527,18 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // O próprio app: segredo barrado, levar os ajustes, avisos de conexão e a atualização automática.
   const appTools = appActions({ read: () => snapshot, write: update, context, services, appVersion: options.appVersion ?? '' });
   const appTimer = setInterval(() => void appTools.tick().catch(() => undefined), APP_TICK_MS);
+  // A máquina do tempo: um retrato da Sala de tempos em tempos, só quando algo mudou.
+  let lastFrameKey = '';
+  const recordFrame = (): void => {
+    if (!store.appendTimeline || loaded.readOnly) return;
+    const frame = frameOf(snapshot, now());
+    const key = frameKey(frame);
+    if (key === lastFrameKey) return;
+    lastFrameKey = key;
+    void store.appendTimeline(frame).catch(() => undefined);
+  };
+  const timelineTimer = store.appendTimeline ? setInterval(recordFrame, TIMELINE_EVERY_MS) : undefined;
+  const firstFrame = store.appendTimeline ? setTimeout(recordFrame, 60_000) : undefined;
   // Quanto o Maestro consulta: o que o app de computador contou entra no retrato a cada minuto.
   const usage = usageActions({ read: () => snapshot, write: update, context, services });
   const usageTimer = services.usage ? setInterval(() => usage.tick(), USAGE_EVERY_MS) : undefined;
@@ -663,6 +689,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // A conversa com o Maestro: responde com os fatos do app e guarda o que pede para escrever fora, esperando aprovação.
   const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told') });
   const habits = habitsActions({ read: () => snapshot, write: update, context, services });
+  // IA que pensa antes (a especificação, o pré-mortem) e ver o tempo (arquivos quentes, a previsão).
+  const spec = specActions({ read: () => snapshot, write: update, context, services });
+  const premortem = premortemActions({ read: () => snapshot, write: update, context, services, assessRisk: (input) => risk.assessRisk(input) });
+  const hotspots = hotspotsActions({ read: () => snapshot, write: update, context, services });
+  const forecast = forecastActions({ read: () => snapshot, context, services });
   // A caixa de avisos e o "Desfazer" do que os agentes fizeram sozinhos.
   const inbox = inboxActions({ read: () => snapshot, write: update, context, services, undoTask: (taskId) => automatic.undoTask(taskId), sendToCards });
   // "Meu dia": as horas no card e a passagem de bastão.
@@ -780,6 +811,20 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     dismissWiki: people.dismissWiki,
     askHistory: people.askHistory,
     understandCommand: people.understandCommand,
+    writeSpec: spec.writeSpec,
+    saveSpec: spec.saveSpec,
+    approveSpec: spec.approveSpec,
+    dropSpec: spec.dropSpec,
+    premortemFor: premortem.premortemFor,
+    readHotspots: hotspots.readHotspots,
+    wantReviewer: hotspots.wantReviewer,
+    forecastCard: forecast.forecastCard,
+    async timeMachine(day) {
+      // O retrato de agora entra antes, para a régua chegar até o presente.
+      recordFrame();
+      const kept = (await store.readTimeline?.(day)) ?? { days: [], frames: [] };
+      return timelineDay(kept.days, kept.day ?? dayOf(now().toISOString()), kept.frames, kept.before);
+    },
     chatAsk: chat.chatAsk,
     requestFromChat: chat.requestFromChat,
     editChatRequest: chat.editChatRequest,
@@ -955,6 +1000,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     setTokenExpiry: appTools.setTokenExpiry,
     dispose() {
       clearInterval(appTimer);
+      if (timelineTimer) clearInterval(timelineTimer);
+      if (firstFrame) clearTimeout(firstFrame);
       clearInterval(usageTimer);
       clearTimeout(firstAppTick);
       appTools.dispose();

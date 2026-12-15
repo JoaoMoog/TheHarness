@@ -49,6 +49,8 @@ import { HomologGroupPanel } from '@/components/homolog-group';
 import { TaskAgentList } from '@/components/task-agent-list';
 import { TaskQualityPanels, useDoneMissing } from '@/components/task-quality';
 import { TestCommandFix } from '@/components/test-command';
+import { HotFilesNotice } from '@/components/hotspots';
+import { SpecLine } from '@/components/spec';
 import { t } from '@/textos';
 import { ScreenTabPanel, ScreenTabs, TabDot } from '@/components/screen-tabs';
 import { ArchivedNotice } from '@/components/archived-task';
@@ -771,6 +773,9 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
         <SecretScanPanel task={task} />
         <FocusStrip task={task} />
         <WhereIStopped task={task} />
+        {/* Os arquivos que a tarefa toca e que mais quebraram, com quem conhece. */}
+        <HotFilesNotice task={task} />
+        <SpecLine task={task} />
         {/* O hotfix guiado: branch de produção, correção, Subida fora da data e a volta para a dev. */}
         {features.branches ? <HotfixPanel task={task} /> : null}
         {/* Um card grande pode virar partes que andam em paralelo. */}

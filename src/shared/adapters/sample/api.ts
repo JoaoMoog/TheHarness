@@ -29,6 +29,12 @@ import { peopleActions } from '../../application/people/people';
 import { chatActions } from '../../application/chat/chat';
 import { habitsActions } from '../../application/habits/habits';
 import { withSampleDeliveries } from './deliveries';
+import { specActions } from '../../application/ai/spec';
+import { premortemActions } from '../../application/delivery/premortem';
+import { hotspotsActions } from '../../application/delivery/hotspots';
+import { forecastActions } from '../../application/tasks/forecast';
+import { withPremortemWatch } from '../../domain/delivery/premortem';
+import { sampleTimeline } from './timeline';
 import { learningActions } from '../../application/learning/learning';
 import { localAiActions, localAiRound } from '../../application/ai/local-ai';
 import { voiceActions } from '../../application/checkin/voice';
@@ -155,6 +161,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     snapshot = withAudit(before, patch.connections ? { ...next, features: featuresOf(next.connections, EVERYTHING) } : next, context());
     // Um alerta que aparece na Sala pela primeira vez vai para a caixa de avisos, e o tempo em cada tarefa, como no app.
     snapshot = withDidLog(before, withFlowLog(before, withWorkLog(before, withRoomAlerts(before, snapshot, context()), context().now), context().now), context().now);
+    // Os sinais do pré-mortem das Subidas vigiadas, como no app.
+    snapshot = withPremortemWatch(snapshot, context());
     // Aqui, o que o organizador escreve também aparece na tela Agentes.
     if (snapshot.tasks !== before.tasks) {
       const known = new Set(before.tasks.map((task) => task.id));
@@ -329,6 +337,11 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const drift = driftActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const team = teamActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const risk = riskActions({ read: () => snapshot, services });
+  // A especificação, o pré-mortem, os arquivos quentes e a previsão: o mesmo código do app, com o Git, o Azure e a IA de mentira.
+  const spec = specActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const premortem = premortemActions({ read: () => snapshot, write: (next) => update(next), context, services, assessRisk: (input) => risk.assessRisk(input) });
+  const hotspots = hotspotsActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const forecast = forecastActions({ read: () => snapshot, context, services });
   const contents = releaseContentsActions({ read: () => snapshot, services, now: () => context().now });
   const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // Qualidade antes da homologação: critérios em testes, quem é afetado, o tamanho do PR e a lista de pronto.
@@ -632,6 +645,18 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     dismissWiki: people.dismissWiki,
     askHistory: people.askHistory,
     understandCommand: people.understandCommand,
+    writeSpec: spec.writeSpec,
+    saveSpec: spec.saveSpec,
+    approveSpec: spec.approveSpec,
+    dropSpec: spec.dropSpec,
+    premortemFor: premortem.premortemFor,
+    readHotspots: hotspots.readHotspots,
+    wantReviewer: hotspots.wantReviewer,
+    forecastCard: forecast.forecastCard,
+    async timeMachine(day) {
+      // O app de exemplo não grava nada: a linha do tempo é inventada a partir da Sala de agora.
+      return sampleTimeline(snapshot, now(), day);
+    },
     chatAsk: chat.chatAsk,
     requestFromChat: chat.requestFromChat,
     editChatRequest: chat.editChatRequest,

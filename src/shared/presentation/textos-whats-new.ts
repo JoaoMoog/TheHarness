@@ -18,6 +18,32 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.51.0',
+    items: [
+      {
+        title: 'Especificação antes do código',
+        text: 'Antes de o agente de código começar, o Copilot escreve uma folha curta pelo card: o que muda, o que não muda, pronto quando, arquivos e plano. Você muda o que quiser e aprova. O agente segue a folha e avisa se precisar sair dela; no fim aparece "Prometido × feito". O "pronto quando" vira teste na aba Qualidade e a folha vai no pull request.',
+      },
+      {
+        title: 'Pré-mortem da Subida',
+        text: 'Ao agendar uma Subida, o Maestro imagina que deu errado e escreve os 3 jeitos mais prováveis, com como perceber e o plano. Com "Vigiar esses sinais", ele confere na primeira hora depois de subir e avisa se algum disparar. A sala de guerra já abre com o pré-mortem da Subida suspeita.',
+      },
+      {
+        title: 'Arquivos que mais quebram e quem conhece',
+        text: 'Pelo Git dos últimos 60 dias, sem IA: quando a tarefa toca um arquivo com bugs recentes, aparece um aviso com quem mais mexeu nele e "Pedir revisão". O pedido só vale quando o seu pull request abrir. O mapa por sistema fica no Cérebro, em "Onde dói".',
+        go: { label: 'Abrir o Cérebro', to: { screen: 'brain' } },
+      },
+      {
+        title: 'Máquina do tempo da Sala',
+        text: 'Em Mais ações (ou Ctrl K): arraste a régua e veja a Sala como estava ontem às 15h, com os pontinhos do que aconteceu no dia. Só leitura, guardada por 90 dias neste computador.',
+      },
+      {
+        title: 'Quando fica pronto, com chance',
+        text: 'No modal de uma Feature ou Épico, "Quando fica pronto?" usa o ritmo real do time nos últimos 2 meses e milhares de simulações: "85% de chance até 23/12, 50% até 19/12". "Copiar para o gestor" leva o texto pronto e "Como calculei" explica a conta.',
+      },
+    ],
+  },
+  {
     version: '0.50.0',
     items: [
       {

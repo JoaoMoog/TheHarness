@@ -1,3 +1,4 @@
+import { approvedSpec, criteriaOf, specAsText, specForAgent } from '../../domain/ai/spec';
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { FixBranch, FixProblem, FixReview, FixWork, PrevalidationProblem, RepositoryDef, Reproduction, SystemDef, Task, TestPlan } from '../../domain/model';
 import { testPlanFileName } from '../../domain/ai/test-plan';
@@ -128,7 +129,7 @@ export function agentActions(host: AgentsHost): AgentActions {
         : undefined;
     return {
       taskId: task.id,
-      task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
+      task: { title: task.title, summary: task.summary, acceptance: criteriaOf(task), requestedBy: task.requestedBy, followUps },
       systemName: system.name,
       notes: [...summary, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
       ...(prior ? { prevalidation: prior } : {}),
@@ -376,6 +377,8 @@ export function agentActions(host: AgentsHost): AgentActions {
           ...(buildFailure ? { buildFailure } : {}),
           // Os critérios já em teste (aba Qualidade): o agente cria os arquivos e programa até passarem.
           ...acceptanceFor(task),
+          // A especificação aprovada antes de começar: o agente a segue (ideia 4, 15/12).
+          ...(approvedSpec(task) ? { spec: specForAgent(approvedSpec(task)!) } : {}),
           maxCredits: creditsOf(snapshot) * FIX_CREDITS_FACTOR,
         },
         progress,
@@ -417,6 +420,8 @@ export function agentActions(host: AgentsHost): AgentActions {
           ...(why === 'bug' && reproduction ? [t.autopilot.bug.prReproduced(reproduction.explanation), ''] : []),
           answer.summary,
           ...(answer.check.length > 0 ? ['', t.agentWork.prCheck, ...answer.check.map((line) => `- ${line}`)] : []),
+          // Quem revisa entende o porquê: a especificação aprovada vai junto no pull request.
+          ...(approvedSpec(task) ? ['', specAsText(approvedSpec(task)!, t.spec.prHeading, t.spec.labels)] : []),
           '',
           why === 'bug' ? t.autopilot.bug.prFooter : options.auto ? t.agentWork.prFooterAuto : t.agentWork.prFooter,
         ].join('\n');

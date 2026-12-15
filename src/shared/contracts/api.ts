@@ -49,6 +49,10 @@ import type { AlertGroup } from '../domain/control/alerts';
 import type { RiskFacts } from '../domain/delivery/risk';
 import type { ReleaseContents } from '../domain/delivery/release-contents';
 import type { CardStateResult, CardStatus } from '../domain/tasks/cards';
+import type { SpecLists } from '../domain/ai/spec';
+import type { Premortem } from '../domain/delivery/premortem';
+import type { TimelineDay } from '../domain/control/time-machine';
+import type { CardForecast } from '../domain/tasks/forecast';
 import type { LocalSettings, TransferPartId, TransferPartSummary, TransferProblem, TransferResult } from '../domain/settings/transfer';
 
 export type { Snapshot };
@@ -221,6 +225,8 @@ export interface ReleaseInput {
   freezeOverride?: string;
   /** Para onde a Subida vai, com o mesmo nome em todos os repositórios. Sem isto, a branch de produção de cada um. */
   target?: string;
+  /** O pré-mortem visto ao agendar; com `watch`, o app vigia os sinais depois que ela ficar no ar. */
+  premortem?: Premortem;
 }
 
 /** As horas de uma tarefa num dia, conferidas pela pessoa, para o campo Completed Work do card. */
@@ -395,6 +401,26 @@ export interface MaestroApi {
   saveRetroAgreement(input: { text: string; metric: RetroMetric }): Promise<void>;
   /** Um post no grupo do time: vira pedido em "Para aprovar". Sem grupo escolhido, `Error('no-team-group')`. */
   postToTeam(input: { origin: 'daily' | 'retro' | 'notes' | 'delivery'; text: string; image?: string; releaseId?: string }): Promise<ChatRequest>;
+  /* IA que pensa antes e ver o tempo (15/12, ideias 4 a 8). */
+
+  /** Especificação antes do código: a IA (ou as regras, sem ela) escreve a folha da tarefa; `asked` pede outra versão. Volta quando está pronta. Nada sai do app. */
+  writeSpec(taskId: string, asked?: string): Promise<void>;
+  /** Guarda o que a pessoa mudou na folha (volta a pedir aprovação). */
+  saveSpec(taskId: string, lists: SpecLists): Promise<void>;
+  /** "Aprovar": a folha vale para o agente de código; os critérios de pronto entram na aba Qualidade. */
+  approveSpec(taskId: string, lists: SpecLists): Promise<void>;
+  /** Joga fora a folha da tarefa. */
+  dropSpec(taskId: string): Promise<void>;
+  /** O pré-mortem de uma Subida antes de agendar: os três jeitos mais prováveis de dar errado, com sinal e plano. Nada é guardado. */
+  premortemFor(input: { taskIds: string[] }): Promise<Premortem>;
+  /** Lê de novo o Git dos repositórios (todos, sem `repositoryIds`) para os arquivos quentes, quando a leitura está velha (ou com `force`). */
+  readHotspots(input?: { repositoryIds?: string[]; force?: boolean }): Promise<void>;
+  /** Quer (ou não quer mais) alguém como revisor do pull request da tarefa: entra primeiro quando ele abrir. Nada é enviado agora. */
+  wantReviewer(taskId: string, name: string, wanted: boolean): Promise<void>;
+  /** A máquina do tempo: os dias com retrato da Sala e os retratos de um dia (o mais novo, sem `day`). Só leitura. */
+  timeMachine(day?: string): Promise<TimelineDay>;
+  /** "Quando fica pronto?": a previsão com chance de uma Feature ou Épico, pelo ritmo do time. Só leitura do Azure. */
+  forecastCard(cardId: number, options?: { fresh?: boolean }): Promise<CardForecast>;
   /** "Peça ao Maestro", quando a regra fixa não entende: o Copilot (modelo barato) lê o pedido; o app confere a ordem antes de mostrar. Nada acontece sem a pessoa confirmar. */
   understandCommand(text: string): Promise<CommandReading>;
   /** Uma tarefa concluída há muito tempo: traz de volta do arquivo o que os agentes fizeram nela. */

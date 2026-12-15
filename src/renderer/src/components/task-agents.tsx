@@ -1,4 +1,5 @@
 import { ClipboardCheck, Download, ExternalLink, FlaskConical, Paperclip, RefreshCw, Wrench } from 'lucide-react';
+import { PromisedVsDone, SpecLine } from '@/components/spec';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { FixWork, Reproduction, Task, TestCaseKind, TestPlan } from '@shared/domain/model';
@@ -282,18 +283,25 @@ export function ReproductionWork({ task }: { task: Task }): ReactNode {
 }
 
 export function FixWorkView({ task }: { task: Task }): ReactNode {
-  const { api, snapshot, notify, now } = useApp();
+  const { api, snapshot, notify, now, open } = useApp();
   const { why } = readableCode(task.systemId, snapshot);
   const fix = task.fix;
   const branch = fixBranchName(task, now);
   async function start(): Promise<void> {
+    // Antes de mexer no código, a especificação (ideia 4): com a IA ligada e sem folha aprovada, o modal abre primeiro.
+    if (snapshot.features.ai && task.spec?.status !== 'approved') {
+      open({ kind: 'spec', taskId: task.id, start: true });
+      return;
+    }
     await api.startFix(task.id);
     notify(t.agentWork.started);
   }
   if (fix?.status === 'running') return <Running progress={fix.progress} onStop={() => void api.stopAgentWork(task.id, 'fix')} />;
   return (
     <>
+      <SpecLine task={task} />
       {fix && (fix.status === 'done' || fix.summary) ? <FixResult run={fix} /> : <p className="text-sm text-muted-foreground">{t.agentWork.startIntro(branch)}</p>}
+      {fix?.status === 'done' ? <PromisedVsDone task={task} /> : null}
       {fix && fix.status !== 'done' ? <Ended status={fix.status} problem={fix.problem ? t.agentWork.problem[fix.problem] : undefined} /> : null}
       <p>
         <Button size="sm" variant={fix ? 'secondary' : 'primary'} disabled={Boolean(why)} icon={<Wrench aria-hidden className="size-4" />} onClick={() => void start()}>

@@ -9,6 +9,7 @@ import { pageOf } from '@shared/kernel/page';
 import { Button, Code, Disclosure, Field, Modal, Panel, Pill, Tag, TextArea, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { Pager } from '@/components/pager';
+import { PremortemView } from '@/components/premortem';
 import { useApp, useCloseOnNavigation } from '@/lib/app';
 import { hrefFor, navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -511,6 +512,18 @@ function Facts({ incident }: { incident: ProductionIncident }): ReactNode {
   );
 }
 
+/** O pré-mortem da Subida que provavelmente causou o erro: a sala de guerra já abre com ele. */
+function CausePremortem({ incident }: { incident: ProductionIncident }): ReactNode {
+  const { snapshot } = useApp();
+  const release = incident.cause ? (snapshot.releases ?? []).find((each) => each.id === incident.cause?.releaseId) : undefined;
+  if (!release?.premortem) return null;
+  return (
+    <Panel className="px-4 py-4">
+      <PremortemView premortem={release.premortem} heading={t.premortem.inWar} />
+    </Panel>
+  );
+}
+
 /**
  * A sala de guerra de um erro em produção, num modal por cima da Sala: o que fazer agora (reverter,
  * hotfix), a linha do tempo, a mensagem para o time e, ao fechar, o relatório.
@@ -606,6 +619,7 @@ function WarRoom({ incident }: { incident: ProductionIncident }): ReactNode {
         <div className="flex min-w-0 flex-col gap-6">
           {incident.war && !closed ? <StatusPanel incident={incident} /> : null}
           <Facts incident={incident} />
+          <CausePremortem incident={incident} />
           {incident.war && (!closed || !incident.war.report) ? <ClosePanel incident={incident} /> : null}
         </div>
       </div>

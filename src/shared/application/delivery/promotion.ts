@@ -201,7 +201,10 @@ export function promotionActions(host: PromotionHost): PromotionActions {
         // A qualidade no PR para dev: quem pode ser afetado, PR grande e quanta revisão o risco pede (risco alto: duas pessoas obrigatórias).
         const quality = first ? prQuality(task, snapshot) : { plan: null, note: '' };
         const wanted = quality.plan?.tier === 'light' ? 1 : SUGGESTED_REVIEWERS;
-        const reviewers = first ? ((await azure.usualReviewers?.(org, repository.azureProject, repository.name).catch(() => [])) ?? []).slice(0, wanted) : [];
+        const usual = first ? ((await azure.usualReviewers?.(org, repository.azureProject, repository.name).catch(() => [])) ?? []) : [];
+        // Quem a pessoa pediu (quem conhece um arquivo quente) entra primeiro, quando é um dos revisores do repositório.
+        const asked = preferAsked(usual, task.wantedReviewers ?? []);
+        const reviewers = asked.slice(0, Math.max(wanted, asked.filter((reviewer) => isAsked(reviewer, task.wantedReviewers ?? [])).length));
         const required = quality.plan?.requiredPeople ?? 0;
         const pr = await azure.createPullRequest(org, repository.azureProject, repository.name, {
           source: branch,
@@ -982,4 +985,18 @@ export function promotionActions(host: PromotionHost): PromotionActions {
 
 function said(error: unknown): string {
   return String((error as Error)?.message ?? error).slice(0, 300);
+}
+
+/** O nome de um revisor bate com um pedido: igual, ou o pedido é o começo do nome ("Ana" e "Ana Souza"). */
+function isAsked(reviewer: { name: string }, asked: readonly string[]): boolean {
+  const name = reviewer.name.trim().toLowerCase();
+  return asked.some((each) => {
+    const wanted = each.trim().toLowerCase();
+    return wanted.length > 0 && (name === wanted || name.startsWith(`${wanted} `) || wanted.startsWith(`${name} `));
+  });
+}
+
+/** Os revisores de sempre, com os pedidos pela pessoa na frente. */
+function preferAsked<T extends { name: string }>(usual: readonly T[], asked: readonly string[]): T[] {
+  return [...usual.filter((reviewer) => isAsked(reviewer, asked)), ...usual.filter((reviewer) => !isAsked(reviewer, asked))];
 }

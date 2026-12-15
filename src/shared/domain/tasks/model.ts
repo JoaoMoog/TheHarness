@@ -1,3 +1,4 @@
+import type { TaskSpec } from '../ai/spec';
 import type { Slicing } from './slicing';
 /** O modelo deste contexto: tarefas, o que a pessoa está fazendo agora, a Caixa de entrada e as pendências. O resto do modelo está em `domain/model.ts`. */
 import type { EnvironmentId } from '../model';
@@ -253,6 +254,10 @@ export interface Task {
   prevalidation?: Prevalidation;
   /** "Validar com IA": o cenário seguido pelo código. */
   reproduction?: Reproduction;
+  /** Quem a pessoa quer como revisor (quem conhece um arquivo quente): entra primeiro quando o pull request abrir (`domain/delivery/hotspots`). */
+  wantedReviewers?: string[];
+  /** A especificação antes do código (`domain/ai/spec`): escrita antes do "Pode iniciar", aprovada pela pessoa. */
+  spec?: TaskSpec;
   /** "Pode iniciar": a correção numa branch própria e o pull request dela. */
   fix?: FixWork;
   /** "Roteiro de teste": os testes manuais para quem valida, prontos para virar uma planilha. */

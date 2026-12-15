@@ -20,6 +20,10 @@ import { HomologNoticeDialog } from './team';
 import { AgentFlowDialog } from './flow';
 import { AgentGuideDialog } from '@/components/agent-guide';
 import { CardStatusDialog } from '@/components/card-status';
+import { SpecDialog } from '@/components/spec';
+import { HotspotsDialog } from '@/components/hotspots';
+import { TimeMachineDialog } from '@/components/time-machine';
+import { ForecastDialog } from '@/components/forecast';
 import { PasteVariablesDialog } from '@/screens/variables';
 import { TeachDialog } from '@/screens/brain';
 import { MyTasksDialog, RoomLayoutDialog } from '@/screens/control';
@@ -82,6 +86,14 @@ export function Overlays(): ReactNode {
       return <AgentFlowDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'agent-guide':
       return <AgentGuideDialog key={overlay.agent} agent={overlay.agent} />;
+    case 'spec':
+      return <SpecDialog key={overlay.taskId} taskId={overlay.taskId} start={overlay.start} />;
+    case 'hotspots':
+      return <HotspotsDialog key={overlay.systemId ?? 'all'} systemId={overlay.systemId} />;
+    case 'time-machine':
+      return <TimeMachineDialog />;
+    case 'forecast':
+      return <ForecastDialog key={overlay.cardId} cardId={overlay.cardId} title={overlay.title} />;
     case 'card-status':
       return <CardStatusDialog key={overlay.cardId} cardId={overlay.cardId} title={overlay.title} />;
     case 'my-tasks':

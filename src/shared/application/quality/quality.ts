@@ -11,6 +11,7 @@ import { noteLabel, pickNotes, systemSummary } from '../../domain/brain/brain-se
 import { RISK_HISTORY_DAYS, mergeRiskFacts, scoreRisk } from '../../domain/delivery/risk';
 import type { RiskFacts } from '../../domain/delivery/risk';
 import { acceptanceModeOf, scenariosFromCriteria } from '../../domain/quality/acceptance';
+import { criteriaOf } from '../../domain/ai/spec';
 import { impactItems, impactTerms } from '../../domain/quality/impact';
 import type { CodeHit } from '../../domain/quality/impact';
 import { changeSize, readSplitAnswer, splitByFolder } from '../../domain/quality/size';
@@ -132,7 +133,7 @@ export function qualityActions(host: QualityHost): QualityActions {
     const ai = snapshot.features.ai ? aiOf(services, snapshot)?.service : undefined;
     // Sem a IA (ou sem poder ler o código): os cenários saem das frases dos critérios, sem arquivos.
     if (!ai?.writeAcceptanceTests || !system?.aiAllowed || repositories.length === 0) {
-      const scenarios = scenariosFromCriteria(task.acceptance, { given: a.rulesGiven, when: a.rulesWhen });
+      const scenarios = scenariosFromCriteria(criteriaOf(task), { given: a.rulesGiven, when: a.rulesWhen });
       setAcceptance(
         taskId,
         runId,
@@ -156,7 +157,7 @@ export function qualityActions(host: QualityHost): QualityActions {
     const matching = pickNotes(snapshot.brain, {
       systemId: system.id,
       repositoryIds: repositories.map((repository) => repository.id),
-      text: [task.title, task.summary, ...task.acceptance, ...followUps].join('\n'),
+      text: [task.title, task.summary, ...criteriaOf(task), ...followUps].join('\n'),
       exclude: inSummary,
     });
     const instructions = guideText(snapshot.settings, 'tester');
@@ -171,7 +172,7 @@ export function qualityActions(host: QualityHost): QualityActions {
     const done = ai
       .writeAcceptanceTests(
         {
-          task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
+          task: { title: task.title, summary: task.summary, acceptance: criteriaOf(task), requestedBy: task.requestedBy, followUps },
           systemName: system.name,
           notes: [...summary, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
           repositories: repositories.map((repository) => ({ name: repository.name, path: repository.localPath, branch: repository.localBranch })),

@@ -1,4 +1,5 @@
 import type { AzureCard } from '../../domain/tasks/cards';
+import type { ForecastItem } from '../../domain/tasks/forecast';
 import type { TeamsMessage } from '../../domain/tasks/teams';
 import { SAMPLE_GROUP_CHATS } from './teams';
 import type { AiModelInfo, AzureProject, LocalAiState, QuestionKind } from '../../domain/model';
@@ -519,6 +520,42 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           children: sortChildren(children),
         };
       },
+      // A previsão de mentira: as pontas da árvore, mais algumas histórias do time, e um ritmo de uns 6 cards por semana.
+      async cardForecast(_org, id) {
+        await abortable(delay / 2);
+        const known = TREE[id];
+        const leaves: ForecastItem[] = [];
+        const walk = (cardId: number): void => {
+          const card = TREE[cardId];
+          if (!card) return;
+          if (!card.children?.length) {
+            const state = now(cardId);
+            leaves.push({ id: cardId, type: card.type, title: card.title, state: state.state, category: state.category, ...(card.assignedTo ? { assignedTo: card.assignedTo } : {}) });
+            return;
+          }
+          for (const child of card.children) walk(child);
+        };
+        walk(id);
+        const team = ['Marina Duarte', 'Carlos Lima', 'Você', 'Renata Alves'];
+        const more = Array.from({ length: 9 }, (_, index): ForecastItem => ({
+          id: 6000 + id + index,
+          type: 'User Story',
+          title: ['Relatório de boletos pagos', 'Reenvio do boleto por e-mail', 'Juros por atraso no PDF', 'Boleto em lote', 'Cancelamento de boleto', 'Histórico do boleto', 'Boleto com multa', 'Validação do CNPJ do pagador', 'Webhook de pagamento'][index]!,
+          state: index < 3 ? 'Closed' : index < 5 ? 'Active' : 'New',
+          category: index < 3 ? 'completed' : index < 5 ? 'in-progress' : 'proposed',
+          assignedTo: team[index % team.length]!,
+        }));
+        const today = new Date();
+        const closed: string[] = [];
+        for (let back = 1; back <= 56; back += 1) {
+          const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - back, 16, 0, 0);
+          if (day.getDay() === 0 || day.getDay() === 6) continue;
+          // Um ritmo que varia: 0, 1, 2 ou 3 cards no dia, numa ordem fixa.
+          const count = [1, 2, 0, 1, 3, 1, 0, 2, 1, 1][back % 10]!;
+          for (let n = 0; n < count; n += 1) closed.push(new Date(day.getTime() + n * 60_000).toISOString());
+        }
+        return { card: { id, type: known?.type ?? 'Feature', title: known?.title ?? `Card ${id}`, url: cardUrl(id) }, items: [...leaves, ...more], closed, days: 56 };
+      },
       // O card de mentira aceita qualquer mudança: não há mais ninguém que possa tê-lo mudado.
       async changeCard(_org, id, changes) {
         await abortable(delay / 3);
@@ -860,6 +897,48 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             { repository, path: 'tests/Pedidos/ValidacaoTests.cs', added: 31, removed: 0 },
           ],
           bugFixes: {},
+        };
+      },
+      // Os arquivos quentes de mentira: no portal-api, os juros e a segunda via mudam e quebram mais.
+      async fileHeat({ path, branch, signal }) {
+        await abortable(delay * 0.4, signal);
+        if (options.fail?.fix === 'git-missing' || options.fail?.fix === 'no-base') throw new FixError(options.fail.fix, 'pretend failure');
+        const person = (name: string, commits: number) => ({ name, commits });
+        if (/portal-api$/.test(path)) {
+          return {
+            branch,
+            files: [
+              { path: 'src/Boletos/Juros.cs', changes: 14, fixes: 4, people: [person('Marina Duarte', 9), person('Carlos Lima', 3), person('Você', 2)], lastAt: new Date(Date.now() - 3 * 86_400_000).toISOString() },
+              { path: 'src/Boletos/SegundaVia.cs', changes: 9, fixes: 2, people: [person('Carlos Lima', 6), person('Marina Duarte', 3)], lastAt: new Date(Date.now() - 6 * 86_400_000).toISOString() },
+              { path: 'src/Pix/Limites.cs', changes: 8, fixes: 3, people: [person('Renata Alves', 5), person('Você', 3)] },
+              { path: 'src/Pedidos/Validacao.cs', changes: 7, fixes: 1, people: [person('Você', 4), person('Carlos Lima', 3)] },
+              { path: 'src/Boletos/Retorno.cs', changes: 6, fixes: 2, people: [person('Carlos Lima', 6)] },
+              { path: 'src/Auth/Sessao.cs', changes: 4, fixes: 1, people: [person('Renata Alves', 4)] },
+              { path: 'src/Extratos/Pdf.cs', changes: 4, fixes: 0, people: [person('Marina Duarte', 2), person('Você', 2)] },
+              { path: 'src/Shared/Datas.cs', changes: 3, fixes: 0, people: [person('Carlos Lima', 3)] },
+              { path: 'appsettings.json', changes: 3, fixes: 1, people: [person('Renata Alves', 2), person('Você', 1)] },
+              { path: 'src/Shared/Log.cs', changes: 2, fixes: 0, people: [person('Você', 2)] },
+            ],
+          };
+        }
+        // Os outros repositórios do exemplo: um front e um serviço, cada um com os seus arquivos.
+        if (/web$/.test(path)) {
+          return {
+            branch,
+            files: [
+              { path: 'src/app/pix/limites/limites.component.ts', changes: 6, fixes: 2, people: [person('Você', 3), person('Marina Duarte', 3)] },
+              { path: 'src/app/pedidos/filtros/filtros.component.ts', changes: 4, fixes: 0, people: [person('Marina Duarte', 4)] },
+              { path: 'src/app/comprovante/comprovante.component.ts', changes: 3, fixes: 1, people: [person('Carlos Lima', 3)] },
+            ],
+          };
+        }
+        return {
+          branch,
+          files: [
+            { path: 'src/Retorno/LeitorCnab.cs', changes: 5, fixes: 2, people: [person('Carlos Lima', 4), person('Renata Alves', 1)] },
+            { path: 'src/Conciliacao/Batimento.cs', changes: 3, fixes: 1, people: [person('Renata Alves', 3)] },
+            { path: 'src/Shared/Moeda.cs', changes: 2, fixes: 0, people: [person('Carlos Lima', 2)] },
+          ],
         };
       },
       // No exemplo, o portal-api leva juros, uma migração, uma configuração e dois pacotes do .NET; os outros, um pacote do npm.
@@ -1346,6 +1425,39 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           else if (card && /producao|prod\b|subir|sobe/.test(said)) Object.assign(answer, { kind: 'release', cards: [card.card], environment: 'prod', time: hour ? `${hour[1]!.padStart(2, '0')}:00` : null });
           else if (card) Object.assign(answer, { kind: 'open', cards: [card.card] });
           return { answer: JSON.stringify(answer), credits: 0.05, model: input.model };
+        }
+        if (input.kind === 'spec') {
+          // A IA de mentira escreve a folha pelo card: o título vira o que muda, os critérios viram o pronto.
+          const files = [...input.findings, ...input.where].flatMap((each) => (each.path ? [`${each.repository ? `${each.repository}:` : ''}${each.path}`] : []));
+          return {
+            answer: JSON.stringify({
+              changes: [`${input.task.title}.`, ...(input.asked ? [`Ajuste pedido: ${input.asked}`] : [])],
+              keeps: ['O contrato da API e as telas de quem usa.', 'As tabelas do banco (nenhuma coluna nova).'],
+              done: input.task.acceptance.length > 0 ? input.task.acceptance.slice(0, 5) : [`${input.task.title} funciona como o card pede.`, 'Os testes que já existem continuam passando.'],
+              files: files.length > 0 ? files.slice(0, 6) : ['portal-api:src/Boletos/Juros.cs', 'portal-api:tests/Boletos/JurosTests.cs'],
+              steps: ['Ler como o código faz hoje.', 'Mudar a regra no lugar certo.', 'Criar o teste que prova a regra nova.', 'Conferir os testes vizinhos.'],
+            }),
+            credits: 0.2,
+            model: input.model,
+          };
+        }
+        if (input.kind === 'premortem') {
+          const service = input.services[0] ?? null;
+          const db = input.files.some((file) => /\.sql$|migrat/i.test(file.path));
+          const hot = [...input.files].sort((a, b) => b.fixes - a.fixes)[0];
+          return {
+            answer: JSON.stringify({
+              risks: [
+                { title: hot && hot.fixes > 0 ? `Bug volta em ${hot.path.split('/').pop()}` : 'Timeout em cadeia', likelihood: 'high', how: service ? `Erros de ${service} no Datadog acima de 20 por hora.` : 'Erros nos logs acima de 20 por hora.', plan: 'Voltar a Subida pelo "Reverter" e abrir a sala de guerra.', signal: { kind: 'errors', service, above: 20, minutes: null } },
+                db
+                  ? { title: 'Script de banco lento', likelihood: 'medium', how: 'A Subida passa de 15 minutos sem ficar no ar.', plan: 'Rodar o script de volta e subir de novo fora do horário.', signal: { kind: 'slow', service: null, above: null, minutes: 15 } }
+                  : { title: 'Pipeline de produção falha', likelihood: 'medium', how: 'A pipeline de produção fica vermelha.', plan: 'Ler o log com "Explica pra mim" e corrigir antes de tentar de novo.', signal: { kind: 'pipeline', service: null, above: null, minutes: null } },
+                { title: 'Variável faltando em produção', likelihood: 'low', how: service ? `Monitor de ${service} em alerta logo depois de subir.` : 'A pipeline de produção falha no passo de configuração.', plan: 'Conferir as variáveis do ambiente e subir de novo.', signal: service ? { kind: 'monitor', service, above: null, minutes: null } : { kind: 'pipeline', service: null, above: null, minutes: null } },
+              ],
+            }),
+            credits: 0.2,
+            model: input.model,
+          };
         }
         if (input.kind === 'chat') {
           // A IA de mentira: responde com o primeiro fato que não é a tela, e mostra os que têm cartão.

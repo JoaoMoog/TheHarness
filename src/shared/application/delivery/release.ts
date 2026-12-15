@@ -1,3 +1,4 @@
+import { readPremortem } from '../../domain/delivery/premortem';
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { Pipeline, PipelineRun, Promotion, Release, ReleaseBranch, ReleaseConsent, ReleaseNotes, ReleaseRollback, ReleaseSchedulerRun, RepositoryDef, Task } from '../../domain/model';
 import { mainSuspect } from '../../domain/delivery/diagnosis';
@@ -804,7 +805,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       }
     },
 
-    async createRelease({ taskIds, scheduledFor, freezeOverride, target }) {
+    async createRelease({ taskIds, scheduledFor, freezeOverride, target, premortem }) {
       needAzure('createPullRequest');
       if (!services.repos?.buildRelease) throw new NotAvailableError('buildRelease');
       const snapshot = read();
@@ -832,6 +833,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
         taskIds: chosen,
         branches: [],
         ...(override ? { freezeOverride: override } : {}),
+        ...(premortem ? { premortem: readPremortem(premortem) ?? premortem } : {}),
       };
       write({ ...read(), releases: [release, ...(read().releases ?? [])] });
       setProd(

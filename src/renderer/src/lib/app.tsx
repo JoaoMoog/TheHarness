@@ -89,6 +89,14 @@ export type Overlay =
   | { kind: 'retro' }
   /** O cartão de entrega de uma Subida que terminou bem. */
   | { kind: 'delivery-card'; releaseId?: string }
+  /** A especificação antes do código; `start`: aprovar já começa o agente de código. */
+  | { kind: 'spec'; taskId: string; start?: boolean }
+  /** Os arquivos que mais quebram e quem conhece, de um sistema (ou de todos). */
+  | { kind: 'hotspots'; systemId?: string }
+  /** A máquina do tempo da Sala. */
+  | { kind: 'time-machine' }
+  /** "Quando fica pronto?" de uma Feature ou Épico. */
+  | { kind: 'forecast'; cardId: number; title?: string }
   /** O Plano da semana, o Primeiro dia e a sala de guerra de um incidente: modais, sem tela própria. */
   | ModalLink;
 

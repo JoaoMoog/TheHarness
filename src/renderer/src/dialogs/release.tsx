@@ -13,6 +13,8 @@ import type { FreezeReason } from '@shared/domain/delivery/freeze';
 import { freezeText, zonedWhen } from '@shared/presentation/format/freeze';
 import { Button, CancelButton, Code, Field, Modal, Pill, Segmented, TextArea, TextInput, cx } from '@/components/kit';
 import { ReleaseRisk } from '@/components/release-risk';
+import { PremortemPanel } from '@/components/premortem';
+import type { Premortem } from '@shared/domain/delivery/premortem';
 import { BranchChoice } from '@/components/branch-choice';
 import type { BranchFrom } from '@shared/domain/tasks/naming';
 import { useApp } from '@/lib/app';
@@ -200,7 +202,8 @@ export function ReleaseDialog({ taskIds, scheduledFor: suggested }: { taskIds: s
   const name = releaseName(scheduledFor ? new Date(scheduledFor) : now);
   const frozen = freezeReason(scheduledFor ?? now, snapshot.settings.releaseFreeze);
   const blocked = (when === 'later' && !scheduledFor) || (frozen !== null && !override.trim()) || targetMissing(target);
-  const freezeOverride = { ...(frozen ? { freezeOverride: override.trim() } : {}), ...targetOf(target) };
+  const [premortem, setPremortem] = useState<Premortem | undefined>(undefined);
+  const freezeOverride = { ...(frozen ? { freezeOverride: override.trim() } : {}), ...targetOf(target), ...(premortem ? { premortem } : {}) };
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -249,6 +252,7 @@ export function ReleaseDialog({ taskIds, scheduledFor: suggested }: { taskIds: s
         </section>
         <ReleaseTarget taskIds={taskIds} value={target} onChange={setTarget} />
         <ReleaseRisk taskIds={taskIds} environment="prod" at={scheduledFor ?? now} />
+        <PremortemPanel taskIds={taskIds} onChange={setPremortem} />
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold">{d.whatHappens}</h3>
           <ol className="flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
@@ -376,6 +380,7 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
   const [dateTime, setDateTime] = useState(() => (firstSlot ? isoToZoned(firstSlot) : tonight(now)));
   const [override, setOverride] = useState('');
   const [target, setTarget] = useState<BranchFrom>({ environment: 'prod' });
+  const [premortem, setPremortem] = useState<Premortem | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const scheduledFor = slot === 'pick' ? (pickedAt && chosenTime(isoToZoned(pickedAt), now) ? pickedAt : null) : chosenTime(dateTime, now);
   const frozen = scheduledFor ? freezeReason(scheduledFor, snapshot.settings.releaseFreeze) : null;
@@ -392,7 +397,7 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
     if (blocked || !scheduledFor) return;
     setBusy(true);
     try {
-      await api.createRelease({ taskIds: chosen, scheduledFor, ...(frozen ? { freezeOverride: override.trim() } : {}), ...targetOf(target) });
+      await api.createRelease({ taskIds: chosen, scheduledFor, ...(frozen ? { freezeOverride: override.trim() } : {}), ...targetOf(target), ...(premortem ? { premortem } : {}) });
       notify(s.scheduled(dayAndTime(scheduledFor, now).toLowerCase()));
       close();
     } finally {
@@ -556,6 +561,7 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
             <p className="text-caption text-muted-foreground">{snapshot.settings.releaseScheduler?.enabled ? s.onAzure : s.keepOpen}</p>
           </section>
           {chosen.length > 0 && scheduledFor ? <ReleaseRisk taskIds={chosen} environment="prod" at={scheduledFor} /> : null}
+          <PremortemPanel taskIds={chosen} onChange={setPremortem} />
         </div>
       </form>
     </Modal>

@@ -1,4 +1,9 @@
 import { MAGNIFIER_SHORTCUT } from '../domain/settings/outside';
+import { readPremortem } from '../domain/delivery/premortem';
+import { readHotspots } from '../domain/delivery/hotspots';
+import type { RepoHeat } from '../domain/delivery/hotspots';
+import { cleanSpec } from '../domain/ai/spec';
+import type { TaskSpec } from '../domain/ai/spec';
 import { readParallelAgents } from '../domain/ai/parallel';
 import { readSlicing } from '../domain/tasks/slicing';
 import { readWeekPlan } from '../domain/delivery/week-plan';
@@ -220,6 +225,8 @@ export interface PersistedState {
   didLog?: DidMark[];
   /** A última retrospectiva e o combinado dela. */
   retro?: RetroState;
+  /** Os arquivos quentes de cada repositório e quem conhece cada um. */
+  hotspots?: RepoHeat[];
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -812,6 +819,8 @@ function task(entry: unknown): Task[] {
       broughtBackAt: optionalText(entry['broughtBackAt']),
       // O trabalho dos agentes fica guardado: fechar o app não joga fora o que já foi pago.
       reproduction: agentWork<Reproduction>(entry['reproduction']),
+      spec: taskSpec(entry['spec']),
+      wantedReviewers: list(entry['wantedReviewers']).filter((name): name is string => typeof name === 'string' && name.length > 0).slice(0, 3).length > 0 ? list(entry['wantedReviewers']).filter((name): name is string => typeof name === 'string' && name.length > 0).slice(0, 3) : undefined,
       fix: agentWork<FixWork>(entry['fix'], (value) => Array.isArray(value['branches'])),
       testPlan: agentWork<TestPlan>(entry['testPlan']),
       cloudCheck: agentWork<CloudCheck>(entry['cloudCheck'], (value) => isRecord(value['ask']) && Array.isArray(value['evidence'])),
@@ -820,6 +829,23 @@ function task(entry: unknown): Task[] {
       resume: taskResume(entry['resume']),
     } satisfies Task),
   ];
+}
+
+/** A especificação antes do código. Uma que estava sendo escrita quando o app fechou volta como falha, para pedir de novo. */
+function taskSpec(value: unknown): TaskSpec | undefined {
+  if (!isRecord(value) || typeof value['at'] !== 'string') return undefined;
+  const status = value['status'] === 'approved' || value['status'] === 'ready' || value['status'] === 'failed' ? value['status'] : 'failed';
+  return compact<TaskSpec>({
+    ...cleanSpec(value as Record<string, unknown>),
+    status,
+    at: value['at'],
+    by: value['by'] === 'ai' ? 'ai' : 'rules',
+    approvedAt: optionalText(value['approvedAt']),
+    credits: number(value['credits']),
+    model: optionalText(value['model']),
+    asked: optionalText(value['asked']),
+    problem: optionalText(value['problem']),
+  });
 }
 
 /**
@@ -1149,7 +1175,9 @@ function homologPost(value: unknown): HomologPost | undefined {
 
 function release(value: unknown): Release[] {
   if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['status'] !== 'string' || !Array.isArray(value['taskIds'])) return [];
-  return [{ ...(value as unknown as Release), branches: Array.isArray(value['branches']) ? (value['branches'] as Release['branches']) : [] }];
+  const premortem = readPremortem(value['premortem']);
+  const { premortem: _drop, ...rest } = value as unknown as Release;
+  return [{ ...rest, branches: Array.isArray(value['branches']) ? (value['branches'] as Release['branches']) : [], ...(premortem ? { premortem } : {}) }];
 }
 
 export function readSettings(value: unknown): Settings {
@@ -1403,6 +1431,7 @@ const KNOWN_KEYS = new Set([
   'chatRequests',
   'didLog',
   'retro',
+  'hotspots',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1479,6 +1508,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('chatRequests', nonEmpty(readChatRequests(raw['chatRequests']))),
     ...present('didLog', readDidLog(raw['didLog'])),
     ...present('retro', readRetroState(raw['retro'])),
+    ...present('hotspots', nonEmpty(readHotspots(raw['hotspots']))),
     ...present('prEnvironments', readPrEnvironments(raw['prEnvironments'])),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
@@ -1691,6 +1721,7 @@ export function toSnapshot(
     ...present('chatRequests', state.chatRequests),
     ...present('didLog', state.didLog),
     ...present('retro', state.retro),
+    ...present('hotspots', state.hotspots),
   };
 }
 
@@ -1765,6 +1796,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ...present('chatRequests', nonEmpty(keptChatRequests(snapshot.chatRequests ?? []))),
     ...present('didLog', nonEmpty(snapshot.didLog ?? [])),
     ...present('retro', snapshot.retro),
+    ...present('hotspots', nonEmpty(snapshot.hotspots ?? [])),
   };
 }
 

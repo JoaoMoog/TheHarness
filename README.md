@@ -21,10 +21,18 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.50.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.51.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.51.0
+
+- **Especificação antes do código.** Antes de o agente de código começar, o Copilot escreve uma folha curta pelo card: o que muda, o que não muda, pronto quando, arquivos e plano. Você muda o que quiser e aprova. O agente segue a folha e avisa se precisar sair dela; no fim aparece "Prometido × feito". O "pronto quando" vira teste na aba Qualidade e a folha vai no pull request.
+- **Pré-mortem da Subida.** Ao agendar uma Subida, o Maestro imagina que deu errado e escreve os 3 jeitos mais prováveis, com como perceber e o plano. Com "Vigiar esses sinais", ele confere na primeira hora depois de subir e avisa se algum disparar. A sala de guerra já abre com o pré-mortem da Subida suspeita.
+- **Arquivos que mais quebram e quem conhece.** Pelo Git dos últimos 60 dias, sem IA: quando a tarefa toca um arquivo com bugs recentes, aparece um aviso com quem mais mexeu nele e "Pedir revisão". O pedido só vale quando o seu pull request abrir. O mapa por sistema fica no Cérebro, em "Onde dói".
+- **Máquina do tempo da Sala.** Em Mais ações (ou Ctrl K): arraste a régua e veja a Sala como estava ontem às 15h, com os pontinhos do que aconteceu no dia. Só leitura, guardada por 90 dias neste computador.
+- **Quando fica pronto, com chance.** No modal de uma Feature ou Épico, "Quando fica pronto?" usa o ritmo real do time nos últimos 2 meses e milhares de simulações: "85% de chance até 23/12, 50% até 19/12". "Copiar para o gestor" leva o texto pronto e "Como calculei" explica a conta.
 
 ### 0.50.0
 

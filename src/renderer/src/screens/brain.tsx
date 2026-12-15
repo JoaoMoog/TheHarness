@@ -1,4 +1,4 @@
-import { Brain, FolderGit2, FolderOpen, List, Network, Plus, RefreshCw, Search, Sparkles, Undo2 } from 'lucide-react';
+import { Brain, Flame, FolderGit2, FolderOpen, List, Network, Plus, RefreshCw, Search, Sparkles, Undo2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { BrainEvent, BrainNote, NoteKind, RepositoryDef, SystemDef } from '@shared/domain/model';
@@ -455,6 +455,9 @@ export function BrainScreen(): ReactNode {
               </Button>
             ) : null}
             <FirstDayLink />
+            <Button variant="ghost" icon={<Flame aria-hidden className="size-4" />} onClick={() => open({ kind: 'hotspots' })}>
+              {t.hotspots.short}
+            </Button>
             <Button variant="ghost" icon={<Plus aria-hidden className="size-4" />} onClick={() => open({ kind: 'teach' })}>
               {t.brain.teach}
             </Button>

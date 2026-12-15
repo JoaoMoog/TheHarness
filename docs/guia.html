@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.50.0</title>
+<title>Guia do Maestro 0.51.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -206,6 +206,14 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.51.0</h3>
+<ul class="news">
+<li><b>Especificação antes do código.</b> Antes de o agente de código começar, o Copilot escreve uma folha curta pelo card: o que muda, o que não muda, pronto quando, arquivos e plano. Você muda o que quiser e aprova. O agente segue a folha e avisa se precisar sair dela; no fim aparece &quot;Prometido × feito&quot;. O &quot;pronto quando&quot; vira teste na aba Qualidade e a folha vai no pull request.</li>
+<li><b>Pré-mortem da Subida.</b> Ao agendar uma Subida, o Maestro imagina que deu errado e escreve os 3 jeitos mais prováveis, com como perceber e o plano. Com &quot;Vigiar esses sinais&quot;, ele confere na primeira hora depois de subir e avisa se algum disparar. A sala de guerra já abre com o pré-mortem da Subida suspeita.</li>
+<li><b>Arquivos que mais quebram e quem conhece.</b> Pelo Git dos últimos 60 dias, sem IA: quando a tarefa toca um arquivo com bugs recentes, aparece um aviso com quem mais mexeu nele e &quot;Pedir revisão&quot;. O pedido só vale quando o seu pull request abrir. O mapa por sistema fica no Cérebro, em &quot;Onde dói&quot;.</li>
+<li><b>Máquina do tempo da Sala.</b> Em Mais ações (ou Ctrl K): arraste a régua e veja a Sala como estava ontem às 15h, com os pontinhos do que aconteceu no dia. Só leitura, guardada por 90 dias neste computador.</li>
+<li><b>Quando fica pronto, com chance.</b> No modal de uma Feature ou Épico, &quot;Quando fica pronto?&quot; usa o ritmo real do time nos últimos 2 meses e milhares de simulações: &quot;85% de chance até 23/12, 50% até 19/12&quot;. &quot;Copiar para o gestor&quot; leva o texto pronto e &quot;Como calculei&quot; explica a conta.</li>
+</ul>
 <h3>0.50.0</h3>
 <ul class="news">
 <li><b>Receitas: o que você repete vira um clique.</b> Depois de 3 Subidas em que você fez as mesmas coisas (concluir os cards, postar as notas no grupo do time, avisar quem pediu, o cartão de entrega), o Maestro oferece guardar como receita. Na próxima Subida, o &quot;Agora&quot; mostra &quot;Rodar&quot;: todos os passos vão para &quot;Para aprovar&quot; num lote só, que você aprova de uma vez ou um por um. Nada sai sem o seu ok.</li>
@@ -233,11 +241,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>O caminho do trabalho, numa figura.</b> No &quot;?&quot; do alto, &quot;Como funciona o Maestro&quot; mostra os sete passos do pedido à produção, quanto está em cada um agora e onde fica no app.</li>
 <li><b>Cores que ensinam.</b> Cada tipo de coisa tem uma cor e um ícone, iguais nos números da Sala, no Fluxo ao vivo, no alto dos modais e no mapa. A legenda está no glossário.</li>
 <li><b>Limpeza sugerida.</b> Se uma função fica 14 dias sem uso, o pé da Sala sugere esconder (no máximo uma vez por semana). Só esconde se você clicar, e tudo volta em &quot;O que eu vejo&quot;.</li>
-</ul>
-<h3>0.46.0</h3>
-<ul class="news">
-<li><b>Menu na lateral.</b> Os lugares do app ficam num menu à esquerda, com as partes do lugar aberto logo embaixo. As conexões ficam no pé do menu. &quot;Recolher&quot; deixa só os ícones.</li>
-<li><b>Sala mais leve para começar.</b> Quem abre o Maestro pela primeira vez vê a Sala no modo Simples e, sem conexão, só os Primeiros passos e as tarefas. &quot;Agendar Subida&quot; foi para &quot;Mais ações&quot;. Para ver tudo, use &quot;O que eu vejo&quot;.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -354,7 +357,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.50.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.51.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

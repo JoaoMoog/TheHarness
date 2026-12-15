@@ -1,3 +1,4 @@
+import type { Premortem } from './premortem';
 /** O modelo deste contexto: a Subida, a saúde de produção, o histórico e as pipelines. O resto do modelo está em `domain/model.ts`. */
 import type { EnvironmentId } from '../model';
 
@@ -104,6 +105,8 @@ export interface Release {
   dbReverts?: Record<string, DbRevert>;
   /** O pull request espera: falta o script que desfaz destes scripts de banco (BANCO_VOLTA em "exigir"). */
   dbHold?: { missing: string[]; at: string };
+  /** O pré-mortem feito ao agendar: os três jeitos de dar errado e os sinais que o app vigia depois (`domain/delivery/premortem`). */
+  premortem?: Premortem;
 }
 
 /** O script que desfaz um script de banco, escrito pela pessoa ou sugerido pela IA e conferido por ela. */

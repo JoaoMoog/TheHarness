@@ -17,6 +17,7 @@ import { RunRecipeButton } from '@/components/habits';
 import { cardReleases } from '@shared/domain/rituals/delivery-card';
 import { releaseForRecipe } from '@shared/domain/habits/recipes';
 import { ReleaseRisk } from '@/components/release-risk';
+import { PremortemView } from '@/components/premortem';
 import { Skeleton } from '@/components/motion';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
@@ -258,6 +259,7 @@ export function ReleaseDetail({ release }: { release: Release }): ReactNode {
       </ul>
 
       {release.health ? <ReleaseHealthView health={release.health} /> : null}
+      {release.premortem ? <PremortemView premortem={release.premortem} /> : null}
 
       <Section title={d.cards}>
         <ul className="flex flex-col gap-2">

@@ -19,6 +19,7 @@ import { trimDiff } from '@shared/domain/review/pr-review';
 import { testCommandSuggestions } from '@shared/domain/quality/test-command';
 import type { TestFolder } from '@shared/domain/quality/test-command';
 import { countBugFixes, parseNumstat } from '@shared/domain/delivery/risk';
+import { parseHeatLog } from '@shared/domain/delivery/hotspots';
 import { MANIFESTS_MAX, databaseFiles, isManifest } from '@shared/domain/delivery/release-contents';
 import type { ManifestPair } from '@shared/domain/delivery/release-contents';
 import { quickTestCommand } from '@shared/domain/quality/quick-tests';
@@ -597,6 +598,18 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const log = await inRepo(['log', '--no-merges', `--since=${historyDays}.days.ago`, '--format=%x1e%s', '--name-only', `origin/${target}`, '--', ...paths]);
       const bugFixes = log.code === 0 ? countBugFixes(repository, log.stdout, new Set(paths)) : {};
       return { files, bugFixes };
+    },
+
+    async fileHeat({ path, branch, days, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 5 * 60_000 });
+      // A branch como está no servidor; sem rede, a que este computador já tem.
+      const fetched = await inRepo(['fetch', '--quiet', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], await remoteConfig(signal));
+      const ref = fetched.code === 0 ? `origin/${branch}` : (await inRepo(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`])).code === 0 ? `origin/${branch}` : 'HEAD';
+      const log = await inRepo(['log', '--no-merges', `--since=${Math.max(1, Math.round(days))}.days.ago`, '--format=%x1e%an%x1f%aI%x1f%s', '--name-only', ref]);
+      if (log.code !== 0) throw fixProblem(log.stderr, 'no-base');
+      return { branch: ref === 'HEAD' ? branch : ref.replace(/^origin\//, ''), files: parseHeatLog(log.stdout) };
     },
 
     async releaseContents({ path, repository, base, branch, head, signal }) {

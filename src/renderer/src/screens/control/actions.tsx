@@ -1,4 +1,4 @@
-import { ArrowUpFromLine, CalendarClock, CalendarRange, ClipboardCheck, History, ListChecks, Lock, NotebookPen, PartyPopper, Play, Presentation, Ellipsis, Keyboard } from 'lucide-react';
+import { ArrowUpFromLine, CalendarClock, CalendarRange, ClipboardCheck, Flame, History, ListChecks, Lock, NotebookPen, PartyPopper, Play, Presentation, Rewind, Ellipsis, Keyboard } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { roomStats } from '@shared/domain/control/room';
@@ -170,6 +170,20 @@ function MoreActions(): ReactNode {
             </button>
           </li>
           <li className="mt-1 border-t border-border pt-1">
+            <button type="button" className={item} onClick={pick(() => open({ kind: 'time-machine' }))} data-time-machine-open>
+              <Rewind aria-hidden className="size-4 text-muted-foreground" />
+              {t.timeMachine.open}
+            </button>
+          </li>
+          {features.repos ? (
+            <li>
+              <button type="button" className={item} onClick={pick(() => open({ kind: 'hotspots' }))}>
+                <Flame aria-hidden className="size-4 text-muted-foreground" />
+                {t.hotspots.open}
+              </button>
+            </li>
+          ) : null}
+          <li>
             <button type="button" className={item} onClick={pick(openShortcuts)}>
               <Keyboard aria-hidden className="size-4 text-muted-foreground" />
               {t.organize.keys.open}

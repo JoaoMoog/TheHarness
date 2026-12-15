@@ -76,6 +76,7 @@ import { clarezaTexts } from './textos-clareza';
 import { chatTexts } from './textos-chat';
 import { foraDaTelaTexts } from './textos-fora-da-tela';
 import { habitsTexts, ritualsTexts } from './textos-habitos';
+import { pensarTexts } from './textos-pensar';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -141,6 +142,8 @@ export const t = {
   foraDaTela: foraDaTelaTexts,
   habits: habitsTexts,
   rituals: ritualsTexts,
+  /** IA que pensa antes e ver o tempo: especificação, pré-mortem, arquivos quentes, máquina do tempo e previsão (`textos-pensar.ts`). */
+  ...pensarTexts,
   homologGroup: homologGroupTexts,
   costs: costsTexts,
   /** Os bancos de dados (`textos-databases.ts`). */

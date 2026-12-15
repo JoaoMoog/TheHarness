@@ -361,6 +361,8 @@ test.describe('os agentes da tarefa', () => {
     await expect(panel).toContainText('portal-api/src/Pedidos/Validacao.cs:42');
 
     await panel.getByRole('button', { name: 'Pode iniciar' }).click();
+    // Antes do código, a especificação (0.50.0): aprovar já começa o agente.
+    await page.getByRole('dialog', { name: /Especificação antes do código/ }).getByRole('button', { name: 'Aprovar e começar' }).click();
     await expect(panel.getByRole('link', { name: 'Abrir o pull request de portal-api' })).toBeVisible({ timeout: 20_000 });
     await expect(panel).toContainText('2 arquivos mudaram');
     await expect(panel.getByRole('heading', { name: 'Confira antes de aprovar' })).toBeVisible();

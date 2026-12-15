@@ -1,3 +1,5 @@
+import type { ForecastData } from '../domain/tasks/forecast';
+import type { FileHeat } from '../domain/delivery/hotspots';
 import type { FoundBranch, TeamBuild, TeamPullRequest } from '../domain/delivery/team';
 import type { HomologNotice } from '../domain/delivery/homolog-notice';
 import type { PairVerdict } from '../domain/brain/brain-ai';
@@ -274,6 +276,12 @@ export interface AzureService {
    * com o estado de cada um. Só leitura.
    */
   cardStatus?(org: string, id: number): Promise<CardStatus>;
+  /**
+   * Para "quando fica pronto": os cards de ponta debaixo de uma Feature ou
+   * Épico (em qualquer nível), com o estado de cada um, e quando fecharam os
+   * cards do mesmo tipo do time, na mesma área, nos últimos dois meses. Só leitura.
+   */
+  cardForecast?(org: string, id: number, signal?: AbortSignal): Promise<ForecastData>;
   /**
    * Muda o card da própria pessoa, só se ele ainda estiver na revisão `rev`
    * (senão, `CardChangedError`). Nunca enviado duas vezes: uma mudança que pode
@@ -621,6 +629,12 @@ export interface ReposService {
    * dependências que mudam, como estavam e como ficam. Não muda nada.
    */
   releaseContents?(input: { path: string; repository: string; base: string; branch: string; head?: string; signal?: AbortSignal }): Promise<{ files: RiskFile[]; manifests: ManifestPair[]; scripts?: Array<{ path: string; text: string }> }>;
+  /**
+   * Arquivos quentes: nos últimos `days` dias da branch (como está no servidor,
+   * ou a deste computador), quantas vezes cada arquivo mudou, quantas foram
+   * correção de bug e quem fez. Não muda nada.
+   */
+  fileHeat?(input: { path: string; branch: string; days: number; signal?: AbortSignal }): Promise<{ branch: string; files: FileHeat[] }>;
 }
 
 export interface ReviewCheckout {
@@ -776,6 +790,8 @@ export interface FixInput extends Omit<PrevalidationInput, 'remember' | 'similar
    * passarem.
    */
   acceptanceTests?: { scenarios: string[]; files: Array<{ repository: string; path: string; content: string }> };
+  /** A especificação que a pessoa aprovou antes do "Pode iniciar" (`domain/ai/spec`): o agente a segue e diz quando precisou sair dela. */
+  spec?: string;
 }
 
 /**
@@ -873,6 +889,35 @@ export type AssistInput =
       /** Hoje, para a IA entender "ontem" e "na quinta". */
       today: string;
       facts: Array<{ id: string; at: string; text: string }>;
+      model: string;
+    }
+  | {
+      /** A especificação antes do código: o card, o que a pré-validação achou e o Cérebro. Nenhum código. */
+      kind: 'spec';
+      task: { title: string; summary: string; acceptance: string[]; type?: string };
+      systemName: string;
+      findings: Array<{ text: string; repository?: string; path?: string }>;
+      where: Array<{ text: string; repository?: string; path?: string }>;
+      notes: string[];
+      /** As regras do time que a revisão aprendeu. */
+      rules: string[];
+      /** A versão anterior e o que a pessoa pediu para mudar ("Pedir outra versão"). */
+      previous?: { changes: string[]; keeps: string[]; done: string[]; files: string[]; steps: string[] };
+      asked?: string;
+      model: string;
+    }
+  | {
+      /** O pré-mortem da Subida: o que sobe, o passado do sistema e o que o app consegue vigiar. Nenhum código. */
+      kind: 'premortem';
+      tasks: Array<{ title: string; card?: number }>;
+      files: Array<{ path: string; lines: number; fixes: number }>;
+      incidents: string[];
+      returned: string[];
+      rules: string[];
+      /** Os serviços do Datadog que o app lê. */
+      services: string[];
+      /** Há alarmes da AWS configurados para a saúde da Subida. */
+      alarms: boolean;
       model: string;
     }
   | {

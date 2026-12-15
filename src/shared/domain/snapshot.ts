@@ -56,6 +56,7 @@ import type { ProofState } from './proof/model';
 import type { ChatRequest } from './chat/model';
 import type { DidMark } from './habits/recipes';
 import type { RetroState } from './rituals/retro';
+import type { RepoHeat } from './delivery/hotspots';
 
 /** Tudo o que as telas leem, como um retrato coerente. */
 export interface Snapshot {
@@ -166,4 +167,6 @@ export interface Snapshot {
   didLog?: DidMark[];
   /** A última retrospectiva e o combinado dela (`domain/rituals/retro`). */
   retro?: RetroState;
+  /** Os arquivos que mais mudam e mais quebram de cada repositório, e quem conhece cada um (`domain/delivery/hotspots`). */
+  hotspots?: RepoHeat[];
 }
