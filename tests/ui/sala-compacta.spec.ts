@@ -14,23 +14,27 @@ const VOLUME = '/?cenario=volume';
 test.use({ viewport: { width: 1920, height: 1200 } });
 
 test.describe('a Sala compacta', () => {
-  test('no monitor grande, os erros em produção ficam ao lado da fila do "Agora", cada um numa linha', async ({ page }) => {
+  test('o "Agora" fica no fim da Sala, com os erros em produção em cima da fila, cada um numa linha', async ({ page }) => {
     await page.goto(VOLUME);
     const now = page.getByRole('region', { name: 'Agora' });
     const incidents = now.getByRole('region', { name: /^Erros em produção/ });
     const front = now.locator('[data-now-item]');
     await expect(incidents).toBeVisible();
     await expect(front).toBeVisible();
-    const left = (await incidents.boundingBox())!;
-    const right = (await front.boundingBox())!;
-    // Lado a lado: a fila começa à direita dos erros, na mesma altura.
-    expect(right.x).toBeGreaterThan(left.x + left.width - 1);
-    expect(Math.abs(right.y - left.y)).toBeLessThan(40);
+    const top = (await incidents.boundingBox())!;
+    const below = (await front.boundingBox())!;
+    // Um embaixo do outro, com a largura toda (0.65.0).
+    expect(below.y).toBeGreaterThan(top.y + top.height - 1);
+    // No fim da Sala: depois de Minhas tarefas e dos blocos da direita, que começam na mesma linha.
+    const tasks = (await page.getByRole('region', { name: 'Minhas tarefas' }).boundingBox())!;
+    expect((await now.boundingBox())!.y).toBeGreaterThan(tasks.y);
+    const rightFirst = (await page.locator('[data-room-block="myDay"]').boundingBox())!;
+    expect(Math.abs(rightFirst.y - tasks.y)).toBeLessThan(2);
     // Uma linha por erro e por item da fila.
     for (const row of await incidents.getByRole('listitem').all()) expect((await row.boundingBox())!.height).toBeLessThan(48);
     for (const row of await now.locator('[data-now-next]').all()) expect((await row.boundingBox())!.height).toBeLessThan(48);
-    // O "Agora" inteiro cabe em pouco mais de um quarto da tela.
-    expect((await now.boundingBox())!.height).toBeLessThan(340);
+    // O "Agora" inteiro cabe em menos da metade da tela.
+    expect((await now.boundingBox())!.height).toBeLessThan(600);
     // O aviso diz de onde veio, não só "Aviso".
     await expect(now.locator('[data-now-next]').first()).not.toContainText(/^Aviso/);
   });

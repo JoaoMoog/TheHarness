@@ -185,7 +185,7 @@ export function ProductionIncidents({ inNow = false }: { inNow?: boolean }): Rea
   // Dentro do "Agora": uma parte do cartão, no alto, e não um cartão a mais na Sala.
   if (inNow) {
     return (
-      <section aria-labelledby={id} data-tour="incidents" className={cx('min-w-0 border-b border-border xl:border-r xl:border-b-0', waiting > 0 && 'bg-destructive-soft/40')}>
+      <section aria-labelledby={id} data-tour="incidents" className={cx('min-w-0 border-b border-border', waiting > 0 && 'bg-destructive-soft/40')}>
         {body}
       </section>
     );

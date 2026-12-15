@@ -18,6 +18,19 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.65.0',
+    items: [
+      {
+        title: 'Sala alinhada, com o "Agora" no fim',
+        text: 'Os blocos da direita ficam numa coluna só, começando na mesma linha de Minhas tarefas, sem buracos. O "Agora" foi para o fim da Sala, com os erros em produção em cima da fila.',
+      },
+      {
+        title: 'Pools de agentes num aviso só',
+        text: 'Quando vários pools de agentes do Azure estão sem nenhum agente ligado, chega um aviso só com o nome de todos, em vez de um por pool.',
+      },
+    ],
+  },
+  {
     version: '0.64.0',
     items: [
       {

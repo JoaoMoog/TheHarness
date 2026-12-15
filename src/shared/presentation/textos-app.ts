@@ -174,6 +174,8 @@ export const appTexts = {
     },
     pool: {
       offlineTitle: (pool: string) => `Pool "${pool}": nenhum agente ligado`,
+      offlineManyTitle: (count: number) => `${count} pools sem nenhum agente ligado`,
+      offlineManyBody: (pools: string, total: number) => `${pools}: ${total} ${plural(total, 'agente desligado', 'agentes desligados')}. As pipelines que usam esses pools ficam na fila sem rodar, até alguém ligar um agente.`,
       offlineBody: (total: number) => `${total} ${plural(total, 'agente desligado', 'agentes desligados')}. As pipelines que usam este pool ficam na fila sem rodar, até alguém ligar um agente.`,
       partialTitle: (pool: string, online: number, total: number) => `Pool "${pool}": ${online} de ${total} agentes ligados`,
       partialBody: 'As pipelines rodam, mas a fila pode demorar. Avise quem cuida dos agentes.',

@@ -26,6 +26,7 @@ export function watchText(item: WatchItem, now: Date): { title: string; body: st
       return { title: w.quota.title(item.amount ?? 0), body: w.quota.body(reset) };
     }
     case 'pool-offline':
+      if ((item.pools ?? 1) > 1) return { title: w.pool.offlineManyTitle(item.pools!), body: w.pool.offlineManyBody(item.subject, item.total ?? 0) };
       return { title: w.pool.offlineTitle(item.subject), body: w.pool.offlineBody(item.total ?? 0) };
     case 'pool-partial':
       return { title: w.pool.partialTitle(item.subject, item.amount ?? 0, item.total ?? 0), body: w.pool.partialBody };

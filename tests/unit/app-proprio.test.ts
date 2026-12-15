@@ -166,6 +166,29 @@ describe("avisos antes de a conexão cair", () => {
     ]);
     expect(items.some((item) => item.kind === "pool-ok")).toBe(true);
   });
+
+  it("vários pools sem agente viram um aviso só (0.65.0)", () => {
+    const items = connectionWatch(
+      {
+        connections: [connection({ id: "azure" })],
+        variables: [],
+        settings: {},
+        connectionWatch: {
+          checkedAt: NOW.toISOString(),
+          pools: [
+            { name: "Default", online: 0, offline: 1 },
+            { name: "Liquidacao", online: 0, offline: 3 },
+            { name: "linux", online: 1, offline: 1 },
+          ],
+        },
+      } as Parameters<typeof connectionWatch>[0],
+      NOW,
+    );
+    const offline = watchWarnings(items).filter((item) => item.kind === "pool-offline");
+    expect(offline).toHaveLength(1);
+    expect(offline[0]).toMatchObject({ subject: "Default, Liquidacao", total: 4, pools: 2, level: "down" });
+    expect(watchWarnings(items).some((item) => item.kind === "pool-partial")).toBe(true);
+  });
 });
 
 describe("atualização do app", () => {

@@ -41,6 +41,8 @@ export interface WatchItem {
   /** Quanto resta: a porcentagem da cota, os agentes ligados. */
   amount?: number;
   total?: number;
+  /** Quantos pools o aviso junta: vários pools desligados viram um aviso só (0.65.0). */
+  pools?: number;
   connectionId?: ConnectionId;
   /** O token, pela variável dele (AZURE_DEVOPS_PAT, DATADOG_TOKEN...). */
   variable?: string;
@@ -135,7 +137,9 @@ export function connectionWatch(input: WatchInput, now: Date): WatchItem[] {
   }
 
   // Os agentes da pipeline (pools próprios): todos desligados para tudo; alguns desligados deixam a fila lenta.
+  // Vários pools todos desligados viram um aviso só: é o mesmo problema, e quatro linhas iguais enchiam o "Agora" (0.65.0).
   if (connected('azure')) {
+    const offline: Array<{ name: string; total: number }> = [];
     for (const pool of input.connectionWatch?.pools ?? []) {
       const total = pool.online + pool.offline;
       if (total === 0) continue;
@@ -144,7 +148,19 @@ export function connectionWatch(input: WatchInput, now: Date): WatchItem[] {
         items.push({ key: `pool:${pool.name}:ok`, source: 'pipeline-agents', level: 'ok', subject: pool.name, kind: 'pool-ok', amount: pool.online, total });
         continue;
       }
-      items.push({ key: `pool:${pool.name}:${kind}:${pool.online}`, source: 'pipeline-agents', level: kind === 'pool-offline' ? 'down' : 'soon', subject: pool.name, kind, amount: pool.online, total });
+      if (kind === 'pool-offline') {
+        offline.push({ name: pool.name, total });
+        continue;
+      }
+      items.push({ key: `pool:${pool.name}:${kind}:${pool.online}`, source: 'pipeline-agents', level: 'soon', subject: pool.name, kind, amount: pool.online, total });
+    }
+    if (offline.length === 1) {
+      const [pool] = offline;
+      items.push({ key: `pool:${pool!.name}:pool-offline:0`, source: 'pipeline-agents', level: 'down', subject: pool!.name, kind: 'pool-offline', amount: 0, total: pool!.total });
+    } else if (offline.length > 1) {
+      const names = offline.map((each) => each.name).sort((a, b) => a.localeCompare(b));
+      const total = offline.reduce((sum, each) => sum + each.total, 0);
+      items.push({ key: `pools:${names.join('|')}:pool-offline`, source: 'pipeline-agents', level: 'down', subject: names.join(', '), kind: 'pool-offline', amount: 0, total, pools: names.length });
     }
   }
 

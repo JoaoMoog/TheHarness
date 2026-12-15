@@ -53,8 +53,6 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, (props: { shown: readonly RoomBlockId
   forecasts: Forecasts,
 };
 
-/** Os blocos da área principal que precisam da largura toda. */
-const WIDE_BLOCKS: readonly RoomBlockId[] = ['health', 'services'];
 
 /** O botão "O que eu vejo", ao lado das ações, com o que está valendo: a Sala do papel e quantos blocos estão desligados. */
 function WhatISeeBar(): ReactNode {
@@ -213,7 +211,7 @@ function SideColumn({ blocks }: { blocks: readonly RoomBlockId[] }): ReactNode {
   if (blocks.length === 1) return <RoomBlock block={blocks[0]!} />;
   return (
     <Tabs value={tab} onValueChange={(value) => setTab(value as RoomBlockId)} className="flex min-w-0 flex-col gap-3">
-      <TabsList aria-label={r.sideLabel} data-tour="sideTabs" className="overflow-x-auto [scrollbar-width:none]">
+      <TabsList aria-label={r.sideLabel} data-tour="sideTabs" className="h-9 shrink-0 overflow-x-auto [scrollbar-width:none]">
         {blocks.map((block) => (
           <TabsTrigger key={block} value={block} data-side-tab={block} onClick={() => markBlockUsed(block)} className="shrink-0 whitespace-nowrap">
             {r.side[block] ?? t.roomLayout.block[block]}
@@ -253,9 +251,6 @@ export function ControlRoomScreen(): ReactNode {
   const main = starting ? [] : mainAll;
   // Os blocos escolhidos antes de juntar os que viraram um só: o Fluxo ao vivo sabe se a Linha do tempo também foi escolhida.
   const allShown = shownBlocks(chosen, off);
-  // Um bloco estreito sem par ao lado deixaria um buraco na direita: ele ocupa a largura toda.
-  const narrow = main.filter((block) => !WIDE_BLOCKS.includes(block));
-  const orphan = narrow.length % 2 === 1 ? narrow[narrow.length - 1] : undefined;
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
@@ -283,9 +278,6 @@ export function ControlRoomScreen(): ReactNode {
           <NoticeBanner />
           <SetupBanner />
           <FocusSummary />
-          {(starting ? [] : top).map((block) => (
-            <RoomBlock key={block} block={block} />
-          ))}
           {starting ? null : <PinnedBlocks />}
           {side.length > 0 || main.length > 0 ? (
             <div className={cx('grid grid-cols-1 items-start gap-4', side.length > 0 && main.length > 0 && 'xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]')}>
@@ -295,11 +287,11 @@ export function ControlRoomScreen(): ReactNode {
                 </div>
               ) : null}
               {main.length > 0 ? (
-                <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-flow-row-dense xl:grid-cols-2">
+                // Uma coluna só, cada bloco com a largura toda (0.65.0): lado a lado, blocos de alturas
+                // diferentes deixavam buracos. Com as abas da esquerda, a direita começa na altura do bloco, não das abas.
+                <div className={cx('flex min-w-0 flex-col gap-4', side.length > 1 && 'xl:mt-12')}>
                   {main.map((block) => (
-                    // Os blocos largos (a linha do tempo, a saúde, os serviços) ocupam as duas colunas da área principal;
-                    // os outros ficam lado a lado, para a direita não ficar muito mais comprida que a esquerda.
-                    <div key={block} className={cx('min-w-0', (WIDE_BLOCKS.includes(block) || main.length === 1 || block === orphan) && 'xl:col-span-2')}>
+                    <div key={block} className="min-w-0">
                       <RoomBlock block={block} shown={allShown} />
                     </div>
                   ))}
@@ -307,6 +299,10 @@ export function ControlRoomScreen(): ReactNode {
               ) : null}
             </div>
           ) : null}
+          {/* O "Agora" (com os erros em produção) fica no fim da Sala, a pedido do João (0.65.0). */}
+          {(starting ? [] : top).map((block) => (
+            <RoomBlock key={block} block={block} />
+          ))}
           {starting ? null : <CalmLines calm={arranged.calm} />}
           {starting ? null : <CleanupSuggestion roomBlocks={[...top, ...side, ...candidates]} />}
         </>

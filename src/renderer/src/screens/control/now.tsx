@@ -460,8 +460,8 @@ export function NowCard(): ReactNode {
         </Button>
       </header>
       {/* Os erros em produção moram aqui: são o que há de mais urgente, e assim o mesmo problema não aparece em dois blocos.
-          Na tela larga ficam lado a lado com a fila, para o "Agora" não empurrar a Sala para baixo. */}
-      <div className="grid border-t border-border xl:auto-cols-fr xl:grid-flow-col">
+          Em cima da fila, com a largura toda (0.65.0): lado a lado, as duas metades tinham alturas diferentes e sobrava espaço. */}
+      <div className="flex flex-col border-t border-border">
         {incidentsShown ? <ProductionIncidents inNow /> : null}
         <div className="flex min-w-0 flex-col">
           <div className="bg-primary/[0.04] px-4 py-3">
