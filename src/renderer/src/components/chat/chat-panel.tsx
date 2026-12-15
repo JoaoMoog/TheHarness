@@ -157,7 +157,8 @@ function Conversation({ thread }: { thread: ChatThread | undefined }): ReactNode
           {messages.map((message, index) => {
             const autoSpeak = chat.speak && message.id === lastVoiceAnswer && !spoken.has(message.id);
             if (autoSpeak) spoken.add(message.id);
-            return <MessageView key={message.id} message={message} latest={index === messages.length - 1} autoSpeak={autoSpeak} />;
+            const asked = message.role === 'maestro' ? messages.slice(0, index).findLast((before) => before.role === 'me')?.text : undefined;
+            return <MessageView key={message.id} message={message} latest={index === messages.length - 1} autoSpeak={autoSpeak} asked={asked} />;
           })}
         </div>
         <div ref={end} />
@@ -213,7 +214,7 @@ function Bubble({ from, children, voice }: { from: 'me' | 'maestro'; children: R
   );
 }
 
-function MessageView({ message, latest, autoSpeak }: { message: ChatMessage; latest: boolean; autoSpeak: boolean }): ReactNode {
+function MessageView({ message, latest, autoSpeak, asked }: { message: ChatMessage; latest: boolean; autoSpeak: boolean; asked?: string }): ReactNode {
   if (message.role === 'me') return <Bubble from="me" voice={message.byVoice ?? false}>{message.text}</Bubble>;
   if (message.pending) {
     return (
@@ -234,7 +235,7 @@ function MessageView({ message, latest, autoSpeak }: { message: ChatMessage; lat
   }
   return (
     <Bubble from="maestro">
-      <ReplyView message={message} autoSpeak={autoSpeak} />
+      <ReplyView message={message} autoSpeak={autoSpeak} asked={asked} />
     </Bubble>
   );
 }

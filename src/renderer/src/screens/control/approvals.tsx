@@ -26,7 +26,7 @@ export function approvalKind(item: Approval): Kind {
   if (item.kind === 'flaky' || item.kind === 'pr-env-off') return 'release';
   if (item.kind === 'drift-back' || item.kind === 'hotfix-back') return 'pr';
   if (item.kind === 'homolog-post' || item.kind === 'card-sync' || item.kind === 'incident') return 'card';
-  if (item.kind === 'chat-request') return item.request.kind === 'teams-message' ? 'request' : 'card';
+  if (item.kind === 'chat-request') return item.request.kind === 'teams-message' || item.request.kind === 'teams-post' ? 'request' : 'card';
   return item.kind === 'request' ? 'request' : item.kind === 'teams-card' ? 'card' : item.kind === 'release-plan' ? 'release' : item.kind === 'fix' ? 'agent' : item.kind === 'pr-replies' ? 'pr' : 'card';
 }
 
@@ -170,7 +170,7 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
       case 'release-plan':
         return [e.releasePlan];
       case 'chat-request':
-        return [t.chat.request.effect[item.request.kind === 'teams-message' ? 'teams' : item.request.kind === 'card-comment' ? 'comment' : 'incident']];
+        return [chatRequestEffect(item.request)];
     }
   }
   return (item) => ({ ...lines(item), opensDialog: opensDialog(item), effect: effect(item) });
@@ -179,16 +179,43 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
 /** O título de um pedido da conversa: o que vai sair e para onde. */
 export function chatRequestTitle(request: ChatRequest, snapshot: Pick<Snapshot, 'tasks' | 'incidents'>): string {
   const r = t.chat.request;
-  if (request.kind === 'teams-message') return r.teams(request.to);
-  if (request.kind === 'card-comment') {
-    const task = snapshot.tasks.find((each) => each.id === request.taskId);
-    return r.comment(task ? cardRef(task) || task.title : request.taskId);
+  const cardOf = (taskId: string): string => {
+    const task = snapshot.tasks.find((each) => each.id === taskId);
+    return task ? `${cardRef(task)} ${task.title}`.trim() : taskId;
+  };
+  switch (request.kind) {
+    case 'teams-message':
+      return r.teams(request.to);
+    case 'card-comment':
+      return r.comment(cardOf(request.taskId));
+    case 'card-done':
+      return r.cardDone(cardOf(request.taskId));
+    case 'teams-post':
+      return r.teamsPost(request.to, r.teamsPostWhat[request.origin ?? 'chat']);
+    case 'incident-card':
+      return r.incident((snapshot.incidents ?? []).find((each) => each.id === request.incidentId)?.alarm ?? request.incidentId);
   }
-  return r.incident((snapshot.incidents ?? []).find((each) => each.id === request.incidentId)?.alarm ?? request.incidentId);
+}
+
+/** O que aprovar faz lá fora. */
+export function chatRequestEffect(request: ChatRequest): string {
+  const e = t.chat.request.effect;
+  switch (request.kind) {
+    case 'teams-message':
+      return e.teams;
+    case 'card-comment':
+      return e.comment;
+    case 'card-done':
+      return e.cardDone;
+    case 'teams-post':
+      return request.image ? e.teamsPostImage : e.teamsPost;
+    case 'incident-card':
+      return e.incident;
+  }
 }
 
 /** O texto que vai, quando há um. */
-export const chatRequestDetail = (request: ChatRequest): string => (request.kind === 'incident-card' ? '' : `"${request.text}"`);
+export const chatRequestDetail = (request: ChatRequest): string => ('text' in request ? `"${request.text.length > 280 ? `${request.text.slice(0, 279)}…` : request.text}"` : '');
 
 /** A chave de uma linha para aprovar, estável entre leituras. */
 export const approvalRowKey = (item: Approval): string => approvalKeyOf(item);

@@ -8,6 +8,9 @@ import { interruptedWork } from '../ai/resume';
 import type { Interrupted } from '../ai/resume';
 import type { NeedItem, NeedTone } from './needs-me';
 import type { DayMoment } from './moment';
+import type { Recipe, RecipeSuggestion } from '../habits/recipes';
+import { recipeSuggestion, releaseForRecipe, stepsOn } from '../habits/recipes';
+import { cardReleases } from '../rituals/delivery-card';
 
 /**
  * "Agora" (0.30.0): a coisa mais importante do momento, grande, no alto da
@@ -34,6 +37,12 @@ export type NowItem = { id: string; weight: number; tone: NeedTone } & (
   | { kind: 'log-day' }
   /** Trabalho de agente que parou quando o app fechou e o Automático não vai retomar sozinho (`domain/ai/resume`). */
   | { kind: 'resume'; work: Interrupted[] }
+  /** Uma Subida foi ao ar e há receita para ela: rodar junta os passos em "Para aprovar" (0.50.0). */
+  | { kind: 'recipe-run'; recipe: Recipe; releaseId: string; release: string }
+  /** A pessoa repetiu os mesmos passos depois de 3 Subidas: guardar como receita? */
+  | { kind: 'recipe-suggest'; suggestion: RecipeSuggestion }
+  /** Uma Subida foi ao ar bem e o cartão de entrega ainda não saiu (e nenhuma receita cuida dele). */
+  | { kind: 'delivered'; releaseId: string; release: string }
 );
 
 /** O peso de cada coisa que não vem da caixa (que já traz o dela: 100 um erro, 75 prazo vencido, 60 aprovar, 50 revisar). */
@@ -45,6 +54,10 @@ export const NOW_WEIGHT = {
   task: 55,
   taskWaiting: 40,
   suggest: 30,
+  /** Rodar a receita: logo depois de aprovar (60), antes de retomar trabalho parado. */
+  recipeRun: 59,
+  recipeSuggest: 35,
+  delivered: 32,
 } as const;
 
 /** Passos que não pedem nada da pessoa: o próximo passo é esperar. */
@@ -62,7 +75,7 @@ export interface NowInput {
 }
 
 /** A fila do "Agora", a mais importante primeiro. */
-export function nowQueue(snapshot: Pick<Snapshot, 'tasks' | 'settings' | 'dayLog'>, input: NowInput): NowItem[] {
+export function nowQueue(snapshot: Pick<Snapshot, 'tasks' | 'settings' | 'dayLog' | 'releases' | 'didLog'>, input: NowInput): NowItem[] {
   const { needs, now, moment, current, routeOptions, suggestion } = input;
   const items: NowItem[] = needs.map((need) => ({ kind: 'need', id: need.id, weight: need.weight, tone: need.tone, need }));
 
@@ -81,6 +94,8 @@ export function nowQueue(snapshot: Pick<Snapshot, 'tasks' | 'settings' | 'dayLog
   const work = interruptedWork(snapshot);
   if (work.length > 0) items.push({ kind: 'resume', id: `resume:${work.map((each) => each.runId).join(',')}`, weight: NOW_WEIGHT.resume, tone: 'warn', work });
 
+  items.push(...habitItems(snapshot, now));
+
   if (moment === 'morning') items.push({ kind: 'daily', id: 'daily', weight: NOW_WEIGHT.daily, tone: 'info' });
   if (moment === 'evening') {
     const status = dayLogStatus(snapshot, now);
@@ -89,6 +104,25 @@ export function nowQueue(snapshot: Pick<Snapshot, 'tasks' | 'settings' | 'dayLog
 
   // Um erro em produção (100) passa na frente de tudo; o resto, pelo peso, e no empate o que veio da caixa primeiro.
   return items.map((item, index) => ({ item, index })).sort((a, b) => b.item.weight - a.item.weight || a.index - b.index).map(({ item }) => item);
+}
+
+/** Receitas e cartão de entrega: no máximo uma linha de cada, sem repetir o que a receita já faz. */
+function habitItems(snapshot: Pick<Snapshot, 'settings' | 'releases' | 'didLog'>, now: Date): NowItem[] {
+  const items: NowItem[] = [];
+  const recipes = snapshot.settings.recipes ?? [];
+  const runs = recipes.flatMap((recipe) => {
+    const release = releaseForRecipe(snapshot, recipe, now);
+    return release ? [{ recipe, release }] : [];
+  });
+  const first = runs[0];
+  if (first) items.push({ kind: 'recipe-run', id: `recipe:${first.recipe.id}@${first.release.id}`, weight: NOW_WEIGHT.recipeRun, tone: 'info', recipe: first.recipe, releaseId: first.release.id, release: first.release.name });
+  const suggestion = recipeSuggestion(snapshot, now);
+  if (suggestion) items.push({ kind: 'recipe-suggest', id: `recipe-suggest:${suggestion.key}`, weight: NOW_WEIGHT.recipeSuggest, tone: 'info', suggestion });
+  const covered = new Set(runs.filter(({ recipe }) => stepsOn(recipe).includes('delivery-card')).map(({ release }) => release.id));
+  const posted = new Set((snapshot.didLog ?? []).filter((mark) => mark.step === 'delivery-card').map((mark) => mark.releaseId));
+  const delivered = cardReleases(snapshot, now).find((release) => !covered.has(release.id) && !posted.has(release.id));
+  if (delivered) items.push({ kind: 'delivered', id: `delivered:${delivered.id}`, weight: NOW_WEIGHT.delivered, tone: 'info', releaseId: delivered.id, release: delivered.name });
+  return items;
 }
 
 /** A fila sem o que a pessoa deixou para depois hoje. Se tudo foi para depois, nada fica na frente. */

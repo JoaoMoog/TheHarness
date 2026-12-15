@@ -26,7 +26,7 @@ async function provider(): Promise<MaestroApi> {
   if (window.desktop) return createDesktopApi(window.desktop.data);
   const wanted = new URLSearchParams(window.location.search).get('dados');
   if (wanted === 'locais') return createEngine({ store: createMemoryStore() });
-  return createSampleApi({ appVersion: __APP_VERSION__ });
+  return createSampleApi({ appVersion: __APP_VERSION__, scenario: new URLSearchParams(window.location.search).get('cenario') });
 }
 
 // Antes do primeiro desenho: o tamanho escolhido e, ao abrir o app, a tela onde a pessoa estava.

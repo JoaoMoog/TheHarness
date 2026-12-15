@@ -37,6 +37,9 @@ import type { RehearsalTarget } from '../domain/proof/model';
 import type { DemoRequest, DemoScript } from '../domain/delivery/demo-script';
 import type { HistoryAnswer } from '../domain/control/history';
 import type { ChatContext, ChatReply, ChatRequest, ChatRequestDraft, ChatTurn } from '../domain/chat/model';
+import type { Recipe, RecipeSkip, RecipeStepKind } from '../domain/habits/recipes';
+import type { Pin } from '../domain/habits/pins';
+import type { Retro, RetroMetric } from '../domain/rituals/retro';
 import type { CommandReading } from '../domain/control/command';
 import type { CardSlice } from '../domain/tasks/slicing';
 import type { BranchFrom } from '../domain/tasks/naming';
@@ -371,6 +374,27 @@ export interface MaestroApi {
   approveChatRequest(id: string): Promise<void>;
   /** "Não enviar": o pedido do chat sai da fila, sem enviar nada. */
   refuseChatRequest(id: string): Promise<void>;
+
+  /* ------------- o Maestro aprende com você e para o time (0.50.0) */
+  /** Guarda (ou muda) uma receita: os passos ligados e o nome. */
+  saveRecipe(input: { id?: string; name: string; steps: RecipeStepKind[] }): Promise<Recipe>;
+  removeRecipe(id: string): Promise<void>;
+  /** "Agora não" (volta em uma semana) ou "Nunca sugerir isso", pela chave dos passos. */
+  snoozeRecipe(key: string, how: 'later' | 'never'): Promise<void>;
+  /** Junta os pedidos da receita para uma Subida em "Para aprovar", como um lote. Nada sai sem aprovação. */
+  runRecipe(recipeId: string, options?: { releaseId?: string; cardImage?: string }): Promise<{ created: number; skipped: RecipeSkip[]; batchId?: string }>;
+  /** A pessoa fez um passo de receita fora do que o app vê sozinho (copiou as notas, copiou o cartão). */
+  didThis(step: RecipeStepKind, releaseId: string): Promise<void>;
+  /** Fixa uma pergunta da conversa como bloco da Sala (no máximo 3; `replace` troca um). */
+  pinQuestion(question: string, options?: { replace?: string }): Promise<{ ok: true; pin: Pin } | { ok: false; why: 'full' | 'not-understood' }>;
+  unpin(id: string): Promise<void>;
+  /** A pessoa usou o bloco: ele não sai por falta de uso. */
+  usedPin(id: string): Promise<void>;
+  /** Monta a retrospectiva de `days` dias; com `ai`, o Copilot reescreve as perguntas. */
+  makeRetro(days: number, options?: { ai?: boolean }): Promise<Retro>;
+  saveRetroAgreement(input: { text: string; metric: RetroMetric }): Promise<void>;
+  /** Um post no grupo do time: vira pedido em "Para aprovar". Sem grupo escolhido, `Error('no-team-group')`. */
+  postToTeam(input: { origin: 'daily' | 'retro' | 'notes' | 'delivery'; text: string; image?: string; releaseId?: string }): Promise<ChatRequest>;
   /** "Peça ao Maestro", quando a regra fixa não entende: o Copilot (modelo barato) lê o pedido; o app confere a ordem antes de mostrar. Nada acontece sem a pessoa confirmar. */
   understandCommand(text: string): Promise<CommandReading>;
   /** Uma tarefa concluída há muito tempo: traz de volta do arquivo o que os agentes fizeram nela. */

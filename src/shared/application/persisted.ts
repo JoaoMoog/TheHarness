@@ -114,6 +114,11 @@ import { readProof } from '../domain/proof/proof-state';
 import { CONSENT_VERSION, readAlone, withConsentMigrated } from '../domain/control/consent';
 import { keptChatRequests, readChatRequests } from '../domain/chat/requests';
 import type { ChatRequest } from '../domain/chat/model';
+import { readDidLog, readRecipes } from '../domain/habits/recipes';
+import type { DidMark } from '../domain/habits/recipes';
+import { readPins } from '../domain/habits/pins';
+import { readRetroState } from '../domain/rituals/retro';
+import type { RetroState } from '../domain/rituals/retro';
 
 /**
  * O que o app guarda de um dia para o outro: só o que a pessoa fez. Todo o
@@ -211,6 +216,10 @@ export interface PersistedState {
   prEnvironments?: PrEnvironment[];
   /** O que a conversa com o Maestro pediu para fazer lá fora, esperando (ou depois de) aprovação. */
   chatRequests?: ChatRequest[];
+  /** O que a pessoa fez depois das Subidas (receitas). */
+  didLog?: DidMark[];
+  /** A última retrospectiva e o combinado dela. */
+  retro?: RetroState;
   /** A tarefa de que a pessoa se afastou. */
   /**
    * Chaves que uma versão mais nova do app escreveu e que esta não conhece. Elas
@@ -1174,6 +1183,22 @@ export function readSettings(value: unknown): Settings {
     ...optionalAgentSettings(value),
     ...appSettings(value),
     ...optionalQualitySettings(value),
+    ...habitSettings(value),
+  };
+}
+
+/** As receitas, o que não sugerir mais e os blocos fixados da conversa (0.50.0): só quando há. */
+function habitSettings(value: Record<string, unknown>): Pick<Settings, 'recipes' | 'recipeNever' | 'recipeLater' | 'pins'> {
+  const recipes = readRecipes(value['recipes']);
+  const never = Array.isArray(value['recipeNever']) ? value['recipeNever'].filter((key): key is string => typeof key === 'string' && key.length <= 120).slice(0, 30) : [];
+  const later = isRecord(value['recipeLater']) && typeof value['recipeLater']['key'] === 'string' && typeof value['recipeLater']['until'] === 'string' ? { key: value['recipeLater']['key'], until: value['recipeLater']['until'] } : undefined;
+  // O sistema do bloco é conferido na tela (ele pode ter saído); aqui basta o id.
+  const pins = readPins(value['pins'], { systems: [] });
+  return {
+    ...(recipes.length > 0 ? { recipes } : {}),
+    ...(never.length > 0 ? { recipeNever: never } : {}),
+    ...(later ? { recipeLater: later } : {}),
+    ...(pins.length > 0 ? { pins } : {}),
   };
 }
 
@@ -1376,6 +1401,8 @@ const KNOWN_KEYS = new Set([
   'databaseLog',
   'prEnvironments',
   'chatRequests',
+  'didLog',
+  'retro',
   // Da 0.7.0 à 0.8.0 ficava guardada uma tarefa que a pessoa pausou; não existe mais pausa: ela é lida e deixada de fora.
   'paused',
 ]);
@@ -1450,6 +1477,8 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('databases', nonEmpty(list(raw['databases']).flatMap(databaseKept))),
     ...present('databaseLog', nonEmpty(list(raw['databaseLog']).flatMap(databaseLogEntry).slice(0, QUERY_LOG_KEEP))),
     ...present('chatRequests', nonEmpty(readChatRequests(raw['chatRequests']))),
+    ...present('didLog', readDidLog(raw['didLog'])),
+    ...present('retro', readRetroState(raw['retro'])),
     ...present('prEnvironments', readPrEnvironments(raw['prEnvironments'])),
     ...(Object.keys(extra).length > 0 ? { extra } : {}),
   };
@@ -1660,6 +1689,8 @@ export function toSnapshot(
     ...present('databaseLog', state.databaseLog),
     ...present('prEnvironments', state.prEnvironments),
     ...present('chatRequests', state.chatRequests),
+    ...present('didLog', state.didLog),
+    ...present('retro', state.retro),
   };
 }
 
@@ -1732,6 +1763,8 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ...present('databaseLog', nonEmpty((snapshot.databaseLog ?? []).slice(0, QUERY_LOG_KEEP))),
     ...present('prEnvironments', snapshot.prEnvironments),
     ...present('chatRequests', nonEmpty(keptChatRequests(snapshot.chatRequests ?? []))),
+    ...present('didLog', nonEmpty(snapshot.didLog ?? [])),
+    ...present('retro', snapshot.retro),
   };
 }
 

@@ -4,7 +4,7 @@ import { monthAllowance } from '../../domain/costs/budget';
 import { basicModel } from '../../domain/tasks/teams';
 import { chatFacts, plainChatAnswer, readChatAnswer, sourcesOf } from '../../domain/chat/facts';
 import type { ChatReply, ChatRequest } from '../../domain/chat/model';
-import { keptChatRequests } from '../../domain/chat/requests';
+import { keptChatRequests, settledRequest } from '../../domain/chat/requests';
 import { redactSecrets } from '../../kernel/redact';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { aiOf } from '../ai/ai';
@@ -27,6 +27,10 @@ export interface ChatHost {
   /** As ações que já existem e que um pedido aprovado chama. */
   commentOnCard(taskId: string, text: string): Promise<unknown>;
   makeIncidentCard(incidentId: string): Promise<void>;
+  /** Conclui a tarefa e muda o card para concluído no Azure (o mesmo "Concluir" da tarefa). */
+  concludeTask(taskId: string): Promise<void>;
+  /** Marca que quem pediu a tarefa foi avisado (a mensagem aprovada era o aviso). */
+  tellRequester?(taskId: string): Promise<void>;
 }
 
 export type ChatActions = Pick<MaestroApi, 'chatAsk' | 'requestFromChat' | 'approveChatRequest' | 'refuseChatRequest' | 'editChatRequest'>;
@@ -44,7 +48,7 @@ export function chatActions(host: ChatHost): ChatActions {
 
   function setRequest(id: string, change: (request: ChatRequest) => ChatRequest): void {
     const snapshot = read();
-    write({ ...snapshot, chatRequests: (snapshot.chatRequests ?? []).map((request) => (request.id === id ? change(request) : request)) });
+    write({ ...snapshot, chatRequests: (snapshot.chatRequests ?? []).map((request) => (request.id === id ? settledRequest(change(request)) : request)) });
   }
 
   return {
@@ -96,23 +100,29 @@ export function chatActions(host: ChatHost): ChatActions {
     async editChatRequest(id, text) {
       const message = text.trim().slice(0, 4000);
       if (!message) return;
-      setRequest(id, (request) => (request.status === 'waiting' && request.kind !== 'incident-card' ? { ...request, text: message } : request));
+      setRequest(id, (request) => (request.status === 'waiting' && 'text' in request ? { ...request, text: message } : request));
     },
 
     async approveChatRequest(id) {
       const request = (read().chatRequests ?? []).find((each) => each.id === id);
       if (!request || request.status !== 'waiting') return;
       try {
-        if (request.kind === 'teams-message') {
+        if (request.kind === 'teams-message' || request.kind === 'teams-post') {
           const teams = services.teams;
           if (!teams?.postToChat || read().connections.find((connection) => connection.id === 'teams')?.status !== 'connected') throw new Error('teams');
-          await teams.postToChat({ chatId: request.chatId, html: asHtml(request.text) });
+          const image = request.kind === 'teams-post' ? request.image : undefined;
+          // O cartão de entrega vai junto, como imagem na própria mensagem.
+          const html = image ? `${asHtml(request.text)}<p><img src="../hostedContents/1/$value" alt="" width="600"></p>` : asHtml(request.text);
+          await teams.postToChat({ chatId: request.chatId, html, ...(image ? { image: { base64: image, type: 'image/png' } } : {}) });
         } else if (request.kind === 'card-comment') {
           await host.commentOnCard(request.taskId, request.text);
+        } else if (request.kind === 'card-done') {
+          await host.concludeTask(request.taskId);
         } else {
           await host.makeIncidentCard(request.incidentId);
         }
         setRequest(id, (each) => ({ ...each, status: 'done', decidedAt: now() }));
+        if (request.tellsTaskId) await host.tellRequester?.(request.tellsTaskId);
       } catch (error) {
         const said = error instanceof Error && error.message !== 'teams' ? redactSecrets(error.message).slice(0, 300) : 'o Teams não está conectado.';
         setRequest(id, (each) => ({ ...each, status: 'failed', decidedAt: now(), problem: said }));

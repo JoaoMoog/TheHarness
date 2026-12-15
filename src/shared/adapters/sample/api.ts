@@ -27,6 +27,8 @@ import { planningActions } from '../../application/parallel/planning';
 import { qualityActions } from '../../application/quality/quality';
 import { peopleActions } from '../../application/people/people';
 import { chatActions } from '../../application/chat/chat';
+import { habitsActions } from '../../application/habits/habits';
+import { withSampleDeliveries } from './deliveries';
 import { learningActions } from '../../application/learning/learning';
 import { localAiActions, localAiRound } from '../../application/ai/local-ai';
 import { voiceActions } from '../../application/checkin/voice';
@@ -50,6 +52,7 @@ import { currentTurn } from '../../domain/checkin/conversation-state';
 import { focusTask } from '../../domain/tasks/focus-state';
 import { withWorkLog } from '../../domain/tasks/work-log';
 import { withFlowLog } from '../../domain/tasks/flow-time';
+import { withDidLog } from '../../domain/habits/recipes';
 import * as change from '../../domain/tasks/transitions';
 import type { ChangeContext, Changed } from '../../domain/tasks/transitions';
 import { PRETEND_ANSWERS, PRETEND_LOCAL_AI, createFakeServices } from './fake-services';
@@ -89,6 +92,8 @@ export interface SampleApiOptions {
   stageDelayMs?: number;
   /** A versão do app: com ela, o exemplo finge que há uma versão nova para baixar. */
   appVersion?: string;
+  /** Um exemplo a mais (`?cenario=` no endereço): "entregas" traz Subidas no ar e o que a pessoa fez depois de cada uma. */
+  scenario?: string | null;
 }
 
 /** O primeiro dia do mês que vem, quando a cota do Copilot renova. */
@@ -132,7 +137,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const agentDelayMs = options.agentDelayMs ?? 1400;
   const stageDelayMs = options.stageDelayMs ?? 1600;
 
-  let snapshot: Snapshot = buildSampleSnapshot(now());
+  let snapshot: Snapshot = options.scenario === 'entregas' ? withSampleDeliveries(buildSampleSnapshot(now()), now()) : buildSampleSnapshot(now());
   let sequence = 0;
   const listeners = new Set<() => void>();
 
@@ -149,7 +154,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     // O histórico se escreve sozinho, como no app: cada mudança de uma subida vira um registro.
     snapshot = withAudit(before, patch.connections ? { ...next, features: featuresOf(next.connections, EVERYTHING) } : next, context());
     // Um alerta que aparece na Sala pela primeira vez vai para a caixa de avisos, e o tempo em cada tarefa, como no app.
-    snapshot = withFlowLog(before, withWorkLog(before, withRoomAlerts(before, snapshot, context()), context().now), context().now);
+    snapshot = withDidLog(before, withFlowLog(before, withWorkLog(before, withRoomAlerts(before, snapshot, context()), context().now), context().now), context().now);
     // Aqui, o que o organizador escreve também aparece na tela Agentes.
     if (snapshot.tasks !== before.tasks) {
       const known = new Set(before.tasks.map((task) => task.id));
@@ -343,7 +348,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     createCard: (taskId) => cards.createCard(taskId),
     runBugFlow: (taskId) => flows.runAgentFlow(taskId, 'bug'),
   });
-  const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId) });
+  const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told') });
+  const habits = habitsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // A sala de guerra, o hotfix, a volta do banco e o custo da AWS: o mesmo código do app, com a AWS e o Azure de mentira.
   const warRoom = warRoomActions({ read: () => snapshot, write: (next) => update(next), context, services, createCard: (taskId) => cards.createCard(taskId) });
   const hotfix = hotfixActions({ read: () => snapshot, write: (next) => update(next), context, services, createCard: (taskId) => cards.createCard(taskId) });
@@ -631,6 +637,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     editChatRequest: chat.editChatRequest,
     approveChatRequest: chat.approveChatRequest,
     refuseChatRequest: chat.refuseChatRequest,
+    ...habits,
     async bringBackArchived(taskId) {
       // O app de exemplo não tem arquivo em disco: a tarefa só volta a estar inteira.
       update({ tasks: snapshot.tasks.map((task) => (task.id === taskId && task.archivedAt ? bringBack(task, {}, new Date()) : task)) });

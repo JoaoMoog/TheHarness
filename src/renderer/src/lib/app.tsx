@@ -81,6 +81,14 @@ export type Overlay =
   | { kind: 'magnifier'; text: string }
   /** O bom dia falado: um minuto com o resumo do dia. */
   | { kind: 'morning' }
+  /** Uma receita (0.50.0): sem `recipeId`, a sugestão "Você fez isso N vezes"; com ele, mudar, rodar ou apagar. */
+  | { kind: 'recipe'; recipeId?: string }
+  /** O modo daily na tela compartilhada. */
+  | { kind: 'team-daily' }
+  /** A retrospectiva pronta da sprint. */
+  | { kind: 'retro' }
+  /** O cartão de entrega de uma Subida que terminou bem. */
+  | { kind: 'delivery-card'; releaseId?: string }
   /** O Plano da semana, o Primeiro dia e a sala de guerra de um incidente: modais, sem tela própria. */
   | ModalLink;
 

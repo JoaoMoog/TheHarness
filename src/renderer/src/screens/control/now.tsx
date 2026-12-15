@@ -1,4 +1,4 @@
-import { Bell, ChevronRight, CircleCheck, Clock3, Compass, CornerDownLeft, MessageCircle, MessageSquareText, Moon, RotateCcw, Sparkles, Sun, Sunrise, Undo2, X } from 'lucide-react';
+import { Bell, ChevronRight, CircleCheck, Clock3, Compass, CornerDownLeft, ListChecks, MessageCircle, MessageSquareText, Moon, PartyPopper, RotateCcw, Sparkles, Sun, Sunrise, Undo2, X } from 'lucide-react';
 import { useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import { nowQueue, withoutSkipped } from '@shared/domain/control/now-queue';
@@ -32,6 +32,8 @@ import { commandHow, commandLabel, useObey } from '@/lib/room-command';
 import { hrefFor } from '@/lib/router';
 import { openChat } from '@/lib/chat';
 import { t } from '@/textos';
+import { stepsOn } from '@shared/domain/habits/recipes';
+import { RunRecipeButton } from '@/components/habits';
 
 /**
  * A Sala mais simples (0.30.0): o cartão "Agora" no alto, a linha do momento
@@ -305,6 +307,66 @@ function ResumeView({ item, big, onLater }: ViewProps<'resume'>): ReactNode {
   );
 }
 
+function RecipeRunView({ item, big, onLater }: ViewProps<'recipe-run'>): ReactNode {
+  const title = t.habits.recipes.nowTitle(item.recipe.name, item.release);
+  const steps = stepsOn(item.recipe).map((step) => t.habits.recipes.step[step].toLowerCase()).join('; ');
+  return (
+    <ItemLayout
+      item={item}
+      big={big}
+      onLater={onLater}
+      view={{ kind: t.habits.recipes.nowKind, title, plainTitle: title, detail: t.habits.recipes.nowRunWhy(steps), actions: <RunRecipeButton recipe={item.recipe} big={big} /> }}
+    />
+  );
+}
+
+function RecipeSuggestView({ item, big, onLater }: ViewProps<'recipe-suggest'>): ReactNode {
+  const { open } = useApp();
+  const title = t.habits.recipes.suggestTitle(item.suggestion.times);
+  const steps = item.suggestion.steps.map((step) => t.habits.recipes.step[step]).join(' · ');
+  return (
+    <ItemLayout
+      item={item}
+      big={big}
+      onLater={onLater}
+      view={{
+        kind: t.habits.recipes.nowKind,
+        title,
+        plainTitle: title,
+        detail: t.habits.recipes.nowSuggestWhy(steps),
+        actions: (
+          <Button size={big ? undefined : 'sm'} variant={big ? 'primary' : undefined} icon={<ListChecks aria-hidden className="size-4" />} onClick={() => open({ kind: 'recipe' })}>
+            {t.habits.recipes.look}
+          </Button>
+        ),
+      }}
+    />
+  );
+}
+
+function DeliveredView({ item, big, onLater }: ViewProps<'delivered'>): ReactNode {
+  const { open } = useApp();
+  const title = t.rituals.card.nowTitle(item.release);
+  return (
+    <ItemLayout
+      item={item}
+      big={big}
+      onLater={onLater}
+      view={{
+        kind: t.rituals.card.nowKind,
+        title,
+        plainTitle: title,
+        detail: t.rituals.card.nowWhy,
+        actions: (
+          <Button size={big ? undefined : 'sm'} variant={big ? 'primary' : undefined} icon={<PartyPopper aria-hidden className="size-4" />} onClick={() => open({ kind: 'delivery-card', releaseId: item.releaseId })}>
+            {t.rituals.card.nowAction}
+          </Button>
+        ),
+      }}
+    />
+  );
+}
+
 /** Um item da fila: grande na frente, numa linha entre as próximas. */
 function NowItemView({ item, big, onLater }: { item: NowItem; big: boolean; onLater?: () => void }): ReactNode {
   switch (item.kind) {
@@ -320,6 +382,12 @@ function NowItemView({ item, big, onLater }: { item: NowItem; big: boolean; onLa
       return <LogDayView item={item} big={big} onLater={onLater} />;
     case 'resume':
       return <ResumeView item={item} big={big} onLater={onLater} />;
+    case 'recipe-run':
+      return <RecipeRunView item={item} big={big} onLater={onLater} />;
+    case 'recipe-suggest':
+      return <RecipeSuggestView item={item} big={big} onLater={onLater} />;
+    case 'delivered':
+      return <DeliveredView item={item} big={big} onLater={onLater} />;
   }
 }
 
@@ -327,6 +395,8 @@ function ItemIcon({ item }: { item: NowItem }): ReactNode {
   if (item.kind === 'daily') return <Sunrise aria-hidden className="size-5 shrink-0 text-kind-card" />;
   if (item.kind === 'log-day') return <Moon aria-hidden className="size-5 shrink-0 text-kind-request" />;
   if (item.kind === 'resume') return <RotateCcw aria-hidden className="size-5 shrink-0 text-warning" />;
+  if (item.kind === 'recipe-run' || item.kind === 'recipe-suggest') return <ListChecks aria-hidden className="size-5 shrink-0 text-kind-request" />;
+  if (item.kind === 'delivered') return <PartyPopper aria-hidden className="size-5 shrink-0 text-kind-release" />;
   if (item.kind === 'task' || item.kind === 'suggest') return <Sparkles aria-hidden className="size-5 shrink-0 text-kind-card" />;
   return <ToneIcon tone={TONE[item.tone]} className="size-5 shrink-0" />;
 }

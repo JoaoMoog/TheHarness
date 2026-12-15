@@ -210,10 +210,12 @@ export function createTeamsService(options: TeamsOptions): TeamsService {
       return { itemId: item.id, name: item.name ?? safe, url };
     },
 
-    async postToChat({ chatId, html, file, signal }) {
+    async postToChat({ chatId, html, file, image, signal }) {
       const body = {
         body: { contentType: 'html', content: html },
         ...(file ? { attachments: [{ id: file.id, contentType: 'reference', contentUrl: file.url, name: file.name }] } : {}),
+        // A imagem vai dentro da mensagem: o HTML aponta para "../hostedContents/1/$value".
+        ...(image ? { hostedContents: [{ '@microsoft.graph.temporaryId': '1', contentBytes: image.base64, contentType: image.type }] } : {}),
       };
       const sent = await login.send<{ id?: string }>('POST', `${graph}/chats/${encodeURIComponent(chatId)}/messages`, body, signal, 'teams-no-send');
       if (!sent?.id) throw new ConnectError('unexpected', 'no message id');

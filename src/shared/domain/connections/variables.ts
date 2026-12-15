@@ -105,6 +105,9 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'TEAMS_HOMOLOGACAO_GRUPO', group: 'microsoft', kind: 'text', secret: false, example: '19:abc123@thread.v2' },
   { name: 'TEAMS_HOMOLOGACAO_NOME', group: 'microsoft', kind: 'text', secret: false, example: 'Homologação - Pagamentos' },
   { name: 'TEAMS_HOMOLOGACAO', group: 'microsoft', kind: 'choice', secret: false, fallback: 'propor', options: ['propor', 'fazer'] },
+  // O grupo do time no Teams: a daily, a retrospectiva, as notas e o cartão de entrega vão para lá, sempre depois do "Aprovar".
+  { name: 'TEAMS_TIME_GRUPO', group: 'microsoft', kind: 'text', secret: false, example: '19:time123@thread.v2' },
+  { name: 'TEAMS_TIME_NOME', group: 'microsoft', kind: 'text', secret: false, example: 'Time Pagamentos' },
   // Os arquivos de modelo da IA local, onde a equipe de TI os deixou (usados como estão, sem cópia).
   { name: 'IA_LOCAL_MODELO', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3.5-4B-Q4_K_M.gguf' },
   { name: 'IA_LOCAL_BUSCA', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3-Embedding-0.6B-Q8_0.gguf' },

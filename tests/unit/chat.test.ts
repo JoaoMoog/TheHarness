@@ -20,6 +20,7 @@ function host(services: Services, start: Snapshot) {
   let current = start;
   const commentOnCard = vi.fn(async (_taskId: string, _text: string): Promise<unknown> => undefined);
   const makeIncidentCard = vi.fn(async (_incidentId: string): Promise<void> => undefined);
+  const concludeTask = vi.fn(async (_taskId: string): Promise<void> => undefined);
   const actions = chatActions({
     read: () => current,
     write: (next) => {
@@ -29,8 +30,9 @@ function host(services: Services, start: Snapshot) {
     services,
     commentOnCard,
     makeIncidentCard,
+    concludeTask,
   });
-  return { actions, get: () => current, commentOnCard, makeIncidentCard };
+  return { actions, get: () => current, commentOnCard, makeIncidentCard, concludeTask };
 }
 
 const fakes = (): Services => createFakeServices({ delayMs: 0, projects: () => snapshot.azureProjects });

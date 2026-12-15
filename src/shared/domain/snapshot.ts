@@ -54,6 +54,8 @@ import type { UsageLog } from './connections/usage';
 import type { AppUpdateState } from './app/update';
 import type { ProofState } from './proof/model';
 import type { ChatRequest } from './chat/model';
+import type { DidMark } from './habits/recipes';
+import type { RetroState } from './rituals/retro';
 
 /** Tudo o que as telas leem, como um retrato coerente. */
 export interface Snapshot {
@@ -160,4 +162,8 @@ export interface Snapshot {
   proof?: ProofState;
   /** O que a conversa com o Maestro pediu para fazer lá fora (`domain/chat/requests`): espera o "Aprovar" no chat ou no sino. */
   chatRequests?: ChatRequest[];
+  /** O que a pessoa fez depois das Subidas, para as receitas perceberem o que se repete (`domain/habits/recipes`). Só neste computador. */
+  didLog?: DidMark[];
+  /** A última retrospectiva e o combinado dela (`domain/rituals/retro`). */
+  retro?: RetroState;
 }

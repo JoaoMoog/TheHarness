@@ -888,6 +888,23 @@ export type AssistInput =
       model: string;
     }
   | {
+      /**
+       * Fixar uma pergunta na Sala (0.50.0), quando a regra não entendeu: a
+       * pergunta e os nomes dos sistemas, para a IA traduzir num filtro da
+       * lista fechada (PRs, tarefas, pipelines, erros, Subidas). Nenhum código.
+       */
+      kind: 'pin-query';
+      question: string;
+      systems: string[];
+      model: string;
+    }
+  | {
+      /** A retrospectiva (0.50.0): os números da sprint em frases, para a IA escrever três perguntas para a conversa. Nenhum código, nenhum nome. */
+      kind: 'retro';
+      facts: string[];
+      model: string;
+    }
+  | {
       /** O relatório pós-incidente: os fatos que o app já tem do incidente (alarme, causa provável, linha do tempo). Nenhum código. */
       kind: 'postmortem';
       alarm: string;
@@ -1173,7 +1190,14 @@ export interface TeamsService {
    * junto quando há. Pede a permissão ChatMessage.Send; sem ela,
    * `ConnectError('teams-no-send')`.
    */
-  postToChat?(input: { chatId: string; html: string; file?: { id: string; url: string; name: string }; signal?: AbortSignal }): Promise<{ messageId: string }>;
+  postToChat?(input: {
+    chatId: string;
+    html: string;
+    file?: { id: string; url: string; name: string };
+    /** Uma imagem dentro da mensagem (o cartão de entrega): o HTML a mostra com `../hostedContents/1/$value`. */
+    image?: { base64: string; type: 'image/png' };
+    signal?: AbortSignal;
+  }): Promise<{ messageId: string }>;
   /** As reações de uma mensagem, com o nome de quem reagiu quando o Teams diz. */
   reactionsOf?(input: { chatId: string; messageId: string; signal?: AbortSignal }): Promise<PostReaction[]>;
   /** A primeira aba de uma planilha do OneDrive da pessoa, como texto, e quem mudou por último. `null` quando ela sumiu. */

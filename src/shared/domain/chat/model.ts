@@ -103,7 +103,27 @@ export type ChatRequestDraft =
   /** Um comentário no card da tarefa, no Azure DevOps. */
   | { kind: 'card-comment'; taskId: string; text: string }
   /** O card de bug de um erro em produção. */
-  | { kind: 'incident-card'; incidentId: string };
+  | { kind: 'incident-card'; incidentId: string }
+  /** Mudar o card da tarefa para concluído no Azure DevOps (uma receita, 0.50.0). */
+  | { kind: 'card-done'; taskId: string }
+  /**
+   * Um post no grupo do time no Teams (0.50.0): o resumo da daily, a
+   * retrospectiva, as notas da Subida ou o cartão de entrega. `image` é o PNG
+   * do cartão, em base64, só enquanto espera: decidido, ele sai do arquivo.
+   */
+  | { kind: 'teams-post'; to: string; chatId: string; text: string; image?: string };
+
+/** De onde veio o pedido: a conversa, uma receita, o modo daily, a retrospectiva, as notas ou o cartão de entrega. */
+export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery';
+
+/** Os pedidos que nasceram juntos (uma receita rodada): a caixa "Para aprovar" mostra como um lote. */
+export interface RequestBatch {
+  id: string;
+  /** O nome da receita: "Fechar Subida". */
+  name: string;
+  /** A Subida para a qual a receita rodou, quando é o caso. */
+  releaseId?: string;
+}
 
 export type ChatRequest = ChatRequestDraft & {
   id: string;
@@ -116,7 +136,17 @@ export type ChatRequest = ChatRequestDraft & {
   decidedAt?: string;
   /** O que o serviço disse quando falhou. */
   problem?: string;
+  /** De onde veio; ausente: da conversa. */
+  origin?: RequestOrigin;
+  batch?: RequestBatch;
+  /** A Subida de que o pedido trata (as notas, o cartão de entrega), para a receita saber o que a pessoa já fez. */
+  releaseId?: string;
+  /** A mensagem avisa quem pediu esta tarefa: aprovada, a tarefa fica como "avisado". */
+  tellsTaskId?: string;
 };
+
+/** O maior cartão de entrega guardado esperando aprovação (base64). */
+export const REQUEST_IMAGE_MAX = 1_500_000;
 
 /** Quantos pedidos do chat ficam guardados: os mais novos. */
 export const CHAT_REQUESTS_KEPT = 50;

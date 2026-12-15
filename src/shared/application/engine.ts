@@ -17,6 +17,7 @@ import { interruptAll, setSecretPresence } from '../domain/connections/connected
 import { focusTask, recoverFocus } from '../domain/tasks/focus-state';
 import { withWorkLog } from '../domain/tasks/work-log';
 import { withFlowLog } from '../domain/tasks/flow-time';
+import { withDidLog } from '../domain/habits/recipes';
 import * as change from '../domain/tasks/transitions';
 import { conversationActions } from './checkin/conversation';
 import type { ChangeContext, Changed } from '../domain/tasks/transitions';
@@ -64,6 +65,7 @@ import { planningActions } from './parallel/planning';
 import { qualityActions } from './quality/quality';
 import { peopleActions } from './people/people';
 import { chatActions } from './chat/chat';
+import { habitsActions } from './habits/habits';
 import { learningActions } from './learning/learning';
 import { newsActions } from './tasks/news';
 import { freshnessActions } from './tasks/freshness';
@@ -244,6 +246,9 @@ const KEPT = [
   'reviewLessons',
   'awsCost',
   'proof',
+  'chatRequests',
+  'didLog',
+  'retro',
 ] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 let idSequence = 0;
@@ -399,7 +404,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     // Um alerta que aparece na Sala pela primeira vez vai para a caixa de avisos; a tarefa de que a pessoa
     // saiu ganha o pedaço em que foi a atual.
     // E a tarefa que mudou de etapa ganha uma marca, para o tempo em cada etapa ("Onde o trabalho espera").
-    const next = withFlowLog(before, withWorkLog(before, withRoomAlerts(before, withAudit(before, withFeatures, context()), context()), context().now), context().now);
+    // E o que a pessoa fez depois de uma Subida conta para as receitas (`domain/habits/recipes`).
+    const next = withDidLog(before, withFlowLog(before, withWorkLog(before, withRoomAlerts(before, withAudit(before, withFeatures, context()), context()), context().now), context().now), context().now);
     snapshot = next;
     if (before.brain !== next.brain || before.brainLog !== next.brainLog) keepBrain(before, next);
     if (KEPT.some((key) => before[key] !== next[key])) keep();
@@ -655,7 +661,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const sendToCards = (): void => void board.send();
   const cardWriting = cardWritingActions({ read: () => snapshot, write: update, context, services });
   // A conversa com o Maestro: responde com os fatos do app e guarda o que pede para escrever fora, esperando aprovação.
-  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId) });
+  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told') });
+  const habits = habitsActions({ read: () => snapshot, write: update, context, services });
   // A caixa de avisos e o "Desfazer" do que os agentes fizeram sozinhos.
   const inbox = inboxActions({ read: () => snapshot, write: update, context, services, undoTask: (taskId) => automatic.undoTask(taskId), sendToCards });
   // "Meu dia": as horas no card e a passagem de bastão.
@@ -778,6 +785,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     editChatRequest: chat.editChatRequest,
     approveChatRequest: chat.approveChatRequest,
     refuseChatRequest: chat.refuseChatRequest,
+    ...habits,
     adoptLesson: learning.adoptLesson,
     dismissLesson: learning.dismissLesson,
     dropLesson: learning.dropLesson,

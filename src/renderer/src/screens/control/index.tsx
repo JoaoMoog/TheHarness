@@ -12,6 +12,7 @@ import { MyDayPanel } from '@/components/my-day';
 import { NoticeBanner, TeamPanel } from '@/components/team';
 import { FocusRoom, FocusSummary, useFocusMode } from '@/components/focus-mode';
 import { SetupBanner } from '@/components/help';
+import { PinnedBlocks } from '@/components/habits';
 import { DatadogServices } from '@/components/datadog-services';
 import { AwsCostPanel } from '@/components/aws-cost';
 import { shownBlocks } from '@shared/domain/settings/functions';
@@ -291,6 +292,7 @@ export function ControlRoomScreen(): ReactNode {
           {(starting ? [] : top).map((block) => (
             <RoomBlock key={block} block={block} />
           ))}
+          {starting ? null : <PinnedBlocks />}
           {side.length > 0 || main.length > 0 ? (
             <div className={cx('grid grid-cols-1 items-start gap-4', side.length > 0 && main.length > 0 && 'xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]')}>
               {side.length > 0 ? (

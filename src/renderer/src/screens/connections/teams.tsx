@@ -6,6 +6,7 @@ import { variableValue } from '@shared/domain/connections/variables';
 import { Button, Code, Field, Select } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { HomologGroupSettings } from '@/components/homolog-group';
+import { TeamGroupSettings } from '@/components/rituals';
 import { t } from '@/textos';
 import { CardHeader } from './shared';
 
@@ -75,6 +76,7 @@ export function TeamsWork(): ReactNode {
         </Select>
       </Field>
       <HomologGroupSettings />
+      <TeamGroupSettings />
     </div>
   );
 }

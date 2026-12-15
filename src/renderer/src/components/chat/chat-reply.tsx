@@ -5,6 +5,7 @@ import type { ChatAction, ChatCardRef, ChatReply, ChatRequest, ChatSettingChange
 import { taskRoute } from '@shared/contracts/routes';
 import { dayAndTime, timeAgo } from '@shared/presentation/format/dates';
 import { usd } from '@shared/presentation/textos-costs';
+import { PinButton } from '@/components/habits';
 import { Button, TextArea, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
@@ -34,7 +35,7 @@ function Text({ text }: { text: string }): ReactNode {
   return <p className="text-[0.9375rem] leading-relaxed break-words whitespace-pre-line">{text}</p>;
 }
 
-export function ReplyView({ message, autoSpeak }: { message: ChatMessage; autoSpeak: boolean }): ReactNode {
+export function ReplyView({ message, autoSpeak, asked }: { message: ChatMessage; autoSpeak: boolean; asked?: string }): ReactNode {
   const reply = message.reply;
   if (!reply) return <Text text={message.text} />;
   return (
@@ -50,13 +51,13 @@ export function ReplyView({ message, autoSpeak }: { message: ChatMessage; autoSp
           ))}
         </ul>
       ) : null}
-      <ReplyFooter reply={reply} text={reply.text} autoSpeak={autoSpeak} />
+      <ReplyFooter reply={reply} text={reply.text} autoSpeak={autoSpeak} pin={!reply.action && asked ? asked : undefined} />
     </div>
   );
 }
 
 /** "Tirei de: …", quem respondeu e "Ouvir". */
-function ReplyFooter({ reply, text, autoSpeak }: { reply: ChatReply; text: string; autoSpeak: boolean }): ReactNode {
+function ReplyFooter({ reply, text, autoSpeak, pin }: { reply: ChatReply; text: string; autoSpeak: boolean; pin?: string }): ReactNode {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground">
       {reply.sources.length > 0 ? (
@@ -66,6 +67,7 @@ function ReplyFooter({ reply, text, autoSpeak }: { reply: ChatReply; text: strin
       ) : null}
       {reply.action ? null : <span className="inline-flex items-center gap-1">{reply.by === 'ai' ? <Sparkles aria-hidden className="size-3" /> : null}{reply.by === 'ai' ? ch.byAi(reply.model?.split('#')[0]) : ch.byRules}</span>}
       <Listen text={text} autoStart={autoSpeak} />
+      {pin ? <PinButton question={pin} /> : null}
     </div>
   );
 }
@@ -257,7 +259,7 @@ function RequestAction({ requestId }: { requestId: string }): ReactNode {
     }
   }
 
-  const text = request.kind === 'incident-card' ? undefined : request.text;
+  const text = 'text' in request ? request.text : undefined;
   return (
     <div data-chat-request={request.status} className="flex flex-col gap-2 rounded-lg border border-kind-request/50 bg-kind-request/5 p-3">
       <span className="flex items-center gap-2 text-caption font-semibold text-kind-request">

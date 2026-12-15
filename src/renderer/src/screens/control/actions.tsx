@@ -1,4 +1,4 @@
-import { ArrowUpFromLine, CalendarClock, CalendarRange, ClipboardCheck, Lock, NotebookPen, Play, Ellipsis, Keyboard } from 'lucide-react';
+import { ArrowUpFromLine, CalendarClock, CalendarRange, ClipboardCheck, History, ListChecks, Lock, NotebookPen, PartyPopper, Play, Presentation, Ellipsis, Keyboard } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { roomStats } from '@shared/domain/control/room';
@@ -58,6 +58,12 @@ export function ActionBar(): ReactNode {
       <MoreActions />
     </div>
   );
+}
+
+/** As receitas moram nos Ajustes: abre lá, já no cartão delas. */
+function openRecipes(): void {
+  navigate({ screen: 'settings' });
+  window.setTimeout(() => document.getElementById('recipes-title')?.scrollIntoView({ block: 'start' }), 200);
 }
 
 /** "Mais ações": o que não cabe à vista no alto da Sala, num balão, com a tecla ao lado quando há uma. */
@@ -136,7 +142,34 @@ function MoreActions(): ReactNode {
               </button>
             </li>
           ) : null}
+          <li role="presentation" className="mx-2.5 mt-1.5 mb-1 border-t border-border pt-2 text-caption text-muted-foreground">
+            {t.rituals.forTeam}
+          </li>
           <li>
+            <button type="button" className={item} data-open-team-daily onClick={pick(() => open({ kind: 'team-daily' }))}>
+              <Presentation aria-hidden className="size-4 text-kind-card" />
+              {t.rituals.daily.open}
+            </button>
+          </li>
+          <li>
+            <button type="button" className={item} onClick={pick(() => open({ kind: 'retro' }))}>
+              <History aria-hidden className="size-4 text-muted-foreground" />
+              {t.rituals.retro.open}
+            </button>
+          </li>
+          <li>
+            <button type="button" className={item} onClick={pick(() => open({ kind: 'delivery-card' }))}>
+              <PartyPopper aria-hidden className="size-4 text-kind-release" />
+              {t.rituals.card.open}
+            </button>
+          </li>
+          <li>
+            <button type="button" className={item} onClick={pick(openRecipes)}>
+              <ListChecks aria-hidden className="size-4 text-muted-foreground" />
+              {t.habits.recipes.title}
+            </button>
+          </li>
+          <li className="mt-1 border-t border-border pt-1">
             <button type="button" className={item} onClick={pick(openShortcuts)}>
               <Keyboard aria-hidden className="size-4 text-muted-foreground" />
               {t.organize.keys.open}

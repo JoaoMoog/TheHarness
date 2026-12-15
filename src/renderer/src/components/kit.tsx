@@ -352,8 +352,8 @@ interface ModalProps {
   children: ReactNode;
   /** Botões embaixo; o principal vai por último. */
   footer?: ReactNode;
-  /** `xl` é para listas grandes, como a árvore de Minhas tarefas: mais larga e quase da altura da janela. */
-  width?: 'md' | 'lg' | 'xl';
+  /** `xl` é para listas grandes, como a árvore de Minhas tarefas: mais larga e quase da altura da janela. `full` é a tela compartilhada (o modo daily): quase a janela inteira. */
+  width?: 'md' | 'lg' | 'xl' | 'full';
   /**
    * `command` é a busca rápida: no alto da tela, o título só para leitores de
    * tela, e o conteúdo de ponta a ponta.
@@ -434,8 +434,11 @@ export function Modal({ title, onClose, children, footer, width = 'md', variant 
         aria-describedby={undefined}
         showCloseButton={variant === 'default'}
         data-kind={kind}
-        className={cn(variant === 'command' ? 'top-[max(1rem,14vh)] translate-y-0' : width === 'xl' ? 'max-h-[calc(100%-2rem)]' : undefined, kind && cn('border-t-[3px]', KIND_EDGE[kind]))}
-        style={{ width: `min(100% - 2rem, ${width === 'xl' ? '64rem' : width === 'lg' ? '44rem' : '34rem'})` }}
+        className={cn(
+          variant === 'command' ? 'top-[max(1rem,14vh)] translate-y-0' : width === 'xl' ? 'max-h-[calc(100%-2rem)]' : width === 'full' ? 'h-[calc(100%-2rem)] max-h-[calc(100%-2rem)]' : undefined,
+          kind && cn('border-t-[3px]', KIND_EDGE[kind]),
+        )}
+        style={{ width: `min(100% - 2rem, ${width === 'full' ? '96rem' : width === 'xl' ? '64rem' : width === 'lg' ? '44rem' : '34rem'})` }}
         onOpenAutoFocus={(event) => {
           const first = content.current?.querySelector<HTMLElement>('[data-autofocus]');
           if (!first) return;

@@ -1,3 +1,4 @@
+import { RecipesPanel } from '@/components/habits';
 import { CircleHelp, Copy, FolderOpen, Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
 import { magnifierKeys, morningVoiceOn } from '@shared/domain/settings/outside';
 import { useEffect, useId, useState } from 'react';
@@ -191,6 +192,7 @@ function OnThisPage(): ReactNode {
     ...(features.ai || snapshot.isSampleData ? [{ id: 'agent-support-title', label: t.agentSupport.title }] : []),
     ...(snapshot.localAi ? [{ id: 'local-ai-title', label: o.localAi }] : []),
     { id: 'conversation-settings-title', label: o.checkin },
+    { id: 'recipes-title', label: t.habits.recipes.title },
     ...(features.release ? [{ id: 'release-rules-title', label: o.release }] : []),
     { id: 'app-settings-title', label: o.app },
     { id: 'settings-transfer-title', label: t.app.transfer.nav },
@@ -816,6 +818,7 @@ function GeneralSettings(): ReactNode {
       <AgentSupportPanel />
       <LocalAiPanel />
       <ConversationPanel />
+      <RecipesPanel />
       {features.release ? <ReleaseRulesPanel /> : null}
       <VoiceTestCard />
       <Panel aria-labelledby="app-settings-title" className="max-w-3xl divide-y divide-border">

@@ -1,5 +1,5 @@
-import { ArrowRight, ShieldCheck } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { ArrowRight, ListChecks, ShieldCheck } from 'lucide-react';
+import { Fragment, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { dismissKeyOf, forApproval } from '@shared/domain/control/room';
 import type { Approval } from '@shared/domain/control/room';
@@ -32,7 +32,25 @@ const PAGE = 8;
 /** O que espera aprovação agora, no sistema escolhido. */
 export function useApprovals(): Approval[] {
   const { snapshot, now, systemId } = useApp();
-  return useMemo(() => forApproval(snapshot, now, systemId), [snapshot, now, systemId]);
+  return useMemo(() => withBatchesTogether(forApproval(snapshot, now, systemId)), [snapshot, now, systemId]);
+}
+
+/** O lote de uma receita (0.50.0), quando o pedido faz parte de um. */
+const batchOf = (item: Approval): { id: string; name: string } | undefined => (item.kind === 'chat-request' ? item.request.batch : undefined);
+
+/** Os pedidos de um mesmo lote ficam juntos, onde o primeiro deles estava. */
+function withBatchesTogether(items: readonly Approval[]): Approval[] {
+  const out: Approval[] = [];
+  const placed = new Set<string>();
+  for (const item of items) {
+    const batch = batchOf(item);
+    if (!batch) out.push(item);
+    else if (!placed.has(batch.id)) {
+      placed.add(batch.id);
+      out.push(...items.filter((each) => batchOf(each)?.id === batch.id));
+    }
+  }
+  return out;
 }
 
 /** Só o que aprova sem abrir nada entra na seleção: o que abre uma janela pede para conferir antes. */
@@ -121,8 +139,32 @@ export function ApprovalInbox(): ReactNode {
             </span>
           </div>
           <ul className="divide-y divide-border rounded-lg border border-border">
-            {rows.map(({ item, key, line }) => (
-              <li key={key} className="flex items-start gap-3 px-3 py-3" data-approval={item.kind}>
+            {rows.map(({ item, key, line }, index) => {
+              const batch = batchOf(item);
+              const starts = batch && (index === 0 || batchOf(rows[index - 1]!.item)?.id !== batch.id);
+              const lot = batch ? items.filter((each) => batchOf(each)?.id === batch.id && batchable(lineOf(each))) : [];
+              const lotKeys = lot.map(approvalRowKey);
+              const lotPicked = lotKeys.length > 0 && lotKeys.every((each) => picked.has(each));
+              return (
+                <Fragment key={key}>
+                  {starts ? (
+                    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-kind-request/8 px-3 py-2" data-approval-batch={batch.id}>
+                      <ListChecks aria-hidden className="size-4 shrink-0 text-kind-request" />
+                      <span className="min-w-0 flex-1 text-sm font-medium">{t.habits.recipes.lotTitle(batch.name, lot.length)}</span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-pressed={lotPicked}
+                        disabled={lotKeys.length === 0}
+                        onClick={() => {
+                          for (const each of lotKeys) toggle(each, !lotPicked);
+                        }}
+                      >
+                        {t.habits.recipes.selectLot}
+                      </Button>
+                    </li>
+                  ) : null}
+              <li className={cx('flex items-start gap-3 px-3 py-3', batch && 'border-l-2 border-l-kind-request/50')} data-approval={item.kind}>
                 {batchable(line) ? (
                   <Checkbox className="mt-1" checked={picked.has(key)} onCheckedChange={(checked) => toggle(key, checked === true)} aria-label={k.selectOne(line.title)} />
                 ) : (
@@ -159,7 +201,9 @@ export function ApprovalInbox(): ReactNode {
                   </Button>
                 </span>
               </li>
-            ))}
+                </Fragment>
+              );
+            })}
           </ul>
           <Pager label={k.tab} page={shown} onPage={setPage} />
         </>

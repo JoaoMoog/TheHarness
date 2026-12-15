@@ -75,6 +75,7 @@ import { consentTexts } from './textos-consent';
 import { clarezaTexts } from './textos-clareza';
 import { chatTexts } from './textos-chat';
 import { foraDaTelaTexts } from './textos-fora-da-tela';
+import { habitsTexts, ritualsTexts } from './textos-habitos';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -138,6 +139,8 @@ export const t = {
   chat: chatTexts,
   /** O Maestro fora da tela: barra de tarefas, lupa (Ctrl Alt M) e bom dia falado (`textos-fora-da-tela.ts`). */
   foraDaTela: foraDaTelaTexts,
+  habits: habitsTexts,
+  rituals: ritualsTexts,
   homologGroup: homologGroupTexts,
   costs: costsTexts,
   /** Os bancos de dados (`textos-databases.ts`). */

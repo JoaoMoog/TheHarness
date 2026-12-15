@@ -1,3 +1,5 @@
+import type { Recipe } from './habits/recipes';
+import type { Pin } from './habits/pins';
 import type { PrEnvSettings } from './delivery/pr-environments';
 /**
  * As palavras sobre as quais o app inteiro é construído. Telas, regras e o
@@ -171,6 +173,14 @@ export interface Settings {
   magnifierShortcut?: string;
   /** O bom dia falado na primeira abertura do dia (`domain/control/morning`). Ausente: ligado. */
   morningVoice?: boolean;
+  /** As receitas que a pessoa guardou (`domain/habits/recipes`): rodar junta os pedidos em "Para aprovar". */
+  recipes?: Recipe[];
+  /** As sequências que a pessoa pediu para nunca sugerir (`stepsKey`). */
+  recipeNever?: string[];
+  /** "Agora não": a sugestão volta depois de `until`. */
+  recipeLater?: { key: string; until: string };
+  /** As respostas da conversa fixadas na Sala (`domain/habits/pins`), no máximo três. */
+  pins?: Pin[];
 }
 
 /** O congelamento de produção, nos dias de Brasília. */

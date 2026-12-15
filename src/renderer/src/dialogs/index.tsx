@@ -32,6 +32,8 @@ import { AlertsDialog } from '@/components/alerts';
 import { DailyDialog, HandoffDialog, HoursDialog, WeekDialog } from './my-day';
 import { FollowUpMessageDialog, WaitingDialog } from '@/components/follow-ups';
 import { DemoScriptDialog, TellRequesterDialog, WikiDialog } from '@/components/people';
+import { RecipeDialog } from '@/components/habits';
+import { DeliveryCardDialog, RetroDialog, TeamDailyDialog } from '@/components/rituals';
 
 /** Mostra a camada que estiver aberta, se houver. */
 export function Overlays(): ReactNode {
@@ -122,6 +124,14 @@ export function Overlays(): ReactNode {
       return <MagnifierDialog key={overlay.text} text={overlay.text} />;
     case 'morning':
       return <MorningDialog />;
+    case 'recipe':
+      return <RecipeDialog key={overlay.recipeId ?? 'suggest'} recipeId={overlay.recipeId} />;
+    case 'team-daily':
+      return <TeamDailyDialog />;
+    case 'retro':
+      return <RetroDialog />;
+    case 'delivery-card':
+      return <DeliveryCardDialog key={overlay.releaseId ?? 'last'} releaseId={overlay.releaseId} />;
     case 'week-plan':
       return <WeekPlanDialog />;
     case 'first-day':

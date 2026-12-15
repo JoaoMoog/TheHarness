@@ -59,7 +59,7 @@ export interface FakeServicesOptions {
   /** As mensagens que o Teams de mentira tem nas conversas da pessoa. */
   teamsMessages?: () => TeamsMessage[];
   /** O que o app postou no Teams de mentira (o grupo de homologação), para conferir. */
-  postedToTeams?: Array<{ chatId: string; html: string; messageId: string }>;
+  postedToTeams?: Array<{ chatId: string; html: string; messageId: string; image?: boolean }>;
   /** A IA de mentira não muda nada ao corrigir: "Pode iniciar" termina sem mudanças. */
   fixChangesNothing?: boolean;
   /** O que os pull requests de mentira dizem quando conferidos (o padrão: juntados). */
@@ -1277,6 +1277,29 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             model: input.model,
           };
         }
+        if (input.kind === 'pin-query') {
+          // A IA de mentira entende "o que está ruim" como os erros em produção e "o que mudou" como as Subidas.
+          const said = input.question.toLowerCase();
+          const source = /ruim|quebr|caiu/.test(said) ? 'incidents' : /mudou|subiu|foi pro ar/.test(said) ? 'releases' : null;
+          return {
+            answer: JSON.stringify({ source, system: input.systems.find((name) => said.includes(name.toLowerCase())) ?? null, olderThanDays: null, withinDays: source === 'releases' ? 7 : null, stages: [], failedOnly: false, text: null }),
+            credits: 0.1,
+            model: input.model,
+          };
+        }
+        if (input.kind === 'retro') {
+          return {
+            answer: JSON.stringify({
+              questions: [
+                `Olhando "${input.facts[0] ?? ''}": o que fez a diferença nesta sprint?`,
+                'A revisão está segurando o trabalho: dá para combinar um horário fixo para revisar?',
+                'Qual teste teria pego os bugs que voltaram?',
+              ],
+            }),
+            credits: 0.2,
+            model: input.model,
+          };
+        }
         if (input.kind === 'postmortem') {
           return {
             answer: JSON.stringify({
@@ -1645,11 +1668,11 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (options.fail?.teams) throw new ConnectError(options.fail.teams, 'pretend failure');
         return { itemId: `od-${name}`, name, url: `https://empresa-my.sharepoint.com/:x:/g/personal/voce/${encodeURIComponent(name)}` };
       },
-      async postToChat({ chatId, html }) {
+      async postToChat({ chatId, html, image }) {
         await abortable(delay * 0.5);
         if (options.fail?.teams) throw new ConnectError(options.fail.teams, 'pretend failure');
         const messageId = `msg-${Date.now()}-${options.postedToTeams?.length ?? 0}`;
-        options.postedToTeams?.push({ chatId, html, messageId });
+        options.postedToTeams?.push({ chatId, html, messageId, ...(image ? { image: true } : {}) });
         return { messageId };
       },
       async reactionsOf() {

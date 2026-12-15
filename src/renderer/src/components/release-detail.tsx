@@ -1,4 +1,4 @@
-import { Copy, Database, ExternalLink, FileCog, GitBranch, Package, Workflow } from 'lucide-react';
+import { Copy, Database, ExternalLink, FileCog, GitBranch, Package, PartyPopper, Workflow } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Release, ReleaseStatus } from '@shared/domain/model';
@@ -13,6 +13,9 @@ import { Explain } from '@/components/explain';
 import { DbRevertSection } from '@/components/db-revert';
 import { ReleaseHealthView } from '@/components/release-health';
 import { ReleaseNotesView } from '@/components/release-notes';
+import { RunRecipeButton } from '@/components/habits';
+import { cardReleases } from '@shared/domain/rituals/delivery-card';
+import { releaseForRecipe } from '@shared/domain/habits/recipes';
 import { ReleaseRisk } from '@/components/release-risk';
 import { Skeleton } from '@/components/motion';
 import { useApp } from '@/lib/app';
@@ -167,6 +170,26 @@ function RepositoryBlock({ repository, reading }: { repository: OutlineRepositor
   );
 }
 
+/** Depois que a Subida foi ao ar: o cartão de entrega e as receitas que valem para ela. */
+function AfterRelease({ release }: { release: Release }): ReactNode {
+  const { snapshot, now, open } = useApp();
+  const card = cardReleases(snapshot, now).some((each) => each.id === release.id);
+  const recipes = (snapshot.settings.recipes ?? []).filter((recipe) => releaseForRecipe(snapshot, recipe, now)?.id === release.id);
+  if (!card && recipes.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-1" data-after-release>
+      {card ? (
+        <Button size="sm" variant="secondary" icon={<PartyPopper aria-hidden className="size-3.5" />} onClick={() => open({ kind: 'delivery-card', releaseId: release.id })}>
+          {t.rituals.card.open}
+        </Button>
+      ) : null}
+      {recipes.map((recipe) => (
+        <RunRecipeButton key={recipe.id} recipe={recipe} big={false} />
+      ))}
+    </div>
+  );
+}
+
 export function ReleaseDetail({ release }: { release: Release }): ReactNode {
   const { api, snapshot, now, notify } = useApp();
   const [contents, setContents] = useState<ReleaseContents | null>(null);
@@ -217,6 +240,7 @@ export function ReleaseDetail({ release }: { release: Release }): ReactNode {
         {release.scheduler ? <OutLink href={release.scheduler.url}>{d.trigger.openScheduler}</OutLink> : null}
         {release.freezeOverride ? <p className="text-sm text-muted-foreground">{d.freeze(release.freezeOverride.reason)}</p> : null}
         {release.problem ? <p className="text-sm text-destructive">{release.problem}</p> : null}
+        <AfterRelease release={release} />
       </div>
 
       <ul aria-label={d.totals.label} className="flex flex-wrap gap-2 text-sm">
@@ -278,7 +302,7 @@ export function ReleaseDetail({ release }: { release: Release }): ReactNode {
       {/* A nota de risco já vem com o seu título ("Risco da subida"). */}
       {waiting && release.taskIds.length > 0 ? <ReleaseRisk taskIds={release.taskIds} environment="prod" at={when} /> : null}
 
-      <Section title={d.notes}>{release.notes ? <ReleaseNotesView notes={release.notes} notify={notify} /> : <p className="text-sm text-muted-foreground">{d.noNotes}</p>}</Section>
+      <Section title={d.notes}>{release.notes ? <ReleaseNotesView notes={release.notes} notify={notify} {...(release.status === 'live' ? { release: { id: release.id, name: release.name } } : {})} /> : <p className="text-sm text-muted-foreground">{d.noNotes}</p>}</Section>
 
       {outline.leftOut.length > 0 ? (
         <Disclosure summary={d.leftOut}>

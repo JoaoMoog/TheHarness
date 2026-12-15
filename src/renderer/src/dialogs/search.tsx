@@ -79,6 +79,9 @@ function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
       { id: 'action-magnifier', group: a.group, label: t.foraDaTela.magnifier.searchAction, run: () => open({ kind: 'magnifier', text: '' }) },
       { id: 'action-morning', group: a.group, label: t.foraDaTela.morning.searchAction, run: () => open({ kind: 'morning' }) },
       planShown && { id: 'action-plan', group: t.search.screens, label: t.nav.plan, run: () => open({ kind: 'week-plan' }) },
+      { id: 'action-team-daily', group: a.group, label: t.rituals.daily.open, detail: t.rituals.daily.openHint, run: () => open({ kind: 'team-daily' }) },
+      { id: 'action-retro', group: a.group, label: t.rituals.retro.open, detail: t.rituals.retro.openHint, run: () => open({ kind: 'retro' }) },
+      { id: 'action-delivery-card', group: a.group, label: t.rituals.card.open, detail: t.rituals.card.openHint, run: () => open({ kind: 'delivery-card' }) },
       firstDayShown && { id: 'action-first-day', group: t.search.screens, label: t.nav.firstDay, run: () => open({ kind: 'first-day' }) },
     ];
     return list.filter((each): each is Result => each !== false);

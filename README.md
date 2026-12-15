@@ -21,10 +21,17 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.49.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.50.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.50.0
+
+- **Receitas: o que você repete vira um clique.** Depois de 3 Subidas em que você fez as mesmas coisas (concluir os cards, postar as notas no grupo do time, avisar quem pediu, o cartão de entrega), o Maestro oferece guardar como receita. Na próxima Subida, o "Agora" mostra "Rodar": todos os passos vão para "Para aprovar" num lote só, que você aprova de uma vez ou um por um. Nada sai sem o seu ok.
+- **Fixe uma resposta da conversa na Sala.** Perguntou algo útil na conversa, como "PRs do Portal esperando revisão há mais de 2 dias"? Clique em "Fixar na Sala" e a resposta vira um bloco que se atualiza sozinho. Cabem 3; o Copilot só entra na primeira vez, se a regra não entender a pergunta. Bloco sem uso por 14 dias sai sozinho.
+- **Modo daily para a tela compartilhada.** Em Mais ações › Modo daily: um modal de tela cheia, uma pessoa por vez, com o último dia, o que está fazendo agora e o que travou, tudo tirado do Azure, e um cronômetro de 2 minutos. No fim, a lista dos travados para tratar depois e o resumo para copiar ou postar no grupo do time (com a sua aprovação).
+- **Retrospectiva pronta e cartão de entrega.** A retrospectiva junta os números da sprint (o que entrou, onde esperou, o que voltou, como produção ficou) e 3 perguntas para a conversa; o combinado fica guardado e, na próxima, aparece se melhorou. Quando uma Subida vai ao ar bem, o cartão de entrega mostra o que entrou e quem pediu, como imagem para copiar ou postar no grupo do time. O grupo do time se escolhe em Conexões › Teams.
 
 ### 0.49.0
 
