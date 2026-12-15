@@ -44,7 +44,7 @@ export const tourTexts = {
     },
     help: {
       title: 'Dúvida? O "?" responde',
-      body: ['Cada bloco tem um "?" que diz o que ele é e o que fazer. Este botão aqui abre este passeio de novo.', 'O que aparece na Sala você escolhe em "O que eu vejo".'],
+      body: ['Cada bloco tem um "?" que diz o que ele é e o que fazer. Este aqui mostra o caminho do trabalho de ponta a ponta, este passeio de novo e o glossário.', 'O que aparece na Sala você escolhe em "O que eu vejo".'],
     },
   } satisfies Record<TourStopId, { title: string; body: string[] }>,
   /** Na última parada, quando falta conectar algo. */

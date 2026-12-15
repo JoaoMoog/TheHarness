@@ -72,6 +72,7 @@ import { functionsTexts, needsMeTexts } from './textos-arrumar';
 import { agentListTexts, resumeTexts } from './textos-resume';
 import { proofTexts } from './textos-proof';
 import { consentTexts } from './textos-consent';
+import { clarezaTexts } from './textos-clareza';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -130,6 +131,7 @@ export const t = {
   /** Pôr à prova: a conferência de verdade, o modo ensaio e o que já rodou (`textos-proof.ts`). */
   proof: proofTexts,
   consent: consentTexts,
+  clareza: clarezaTexts,
   homologGroup: homologGroupTexts,
   costs: costsTexts,
   /** Os bancos de dados (`textos-databases.ts`). */

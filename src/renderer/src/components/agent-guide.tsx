@@ -81,6 +81,7 @@ export function AgentGuideDialog({ agent }: { agent: AgentId | 'base' }): ReactN
   return (
     <Modal
       title={base ? g.baseTitle : g.title(name)}
+      kind="agent"
       onClose={close}
       width="lg"
       footer={

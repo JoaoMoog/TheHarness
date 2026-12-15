@@ -8,7 +8,9 @@ import { Button, Panel, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { EmptyState } from '@/components/help';
 import { t } from '@/textos';
-import { KIND_DOT, RoomHeader, c, cardRef, usePeek } from './shared';
+import { KindIcon } from '@/components/kind';
+import { useArrivals } from '@/components/motion';
+import { RoomHeader, c, cardRef, usePeek } from './shared';
 import type { Kind } from './shared';
 
 /* --------------------------------------------------------------- fluxo ao vivo */
@@ -75,6 +77,9 @@ export function LiveFeed(): ReactNode {
   const events = useMemo(() => liveFeed(snapshot, now, systemId), [snapshot, now, systemId]);
   const peek = usePeek();
   const id = useId();
+  // O que acabou de chegar brilha por um segundo: a pessoa vê o que mudou sem procurar.
+  const keyOf = (event: FeedEvent): string => `${event.kind}|${event.at}|${feedLines(event, now).title}`;
+  const arrived = useArrivals(events.map(keyOf));
 
   function act(event: FeedEvent): void {
     if (event.kind === 'request' && event.target.kind === 'inbox') {
@@ -100,9 +105,9 @@ export function LiveFeed(): ReactNode {
             const lines = feedLines(event, now);
             const kind = feedKind(event);
             return (
-              <li key={`${event.kind}-${event.at}-${index}`} className="flex items-start gap-3 px-4 py-2.5">
+              <li key={`${keyOf(event)}-${index}`} data-arrived={arrived(keyOf(event)) || undefined} className={cx('flex items-start gap-3 px-4 py-2.5', arrived(keyOf(event)) && 'arrived')}>
                 <When iso={event.at} now={now} />
-                <span aria-hidden className={cx('mt-1.5 size-2 shrink-0 rounded-full', KIND_DOT[kind])} />
+                <KindIcon kind={kind} className="mt-1" />
                 <button type="button" onClick={() => event.target && peek(event.target)} className="min-w-0 flex-1 cursor-pointer text-left">
                   <span className="block text-sm font-medium [overflow-wrap:anywhere] hover:underline">{lines.title}</span>
                   {lines.detail ? <span className="block truncate text-caption text-muted-foreground">{lines.detail}</span> : null}

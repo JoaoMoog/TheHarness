@@ -27,13 +27,16 @@ import { TimelineView } from './timeline';
 import { LiveFeed } from './live-feed';
 import { HealthGrid } from './health';
 import { Forecasts } from './forecasts';
+import { DaySentenceLine } from './day-sentence';
+import { CleanupSuggestion } from './cleanup';
+import { markBlockUsed } from '@/lib/usage';
 import { CalmLines, MomentChip, NowCard, useRoomMoment } from './now';
 import { arrangeMain, roomVoices } from '@shared/domain/control/calm';
 import type { BlockVoice } from '@shared/domain/control/calm';
 import { MOMENT_BLOCKS } from '@shared/domain/control/moment';
 import { ROOM_BLOCKS, isQuiet } from '@shared/domain/control/layout';
 import { useOpenedBlocks } from '@/lib/room-day';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { emptyCause } from '@shared/domain/help/empty';
 export { MyTasksDialog } from './my-tasks';
 
@@ -169,22 +172,28 @@ function DoneButton(): ReactNode {
 function RoomBlock({ block }: { block: RoomBlockId }): ReactNode {
   const View = ROOM_BLOCK_VIEW[block];
   const [collapsed, setCollapsed] = useRememberedFlag(`sala-recolhido:${block}`);
+  // Acabou de voltar (Mostrar): entra devagar, para a pessoa ver onde ele apareceu.
+  const [justShown, setJustShown] = useState(false);
   const r = t.organize.room;
   const name = t.roomLayout.block[block];
   if (!canCollapse(block)) return <View />;
   if (collapsed) {
     return (
-      <section aria-label={name} data-collapsed-block={block} className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong bg-card/40 px-4 py-2">
+      <section aria-label={name} data-collapsed-block={block} onPointerDownCapture={() => markBlockUsed(block)} className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong bg-card/40 px-4 py-2">
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{name}</h2>
         <span className="text-caption text-muted-foreground max-sm:sr-only">{r.collapsed}</span>
-        <Button size="sm" variant="ghost" icon={<ChevronDown aria-hidden className="size-4" />} aria-label={r.expand(name)} aria-expanded={false} onClick={() => setCollapsed(false)}>
+        <Button size="sm" variant="ghost" icon={<ChevronDown aria-hidden className="size-4" />} aria-label={r.expand(name)} aria-expanded={false} onClick={() => {
+            setJustShown(true);
+            setCollapsed(false);
+          }}>
           {r.show}
         </Button>
       </section>
     );
   }
   return (
-    <div data-room-block={block} className="relative min-w-0">
+    // Um clique dentro do bloco conta como uso (a limpeza sugerida só oferece esconder o que ninguém toca).
+    <div data-room-block={block} data-just-shown={justShown || undefined} onPointerDownCapture={() => markBlockUsed(block)} className="relative min-w-0">
       <View />
       <button
         type="button"
@@ -212,7 +221,7 @@ function SideColumn({ blocks }: { blocks: readonly RoomBlockId[] }): ReactNode {
     <Tabs value={tab} onValueChange={(value) => setTab(value as RoomBlockId)} className="flex min-w-0 flex-col gap-3">
       <TabsList aria-label={r.sideLabel} data-tour="sideTabs" className="overflow-x-auto [scrollbar-width:none]">
         {blocks.map((block) => (
-          <TabsTrigger key={block} value={block} data-side-tab={block} className="shrink-0 whitespace-nowrap">
+          <TabsTrigger key={block} value={block} data-side-tab={block} onClick={() => markBlockUsed(block)} className="shrink-0 whitespace-nowrap">
             {r.side[block] ?? t.roomLayout.block[block]}
           </TabsTrigger>
         ))}
@@ -267,6 +276,7 @@ export function ControlRoomScreen(): ReactNode {
           </div>
           <WhatISeeBar />
         </div>
+        {focusing || starting ? null : <DaySentenceLine />}
         <ActionBar />
       </header>
       {focusing ? (
@@ -302,6 +312,7 @@ export function ControlRoomScreen(): ReactNode {
             </div>
           ) : null}
           {starting ? null : <CalmLines calm={arranged.calm} later={arranged.later} />}
+          {starting ? null : <CleanupSuggestion roomBlocks={[...top, ...side, ...candidates]} />}
         </>
       )}
     </div>

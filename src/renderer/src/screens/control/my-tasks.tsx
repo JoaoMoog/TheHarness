@@ -701,7 +701,7 @@ export function MyTasksDialog(): ReactNode {
   const collapsed = useCollapsed();
   const { rows, loose } = useMyTaskTree(effort);
   return (
-    <Modal title={c.tasks.title} onClose={close} width="xl">
+    <Modal title={c.tasks.title} kind="card" onClose={close} width="xl">
       <CloseOnNavigate />
       <div className="flex flex-col gap-3">
         {task ? (

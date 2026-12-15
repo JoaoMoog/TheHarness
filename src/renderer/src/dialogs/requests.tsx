@@ -18,6 +18,7 @@ export function CaptureDialog({ pasted }: { pasted?: string }): ReactNode {
   return (
     <Modal
       title={t.capture.title}
+      kind="request"
       onClose={close}
       footer={
         <>

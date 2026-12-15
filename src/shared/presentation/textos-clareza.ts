@@ -1,0 +1,115 @@
+import type { MapStepId } from '../domain/control/work-map';
+
+/**
+ * Os textos da Sala mais clara (0.47.0): a frase do dia no alto da Sala, o
+ * mapa do caminho do trabalho, as cores de cada tipo de coisa e a limpeza
+ * sugerida.
+ */
+
+const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
+
+/** "a, b e c". */
+export function joinParts(parts: readonly string[]): string {
+  if (parts.length <= 1) return parts.join('');
+  return `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}`;
+}
+
+export const clarezaTexts = {
+  /** "a, b e c". */
+  list: joinParts,
+  day: {
+    label: 'O dia, numa frase',
+    production: (count: number) => plural(count, '1 erro em produção', `${count} erros em produção`),
+    failed: (count: number) => plural(count, '1 pipeline falhou hoje', `${count} pipelines falharam hoje`),
+    waiting: (count: number) => plural(count, '1 coisa esperando você', `${count} coisas esperando você`),
+    release: (when: 'today' | 'tomorrow', time: string) => (when === 'today' ? `uma Subida hoje às ${time}` : `uma Subida amanhã às ${time}`),
+    tasks: (count: number) => plural(count, '1 tarefa aberta com você', `${count} tarefas abertas com você`),
+    calm: 'Tudo calmo: nada esperando você e nenhum erro em produção.',
+    calmLead: 'Tudo calmo.',
+    open: {
+      production: 'Ver os erros em produção',
+      failed: 'Ver as pipelines',
+      waiting: 'Abrir o que espera você',
+      release: 'Abrir a Subida',
+      tasks: 'Abrir Minhas tarefas',
+    },
+  },
+
+  map: {
+    open: 'Como funciona o Maestro',
+    openHint: 'O caminho do trabalho, do pedido à produção, numa figura.',
+    title: 'O caminho do trabalho',
+    intro: 'Todo trabalho passa por estes sete passos. O número é quanto está em cada um agora. Clique num passo para ir até ele.',
+    stepsLabel: 'Os sete passos, do pedido à produção',
+    step: {
+      request: 'Pedido',
+      card: 'Card',
+      code: 'Branch',
+      review: 'PR',
+      environments: 'Dev e Homologação',
+      release: 'Subida',
+      production: 'Produção',
+    } satisfies Record<MapStepId, string>,
+    what: {
+      request: 'Chega pelo Teams ou você anota.',
+      card: 'Vira card no Azure Boards.',
+      code: 'Você começa: o Maestro cria a branch.',
+      review: 'O pull request espera a revisão.',
+      environments: 'Sobe para dev e depois para Homologação.',
+      release: 'Agendada para produção.',
+      production: 'No ar, com os erros vigiados.',
+    } satisfies Record<MapStepId, string>,
+    where: {
+      request: 'Minhas tarefas',
+      card: 'Minhas tarefas',
+      code: 'Minhas tarefas',
+      review: 'PRs para revisar',
+      environments: 'Entregas › Ambientes',
+      release: 'Entregas › Subidas',
+      production: 'Erros em produção',
+    } satisfies Record<MapStepId, string>,
+    whereNoRequest: 'Anotar pedido',
+    count: (count: number) => plural(count, '1 agora', `${count} agora`),
+    none: 'nada agora',
+    reviews: (count: number) => plural(count, '+1 para você revisar', `+${count} para você revisar`),
+    nextRelease: (when: string) => `próxima ${when}`,
+    attention: 'pede você',
+    go: (step: string, where: string) => `${step}: ir para ${where}`,
+    colors: 'Cada passo tem a cor do tipo de coisa. A mesma cor aparece em todo o app.',
+    glossary: 'Ver o glossário',
+  },
+
+  colors: {
+    legend: 'As cores do Maestro',
+    title: 'As cores',
+    intro: 'Cada tipo de coisa tem uma cor e um ícone, iguais em todo o app.',
+    kind: {
+      request: 'Pedido',
+      card: 'Card',
+      pr: 'PR',
+      pipeline: 'Pipeline',
+      release: 'Subida',
+      agent: 'Agente',
+      danger: 'Produção com problema',
+      ok: 'Tudo certo',
+    },
+  },
+
+  help: {
+    label: 'Ajuda',
+    tour: 'Passeio pelo app',
+    glossary: 'Glossário',
+  },
+
+  cleanup: {
+    label: 'Sugestão de limpeza',
+    offer: (names: string, days: number) => `Você não usa ${names} há ${days} dias. Quer esconder?`,
+    hint: 'Nada é apagado. Volta quando quiser em "O que eu vejo".',
+    hide: (count: number) => (count === 1 ? 'Esconder' : count === 2 ? 'Esconder as duas' : `Esconder as ${count}`),
+    keep: 'Manter',
+    hidden: (names: string) => `Pronto, escondido: ${names}. Volta em "O que eu vejo".`,
+    undo: 'Desfazer',
+    kept: 'Certo, fica. Não pergunto de novo tão cedo.',
+    dismiss: 'Fechar',
+  },
+} as const;

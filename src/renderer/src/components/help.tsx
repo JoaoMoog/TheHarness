@@ -11,6 +11,7 @@ import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/compone
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
+import { KindLegend } from '@/components/kind';
 
 /**
  * A ajuda que mora em cada bloco. `HelpTip` é o "?" ao lado de um título: um
@@ -233,6 +234,14 @@ export function GlossaryDialog({ term }: { term?: GlossaryTermId }): ReactNode {
     <Modal title={h.glossary.title} onClose={close} width="lg">
       <div className="flex flex-col gap-4">
         <p className="text-muted-foreground">{h.glossary.intro}</p>
+        {/* As cores que ensinam: a mesma cor e o mesmo ícone de cada tipo de coisa, em todo o app. */}
+        <section aria-labelledby="glossary-colors" className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 px-4 py-3">
+          <h3 id="glossary-colors" className="text-sm font-semibold">
+            {t.clareza.colors.title}
+          </h3>
+          <p className="text-caption text-muted-foreground">{t.clareza.colors.intro}</p>
+          <KindLegend />
+        </section>
         <div className="flex flex-wrap items-center gap-3">
           <ListSearch label={h.glossary.search} value={query} onChange={setQuery} className="[&_input]:h-9 [&_input]:text-sm" />
           <span className="text-caption text-muted-foreground tabular-nums" aria-live="polite">

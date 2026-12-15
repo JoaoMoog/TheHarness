@@ -1,6 +1,8 @@
 import { SlicesDialog } from '@/components/card-slicing';
 import { PrEnvSettingsDialog } from '@/components/pr-environments';
+import { useEffect } from 'react';
 import type { ReactNode } from 'react';
+import { markFunctionUsed } from '@/lib/usage';
 import { useApp } from '@/lib/app';
 import { PromoteDialog, RunDialog } from './delivery';
 import { CheckInDialog } from './check-in';
@@ -22,6 +24,7 @@ import { PasteVariablesDialog } from '@/screens/variables';
 import { TeachDialog } from '@/screens/brain';
 import { MyTasksDialog, RoomLayoutDialog } from '@/screens/control';
 import { GlossaryDialog } from '@/components/help';
+import { WorkMapDialog } from '@/components/work-map';
 import { WhatsNewDialog } from '@/components/whats-new';
 import { AlertsDialog } from '@/components/alerts';
 import { DailyDialog, HandoffDialog, HoursDialog, WeekDialog } from './my-day';
@@ -31,6 +34,9 @@ import { DemoScriptDialog, TellRequesterDialog, WikiDialog } from '@/components/
 /** Mostra a camada que estiver aberta, se houver. */
 export function Overlays(): ReactNode {
   const { overlay } = useApp();
+  const kind = overlay?.kind;
+  // Abrir o modal de uma função conta como uso dela (a limpeza sugerida, 0.47.0).
+  useEffect(() => markFunctionUsed(kind === 'week-plan' ? 'plan' : kind === 'first-day' ? 'firstDay' : kind === 'checkin' ? 'checkin' : undefined), [kind]);
   if (!overlay) return null;
 
   switch (overlay.kind) {
@@ -108,6 +114,8 @@ export function Overlays(): ReactNode {
       return <PrEnvSettingsDialog />;
     case 'checkin':
       return <CheckInDialog />;
+    case 'work-map':
+      return <WorkMapDialog />;
     case 'week-plan':
       return <WeekPlanDialog />;
     case 'first-day':

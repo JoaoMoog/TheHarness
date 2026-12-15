@@ -13,6 +13,7 @@ import { ListSearch, Pager } from '@/components/pager';
 import { useApp } from '@/lib/app';
 import { EmptyState, HelpTip } from '@/components/help';
 import { t } from '@/textos';
+import { Skeleton } from '@/components/motion';
 
 /**
  * O time: o que cada pessoa está fazendo (as branches de cada um, lidas do
@@ -328,7 +329,7 @@ export function TeamOverlapSection({ task, environment }: { task: Task; environm
         {m.overlap.title}
       </h3>
       {loading ? (
-        <p className="text-sm text-muted-foreground">{m.overlap.loading}</p>
+        <Skeleton lines={2} label={m.overlap.loading} />
       ) : overlaps.length === 0 ? (
         <p className="flex items-start gap-2 rounded-md bg-muted px-3.5 py-2.5 text-sm">
           <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />

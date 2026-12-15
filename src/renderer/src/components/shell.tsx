@@ -5,6 +5,9 @@ import {
   ClipboardCheck,
   CircleCheck,
   CircleHelp,
+  BookOpen,
+  Footprints,
+  Route as RouteIcon,
   HardDrive,
   Menu,
   Moon,
@@ -36,10 +39,12 @@ import { Kbd } from '@/components/ui/kbd';
 import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tooltip } from '@/components/ui/tooltip';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useApp, useMediaQuery, useSystemFilter, useTalk, useDayLog } from '@/lib/app';
 import { isDark, useThemeChoice } from '@/lib/theme';
 import { hrefFor, navigate } from '@/lib/router';
 import { replayTour } from '@/lib/tour';
+import { markScreenUsed } from '@/lib/usage';
 import { t } from '@/textos';
 import { FocusNoticeInPage, NowBar } from '@/components/now';
 import { AlertsButton } from '@/components/alerts';
@@ -493,12 +498,52 @@ function ThemeToggle(): ReactNode {
   );
 }
 
-/** Abre de novo o passeio da primeira vez, na Sala de controle. */
+/**
+ * O "?" do alto: a ajuda do app inteiro, num balão. O mapa do caminho (o app
+ * numa figura), o passeio da primeira vez e o glossário.
+ */
 function TourButton(): ReactNode {
+  const { open } = useApp();
+  const [shown, setShown] = useState(false);
+  const h = t.clareza.help;
+  const item = 'flex w-full cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted';
+  const pick = (action: () => void) => () => {
+    setShown(false);
+    action();
+  };
   return (
-    <Tooltip label={t.tour.again}>
-      <Button aria-label={t.tour.again} data-tour="help" icon={<CircleHelp aria-hidden className="size-4" />} onClick={replayTour} className="w-9 px-0" />
-    </Tooltip>
+    <Popover open={shown} onOpenChange={setShown}>
+      <Tooltip label={h.label}>
+        <PopoverTrigger asChild>
+          <Button aria-label={h.label} data-tour="help" icon={<CircleHelp aria-hidden className="size-4" />} className="w-9 px-0" />
+        </PopoverTrigger>
+      </Tooltip>
+      <PopoverContent align="end" className="w-[min(19rem,calc(100vw-1.5rem))] p-1.5" aria-label={h.label}>
+        <ul className="flex flex-col">
+          <li>
+            <button type="button" className={item} onClick={pick(() => open({ kind: 'work-map' }))}>
+              <RouteIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-kind-release" />
+              <span className="flex flex-col">
+                <span className="font-medium">{t.clareza.map.open}</span>
+                <span className="text-caption text-muted-foreground">{t.clareza.map.openHint}</span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className={item} onClick={pick(replayTour)}>
+              <Footprints aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              {h.tour}
+            </button>
+          </li>
+          <li>
+            <button type="button" className={item} onClick={pick(() => open({ kind: 'glossary' }))}>
+              <BookOpen aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              {h.glossary}
+            </button>
+          </li>
+        </ul>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -686,6 +731,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   const dayLog = useDayLog();
   const isWide = useMediaQuery('(min-width: 64rem)');
   const { captureShortcut, pauseShortcut: talkShortcut } = snapshot.settings;
+
+  // Abrir uma tela conta como uso da função dela (a limpeza sugerida, 0.47.0).
+  useEffect(() => markScreenUsed(route.screen), [route.screen]);
 
   // Colar sem nenhum campo com foco quer dizer "anota isto": o texto vai direto
   // para um pedido novo, em qualquer lugar do app em que a pessoa esteja.

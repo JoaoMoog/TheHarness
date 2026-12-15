@@ -521,7 +521,7 @@ export function IncidentDialog({ incidentId }: { incidentId: string }): ReactNod
   const incident = (snapshot.incidents ?? []).find((each) => each.id === incidentId);
   useCloseOnNavigation();
   return (
-    <Modal title={incident ? w.screenTitle(incident.alarm) : w.title} onClose={close} width="xl">
+    <Modal title={incident ? w.screenTitle(incident.alarm) : w.title} kind="danger" onClose={close} width="xl">
       {incident ? <WarRoom incident={incident} /> : <p className="text-muted-foreground">{w.notFound}</p>}
     </Modal>
   );

@@ -273,6 +273,7 @@ export function CardStatusDialog({ cardId, title }: { cardId: number; title?: st
   return (
     <Modal
       title={title ? `#${cardId} ${title}` : s.titleFor(cardId)}
+      kind="card"
       onClose={close}
       width="lg"
       footer={

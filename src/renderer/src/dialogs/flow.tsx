@@ -56,6 +56,7 @@ export function AgentFlowDialog({ taskId }: { taskId: string }): ReactNode {
   return (
     <Modal
       title={a.title}
+      kind="agent"
       onClose={() => {
         if (dontAsk) void api.saveSettings({ askFlowOnFocus: false });
         close();

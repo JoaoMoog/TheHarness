@@ -5,6 +5,7 @@ import { useApp } from '@/lib/app';
 import { HelpTip } from '@/components/help';
 import type { HelpTopicId } from '@shared/domain/help/help';
 import { t } from '@/textos';
+import type { Kind } from '@/components/kind';
 
 /**
  * Peças comuns aos blocos da Sala de controle (screens/control/*): as cores por
@@ -22,18 +23,8 @@ export const c = t.control;
 
 /* ------------------------------------------------------------ cores por tipo */
 
-export type Kind = 'pipeline' | 'release' | 'pr' | 'card' | 'request' | 'agent' | 'danger' | 'ok';
-
-export const KIND_DOT: Record<Kind, string> = {
-  pipeline: 'bg-kind-pipeline',
-  release: 'bg-kind-release',
-  pr: 'bg-kind-pr',
-  card: 'bg-kind-card',
-  request: 'bg-kind-request',
-  agent: 'bg-kind-agent',
-  danger: 'bg-destructive',
-  ok: 'bg-success',
-};
+export type { Kind } from '@/components/kind';
+export { KIND_DOT } from '@/components/kind';
 
 export const LANE_KIND: Record<LaneId, Kind> = { notices: 'danger', pipelines: 'pipeline', releases: 'release', pullRequests: 'pr', cards: 'card', requests: 'request', agents: 'agent' };
 

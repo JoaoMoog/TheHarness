@@ -11,6 +11,7 @@ import { dayAndTime, timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
 import type { Route } from '@shared/contracts/routes';
 import { attentionLine, attentionTone } from '@/components/attention';
+import type { Kind } from '@/components/kind';
 import { Button, CancelButton, Code, EmptyNote, Modal, Pill, ToneIcon, closeDialogThen } from '@/components/kit';
 import { RouteLine } from '@/components/journey';
 import { RunFailure, RunStatusPill, StageBar } from '@/components/pipeline';
@@ -55,7 +56,7 @@ export function PickPipelineDialog(): ReactNode {
   const pipelines = snapshot.pipelines.filter((pipeline) => systemId === null || pipeline.systemId === systemId);
   const focus = snapshot.tasks.find((task) => task.id === snapshot.focus?.taskId);
   return (
-    <Modal title={t.control.pipelines.title} onClose={close} footer={<CancelButton />}>
+    <Modal title={t.control.pipelines.title} kind="pipeline" onClose={close} footer={<CancelButton />}>
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">{t.control.pipelines.intro}</p>
         {pipelines.length === 0 ? (
@@ -231,6 +232,27 @@ function peekTitle(target: RoomTarget): string {
   }
 }
 
+/** A cor do detalhe: a do tipo de coisa aberta. */
+function peekKind(target: RoomTarget): Kind | undefined {
+  switch (target.kind) {
+    case 'task':
+      return 'card';
+    case 'run':
+      return 'pipeline';
+    case 'release':
+      return 'release';
+    case 'inbox':
+      return 'request';
+    case 'review':
+      return 'pr';
+    case 'drift':
+      return 'danger';
+    case 'team-branch':
+    case 'notice':
+      return undefined;
+  }
+}
+
 export function PeekDialog({ target }: { target: RoomTarget }): ReactNode {
   const { snapshot, close } = useApp();
   const task = target.kind === 'task' ? snapshot.tasks.find((each) => each.id === target.taskId) : undefined;
@@ -247,6 +269,7 @@ export function PeekDialog({ target }: { target: RoomTarget }): ReactNode {
   return (
     <Modal
       title={peekTitle(target)}
+      kind={peekKind(target)}
       onClose={close}
       width={target.kind === 'release' ? 'xl' : 'lg'}
       footer={

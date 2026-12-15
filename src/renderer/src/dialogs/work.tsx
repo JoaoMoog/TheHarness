@@ -192,6 +192,7 @@ export function StartDialog({ taskId }: { taskId: string }): ReactNode {
   return (
     <Modal
       title={t.start.title}
+      kind="card"
       onClose={close}
       width="lg"
       footer={

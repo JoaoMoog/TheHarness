@@ -75,6 +75,8 @@ export type Overlay =
   | { kind: 'pr-env-settings' }
   /** O check-in, como um chat por cima da tela em que a pessoa está. */
   | { kind: 'checkin' }
+  /** O caminho do trabalho, do pedido à produção, em sete passos: o app inteiro numa figura. */
+  | { kind: 'work-map' }
   /** O Plano da semana, o Primeiro dia e a sala de guerra de um incidente: modais, sem tela própria. */
   | ModalLink;
 

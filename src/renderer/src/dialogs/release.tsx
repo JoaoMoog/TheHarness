@@ -53,6 +53,7 @@ export function ConsentDialog({ taskId }: { taskId: string }): ReactNode {
   return (
     <Modal
       title={c.title}
+      kind="release"
       onClose={close}
       width="lg"
       footer={
@@ -222,6 +223,7 @@ export function ReleaseDialog({ taskIds, scheduledFor: suggested }: { taskIds: s
   return (
     <Modal
       title={d.title}
+      kind="release"
       onClose={close}
       width="lg"
       footer={
@@ -323,6 +325,7 @@ export function RescheduleReleaseDialog({ releaseId }: { releaseId: string }): R
   return (
     <Modal
       title={r.title}
+      kind="release"
       onClose={close}
       footer={
         <>
@@ -417,6 +420,7 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
   return (
     <Modal
       title={s.title}
+      kind="release"
       onClose={close}
       width="lg"
       footer={

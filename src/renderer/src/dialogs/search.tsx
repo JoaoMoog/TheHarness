@@ -75,6 +75,7 @@ function SearchBox({ initial = '' }: { initial?: string }): ReactNode {
       features.pipelines && { id: 'action-demo', group: a.group, label: t.people.demo.searchLabel, run: () => open({ kind: 'demo-script' }) },
       { id: 'action-density', group: a.group, label: a.density, run: after(() => setDensity(density === 'compact' ? 'comfortable' : 'compact')) },
       { id: 'action-keys', group: a.group, label: a.keys, keys: ACTION_KEY.keys, run: after(openShortcuts) },
+      { id: 'action-map', group: a.group, label: t.clareza.map.open, run: () => open({ kind: 'work-map' }) },
       planShown && { id: 'action-plan', group: t.search.screens, label: t.nav.plan, run: () => open({ kind: 'week-plan' }) },
       firstDayShown && { id: 'action-first-day', group: t.search.screens, label: t.nav.firstDay, run: () => open({ kind: 'first-day' }) },
     ];

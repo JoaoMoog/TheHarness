@@ -18,6 +18,29 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.47.0',
+    items: [
+      {
+        title: 'O dia numa frase',
+        text: 'Logo abaixo do título da Sala, uma frase resume o dia: o que está mal, o que espera você e o que vem. Clique em qualquer parte para ir até ela.',
+        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'O caminho do trabalho, numa figura',
+        text: 'No "?" do alto, "Como funciona o Maestro" mostra os sete passos do pedido à produção, quanto está em cada um agora e onde fica no app.',
+      },
+      {
+        title: 'Cores que ensinam',
+        text: 'Cada tipo de coisa tem uma cor e um ícone, iguais nos números da Sala, no Fluxo ao vivo, no alto dos modais e no mapa. A legenda está no glossário.',
+        go: { label: 'Ver o glossário', to: 'glossary' },
+      },
+      {
+        title: 'Limpeza sugerida',
+        text: 'Se uma função fica 14 dias sem uso, o pé da Sala sugere esconder (no máximo uma vez por semana). Só esconde se você clicar, e tudo volta em "O que eu vejo".',
+      },
+    ],
+  },
+  {
     version: '0.46.0',
     items: [
       {

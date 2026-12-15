@@ -45,6 +45,7 @@ test.describe('o passeio da primeira vez', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
+    await page.getByRole('button', { name: 'Ajuda', exact: true }).click();
     await page.getByRole('button', { name: 'Passeio pelo app' }).click();
     await expect(page.getByRole('dialog', { name: 'Boas-vindas! Comece pelas conexões' })).toBeVisible();
     await page.getByRole('button', { name: 'Pular passeio' }).click();

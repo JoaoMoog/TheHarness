@@ -310,6 +310,7 @@ export function PromoteDialog({ taskId, environment }: { taskId: string; environ
   return (
     <Modal
       title={t.promote.title(t.environment[environment])}
+      kind="pipeline"
       onClose={close}
       width="lg"
       footer={
@@ -441,6 +442,7 @@ export function RunDialog({
   return (
     <Modal
       title={t.run.title}
+      kind="pipeline"
       onClose={close}
       footer={
         <>

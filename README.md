@@ -21,10 +21,17 @@ configurar, como instalar e como testar. Abra o arquivo no navegador.
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.46.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.47.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.47.0
+
+- **O dia numa frase.** Logo abaixo do título da Sala, uma frase resume o dia: o que está mal, o que espera você e o que vem. Clique em qualquer parte para ir até ela.
+- **O caminho do trabalho, numa figura.** No "?" do alto, "Como funciona o Maestro" mostra os sete passos do pedido à produção, quanto está em cada um agora e onde fica no app.
+- **Cores que ensinam.** Cada tipo de coisa tem uma cor e um ícone, iguais nos números da Sala, no Fluxo ao vivo, no alto dos modais e no mapa. A legenda está no glossário.
+- **Limpeza sugerida.** Se uma função fica 14 dias sem uso, o pé da Sala sugere esconder (no máximo uma vez por semana). Só esconde se você clicar, e tudo volta em "O que eu vejo".
 
 ### 0.46.0
 

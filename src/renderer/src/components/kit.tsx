@@ -10,6 +10,8 @@ import type { ButtonProps as UiButtonProps } from './ui/button';
 import { Card } from './ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { KIND_EDGE, KindIcon } from './kind';
+import type { Kind } from './kind';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { NativeSelect } from './ui/native-select';
@@ -357,6 +359,8 @@ interface ModalProps {
    * tela, e o conteúdo de ponta a ponta.
    */
   variant?: 'default' | 'command';
+  /** O tipo de coisa de que o modal trata: o ícone e a borda de cima ficam na cor dele (as cores que ensinam). */
+  kind?: Kind;
 }
 
 type Dismiss = (then?: () => void) => void;
@@ -383,7 +387,7 @@ const CLOSE_FALLBACK_MS = 300;
  * devolver o foco. Marque com `data-autofocus` o controle que deve receber o
  * foco primeiro.
  */
-export function Modal({ title, onClose, children, footer, width = 'md', variant = 'default' }: ModalProps): ReactNode {
+export function Modal({ title, onClose, children, footer, width = 'md', variant = 'default', kind }: ModalProps): ReactNode {
   const [open, setOpen] = useState(true);
   // O que estava com o foco quando o diálogo foi pedido: em geral, o botão que o abriu.
   const [opener] = useState(() => (typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null)));
@@ -429,7 +433,8 @@ export function Modal({ title, onClose, children, footer, width = 'md', variant 
         ref={keep}
         aria-describedby={undefined}
         showCloseButton={variant === 'default'}
-        className={variant === 'command' ? 'top-[max(1rem,14vh)] translate-y-0' : width === 'xl' ? 'max-h-[calc(100%-2rem)]' : undefined}
+        data-kind={kind}
+        className={cn(variant === 'command' ? 'top-[max(1rem,14vh)] translate-y-0' : width === 'xl' ? 'max-h-[calc(100%-2rem)]' : undefined, kind && cn('border-t-[3px]', KIND_EDGE[kind]))}
         style={{ width: `min(100% - 2rem, ${width === 'xl' ? '64rem' : width === 'lg' ? '44rem' : '34rem'})` }}
         onOpenAutoFocus={(event) => {
           const first = content.current?.querySelector<HTMLElement>('[data-autofocus]');
@@ -452,7 +457,10 @@ export function Modal({ title, onClose, children, footer, width = 'md', variant 
           ) : (
             <header className="flex items-center gap-4 border-b border-border py-4 pr-14 pl-6">
               <DialogTitle asChild>
-                <h2 className="font-heading text-lg font-semibold">{title}</h2>
+                <h2 className="flex items-center gap-2 font-heading text-lg font-semibold">
+                  {kind ? <KindIcon kind={kind} className="size-4.5" /> : null}
+                  {title}
+                </h2>
               </DialogTitle>
             </header>
           )}

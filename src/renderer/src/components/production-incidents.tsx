@@ -200,7 +200,7 @@ export function IncidentsDialog(): ReactNode {
   const mode = incidentConfig(snapshot.variables).mode;
 
   return (
-    <Modal title={i.title} onClose={close} width="xl">
+    <Modal title={i.title} kind="danger" onClose={close} width="xl">
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Segmented

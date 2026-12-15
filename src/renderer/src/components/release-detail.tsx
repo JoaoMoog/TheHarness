@@ -14,7 +14,7 @@ import { DbRevertSection } from '@/components/db-revert';
 import { ReleaseHealthView } from '@/components/release-health';
 import { ReleaseNotesView } from '@/components/release-notes';
 import { ReleaseRisk } from '@/components/release-risk';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/motion';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -121,10 +121,7 @@ function RepositoryBlock({ repository, reading }: { repository: OutlineRepositor
 
       {contents?.problem ? <p className="text-sm text-muted-foreground">{d.problem[contents.problem]}</p> : null}
       {reading && !contents ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-          <Spinner className="size-4" />
-          {d.reading}
-        </p>
+        <Skeleton lines={3} label={d.reading} />
       ) : null}
       {contents && !contents.problem ? (
         <Section title={d.packages} hint={d.packagesHint} icon={<Package aria-hidden className="size-4 text-muted-foreground" />}>

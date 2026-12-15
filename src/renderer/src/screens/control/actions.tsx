@@ -14,7 +14,9 @@ import { t } from '@/textos';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { openShortcuts, useOpenCheckIn } from '@/components/shortcuts';
 import { useHiddenFunctions, useModalShown } from '@/lib/functions';
-import { KIND_DOT, c } from './shared';
+import { c } from './shared';
+import { KindIcon } from '@/components/kind';
+import { SlideNumber } from '@/components/motion';
 import { AskBox } from './now';
 import type { Kind } from './shared';
 
@@ -183,10 +185,12 @@ function Stat({ label, value, sub, kind, alarm = false, onOpen }: { label: strin
         )}
       >
         <span className="inline-flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
-          <span aria-hidden className={cx('size-2 shrink-0 rounded-full', KIND_DOT[kind])} />
+          <KindIcon kind={kind} />
           {label}
         </span>
-        <span className={cx('font-heading text-[1.75rem] leading-9 font-semibold tabular-nums', alarm ? 'text-destructive' : 'text-foreground')}>{value}</span>
+        <span className={cx('font-heading text-[1.75rem] leading-9 font-semibold tabular-nums', alarm ? 'text-destructive' : 'text-foreground')}>
+          <SlideNumber value={value} />
+        </span>
         <span className="text-caption text-muted-foreground">{sub}</span>
       </button>
     </li>
