@@ -6,6 +6,7 @@ import type { InboxSource } from '@shared/domain/model';
 import { parsePastedRequest } from '@shared/domain/tasks/request';
 import { Button, Field, TextArea, closeDialogThen, cx, intentOf, submitWith } from '@/components/kit';
 import { useApp } from '@/lib/app';
+import { VoiceInput } from '@/components/voice-input';
 import { t } from '@/textos';
 
 /**
@@ -27,6 +28,8 @@ export const SOURCE_ICON: Record<InboxSource, LucideIcon> = {
 
 /** O que o botão "Virar tarefa" quer dizer quando envia o formulário. */
 const THEN_CONVERT = 'convert';
+/** "Criar card no Azure": o texto vira o rascunho do card (ou dos cards), para conferir antes de criar. */
+export const AS_CARD = 'card';
 
 export interface Capture {
   text: string;
@@ -40,7 +43,7 @@ export interface Capture {
 }
 
 export function useCapture(pasted?: string): Capture {
-  const { api, systemId, notify, setPicked } = useApp();
+  const { api, systemId, notify, setPicked, open } = useApp();
   const start = useMemo(() => (pasted ? parsePastedRequest(pasted) : undefined), [pasted]);
 
   const [text, setText] = useState(start?.text ?? '');
@@ -121,7 +124,18 @@ export function useCapture(pasted?: string): Capture {
 
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    void save(event.currentTarget, intentOf(event) === THEN_CONVERT);
+    const intent = intentOf(event);
+    if (intent === AS_CARD) {
+      const said = text.trim();
+      if (!said) {
+        field.current?.focus();
+        return;
+      }
+      // Nada é guardado ainda: o modal muda para o rascunho do card, e só o "Criar" de lá manda para o Azure.
+      open({ kind: 'spoken-card', text: said });
+      return;
+    }
+    void save(event.currentTarget, intent === THEN_CONVERT);
   }
 
   return {
@@ -161,8 +175,8 @@ export function ConvertButton({ formId, size = 'sm', variant }: { formId: string
   );
 }
 
-/** O mesmo formulário com espaço para respirar, para a janela "Anotar pedido". */
-export function CaptureFields({ formId, pasted }: { formId: string; pasted?: string }): ReactNode {
+/** O mesmo formulário com espaço para respirar, para o modal "Anotar pedido", com o microfone ao lado do texto. */
+export function CaptureFields({ formId, pasted, listen = false, onListening }: { formId: string; pasted?: string; listen?: boolean; onListening?: (working: boolean) => void }): ReactNode {
   const { snapshot } = useApp();
   const capture = useCapture(pasted);
   const textId = useId();
@@ -170,19 +184,29 @@ export function CaptureFields({ formId, pasted }: { formId: string; pasted?: str
   return (
     <form id={formId} onSubmit={capture.onSubmit} className="flex flex-col gap-4">
       <Field label={t.capture.text} htmlFor={textId}>
-        <TextArea
-          id={textId}
-          ref={capture.field}
-          data-autofocus
-          required
-          grow
-          placeholder={t.capture.textPlaceholder}
-          value={capture.text}
-          onChange={(event) => capture.setText(event.target.value)}
-          onKeyDown={capture.onKeyDown}
-          onPaste={capture.onPaste}
-          className="min-h-[calc(4lh+1rem+2px)] text-[1.0625rem]"
-        />
+        {/* O microfone (só o botão) fica ao lado do texto; o que ele ouve entra no texto, como se tivesse sido digitado. */}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1">
+          <TextArea
+            id={textId}
+            ref={capture.field}
+            data-autofocus
+            required
+            grow
+            placeholder={t.capture.textPlaceholder}
+            value={capture.text}
+            onChange={(event) => capture.setText(event.target.value)}
+            onKeyDown={capture.onKeyDown}
+            onPaste={capture.onPaste}
+            className="min-h-[calc(4lh+1rem+2px)] text-[1.0625rem]"
+          />
+          <VoiceInput
+            compact
+            label={t.spoken.talk}
+            autoStart={listen}
+            onWorking={onListening}
+            onHeard={({ text }) => capture.setText(capture.text.trim() ? `${capture.text.trim()} ${text}` : text)}
+          />
+        </div>
         <RecognizedNote capture={capture} />
       </Field>
 

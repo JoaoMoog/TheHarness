@@ -52,7 +52,7 @@ export function Overlays(): ReactNode {
 
   switch (overlay.kind) {
     case 'capture':
-      return <CaptureDialog pasted={overlay.pasted} />;
+      return <CaptureDialog pasted={overlay.pasted} listen={overlay.listen} />;
     case 'search':
       return <SearchDialog query={overlay.query} />;
     case 'attach':

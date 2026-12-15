@@ -8,14 +8,18 @@ import { expect, test } from '@playwright/test';
  */
 
 test.describe('criar card falando', () => {
-  test('o microfone da Sala já ouve; o que foi dito vira o rascunho na hora', async ({ page }) => {
+  test('o microfone mora no "Anotar pedido": o que foi dito entra no texto e "Criar card no Azure" monta o rascunho', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Criar card falando' }).first().click();
-    const dialog = page.getByRole('dialog', { name: 'Criar card falando' });
-    await expect(dialog.getByRole('status').first()).toContainText(/Ouvindo|Abrindo o microfone|Entendendo/);
-    // O microfone de mentira do navegador "ouve" uma frase; ela vira o rascunho sem outro clique.
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+    // Na Sala não há botão solto: o microfone fica dentro do "Anotar pedido".
+    await expect(page.getByRole('button', { name: 'Criar card falando' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Anotar pedido' }).first().click();
+    const capture = page.getByRole('dialog', { name: 'Anotar pedido' });
+    await capture.getByRole('button', { name: 'Falar' }).click();
+    // O microfone de mentira do navegador "ouve" uma frase; ela entra no texto.
+    await expect(capture.getByRole('textbox')).toHaveValue(/Parei na validação do valor/, { timeout: 15_000 });
+    await capture.getByRole('button', { name: 'Criar card no Azure' }).click();
     const review = page.getByRole('dialog', { name: 'Confira antes de criar' });
-    await expect(review).toBeVisible({ timeout: 15_000 });
     await expect(review).toContainText('Você disse: “Parei na validação do valor');
     await expect(review.locator('[data-spoken-card]')).toHaveCount(1);
     // Falar de novo volta a ouvir.
@@ -23,19 +27,15 @@ test.describe('criar card falando', () => {
     await expect(page.getByRole('dialog', { name: 'Criar card falando' })).toBeVisible();
   });
 
-  test('a tecla M abre; escrito pela busca: dois cards, o segundo dentro do primeiro; criar mostra os links', async ({ page }) => {
+  test('a tecla M abre o "Anotar pedido" já ouvindo; pela busca, dois cards, o segundo dentro do primeiro', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('heading', { level: 1 }).first().waitFor();
     await page.keyboard.press('m');
-    const dialog = page.getByRole('dialog', { name: 'Criar card falando' });
-    await expect(dialog).toBeVisible();
-    // Esc para de ouvir e fica com o que foi dito; outro Esc fecha sem criar nada.
-    await expect(dialog.getByText('Ouvindo…')).toBeVisible();
+    const capture = page.getByRole('dialog', { name: 'Anotar pedido' });
+    await expect(capture.getByText('Ouvindo…')).toBeVisible();
+    await expect(capture.getByRole('textbox')).toHaveValue(/Parei na validação/, { timeout: 15_000 });
     await page.keyboard.press('Escape');
-    const heard = page.getByRole('dialog', { name: 'Confira antes de criar' });
-    await expect(heard).toBeVisible({ timeout: 15_000 });
-    await page.keyboard.press('Escape');
-    await expect(heard).toHaveCount(0);
+    await expect(capture).toHaveCount(0);
 
     await page.keyboard.press('Control+k');
     await page.getByRole('combobox').first().fill('registra uma atividade para mim de criação de aprovação e outra de aviso por e-mail');

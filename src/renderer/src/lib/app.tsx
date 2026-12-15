@@ -17,7 +17,7 @@ import { workTasks } from '@shared/domain/tasks/card-tree';
 /** A única camada que pode estar aberta de cada vez, e do que ela trata. */
 export type Overlay =
   /** `pasted` é o texto que veio da área de transferência, para começar o pedido por ele. */
-  | { kind: 'capture'; pasted?: string }
+  | { kind: 'capture'; pasted?: string; listen?: boolean }
   /** A busca (Ctrl K); `query` já vem digitado, quando ela abre a partir da caixa "Peça ao Maestro". */
   | { kind: 'search'; query?: string }
   | { kind: 'attach'; inboxId: string }

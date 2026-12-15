@@ -85,8 +85,8 @@ export function KeyboardShortcuts(): ReactNode {
         case 'n':
           return run(() => open({ kind: 'capture' }));
         case 'm':
-          // O microfone: fala e vira card, com o rascunho para conferir.
-          return run(() => open({ kind: 'spoken-card', listen: true }));
+          // O microfone: o "Anotar pedido" já ouvindo; dali o que foi dito vira pedido ou card.
+          return run(() => open({ kind: 'capture', listen: true }));
         case 'c':
           return run(checkIn);
         case 'f':

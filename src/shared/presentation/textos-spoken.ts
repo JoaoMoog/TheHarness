@@ -13,6 +13,8 @@ export const spokenTexts = {
   example:
     'Ex.: “registra uma atividade para mim de criação de aprovação” ou “cria uma feature de aprovação de pedidos com uma história para a tela e outra para o aviso por e-mail”.',
   talk: 'Falar',
+  /** O botão no "Anotar pedido": o texto vira o rascunho do card. */
+  fromCapture: 'Criar card no Azure',
   talkAgain: 'Falar de novo',
   /** O que foi ouvido (ou escrito), antes de entender. */
   saidLabel: 'O que você disse',
@@ -68,6 +70,6 @@ export const spokenTexts = {
   empty: 'Diga ou escreva o que precisa virar card.',
   nothingUnderstood: 'Não deu para tirar um card disso. Tente dizer de novo, com o que precisa ser feito.',
   /** Ctrl K e o "?" do glossário. */
-  command: 'Criar card falando (microfone)',
+  command: 'Falar um pedido ou card (microfone)',
   help: 'Clique no microfone, fale o card como falaria com alguém e confira o rascunho (tipo, título, descrição, onde fica na árvore). Só o seu clique em “Criar” manda para o Azure.',
 };

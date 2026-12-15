@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.56.0</title>
+<title>Guia do Maestro 0.57.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -206,6 +206,10 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.57.0</h3>
+<ul class="news">
+<li><b>Criar card falando, agora dentro do Anotar pedido.</b> Menos botões na Sala: o microfone fica ao lado do texto no &quot;Anotar pedido&quot; (a tecla M abre já ouvindo). Fale, confira o texto e escolha: guardar o pedido, virar tarefa ou &quot;Criar card no Azure&quot;, que monta o rascunho com tipo, título e onde o card fica na árvore. Só o seu clique em &quot;Criar&quot; manda para o Azure.</li>
+</ul>
 <h3>0.56.0</h3>
 <ul class="news">
 <li><b>Respostas rápidas com certeza.</b> As mensagens do Teams ganham uma triagem rápida pelo seu GitHub Copilot: é pedido? que tipo de card? é urgente? de qual sistema? Cada resposta mostra a certeza em %. Abaixo de 75% ela fica amarela e o Maestro pergunta a você antes de seguir. Na aba Agentes da tarefa, &quot;Quem pega este card&quot; mostra a chance de cada fluxo.</li>
@@ -234,10 +238,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>Passo a passo da subida.</b> Ao agendar uma Subida, o Maestro monta a ordem e a hora de cada passo: avisar o time, rodar os scripts de banco (que você roda e marca feito, porque os agentes só leem o banco), subir cada repositório na vez dele (infraestrutura e APIs antes das telas) e conferir produção. Você sobe e desce passos, muda os minutos, junta dois repositórios e escreve passos seus. &quot;Copiar passo a passo&quot; leva o texto para o Teams ou uma GMUD.</li>
 <li><b>Cada repositório sobe na vez dele.</b> Com o passo a passo, o pull request de um repositório só junta na hora dele e depois que o anterior ficou no ar. Se uma pipeline falhar, os passos seguintes esperam. Quando um passo é seu, a Subida espera e o aviso aparece em &quot;Precisa de mim&quot;.</li>
 <li><b>Da homologação à Subida.</b> Quando quem testou aprova no grupo de homologação, a &quot;Subida sugerida&quot; em &quot;Para aprovar&quot; diz quem aprovou e abre o agendamento com a hora, as tarefas e o passo a passo já preenchidos. Recusada, ela só volta quando outra tarefa for aprovada.</li>
-</ul>
-<h3>0.52.0</h3>
-<ul class="news">
-<li><b>Criar card falando.</b> Clique no microfone ao lado de &quot;Anotar pedido&quot; (ou aperte M) e fale como falaria com alguém: &quot;registra uma atividade para mim de criação de aprovação&quot;. O Copilot monta o rascunho com tipo, título, descrição, critérios e onde o card fica na árvore (debaixo de qual Feature ou Épico); pode virar mais de um card. Você confere, muda o que quiser e só o seu clique em &quot;Criar&quot; manda para o Azure. A voz vira texto no seu computador; nenhum áudio sai dele.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -354,7 +354,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.56.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.57.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

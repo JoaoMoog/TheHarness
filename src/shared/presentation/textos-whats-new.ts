@@ -18,6 +18,15 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.57.0',
+    items: [
+      {
+        title: 'Criar card falando, agora dentro do Anotar pedido',
+        text: 'Menos botões na Sala: o microfone fica ao lado do texto no "Anotar pedido" (a tecla M abre já ouvindo). Fale, confira o texto e escolha: guardar o pedido, virar tarefa ou "Criar card no Azure", que monta o rascunho com tipo, título e onde o card fica na árvore. Só o seu clique em "Criar" manda para o Azure.',
+      },
+    ],
+  },
+  {
     version: '0.56.0',
     items: [
       {
