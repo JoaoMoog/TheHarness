@@ -25,10 +25,15 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.85.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.86.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.86.0
+
+- **Iniciativa, Épico e Feature abrem no Maestro.** Em Minhas tarefas, clicar num card de cima abre uma janela com o que ele é e faz (a descrição e o que precisa ter para terminar), com quem está, a sprint, o estado e os filhos. Um filho abre na mesma janela; nada leva mais ao Azure sem você pedir.
+- **Sala sem buraco.** Saíram os blocos Projetos e Meu dia (daily pronta, horas no card, passar o bastão e minha semana). O "Agora" foi para o lado das tarefas, em vez de ficar sozinho lá embaixo.
 
 ### 0.85.0
 
@@ -39,7 +44,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 - **A visão do líder: quem está em quê.** "O time agora" deixou de ser uma lista de branches. Cada pessoa aparece com as Features e os cards em que está, até onde cada card chegou (PR, dev, homologação, pipeline) e quando mexeu por último. Dá para ver também por Feature: quem está em cada uma. Com o bloco aberto, o Maestro lê o time a cada minuto.
 - **Quem é e quem não é do time.** Em "Quem é do time", o líder tira quem não é do time (ou fica só com quem marcar). Quem sai some da visão do time e da daily, mas continua no aviso de "mexe nos mesmos arquivos".
-- **Dois perfis: Analista e Líder.** A Sala pronta por perfil agora tem só Analista (vê tudo) e Líder (vê o time, os projetos e os custos). QA e PO saíram.
+- **Dois perfis: Analista e Líder.** A Sala pronta por perfil agora tem só Analista (vê tudo) e Líder (vê o time e os custos). QA e PO saíram.
 
 ### 0.83.0
 
@@ -466,13 +471,11 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 | Minhas tarefas | Em cima, a tarefa em que você está e onde parou. Embaixo, as outras em árvore: iniciativa, épico, feature. | Na tela Tarefas (no menu lateral, ou "Ver todas") você filtra por estado e tipo do card, procura por número ou branch e vê o card, os commits e os PRs de cada uma. |
 | O time agora | Em que Features e cards cada pessoa do time está, até onde cada um chegou (PR, homologação, pipeline) e quando mexeu por último. Lido do Azure DevOps a cada minuto, com o bloco aberto. As sessões do VS Code dos colegas ficam no computador deles e não aparecem aqui. | Clique numa pessoa para ver tudo dela, ou num card para abrir o card. Em "Quem é do time", tire quem não é do time. |
 | Parado e prazos | As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado. | Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência. |
-| Meu dia | A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app. | Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo. |
 | Erros em produção | Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um. | Crie o card de bug com um clique, ou deixe o Maestro criar e começar a investigação sozinho (Ajustes). |
 | Saúde por repositório | Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou instável. | O que tem problema vem primeiro. Clique numa célula para ver o log da pipeline. |
 | Serviços no Datadog | Cada serviço que o Datadog olha, com o pior estado dos monitores dele e os erros nos logs da última hora. Os que pedem atenção vêm primeiro. Só aparece com o Datadog conectado. | Clique em "Ver erros no Datadog" para abrir os logs do serviço. Um monitor em alerta também aparece em "Erros em produção" e pode virar card de bug. |
 | Custo da AWS | Quanto cada sistema custou na AWS na última semana, comparado com a semana anterior, lido do Cost Explorer pela tag de custo dos recursos. Um aumento grande logo depois de uma Subida aparece em destaque e vira aviso. | Defina a tag de custo dos recursos (AWS_CUSTO_TAG) em Ajustes › Avançado. Cada leitura custa US$ 0,01; o Maestro lê no máximo a cada 6 horas. |
 | Para aprovar | Tudo o que o Maestro faria lá fora e espera o seu ok: PR de correção, respostas a revisões, card novo ou mudado, comentário, post no Teams, pipeline de novo, PR de hotfix de volta para a dev, a mensagem para quem pediu e a página da wiki. Nada disso acontece sozinho. | No sino, aba "Para aprovar": veja o que cada um vai fazer e aprove ou recuse, um a um ou marcando vários. Em "Deixar rodar sozinho" você libera um tipo, se quiser; tudo vem desligado. |
-| Projetos | Quanto falta em cada projeto e se ele está no prazo, pelos cards e prazos de cada sistema. | Clique num projeto para ver o card que pode atrasar. |
 
 #### Nas outras telas
 

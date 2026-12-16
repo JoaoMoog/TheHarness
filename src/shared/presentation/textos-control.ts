@@ -97,7 +97,6 @@ export const controlTexts = {
       blockedHint: 'Enquanto houver itens abertos dentro dele, este card não pode ser fechado. Comece pelos de dentro.',
       /** Lido em voz alta numa linha da árvore. */
       level: (depth: number) => `nível ${depth + 1}`,
-      openInAzure: (title: string) => `Abrir ${title} no Azure DevOps`,
       noSystem: 'sem sistema',
     },
     next: {

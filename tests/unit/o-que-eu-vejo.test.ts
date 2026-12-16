@@ -13,7 +13,7 @@ describe('"O que eu vejo" e a pergunta do papel (ideia 10)', () => {
 
   it('um bloco que é a função inteira tem uma chave só; a lista de funções fica com as telas e a voz', () => {
     expect(blockOnlyFunction('team')).toBe('team');
-    expect(blockOnlyFunction('forecasts')).toBe('forecasts');
+    expect(blockOnlyFunction('health')).toBe('health');
     expect(blockOnlyFunction('awsCost')).toBeUndefined();
     expect(screenFunctionOfBlock('awsCost')).toBe('costs');
     expect(LISTED_FUNCTIONS.map((fn) => fn.id)).toEqual(['plan', 'brain', 'firstDay', 'costs', 'quality', 'environments', 'voice']);

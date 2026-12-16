@@ -73,7 +73,9 @@ export function CardStatusView({ cardId, version, bare = false }: { cardId: numb
       </p>
     ) : (
       <>
-        <StateChooser status={loaded.status} onChanged={put} onStale={again} />
+        {/* Na janela de um card de cima, primeiro o que ele é e faz: a pessoa não precisa ir ao Azure para entender. */}
+        {bare ? <About status={loaded.status} /> : null}
+        <StateChooser status={loaded.status} onChanged={put} onStale={again} typeShown={bare} />
         <ForecastLine status={loaded.status} />
         <Children status={loaded.status} />
       </>
@@ -92,6 +94,93 @@ export function CardStatusView({ cardId, version, bare = false }: { cardId: numb
   );
 }
 
+/** A data do Azure ("2027-06-30T00:00:00Z") como a pessoa lê: 30/06/2027. */
+function dayOf(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+}
+
+/** O último pedaço de um caminho do Azure ("Projeto\\2027\\T1" → "T1"), com o caminho inteiro na dica. */
+const lastOf = (path: string): string => path.split('\\').filter(Boolean).at(-1) ?? path;
+
+/**
+ * O que o card é e faz: a descrição, o que precisa ter para terminar (os
+ * critérios de aceite), com quem está, a sprint, a área, quando termina e as
+ * tags. O card de cima de onde ele vem abre nesta mesma janela.
+ */
+function About({ status }: { status: CardStatus }): ReactNode {
+  const { open, snapshot } = useApp();
+  const id = useId();
+  const about = status.about ?? {};
+  const parentTitle = status.parentId !== undefined ? titleOf(status.parentId, snapshot) : undefined;
+  const facts: Array<{ label: string; value: string; title?: string }> = [
+    ...(about.assignedTo ? [{ label: s.about.owner, value: about.assignedTo }] : [{ label: s.about.owner, value: s.nobody }]),
+    ...(about.iteration ? [{ label: s.about.iteration, value: lastOf(about.iteration), title: about.iteration }] : []),
+    ...(about.area ? [{ label: s.about.area, value: lastOf(about.area), title: about.area }] : []),
+    ...(about.targetDate ? [{ label: s.about.target, value: dayOf(about.targetDate) }] : []),
+    { label: s.about.project, value: status.project },
+  ];
+  return (
+    <section aria-labelledby={id} data-card-about className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <CardTypeBadge type={status.type} />
+        <span className="text-caption text-muted-foreground">#{status.id}</span>
+        {status.parentId !== undefined ? (
+          <span className="flex min-w-0 items-center gap-1 text-caption text-muted-foreground">
+            · {s.about.partOf}
+            <button
+              type="button"
+              onClick={() => open({ kind: 'card-status', cardId: status.parentId!, ...(parentTitle ? { title: parentTitle } : {}) })}
+              className="max-w-[16rem] cursor-pointer truncate font-medium text-foreground hover:underline"
+            >
+              {parentTitle ?? `#${status.parentId}`}
+            </button>
+          </span>
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-1">
+        <h3 id={id} className="text-sm font-semibold">
+          {s.about.what}
+        </h3>
+        {about.description ? (
+          <p className="max-h-64 overflow-y-auto text-sm whitespace-pre-line text-foreground">{about.description}</p>
+        ) : (
+          <p className="text-sm text-muted-foreground">{s.about.noDescription}</p>
+        )}
+      </div>
+      {about.acceptance && about.acceptance.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <h3 className="text-sm font-semibold">{s.about.acceptance}</h3>
+          <ul className="flex list-disc flex-col gap-0.5 pl-5 text-sm">
+            {about.acceptance.map((line, index) => (
+              <li key={index}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-md border border-border bg-muted/30 px-3 py-2.5 sm:grid-cols-3">
+        {facts.map((fact) => (
+          <div key={fact.label} className="min-w-0">
+            <dt className="text-caption text-muted-foreground">{fact.label}</dt>
+            <dd className="truncate text-sm font-medium" title={fact.title ?? fact.value}>
+              {fact.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {about.tags && about.tags.length > 0 ? (
+        <ul aria-label={s.about.tags} className="flex flex-wrap gap-1.5">
+          {about.tags.map((tag) => (
+            <li key={tag} className="rounded bg-muted px-1.5 py-px text-caption">
+              {tag}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
 /** Num card de cima (feature, épico, iniciativa): "Quando fica pronto?" abre a previsão com chance. */
 function ForecastLine({ status }: { status: CardStatus }): ReactNode {
   const { open, features } = useApp();
@@ -106,7 +195,8 @@ function ForecastLine({ status }: { status: CardStatus }): ReactNode {
   );
 }
 
-function StateChooser({ status, onChanged, onStale }: { status: CardStatus; onChanged: (status: CardStatus) => void; onStale: () => void }): ReactNode {
+/** `typeShown`: o tipo já aparece no alto da janela (no "O que é e o que faz"), então aqui fica só o estado. */
+function StateChooser({ status, onChanged, onStale, typeShown = false }: { status: CardStatus; onChanged: (status: CardStatus) => void; onStale: () => void; typeShown?: boolean }): ReactNode {
   const { api, features, notify } = useApp();
   const [chosen, setChosen] = useState(status.moves[0]?.name ?? '');
   const [asking, setAsking] = useState(false);
@@ -159,7 +249,7 @@ function StateChooser({ status, onChanged, onStale }: { status: CardStatus; onCh
         <div className="flex flex-col gap-1">
           <span className="text-caption text-muted-foreground">{s.now}</span>
           <span className="flex items-center gap-2">
-            <CardTypeBadge type={status.type} />
+            {typeShown ? null : <CardTypeBadge type={status.type} />}
             <Pill tone={toneOf(status)}>{status.state}</Pill>
           </span>
         </div>
@@ -232,7 +322,7 @@ function StateChooser({ status, onChanged, onStale }: { status: CardStatus; onCh
 }
 
 function Children({ status }: { status: CardStatus }): ReactNode {
-  const { snapshot } = useApp();
+  const { snapshot, open: show } = useApp();
   const id = useId();
   const open = openChildrenIn(status.children).length;
   return (
@@ -255,14 +345,21 @@ function Children({ status }: { status: CardStatus }): ReactNode {
               return (
                 <li key={child.id} className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2', endsWork(child.category) && 'bg-muted/40')}>
                   <span className="min-w-0 flex-1">
-                    <a
-                      href={task ? hrefFor(taskRoute(task)) : child.url}
-                      {...(task ? {} : { target: '_blank', rel: 'noreferrer' })}
-                      title={task ? s.yourTask : s.openInAzure(child.title)}
-                      className="line-clamp-2 text-sm font-medium hover:underline"
-                    >
-                      #{child.id} {child.title}
-                    </a>
+                    {/* A tarefa da pessoa abre a tela dela; qualquer outro filho abre aqui mesmo, sem ir ao Azure. */}
+                    {task ? (
+                      <a href={hrefFor(taskRoute(task))} title={s.yourTask} className="line-clamp-2 text-sm font-medium hover:underline">
+                        #{child.id} {child.title}
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        title={s.seeFor(child.title)}
+                        onClick={() => show({ kind: 'card-status', cardId: child.id, title: child.title })}
+                        className="line-clamp-2 cursor-pointer text-left text-sm font-medium hover:underline"
+                      >
+                        #{child.id} {child.title}
+                      </button>
+                    )}
                     <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-caption text-muted-foreground">
                       <CardTypeBadge type={child.type} />
                       <span>{child.assignedTo ?? s.nobody}</span>
@@ -288,7 +385,7 @@ export function CardStatusDialog({ cardId, title }: { cardId: number; title?: st
   const url = azureUrlOf(cardId, snapshot);
   return (
     <Modal
-      title={title ? `#${cardId} ${title}` : s.titleFor(cardId)}
+      title={title ?? s.titleFor(cardId)}
       kind="card"
       onClose={close}
       width="lg"
@@ -316,6 +413,16 @@ function CloseButton(): ReactNode {
       {t.common.close}
     </Button>
   );
+}
+
+/** O título de um card que o app já conhece (uma tarefa ou um card de cima na árvore de uma). */
+function titleOf(cardId: number, snapshot: ReturnType<typeof useApp>['snapshot']): string | undefined {
+  for (const task of snapshot.tasks) {
+    if (task.cardId === cardId) return task.title;
+    const found = task.card?.path?.find((each) => each.id === cardId);
+    if (found) return found.title;
+  }
+  return undefined;
 }
 
 /** A página do card no Azure: a mesma que a árvore das tarefas guardou para ele. */

@@ -177,9 +177,7 @@ export const chatTexts = {
     datadog: 'Serviços no Datadog',
     health: 'Saúde de produção',
     team: 'O time agora',
-    myDay: 'Meu dia',
     voice: 'Voz',
-    forecasts: 'Previsões',
   } satisfies Record<AppFunctionId, string>,
   guide: {
     reply: 'Vou mostrar na tela. Siga o destaque:',

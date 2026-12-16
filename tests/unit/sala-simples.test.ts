@@ -3,7 +3,7 @@ import { buildSampleSnapshot } from '../../src/shared/adapters/sample/snapshot';
 import { dayMoment, momentStarts } from '../../src/shared/domain/control/moment';
 import { arrangeMain, blockVoice, roomVoices } from '../../src/shared/domain/control/calm';
 import type { BlockVoice } from '../../src/shared/domain/control/calm';
-import { NOW_WEIGHT, nowQueue, withoutSkipped } from '../../src/shared/domain/control/now-queue';
+import { nowQueue, withoutSkipped } from '../../src/shared/domain/control/now-queue';
 import { needsMe } from '../../src/shared/domain/control/needs-me';
 import { parseCommand } from '../../src/shared/domain/control/command';
 import { DEFAULT_LAYOUT, isQuiet, normalizeLayout, setQuiet } from '../../src/shared/domain/control/layout';
@@ -55,14 +55,14 @@ describe('blocos que só falam quando têm algo a dizer', () => {
   it('um bloco vazio continua falando: a tela vazia ensina o que conectar', () => {
     const empty: Snapshot = { ...sample, systems: [], repositories: [] } as Snapshot;
     expect(blockVoice('health', empty, { now, systemId: null })).toEqual({ kind: 'speaks' });
-    expect(blockVoice('forecasts', empty, { now, systemId: null })).toEqual({ kind: 'speaks' });
+    expect(blockVoice('awsCost', empty, { now, systemId: null })).toEqual({ kind: 'speaks' });
   });
 
   it('arruma a área principal: os calmos no pé, os abertos voltam (0.64.0: sem momento do dia)', () => {
-    const blocks: RoomBlockId[] = ['myDay', 'health', 'awsCost'];
+    const blocks: RoomBlockId[] = ['services', 'health', 'awsCost'];
     const voices = Object.fromEntries(blocks.map((block) => [block, { kind: 'speaks' }])) as Record<RoomBlockId, BlockVoice>;
     voices.health = { kind: 'calm' };
-    expect(arrangeMain(blocks, voices)).toEqual({ shown: ['myDay', 'awsCost'], calm: ['health'] });
+    expect(arrangeMain(blocks, voices)).toEqual({ shown: ['services', 'awsCost'], calm: ['health'] });
     expect(arrangeMain(blocks, voices, { opened: ['health'] }).shown).toContain('health');
     expect(roomVoices(sample, { now, systemId: null }).needsMe).toEqual({ kind: 'speaks' });
   });
@@ -73,13 +73,12 @@ describe('Agora', () => {
   const sample = buildSampleSnapshot(now);
   const needs = needsMe(sample, now, null);
 
-  it('junta a caixa, o próximo passo da tarefa atual e, de manhã, a daily, o mais importante primeiro', () => {
+  it('junta a caixa e o próximo passo da tarefa atual, o mais importante primeiro; a daily saiu na 0.86.0', () => {
     const current = sample.tasks.find((task) => task.id === sample.focus?.taskId);
     const queue = nowQueue(sample, { needs, now, moment: 'morning', ...(current ? { current } : {}) });
     expect(queue.length).toBeGreaterThan(needs.length);
-    expect(queue.some((item) => item.kind === 'daily')).toBe(true);
+    expect(queue.some((item) => item.kind === 'daily')).toBe(false);
     for (let index = 1; index < queue.length; index++) expect(queue[index - 1]!.weight).toBeGreaterThanOrEqual(queue[index]!.weight);
-    expect(queue.find((item) => item.kind === 'daily')!.weight).toBe(NOW_WEIGHT.daily);
   });
 
   it('no fim do dia, o Agora não pede mais nada além do que espera você', () => {

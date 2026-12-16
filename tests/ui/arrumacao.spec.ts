@@ -8,7 +8,7 @@ import { openMoreActions, openSideTab, openTab, showQuietBlocks, openAsk } from 
  */
 
 test.describe('Sala equilibrada', () => {
-  test('a coluna da esquerda fica em abas, e o Meu dia vai para a direita', async ({ page }) => {
+  test('a coluna da esquerda fica em abas, e a Saúde fica à direita', async ({ page }) => {
     await page.goto('/#sala');
     const tabs = page.getByRole('tablist', { name: 'Partes da coluna da esquerda' });
     // Parado e prazos foi para a caixa "Precisa de mim" (0.29.0): na coluna ficam as tarefas e o time.
@@ -18,9 +18,10 @@ test.describe('Sala equilibrada', () => {
 
     await openSideTab(page, 'O time');
     await expect(page.getByRole('region', { name: 'Minhas tarefas' })).toHaveCount(0);
-    // O Meu dia continua na tela, do lado direito.
+    // A Saúde continua na tela, do lado direito (o Meu dia saiu na 0.86.0).
     await showQuietBlocks(page);
-    await expect(page.getByRole('heading', { name: 'Meu dia' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Saúde por repositório' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Meu dia' })).toHaveCount(0);
 
     // A aba escolhida fica lembrada.
     await page.reload();
@@ -29,15 +30,16 @@ test.describe('Sala equilibrada', () => {
 
   test('um bloco recolhe com um clique, e o app lembra', async ({ page }) => {
     await page.goto('/#sala');
-    await page.getByRole('button', { name: 'Recolher Meu dia' }).click();
-    await expect(page.locator('[data-room-block="myDay"]')).toHaveCount(0);
-    const collapsed = page.getByRole('region', { name: 'Meu dia' });
+    await showQuietBlocks(page);
+    await page.getByRole('button', { name: 'Recolher Saúde por repositório' }).click();
+    await expect(page.locator('[data-room-block="health"]')).toHaveCount(0);
+    const collapsed = page.getByRole('region', { name: 'Saúde por repositório' });
     await expect(collapsed).toContainText('Recolhido');
 
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Mostrar Meu dia' })).toBeVisible();
-    await page.getByRole('button', { name: 'Mostrar Meu dia' }).click();
-    await expect(page.locator('[data-room-block="myDay"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mostrar Saúde por repositório' })).toBeVisible();
+    await page.getByRole('button', { name: 'Mostrar Saúde por repositório' }).click();
+    await expect(page.locator('[data-room-block="health"]')).toBeVisible();
     // O "Agora" e os erros em produção nunca recolhem.
     await expect(page.getByRole('button', { name: /^Recolher Agora/ })).toHaveCount(0);
   });

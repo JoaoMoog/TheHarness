@@ -383,7 +383,10 @@ export function Skipped({ skipped }: { skipped: readonly CardAncestor[] }): Reac
   );
 }
 
-/** Um card de cima que não é da pessoa (a Iniciativa, uma Feature com várias tarefas dela): só agrupa. */
+/**
+ * Um card de cima que não é da pessoa (a Iniciativa, uma Feature com várias tarefas dela): só agrupa.
+ * Clicar nele abre o card no app, numa janela com o que ele é e faz, o estado e os filhos: nunca leva ao Azure.
+ */
 export function TreeCardRow({ row, systemName, collapsed }: { row: TreeRow<Task>; systemName?: string; collapsed?: Collapsed }): ReactNode {
   const { open } = useApp();
   const card = row.card!;
@@ -394,18 +397,20 @@ export function TreeCardRow({ row, systemName, collapsed }: { row: TreeRow<Task>
       <ListTree aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1">
         <Skipped skipped={row.skipped} />
-        <a href={card.url} target="_blank" rel="noreferrer" title={c.tasks.tree.openInAzure(card.title)} className="line-clamp-2 text-sm font-semibold hover:underline">
+        <button
+          type="button"
+          data-card-open={card.id}
+          title={t.cardStatus.seeFor(card.title)}
+          onClick={() => open({ kind: 'card-status', cardId: card.id, title: card.title })}
+          className="line-clamp-2 cursor-pointer text-left text-sm font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
           {card.title}
-        </a>
+        </button>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-muted-foreground">
           <CardTypeBadge type={card.type} />
           <span>{[systemName, c.tasks.tree.inside(row.inside)].filter(Boolean).join(' · ')}</span>
         </span>
       </span>
-      {/* Um card de cima: o estado dele e de cada filho, numa janela, e dali dá para concluir. */}
-      <Button size="sm" variant="ghost" aria-label={t.cardStatus.seeFor(card.title)} onClick={() => open({ kind: 'card-status', cardId: card.id, title: card.title })}>
-        {t.cardStatus.see}
-      </Button>
     </li>
   );
 }

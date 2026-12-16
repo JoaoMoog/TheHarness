@@ -28,9 +28,7 @@ export const functionsTexts = {
     datadog: 'Serviços no Datadog',
     health: 'Saúde por repositório',
     team: 'O time agora',
-    myDay: 'Meu dia',
     voice: 'Voz (falar em vez de digitar)',
-    forecasts: 'Previsão de prazo',
   } satisfies Record<AppFunctionId, string>,
   does: {
     plan: 'Quem faz o quê na semana, na Sala.',
@@ -43,9 +41,7 @@ export const functionsTexts = {
     datadog: 'Os monitores do Datadog, na Sala.',
     health: 'Build e pipelines de cada repositório, na Sala.',
     team: 'As branches dos colegas, na coluna da Sala.',
-    myDay: 'Daily pronta, horas e passagem de bastão, na Sala.',
     voice: 'O botão de microfone nas caixas de texto.',
-    forecasts: 'Se cada entrega chega no prazo, na Sala.',
   } satisfies Record<AppFunctionId, string>,
   group: {
     plan: 'screens',
@@ -58,9 +54,7 @@ export const functionsTexts = {
     datadog: 'room',
     health: 'room',
     team: 'room',
-    myDay: 'room',
     voice: 'other',
-    forecasts: 'room',
   } satisfies Record<AppFunctionId, 'screens' | 'room' | 'other'>,
 };
 

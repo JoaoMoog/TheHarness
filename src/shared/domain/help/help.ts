@@ -12,13 +12,11 @@ export type HelpTopicId =
   | 'tasks'
   | 'followUps'
   | 'team'
-  | 'myDay'
   | 'incidents'
   | 'health'
   | 'services'
   | 'awsCost'
   | 'approvals'
-  | 'forecasts'
   // Na tela da tarefa.
   | 'wiki'
   | 'homologGroup'
@@ -95,13 +93,11 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   tasks: ['card', 'pedido', 'onde-parei'],
   team: ['aviso-de-homologacao', 'homologacao'],
   followUps: ['pedido', 'card'],
-  myDay: ['onde-parei', 'card'],
   incidents: ['card', 'subida', 'agente'],
   health: ['homologacao', 'pipeline', 'subida'],
   services: ['card', 'agente'],
   awsCost: ['subida'],
   approvals: ['agente', 'automatico'],
-  forecasts: ['card'],
   wiki: ['cerebro', 'card'],
   homologGroup: ['homologacao', 'subida', 'card'],
   rework: ['card', 'subida'],

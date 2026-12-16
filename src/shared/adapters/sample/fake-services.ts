@@ -4,7 +4,7 @@ import type { DecisionAnswer, DecisionInput } from '../../domain/ai/decisions';
 import { titleFromSpeech } from '../../domain/tasks/spoken-cards';
 import { boardPatternOf, cardLevel, parentsThatFit } from '../../domain/tasks/board-pattern';
 import type { BoardPattern } from '../../domain/tasks/board-pattern';
-import type { AzureCard } from '../../domain/tasks/cards';
+import type { AzureCard, CardAbout } from '../../domain/tasks/cards';
 import type { ForecastItem } from '../../domain/tasks/forecast';
 import type { TeamsMessage } from '../../domain/tasks/teams';
 import { SAMPLE_GROUP_CHATS } from './teams';
@@ -380,6 +380,23 @@ export function createFakeServices(options: FakeServicesOptions): Services {
     5122: { type: 'Task', title: 'Testar com mais de 50 pedidos', state: 'New', assignedTo: 'Marina Duarte' },
     5123: { type: 'Task', title: 'Seleção com caixas na lista', state: 'Closed', assignedTo: 'Carlos Lima' },
   };
+  // O que os cards de cima dizem de si, para a janela do card mostrar a descrição sem ir ao Azure.
+  const ABOUT: Record<number, CardAbout> = {
+    3001: {
+      description:
+        'Receber e pagar na hora, a qualquer dia e horário, para clientes pessoa física e empresas.\nEm 2027 o banco troca o TED e o boleto de balcão pelo PIX em todos os canais.',
+      acceptance: ['PIX empresarial com limites por horário', 'Cobrança registrada por PIX e por boleto', 'Menos de 1% de pagamentos recusados por erro nosso'],
+      iteration: 'Gestão de Demandas\\2027\\T1',
+      area: 'Gestão de Demandas\\Pagamentos',
+      tags: ['estratégico', 'pagamentos'],
+      targetDate: '2027-06-30T00:00:00Z',
+    },
+    3100: { description: 'PIX para empresas: limites próprios, aprovação por mais de uma pessoa e aviso quando um pagamento é recusado.', area: 'Gestão de Demandas\\Pagamentos', tags: ['pix'] },
+    3150: { description: 'Cobrança com registro no banco, por boleto e por PIX com vencimento, com baixa automática pelo arquivo de retorno.', area: 'Gestão de Demandas\\Cobrança', tags: ['cobrança'] },
+    3210: { description: 'Limites do PIX por horário e por valor, com aviso ao cliente quando um pagamento é barrado.', acceptance: ['Limite noturno de R$ 1.000 por padrão', 'Aviso na hora quando o pagamento é recusado'] },
+    3260: { description: 'Boletos: segunda via, desconto até o vencimento, código de barras no PDF e baixa sem duplicar.' },
+    3310: { description: 'Extratos em PDF e relatórios com filtro por período e por centro de custo.' },
+  };
   const categoryIn = (state: string): CardState['category'] => STATES.find((known) => known.name === state)?.category ?? 'in-progress';
   const now = (id: number): CardNow => {
     const known = TREE[id];
@@ -595,6 +612,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           ...(parent !== undefined ? { parentId: parent } : {}),
           moves: movesFrom(STATES, undefined, card.state),
           children: sortChildren(children),
+          about: { ...(known?.assignedTo ? { assignedTo: known.assignedTo } : {}), ...ABOUT[id] },
         };
       },
       // A previsão de mentira: as pontas da árvore, mais algumas histórias do time, e um ritmo de uns 6 cards por semana.

@@ -1,5 +1,5 @@
 import type { Snapshot } from '../snapshot';
-import { forecasts, healthGrid, needsAttention } from './room';
+import { healthGrid, needsAttention } from './room';
 import { serviceNeedsAttention } from '../delivery/datadog';
 import { costConfig, costJumps } from '../delivery/aws-cost';
 import { BLOCK_COLUMN, ROOM_BLOCKS } from './layout';
@@ -50,17 +50,10 @@ function awsCostVoice(snapshot: Snapshot, { now }: VoiceContext): BlockVoice {
   return costJumps(reading, snapshot, costConfig(snapshot.variables).alertPercent, now).length > 0 ? SPEAKS : CALM;
 }
 
-function forecastsVoice(snapshot: Snapshot, { now, systemId }: VoiceContext): BlockVoice {
-  const items = forecasts(snapshot, now, systemId);
-  if (items.length === 0) return SPEAKS;
-  return items.some((item) => item.status !== 'on-track') ? SPEAKS : CALM;
-}
-
 const RULES: Partial<Record<RoomBlockId, (snapshot: Snapshot, context: VoiceContext) => BlockVoice>> = {
   health: healthVoice,
   services: (snapshot) => servicesVoice(snapshot),
   awsCost: awsCostVoice,
-  forecasts: forecastsVoice,
 };
 
 /** Se o bloco tem algo a dizer agora. */

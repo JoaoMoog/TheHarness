@@ -77,9 +77,7 @@ const FUNCTION_WORDS: ReadonlyArray<[RegExp, AppFunctionId]> = [
   [/\bdatadog\b/, 'datadog'],
   [/\bsaude\b/, 'health'],
   [/\bo time\b|\bequipe\b/, 'team'],
-  [/\bmeu dia\b/, 'myDay'],
   [/\bvoz\b|\bmicrofone\b/, 'voice'],
-  [/\bprevis/, 'forecasts'],
   [/\bplano da semana\b/, 'plan'],
   [/\bprimeiro dia\b/, 'firstDay'],
 ];

@@ -9,10 +9,11 @@ test.describe('o estado do card e os filhos', () => {
     const children = panel.getByRole('region', { name: /Filhos/ });
     await expect(children).toContainText('4 · 3 abertos');
     await expect(children).toContainText('Ainda faltam 3 filhos terminarem.');
-    // Os abertos primeiro; o fechado por último. Uma tarefa da pessoa abre a tarefa; a de outra pessoa, o Azure.
+    // Os abertos primeiro; o fechado por último. Uma tarefa da pessoa abre a tarefa; a de outra pessoa abre no app, nunca no Azure (0.86.0).
     await expect(children.getByRole('listitem')).toHaveText([/#4498.*Active/, /#4540.*Active/, /#4552.*Marina Duarte.*New/, /#4410.*Carlos Lima.*Closed/]);
     await expect(children.getByRole('link', { name: /#4498/ })).toHaveAttribute('href', /#tarefa-4498$/);
-    await expect(children.getByRole('link', { name: /#4552/ })).toHaveAttribute('href', /_workitems\/edit\/4552$/);
+    await expect(children.getByRole('button', { name: /#4552/ })).toBeVisible();
+    await expect(children.locator('a[href*="_workitems"]')).toHaveCount(0);
 
     // Os estados vêm do Azure, sem o atual.
     const select = panel.getByLabel('Mudar para');
@@ -41,12 +42,25 @@ test.describe('o estado do card e os filhos', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'filhos abertos' })).toHaveCount(0);
   });
 
-  test('na Sala de controle, um card de cima abre o estado e os filhos dele numa janela', async ({ page }) => {
+  test('na Sala de controle, clicar numa Iniciativa abre o card no app: o que faz, estado e filhos, sem ir ao Azure', async ({ page }) => {
     await page.goto('/');
     const list = page.getByRole('list', { name: 'As outras' });
-    await list.getByRole('button', { name: 'Ver estado e filhos de Pagamentos instantâneos 2027' }).click();
-    const dialog = page.getByRole('dialog', { name: '#3001 Pagamentos instantâneos 2027' });
+    // O título do card de cima não é mais um link para o Azure (0.86.0).
+    await expect(list.locator('a[href*="_workitems"]')).toHaveCount(0);
+    await list.getByRole('button', { name: 'Pagamentos instantâneos 2027', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Pagamentos instantâneos 2027' });
+    const about = dialog.getByRole('region', { name: 'O que é e o que faz' });
+    await expect(about).toContainText('Receber e pagar na hora');
+    await expect(about).toContainText('O que precisa ter para terminar');
+    await expect(about).toContainText('Renata Alves');
+    await expect(about).toContainText('30/06/2027');
     await expect(dialog.getByRole('region', { name: /Filhos/ })).toContainText('2 · 2 abertos');
     await expect(dialog.getByRole('region', { name: /Filhos/ }).getByRole('listitem')).toHaveText([/#3100 PIX empresarial.*Active/, /#3150 Cobrança registrada.*Active/]);
+    // Um filho abre na mesma janela, e de lá volta-se ao de cima.
+    await dialog.getByRole('button', { name: '#3100 PIX empresarial' }).click();
+    const epic = page.getByRole('dialog', { name: 'PIX empresarial' });
+    await expect(epic.getByRole('region', { name: 'O que é e o que faz' })).toContainText('PIX para empresas');
+    await epic.getByRole('button', { name: 'Pagamentos instantâneos 2027' }).click();
+    await expect(page.getByRole('dialog', { name: 'Pagamentos instantâneos 2027' })).toBeVisible();
   });
 });

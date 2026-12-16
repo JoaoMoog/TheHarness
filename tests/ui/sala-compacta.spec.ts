@@ -28,7 +28,7 @@ test.describe('a Sala compacta', () => {
     // No fim da Sala: depois de Minhas tarefas e dos blocos da direita, que começam na mesma linha.
     const tasks = (await page.getByRole('region', { name: 'Minhas tarefas' }).boundingBox())!;
     expect((await now.boundingBox())!.y).toBeGreaterThan(tasks.y);
-    const rightFirst = (await page.locator('[data-room-block="myDay"]').boundingBox())!;
+    const rightFirst = (await page.locator('[data-room-block="health"]').boundingBox())!;
     expect(Math.abs(rightFirst.y - tasks.y)).toBeLessThan(2);
     // Uma linha por erro e por item da fila.
     for (const row of await incidents.getByRole('listitem').all()) expect((await row.boundingBox())!.height).toBeLessThan(48);

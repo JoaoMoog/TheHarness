@@ -11,7 +11,7 @@ import { SCHEDULER_NAME, SCHEDULER_PATH, SCHEDULER_VERSION_LINE, SCHEDULER_YAML 
 import { LOG_TAIL_LINES, logTail } from '@shared/domain/delivery/build-failure';
 import { findSecretsInLog } from '@shared/domain/delivery/log-secrets';
 import { advsecBase, readAzureAlert } from '@shared/domain/quality/security-alerts';
-import { MAX_DEPTH, movesFrom, pathsOf, sortChildren } from '@shared/domain/tasks/cards';
+import { MAX_DEPTH, aboutOf, movesFrom, pathsOf, sortChildren } from '@shared/domain/tasks/cards';
 import { BOARD_SAMPLE_MAX, boardPatternOf } from '@shared/domain/tasks/board-pattern';
 import type { BoardContainer, BoardIteration, BoardPattern, BoardSample } from '@shared/domain/tasks/board-pattern';
 import { TEAM_BRANCHES_PER_REPOSITORY, TEAM_CARDS_MAX as TEAM_WORK_CARDS_MAX, TEAM_FILES_PER_BRANCH } from '@shared/domain/delivery/team';
@@ -1005,6 +1005,7 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         ...parentOf(fields),
         moves: movesFrom(states, rules, state),
         children: sortChildren(children),
+        about: aboutOf(fields, personName(fields['System.AssignedTo'])),
       };
     },
 

@@ -38,7 +38,7 @@ import { WorkMapDialog } from '@/components/work-map';
 import { MagnifierDialog } from '@/components/magnifier';
 import { WhatsNewDialog } from '@/components/whats-new';
 import { AlertsDialog } from '@/components/alerts';
-import { DailyDialog, HandoffDialog, HoursDialog, WeekDialog } from './my-day';
+import { DailyDialog } from './my-day';
 import { FollowUpMessageDialog, WaitingDialog } from '@/components/follow-ups';
 import { DemoScriptDialog, TellRequesterDialog, WikiDialog } from '@/components/people';
 import { RecipeDialog } from '@/components/habits';
@@ -125,12 +125,6 @@ export function Overlays(): ReactNode {
       return <AlertsDialog tab={overlay.tab} />;
     case 'daily':
       return <DailyDialog />;
-    case 'hours':
-      return <HoursDialog />;
-    case 'week':
-      return <WeekDialog />;
-    case 'handoff':
-      return <HandoffDialog />;
     case 'waiting-on':
       return <WaitingDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'follow-up-message':

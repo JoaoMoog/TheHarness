@@ -29,15 +29,16 @@ test.describe('a Sala mais simples', () => {
     await expect(page.locator('[data-tour="stats"]')).toHaveCount(0);
   });
 
-  test('de manhã a daily entra no "Agora"; a Sala não troca blocos de lugar pela hora (0.64.0)', async ({ page }) => {
+  test('de manhã a daily não entra mais no "Agora" (0.86.0); a Sala não troca blocos de lugar pela hora (0.64.0)', async ({ page }) => {
     await clockAt(page, '2026-11-25T12:30:00Z'); // 9:30 em Brasília
     await page.goto('/');
-    await expect(agora(page)).toContainText('Sua daily está pronta');
-    // O Meu dia fica no mesmo lugar o dia todo, e não há mais linha "Para depois" nem a chave do momento.
-    await expect(page.locator('#room-my-day')).toBeVisible();
+    await expect(agora(page)).toBeVisible();
+    await expect(agora(page)).not.toContainText('Sua daily está pronta');
+    // O Meu dia saiu da Sala (0.86.0); não há linha "Para depois" nem a chave do momento.
+    await expect(page.locator('#room-my-day')).toHaveCount(0);
     await clockAt(page, '2026-11-25T17:00:00Z'); // 14:00 em Brasília
     await page.reload();
-    await expect(page.locator('#room-my-day')).toBeVisible();
+    await expect(agora(page)).toBeVisible();
     await expect(page.getByText('Para depois', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
     const seeing = page.getByRole('dialog', { name: 'O que eu vejo' });

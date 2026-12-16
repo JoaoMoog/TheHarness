@@ -92,7 +92,7 @@ export function nowQueue(snapshot: Pick<Snapshot, 'tasks' | 'settings' | 'releas
 
   items.push(...habitItems(snapshot, now));
 
-  if (moment === 'morning') items.push({ kind: 'daily', id: 'daily', weight: NOW_WEIGHT.daily, tone: 'info' });
+  // A "Daily pronta" de manhã saiu do Agora na 0.86.0 (João: "não vai ser utilizado"); a daily continua no Ctrl K.
 
   // Um erro em produção (100) passa na frente de tudo; o resto, pelo peso, e no empate o que veio da caixa primeiro.
   return items.map((item, index) => ({ item, index })).sort((a, b) => b.item.weight - a.item.weight || a.index - b.index).map(({ item }) => item);

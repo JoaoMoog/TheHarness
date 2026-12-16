@@ -7,7 +7,7 @@ test.describe('a ajuda de cada bloco', () => {
   test('o "?" de um bloco da Sala explica o bloco e leva à palavra no glossário', async ({ page }) => {
     await page.goto('/');
     await showQuietBlocks(page);
-    for (const block of ['Minhas tarefas', 'Meu dia', 'Saúde por repositório', 'Agora e Precisa de mim', 'Projetos']) {
+    for (const block of ['Minhas tarefas', 'Saúde por repositório', 'Agora e Precisa de mim']) {
       await expect(page.getByRole('button', { name: `O que é ${block}?` })).toBeVisible();
     }
     await openSideTab(page, 'O time');
@@ -84,6 +84,7 @@ test.describe('novidades desta versão', () => {
     await expect(news.getByText(/novidades de \d+ versões, num resumo só/)).toBeVisible();
     await expect(news.getByRole('heading', { name: /Em Inteligência/ })).toBeVisible();
     await expect(news.getByText('Tempo real nas tarefas')).toBeVisible();
+    await expect(news.getByText('Iniciativa, Épico e Feature abrem no Maestro')).toBeVisible();
     await news.getByRole('button', { name: 'Entendi' }).click();
     await expect(news).toBeHidden();
 

@@ -365,6 +365,44 @@ export interface CardChild {
   assignedTo?: string;
 }
 
+/**
+ * O que um card diz de si, em texto simples: a descrição (o que ele faz), os
+ * critérios de aceite, com quem está, a sprint, a área e as tags. É o que a
+ * janela de um card de cima (Iniciativa, Épico, Feature) mostra no app, sem
+ * mandar a pessoa para o Azure.
+ */
+export interface CardAbout {
+  description?: string;
+  acceptance?: string[];
+  assignedTo?: string;
+  iteration?: string;
+  area?: string;
+  tags?: string[];
+  /** Quando o card termina, se alguém pôs a data (Target Date ou Finish Date), no formato do Azure. */
+  targetDate?: string;
+}
+
+/** O que o card diz de si, lido dos campos que o Azure devolve (o HTML vira texto). Só o que tem valor entra. */
+export function aboutOf(fields: Readonly<Record<string, unknown>>, assignedTo?: string): CardAbout {
+  const read = (name: string): string => (typeof fields[name] === 'string' ? (fields[name] as string) : '');
+  const description = textOfHtml(read('System.Description'));
+  const acceptance = acceptanceOf(read('Microsoft.VSTS.Common.AcceptanceCriteria'));
+  const tags = read('System.Tags')
+    .split(';')
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+  const targetDate = read('Microsoft.VSTS.Scheduling.TargetDate') || read('Microsoft.VSTS.Scheduling.FinishDate');
+  return {
+    ...(description ? { description } : {}),
+    ...(acceptance.length > 0 ? { acceptance } : {}),
+    ...(assignedTo ? { assignedTo } : {}),
+    ...(read('System.IterationPath') ? { iteration: read('System.IterationPath') } : {}),
+    ...(read('System.AreaPath') ? { area: read('System.AreaPath') } : {}),
+    ...(tags.length > 0 ? { tags } : {}),
+    ...(targetDate ? { targetDate } : {}),
+  };
+}
+
 /** Um card, os estados para onde ele pode ir agora e os filhos dele: o que a pessoa vê antes de mudar o estado. */
 export interface CardStatus {
   id: number;
@@ -380,6 +418,8 @@ export interface CardStatus {
   moves: CardState[];
   /** Os filhos diretos, os abertos primeiro. */
   children: CardChild[];
+  /** O que o card diz de si (descrição, critérios, sprint...). Ausente em leituras antigas. */
+  about?: CardAbout;
 }
 
 /** O que aconteceu ao mudar o estado de um card. */

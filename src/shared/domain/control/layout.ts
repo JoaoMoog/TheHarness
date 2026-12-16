@@ -62,24 +62,22 @@ export function canCollapse(block: RoomBlockId): boolean {
  */
 // Na 0.64.0 saíram os números da Sala ('stats'), o Fluxo ao vivo ('feed') e a Linha do tempo ('timeline'):
 // repetiam o sino e o "Agora". Um jeito guardado com eles só os perde (`readLayout`).
-export type RoomBlockId = 'needsMe' | 'tasks' | 'team' | 'myDay' | 'incidents' | 'health' | 'services' | 'awsCost' | 'forecasts';
+// Na 0.86.0 saíram o Meu dia ('myDay') e os Projetos ('forecasts'): ninguém usava, e deixavam um buraco ao lado das tarefas.
+export type RoomBlockId = 'needsMe' | 'tasks' | 'team' | 'incidents' | 'health' | 'services' | 'awsCost';
 export type RoomColumn = 'top' | 'side' | 'main';
 export type RoomMode = 'simple' | 'complete' | 'custom';
 
-export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'needsMe', 'tasks', 'team', 'myDay', 'health', 'services', 'awsCost', 'forecasts'];
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'needsMe', 'tasks', 'team', 'health', 'services', 'awsCost'];
 export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
 
 export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
   needsMe: 'top',
   tasks: 'side',
   team: 'side',
-  // O Meu dia fica à direita: a coluna da esquerda é das tarefas, em abas (Sala equilibrada).
-  myDay: 'main',
   incidents: 'top',
   health: 'main',
   services: 'main',
   awsCost: 'main',
-  forecasts: 'main',
 };
 
 /**

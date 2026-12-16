@@ -62,11 +62,6 @@ export const helpTexts = {
       what: 'O que mudou desde o seu último "Visto": build quebrado, card que mudou no Azure, PR esperando você, Subida que entrou no ar. Com a IA ligada, ela diz por onde começar.',
       todo: 'Siga a ordem do "Comece por" e clique em "Visto" quando terminar de ler.',
     },
-    myDay: {
-      title: 'Meu dia',
-      what: 'A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app.',
-      todo: 'Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo.',
-    },
     incidents: {
       title: 'Erros em produção',
       what: 'Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um.',
@@ -101,11 +96,6 @@ export const helpTexts = {
       title: 'Teste no grupo do Teams',
       what: 'A funcionalidade em homologação foi postada no grupo de homologação do Teams, com o roteiro de teste em Excel e quem pediu. Quem testa responde lá, e a resposta aparece aqui sozinha.',
       todo: '"Aprovado" (ou 👍) libera para produção: o de acordo fica registrado com quem aprovou. "Falhou" volta a tarefa para você e vai como comentário no card. Para subir sem a aprovação, registre o de acordo com o motivo.',
-    },
-    forecasts: {
-      title: 'Projetos',
-      what: 'Quanto falta em cada projeto e se ele está no prazo, pelos cards e prazos de cada sistema.',
-      todo: 'Clique num projeto para ver o card que pode atrasar.',
     },
     promotions: {
       title: 'Subidas',

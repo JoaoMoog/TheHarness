@@ -21,9 +21,9 @@ describe('Sala por papel', () => {
     }
   });
 
-  it('só há dois perfis: Analista (vê tudo) e Líder (vê o time, projetos e custos)', () => {
+  it('só há dois perfis: Analista (vê tudo) e Líder (vê o time e os custos; Projetos saiu na 0.86.0)', () => {
     expect(ROOM_ROLES).toEqual(['dev', 'lead']);
-    expect(roleBlocks('lead')).toEqual(expect.arrayContaining(['team', 'awsCost', 'forecasts']));
+    expect(roleBlocks('lead')).toEqual(expect.arrayContaining(['team', 'awsCost']));
     expect(layoutForRole('dev').mode).toBe('complete');
   });
 

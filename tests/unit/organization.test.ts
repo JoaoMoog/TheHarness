@@ -156,8 +156,8 @@ describe('Sala do meu jeito', () => {
     expect(fromSimple.mode).toBe('custom');
     expect(visibleBlocks(fromSimple, 'side')).toEqual(['tasks']);
     expect(visibleBlocks(fromSimple, 'main')).toEqual([]);
-    const shownAgain = toggleBlock(fromSimple, 'forecasts', true);
-    expect(visibleBlocks(shownAgain, 'main')).toEqual(['forecasts']);
+    const shownAgain = toggleBlock(fromSimple, 'awsCost', true);
+    expect(visibleBlocks(shownAgain, 'main')).toEqual(['awsCost']);
   });
 
   it('reordena dentro do lugar do bloco, e para nas pontas', () => {
@@ -166,9 +166,9 @@ describe('Sala do meu jeito', () => {
     expect(visibleBlocks(down, 'side')).toEqual(['team', 'tasks']);
     expect(visibleBlocks(down, 'main')).toEqual(visibleBlocks(COMPLETE_LAYOUT, 'main'));
     expect(moveBlock(COMPLETE_LAYOUT, 'tasks', -1)).toBe(COMPLETE_LAYOUT);
-    expect(moveBlock(COMPLETE_LAYOUT, 'forecasts', 1)).toBe(COMPLETE_LAYOUT);
-    const upTwice = moveBlock(moveBlock(COMPLETE_LAYOUT, 'health', -1), 'health', -1);
-    expect(visibleBlocks(upTwice, 'main')).toEqual(['health', 'myDay', 'services', 'awsCost', 'forecasts']);
+    expect(moveBlock(COMPLETE_LAYOUT, 'awsCost', 1)).toBe(COMPLETE_LAYOUT);
+    const upOnce = moveBlock(COMPLETE_LAYOUT, 'awsCost', -1);
+    expect(visibleBlocks(upOnce, 'main')).toEqual(['health', 'awsCost', 'services']);
   });
 
   it('voltar a "Do meu jeito" recupera o que foi escolhido', () => {
@@ -177,11 +177,11 @@ describe('Sala do meu jeito', () => {
     expect(visibleBlocks(back, 'side')).toEqual(['tasks']);
   });
 
-  it('Sala equilibrada: à esquerda só as abas das tarefas; o Meu dia à direita, e só os fixos não recolhem', () => {
+  it('Sala equilibrada: à esquerda só as abas das tarefas; sem Meu dia e Projetos (0.86.0), e só os fixos não recolhem', () => {
     expect(visibleBlocks(COMPLETE_LAYOUT, 'side')).toEqual(['tasks', 'team']);
-    expect(visibleBlocks(COMPLETE_LAYOUT, 'main').slice(0, 2)).toEqual(['myDay', 'health']);
+    expect(visibleBlocks(COMPLETE_LAYOUT, 'main')).toEqual(['health', 'services', 'awsCost']);
     expect(canCollapse('health')).toBe(true);
-    expect(canCollapse('myDay')).toBe(true);
+    expect(canCollapse('awsCost')).toBe(true);
     expect(canCollapse('tasks')).toBe(false);
     expect(canCollapse('needsMe')).toBe(false);
     expect(canCollapse('incidents')).toBe(false);

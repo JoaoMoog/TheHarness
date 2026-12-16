@@ -6,7 +6,7 @@ test.describe('a árvore do Azure', () => {
     const tree = page.getByRole('navigation', { name: 'Onde este card fica' });
     await expect(tree.getByRole('listitem')).toHaveText([/Iniciativa\s*Portal do cliente/, /Épico\s*Autoatendimento/, /Feature\s*Extratos e relatórios/, /História\s*Este card/]);
     await tree.getByRole('button', { name: 'Extratos e relatórios' }).click();
-    const dialog = page.getByRole('dialog', { name: '#3310 Extratos e relatórios' });
+    const dialog = page.getByRole('dialog', { name: 'Extratos e relatórios' });
     await expect(dialog.getByRole('link', { name: 'Abrir no Azure' })).toHaveAttribute('href', /_workitems\/edit\/3310$/);
     await expect(dialog.getByRole('region', { name: /Filhos/ })).toContainText('3 · 2 abertos');
   });

@@ -3349,7 +3349,6 @@ export const t = {
     someOpen: (open: number) => plural(open, 'Ainda falta 1 filho terminar.', `Ainda faltam ${open} filhos terminarem.`),
     nobody: 'sem responsável',
     yourTask: 'Abrir a tarefa',
-    openInAzure: (title: string) => `Abrir “${title}” no Azure`,
     blockTitle: (open: number) => plural(open, 'Este card ainda tem 1 filho aberto', `Este card ainda tem ${open} filhos abertos`),
     blockBody: (state: string) =>
       `Um card normalmente só vai para “${state}” depois que tudo dentro dele terminou. O Azure pode aceitar mesmo assim, mas os filhos continuam abertos e o trabalho fica pela metade.`,
@@ -3357,7 +3356,19 @@ export const t = {
     blockCancel: 'Voltar',
     blockConfirm: (state: string) => `Mudar para “${state}” mesmo assim`,
     see: 'Estado e filhos',
-    seeFor: (title: string) => `Ver estado e filhos de ${title}`,
+    seeFor: (title: string) => `Abrir ${title}`,
+    about: {
+      what: 'O que é e o que faz',
+      noDescription: 'Este card ainda não tem descrição no Azure.',
+      acceptance: 'O que precisa ter para terminar',
+      owner: 'Com quem está',
+      iteration: 'Sprint',
+      area: 'Área',
+      target: 'Termina em',
+      project: 'Projeto',
+      tags: 'Tags',
+      partOf: 'faz parte de',
+    },
   },
 
   /** A árvore do Azure acima dos cards: Iniciativa, Épico, Feature... */

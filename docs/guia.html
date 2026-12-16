@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.85.0</title>
+<title>Guia do Maestro 0.86.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -155,13 +155,11 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <tr><td>Minhas tarefas</td><td>Em cima, a tarefa em que você está e onde parou. Embaixo, as outras em árvore: iniciativa, épico, feature.</td><td>Na tela Tarefas (no menu lateral, ou &quot;Ver todas&quot;) você filtra por estado e tipo do card, procura por número ou branch e vê o card, os commits e os PRs de cada uma.</td></tr>
 <tr><td>O time agora</td><td>Em que Features e cards cada pessoa do time está, até onde cada um chegou (PR, homologação, pipeline) e quando mexeu por último. Lido do Azure DevOps a cada minuto, com o bloco aberto. As sessões do VS Code dos colegas ficam no computador deles e não aparecem aqui.</td><td>Clique numa pessoa para ver tudo dela, ou num card para abrir o card. Em &quot;Quem é do time&quot;, tire quem não é do time.</td></tr>
 <tr><td>Parado e prazos</td><td>As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado.</td><td>Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência.</td></tr>
-<tr><td>Meu dia</td><td>A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app.</td><td>Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo.</td></tr>
 <tr><td>Erros em produção</td><td>Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um.</td><td>Crie o card de bug com um clique, ou deixe o Maestro criar e começar a investigação sozinho (Ajustes).</td></tr>
 <tr><td>Saúde por repositório</td><td>Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou instável.</td><td>O que tem problema vem primeiro. Clique numa célula para ver o log da pipeline.</td></tr>
 <tr><td>Serviços no Datadog</td><td>Cada serviço que o Datadog olha, com o pior estado dos monitores dele e os erros nos logs da última hora. Os que pedem atenção vêm primeiro. Só aparece com o Datadog conectado.</td><td>Clique em &quot;Ver erros no Datadog&quot; para abrir os logs do serviço. Um monitor em alerta também aparece em &quot;Erros em produção&quot; e pode virar card de bug.</td></tr>
 <tr><td>Custo da AWS</td><td>Quanto cada sistema custou na AWS na última semana, comparado com a semana anterior, lido do Cost Explorer pela tag de custo dos recursos. Um aumento grande logo depois de uma Subida aparece em destaque e vira aviso.</td><td>Defina a tag de custo dos recursos (AWS_CUSTO_TAG) em Ajustes › Avançado. Cada leitura custa US$ 0,01; o Maestro lê no máximo a cada 6 horas.</td></tr>
 <tr><td>Para aprovar</td><td>Tudo o que o Maestro faria lá fora e espera o seu ok: PR de correção, respostas a revisões, card novo ou mudado, comentário, post no Teams, pipeline de novo, PR de hotfix de volta para a dev, a mensagem para quem pediu e a página da wiki. Nada disso acontece sozinho.</td><td>No sino, aba &quot;Para aprovar&quot;: veja o que cada um vai fazer e aprove ou recuse, um a um ou marcando vários. Em &quot;Deixar rodar sozinho&quot; você libera um tipo, se quiser; tudo vem desligado.</td></tr>
-<tr><td>Projetos</td><td>Quanto falta em cada projeto e se ele está no prazo, pelos cards e prazos de cada sistema.</td><td>Clique num projeto para ver o card que pode atrasar.</td></tr>
 </tbody></table></div>
 <h3 style="margin-top:1.4em">Nas outras telas</h3>
 <div class="scroll"><table class="help">
@@ -203,6 +201,11 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.86.0</h3>
+<ul class="news">
+<li><b>Iniciativa, Épico e Feature abrem no Maestro.</b> Em Minhas tarefas, clicar num card de cima abre uma janela com o que ele é e faz (a descrição e o que precisa ter para terminar), com quem está, a sprint, o estado e os filhos. Um filho abre na mesma janela; nada leva mais ao Azure sem você pedir.</li>
+<li><b>Sala sem buraco.</b> Saíram os blocos Projetos e Meu dia (daily pronta, horas no card, passar o bastão e minha semana). O &quot;Agora&quot; foi para o lado das tarefas, em vez de ficar sozinho lá embaixo.</li>
+</ul>
 <h3>0.85.0</h3>
 <ul class="news">
 <li><b>Resolver com o agente.</b> Numa correção pontual, &quot;Resolver com o agente&quot; pergunta de qual branch partir (produção, por padrão) e se falta alguma resposta ou alguém para consultar. Sem pendência, o agente começa; com pendência, a tarefa espera e o card pode ir para um estado de pendente no Azure, só com o seu &quot;Aprovar&quot;.</li>
@@ -212,7 +215,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <ul class="news">
 <li><b>A visão do líder: quem está em quê.</b> &quot;O time agora&quot; deixou de ser uma lista de branches. Cada pessoa aparece com as Features e os cards em que está, até onde cada card chegou (PR, dev, homologação, pipeline) e quando mexeu por último. Dá para ver também por Feature: quem está em cada uma. Com o bloco aberto, o Maestro lê o time a cada minuto.</li>
 <li><b>Quem é e quem não é do time.</b> Em &quot;Quem é do time&quot;, o líder tira quem não é do time (ou fica só com quem marcar). Quem sai some da visão do time e da daily, mas continua no aviso de &quot;mexe nos mesmos arquivos&quot;.</li>
-<li><b>Dois perfis: Analista e Líder.</b> A Sala pronta por perfil agora tem só Analista (vê tudo) e Líder (vê o time, os projetos e os custos). QA e PO saíram.</li>
+<li><b>Dois perfis: Analista e Líder.</b> A Sala pronta por perfil agora tem só Analista (vê tudo) e Líder (vê o time e os custos). QA e PO saíram.</li>
 </ul>
 <h3>0.83.0</h3>
 <ul class="news">
@@ -221,10 +224,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <h3>0.82.0</h3>
 <ul class="news">
 <li><b>As de hoje escolhidas pelo Copilot.</b> Ao escolher as de hoje, o Copilot olha o que você está fazendo: as sessões do VS Code, os commits e os cards. Ele já marca até três tarefas, diz o que entregar em cada uma e o dia numa frase. Você confere e começa; nada vai para o Azure.</li>
-</ul>
-<h3>0.81.0</h3>
-<ul class="news">
-<li><b>Todo card nasce com horas.</b> Todo card que o Maestro monta vem com o tempo estimado em horas, num número par (8, 10, 12, 16, 24...), como uma pessoa faria a tarefa sem IA, com folga. A estimativa vai para o card e o que falta, pelo andamento, também. Você muda no &quot;Confira antes de criar&quot;.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -339,7 +338,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.85.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.86.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

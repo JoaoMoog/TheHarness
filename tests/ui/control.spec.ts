@@ -26,10 +26,11 @@ test.describe('a Sala de controle', () => {
     await expect(page.getByRole('list', { name: 'Os números de agora' })).toHaveCount(0);
 
     await showQuietBlocks(page);
-    for (const name of ['Minhas tarefas', 'Saúde por repositório', 'Agora', 'Projetos']) {
+    for (const name of ['Minhas tarefas', 'Saúde por repositório', 'Agora']) {
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     }
-    for (const name of ['Fluxo ao vivo', 'Linha do tempo']) await expect(page.getByRole('heading', { name, exact: true })).toHaveCount(0);
+    // Projetos e Meu dia saíram na 0.86.0, como o Fluxo ao vivo e a Linha do tempo na 0.64.0.
+    for (const name of ['Fluxo ao vivo', 'Linha do tempo', 'Projetos', 'Meu dia']) await expect(page.getByRole('heading', { name, exact: true })).toHaveCount(0);
     // A tarefa atual, com o "onde parei" e o campo para comentar no card.
     await expect(page.getByText('Você está em', { exact: true })).toBeVisible();
     // Comentar no card fica em "Mais" da tarefa (0.61.0).

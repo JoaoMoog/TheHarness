@@ -13,7 +13,7 @@ export const rolesTexts = {
   name: { dev: 'Analista', lead: 'Líder' } satisfies Record<RoomRole, string>,
   hint: {
     dev: 'Tudo: tarefas, Subidas, pipelines, saúde e custos.',
-    lead: 'Quem do time está em cada Feature, projetos, prazos e custos.',
+    lead: 'Quem do time está em cada Feature, a saúde e os custos.',
   } satisfies Record<RoomRole, string>,
   current: (role: RoomRole, adjusted: boolean) => `Sala ${role === 'lead' ? 'do líder' : `do ${rolesTexts.name[role].toLowerCase()}`}${adjusted ? ', ajustada por você' : ''}`,
   applied: (role: RoomRole) => `Pronto: a Sala agora é a ${role === 'lead' ? 'do líder' : `do ${rolesTexts.name[role].toLowerCase()}`}.`,

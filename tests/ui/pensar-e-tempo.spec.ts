@@ -75,7 +75,7 @@ test.describe('IA que pensa antes e ver o tempo', () => {
   test('"Quando fica pronto?" na Feature dá as datas com chance e o texto para o gestor', async ({ page }) => {
     await page.goto('/#tarefa-4467');
     await page.getByRole('navigation', { name: 'Onde este card fica' }).getByRole('button', { name: 'Extratos e relatórios' }).click();
-    await page.getByRole('dialog', { name: '#3310 Extratos e relatórios' }).getByRole('button', { name: 'Quando fica pronto?' }).click();
+    await page.getByRole('dialog', { name: 'Extratos e relatórios' }).getByRole('button', { name: 'Quando fica pronto?' }).click();
     const dialog = page.getByRole('dialog', { name: 'Quando fica pronto?' });
     await expect(dialog.locator('[data-forecast-p="85"]')).toContainText('85% de chance até aqui');
     await expect(dialog.locator('[data-forecast-p="50"]')).toBeVisible();

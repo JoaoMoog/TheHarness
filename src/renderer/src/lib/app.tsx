@@ -65,9 +65,6 @@ export type Overlay =
   | { kind: 'incidents' }
   /** "Meu dia": a daily pronta, as horas no card, a semana em números e a passagem de bastão. */
   | { kind: 'daily' }
-  | { kind: 'hours' }
-  | { kind: 'week' }
-  | { kind: 'handoff' }
   /** "Esperando alguém": quem a tarefa espera, e o card de outro time para vigiar. */
   | { kind: 'waiting-on'; taskId: string }
   /** A cobrança (ou o aviso para quem pediu), para revisar e copiar. */

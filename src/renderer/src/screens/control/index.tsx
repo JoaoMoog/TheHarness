@@ -10,7 +10,6 @@ import { Button, Modal, cx, useDismiss } from '@/components/kit';
 import { useNow } from '@/components/now';
 import { useApp } from '@/lib/app';
 import { useRoomLayout } from '@/lib/room-layout';
-import { MyDayPanel } from '@/components/my-day';
 import { NoticeBanner, TeamPanel } from '@/components/team';
 import { FocusRoom, FocusSummary, useFocusMode } from '@/components/focus-mode';
 import { SetupBanner } from '@/components/help';
@@ -24,7 +23,6 @@ import { readRemembered, useRemembered, useRememberedFlag } from '@/lib/remember
 import { c } from './shared';
 import { ActionBar, LiveClock } from './actions';
 import { CurrentTask, MyTasks } from './my-tasks';
-import { Forecasts } from './forecasts';
 import { HealthBlock } from './merged';
 import { DaySentenceLine } from './day-sentence';
 import { CleanupSuggestion } from './cleanup';
@@ -45,14 +43,12 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, (props: { shown: readonly RoomBlockId
   needsMe: NowCard,
   tasks: MyTasks,
   team: TeamPanel,
-  myDay: MyDayPanel,
   // Mora dentro do "Agora" (NowCard): veja INSIDE_NOW.
   incidents: () => null,
   // A saúde e os serviços do Datadog são um bloco só, com Repositórios e Datadog (0.60.0).
   health: ({ shown }) => <HealthBlock start="health" both={shown.includes('services')} />,
   services: ({ shown }) => <HealthBlock start="services" both={shown.includes('health')} />,
   awsCost: AwsCostPanel,
-  forecasts: Forecasts,
 };
 
 
@@ -313,30 +309,32 @@ export function ControlRoomScreen(): ReactNode {
           <SetupBanner />
           <FocusSummary />
           {starting ? null : <PinnedBlocks />}
-          {side.length > 0 || main.length > 0 ? (
-            <div className={cx('grid grid-cols-1 items-start gap-4', side.length > 0 && main.length > 0 && 'xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]')}>
-              {side.length > 0 ? (
-                <div className="flex min-w-0 flex-col gap-4">
-                  <SideColumn blocks={side} />
-                </div>
-              ) : null}
-              {main.length > 0 ? (
-                // Uma coluna só, cada bloco com a largura toda (0.65.0): lado a lado, blocos de alturas
-                // diferentes deixavam buracos. Com as abas da esquerda, a direita começa na altura do bloco, não das abas.
-                <div className={cx('flex min-w-0 flex-col gap-4', side.length > 1 && 'xl:mt-12')}>
-                  {main.map((block) => (
-                    <div key={block} className="min-w-0">
-                      <RoomBlock block={block} shown={allShown} />
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-          {/* O "Agora" (com os erros em produção) fica no fim da Sala, a pedido do João (0.65.0). */}
-          {(starting ? [] : top).map((block) => (
-            <RoomBlock key={block} block={block} />
-          ))}
+          {(() => {
+            // O "Agora" (com os erros em produção) vem depois dos outros blocos, a pedido do João (0.65.0).
+            const right = [...main, ...(starting ? [] : top)];
+            if (side.length === 0 && right.length === 0) return null;
+            // Com as tarefas na esquerda, o resto (o "Agora" no fim) fica na coluna da direita, ao lado delas:
+            // embaixo, a largura toda, deixava um buraco grande ao lado da lista de tarefas (0.86.0).
+            return (
+              <div className={cx('grid grid-cols-1 items-start gap-4', side.length > 0 && right.length > 0 && 'xl:grid-cols-[minmax(22rem,30rem)_minmax(0,1fr)]')}>
+                {side.length > 0 ? (
+                  <div className="flex min-w-0 flex-col gap-4">
+                    <SideColumn blocks={side} />
+                  </div>
+                ) : null}
+                {right.length > 0 ? (
+                  // Uma coluna só, cada bloco com a largura toda (0.65.0). Com as abas da esquerda, a direita começa na altura do bloco, não das abas.
+                  <div data-room-right className={cx('flex min-w-0 flex-col gap-4', side.length > 1 && 'xl:mt-12')}>
+                    {right.map((block) => (
+                      <div key={block} className="min-w-0">
+                        <RoomBlock block={block} shown={allShown} />
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })()}
           {starting ? null : <CalmLines calm={arranged.calm} />}
           {starting ? null : <CleanupSuggestion roomBlocks={[...top, ...side, ...candidates]} />}
         </>

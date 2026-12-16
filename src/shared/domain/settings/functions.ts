@@ -23,9 +23,7 @@ export type AppFunctionId =
   | 'datadog'
   | 'health'
   | 'team'
-  | 'myDay'
-  | 'voice'
-  | 'forecasts';
+  | 'voice';
 
 export interface AppFunction {
   id: AppFunctionId;
@@ -52,9 +50,7 @@ export const APP_FUNCTIONS: readonly AppFunction[] = [
   { id: 'datadog', screens: [], blocks: ['services'] },
   { id: 'health', screens: [], blocks: ['health'] },
   { id: 'team', screens: [], blocks: ['team'] },
-  { id: 'myDay', screens: [], blocks: ['myDay'] },
   { id: 'voice', screens: [], blocks: [] },
-  { id: 'forecasts', screens: [], blocks: ['forecasts'] },
 ];
 
 export const APP_FUNCTION_IDS: readonly AppFunctionId[] = APP_FUNCTIONS.map((each) => each.id);

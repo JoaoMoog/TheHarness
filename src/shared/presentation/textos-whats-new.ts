@@ -18,6 +18,21 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.86.0',
+    items: [
+      {
+        title: 'Iniciativa, Épico e Feature abrem no Maestro',
+        text: 'Em Minhas tarefas, clicar num card de cima abre uma janela com o que ele é e faz (a descrição e o que precisa ter para terminar), com quem está, a sprint, o estado e os filhos. Um filho abre na mesma janela; nada leva mais ao Azure sem você pedir.',
+        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Sala sem buraco',
+        text: 'Saíram os blocos Projetos e Meu dia (daily pronta, horas no card, passar o bastão e minha semana). O "Agora" foi para o lado das tarefas, em vez de ficar sozinho lá embaixo.',
+        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.85.0',
     items: [
       {
@@ -46,7 +61,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: 'Dois perfis: Analista e Líder',
-        text: 'A Sala pronta por perfil agora tem só Analista (vê tudo) e Líder (vê o time, os projetos e os custos). QA e PO saíram.',
+        text: 'A Sala pronta por perfil agora tem só Analista (vê tudo) e Líder (vê o time e os custos). QA e PO saíram.',
       },
     ],
   },
