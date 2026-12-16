@@ -48,8 +48,6 @@ export type Overlay =
   | { kind: 'agent-guide'; agent: AgentId | 'base' }
   /** O estado de um card no Azure e os filhos dele: um card de cima, que não é tarefa da pessoa. */
   | { kind: 'card-status'; cardId: number; title?: string }
-  /** "Minhas tarefas" numa janela maior, com a árvore inteira para expandir e recolher. */
-  | { kind: 'my-tasks' }
   /** "Sala do meu jeito": quais blocos da Sala aparecem e em que ordem. */
   | { kind: 'room-layout' }
   /** O glossário do app; aberto numa palavra, rola até ela. */

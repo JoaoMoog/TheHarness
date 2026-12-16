@@ -17,15 +17,16 @@ import { QUESTION_GROUPS, QUESTION_VARIABLES, answersOf, checkAnswer, currentAns
 import { VARIABLES, variablesOf } from '../../src/shared/domain/connections/variables';
 import { t } from '../../src/shared/presentation/textos';
 
-describe('o menu com 4 lugares', () => {
-  it('tem exatamente quatro lugares: Sala, Entregas, Inteligência e Ajustes (a Hoje saiu)', () => {
-    expect(PLACES.map((place) => t.nav.place[place.id])).toEqual(['Sala', 'Entregas', 'Inteligência', 'Ajustes']);
+describe('o menu com 5 lugares', () => {
+  it('tem cinco lugares: Sala, Tarefas (0.77.0), Entregas, Inteligência e Ajustes (a Hoje saiu)', () => {
+    expect(PLACES.map((place) => t.nav.place[place.id])).toEqual(['Sala', 'Tarefas', 'Entregas', 'Inteligência', 'Ajustes']);
   });
 
-  it('cada tela fica num lugar: a tarefa na Sala, as Conexões em Ajustes', () => {
+  it('cada tela fica num lugar: a tarefa em Tarefas, as Conexões em Ajustes', () => {
     const cases: Array<[Route, string]> = [
       [{ screen: 'control' }, 'room'],
-      [{ screen: 'task', ref: '4521' }, 'room'],
+      [{ screen: 'task', ref: '4521' }, 'tasks'],
+      [{ screen: 'tasks' }, 'tasks'],
       [{ screen: 'promotions' }, 'delivery'],
       [{ screen: 'environments' }, 'delivery'],
       [{ screen: 'pipelines', pipelineId: 'p1' }, 'delivery'],

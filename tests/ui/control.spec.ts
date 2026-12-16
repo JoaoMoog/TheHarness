@@ -145,8 +145,8 @@ test.describe('Minhas tarefas em árvore', () => {
   });
 });
 
-test.describe('Minhas tarefas: recolher e ver maior', () => {
-  test('recolhe e expande em qualquer nível, abre numa janela maior e lembra o que ficou recolhido', async ({ page }) => {
+test.describe('Minhas tarefas: recolher e ver todas', () => {
+  test('recolhe e expande em qualquer nível, abre a tela Tarefas e lembra o que ficou recolhido', async ({ page }) => {
     await page.goto('/');
     const list = page.getByRole('list', { name: 'As outras' });
     const story = list.getByRole('listitem').filter({ hasText: 'Erro ao gerar segunda via de boleto' });
@@ -156,23 +156,22 @@ test.describe('Minhas tarefas: recolher e ver maior', () => {
     await expect(story).toHaveCount(0);
     await expect(list.getByRole('button', { name: 'Expandir Boletos' })).toHaveAttribute('aria-expanded', 'false');
 
-    // A janela maior mostra a mesma árvore, com o recolhido igual.
-    await page.getByRole('button', { name: 'Ver maior' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Minhas tarefas' });
-    const big = dialog.getByRole('list', { name: 'As outras' });
+    // A tela Tarefas mostra a mesma árvore, com o recolhido igual.
+    await page.getByRole('link', { name: 'Ver todas' }).click();
+    const screen = page.getByRole('main');
+    const big = screen.getByRole('list', { name: 'Lista de tarefas' });
     await expect(big.getByRole('button', { name: 'Expandir Boletos' })).toBeVisible();
     await expect(big.getByRole('listitem').filter({ hasText: 'Erro ao gerar segunda via de boleto' })).toHaveCount(0);
     // Recolher a Iniciativa esconde tudo dentro dela, até os netos; expandir tudo traz de volta.
     await big.getByRole('button', { name: 'Recolher Pagamentos instantâneos 2027' }).click();
     await expect(big.getByRole('listitem').filter({ hasText: 'Boletos' })).toHaveCount(0);
     // Enquanto algo estiver aberto, o botão recolhe tudo; com tudo recolhido, ele expande tudo.
-    await dialog.getByRole('button', { name: 'Recolher tudo' }).click();
+    await screen.getByRole('button', { name: 'Recolher tudo' }).click();
     await expect(big.getByRole('button', { name: /^Recolher / })).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Expandir tudo' }).click();
+    await screen.getByRole('button', { name: 'Expandir tudo' }).click();
     await expect(big.getByRole('listitem').filter({ hasText: 'Erro ao gerar segunda via de boleto' })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Recolher tudo' }).click();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
+    await screen.getByRole('button', { name: 'Recolher tudo' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
 
     // Recolhido continua recolhido ao reabrir o app.
     await page.reload();

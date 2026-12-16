@@ -45,7 +45,9 @@ describe('os lugares e os endereços deles', () => {
   });
 
   it('leva os endereços das telas antigas (a Hoje e as que viraram a Hoje) para a Sala', () => {
-    for (const old of ['#hoje', '#trabalho', '#visao-geral', '#tarefas', '#caixa-de-entrada']) expect(parseHash(old)).toEqual({ screen: 'control' });
+    for (const old of ['#hoje', '#trabalho', '#visao-geral', '#caixa-de-entrada']) expect(parseHash(old)).toEqual({ screen: 'control' });
+    // #tarefas voltou a ser uma tela (0.77.0).
+    expect(parseHash('#tarefas')).toEqual({ screen: 'tasks' });
     expect(parseHash('')).toEqual(HOME);
     expect(HOME).toEqual({ screen: 'control' });
   });

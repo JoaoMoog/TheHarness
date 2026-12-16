@@ -30,11 +30,14 @@ import { PromotionsScreen } from '@/screens/promotions';
 import { EnvironmentsScreen } from '@/screens/environments';
 import { SettingsScreen } from '@/screens/settings';
 import { TaskScreen } from '@/screens/task';
+import { TasksScreen } from '@/screens/tasks';
 
 function Screen({ route }: { route: Route }): ReactNode {
   switch (route.screen) {
     case 'control':
       return <ControlRoomScreen />;
+    case 'tasks':
+      return <TasksScreen />;
     case 'task':
       return <TaskScreen taskRef={route.ref} />;
     case 'promotions':

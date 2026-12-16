@@ -5,6 +5,7 @@ import type { ProofJudgeInput } from './ai/agent-proof';
 import type { AgentsMdFacts } from '../domain/brain/agents-md';
 import type { ForecastData } from '../domain/tasks/forecast';
 import type { FileHeat } from '../domain/delivery/hotspots';
+import type { TaskCommit } from '../domain/tasks/task-board';
 import type { FoundBranch, TeamBuild, TeamPullRequest } from '../domain/delivery/team';
 import type { HomologNotice } from '../domain/delivery/homolog-notice';
 import type { PairVerdict } from '../domain/brain/brain-ai';
@@ -683,6 +684,12 @@ export interface ReposService {
    * correção de bug e quem fez. Não muda nada.
    */
   fileHeat?(input: { path: string; branch: string; days: number; signal?: AbortSignal }): Promise<{ branch: string; files: FileHeat[] }>;
+  /**
+   * Os commits da branch de uma tarefa que `base` ainda não tem (os mais
+   * recentes primeiro, até `max`), lidos deste computador, sem ir ao servidor.
+   * Sem a branch aqui, a do servidor como foi trazida da última vez. Não muda nada.
+   */
+  taskCommits?(input: { path: string; branch: string; base?: string; max: number; signal?: AbortSignal }): Promise<{ commits: TaskCommit[]; base?: string; more: boolean } | null>;
 }
 
 export interface ReviewCheckout {

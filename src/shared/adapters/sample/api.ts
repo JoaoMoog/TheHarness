@@ -13,6 +13,7 @@ import { resolveLogLeak } from '../../domain/delivery/log-secrets';
 import { noticeForTask } from '../../domain/delivery/homolog-notice';
 import { riskActions } from '../../application/delivery/risk';
 import { releaseContentsActions } from '../../application/delivery/release-contents';
+import { taskCommitsActions } from '../../application/tasks/task-commits';
 import { startActions } from '../../application/tasks/start';
 import { codeReviewActions } from '../../application/review/code-review';
 import { agentActions } from '../../application/ai/agents';
@@ -394,6 +395,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const vscode = vscodeAgentsActions({ read: () => snapshot, write: (next) => update(next), services });
   vscode.start();
   const contents = releaseContentsActions({ read: () => snapshot, services, now: () => context().now });
+  const commits = taskCommitsActions({ read: () => snapshot, services, now: () => context().now });
   const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // Qualidade antes da homologação: critérios em testes, quem é afetado, o tamanho do PR e a lista de pronto.
   const quality = qualityActions({ read: () => snapshot, write: (next) => update(next), context, services });
@@ -991,6 +993,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     endHomologNotice: team.endHomologNotice,
     assessRisk: risk.assessRisk,
     releaseContents: contents.releaseContents,
+    taskCommits: commits.taskCommits,
     async sendTaskChanges(taskId) {
       const sent = await freshness.sendTaskChanges(taskId);
       // O exemplo não tem Git para contar de novo: o que foi enviado deixa de faltar.

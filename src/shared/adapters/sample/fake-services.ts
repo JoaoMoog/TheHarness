@@ -1047,6 +1047,20 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           ],
         };
       },
+      // Os commits de mentira da branch de uma tarefa: alguns da pessoa, o último de hoje.
+      async taskCommits({ branch, base, max, signal }) {
+        await abortable(delay * 0.2, signal);
+        if (options.fail?.fix === 'git-missing') throw new FixError('git-missing', 'pretend failure');
+        if (/sem-branch/.test(branch)) return null;
+        const at = (hours: number): string => new Date(Date.now() - hours * 3_600_000).toISOString();
+        const word = branch.split('/').at(-1)?.replace(/^\d+-/, '').replace(/-/g, ' ') ?? branch;
+        const commits = [
+          { sha: 'a41f9c2e7b1d4f0a9c3e5b7d1f2a4c6e8b0d2f41', author: 'Você', at: at(2), subject: `Ajusta ${word}: trata o caso sem valor` },
+          { sha: '7c2d8e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c2d', author: 'Você', at: at(26), subject: `Testes de ${word}` },
+          { sha: '3e5f7a9b1c2d4e6f8a0b2c4d6e8f0a1b3c5d7e9f', author: 'Você', at: at(50), subject: `Começa ${word}` },
+        ];
+        return { commits: commits.slice(0, max), more: false, ...(base ? { base } : {}) };
+      },
       // No exemplo, o portal-api leva juros, uma migração, uma configuração e dois pacotes do .NET; os outros, um pacote do npm.
       async releaseContents({ path, repository, signal }) {
         await abortable(delay * 0.4, signal);

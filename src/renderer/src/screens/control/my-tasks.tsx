@@ -1,9 +1,9 @@
 import { CertaintyChip } from '@/components/certainty';
 import { ArrowUpFromLine, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, Ellipsis, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, SquareKanban, Trash2, TriangleAlert, ListTodo, Wand2 } from 'lucide-react';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { CardAncestor, InboxItem, Task } from '@shared/domain/model';
-import { groupKeys, isUnder, taskTree, visibleRows, workTasks } from '@shared/domain/tasks/card-tree';
+import { groupKeys, isUnder, taskTree, visibleRows } from '@shared/domain/tasks/card-tree';
 import type { TreeRow } from '@shared/domain/tasks/card-tree';
 import { ENVIRONMENT_ORDER } from '@shared/domain/model';
 import { daysToDue } from '@shared/domain/control/room';
@@ -17,7 +17,7 @@ import type { NextAction } from '@shared/domain/tasks/route';
 import { NextStep } from '@/components/next-step';
 import { RouteTrail, routeApplies } from '@/components/journey';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Button, Code, Modal, Panel, Pill, cx, useDismiss } from '@/components/kit';
+import { Button, Code, Panel, Pill, cx } from '@/components/kit';
 import { ConcludeButton, NextSuggestion, useNow } from '@/components/now';
 import { Today } from '@/components/day';
 import { FromTeams, TaskKind } from '@/components/task-kind';
@@ -31,7 +31,7 @@ import type { Collapsed } from '@/lib/collapsed';
 import { GuessedDue, WaitingChip, WaitingPanel } from '@/components/follow-ups';
 import { hrefFor, navigate } from '@/lib/router';
 import { EmptyState } from '@/components/help';
-import { AgentWorking, RefreshCards, TaskAlerts, UrgentMark, useTaskAlerts } from '@/components/task-signals';
+import { AgentWorking, TaskAlerts, UrgentMark, useTaskAlerts } from '@/components/task-signals';
 import type { Alert } from '@/components/task-signals';
 import { CardChangedPill } from '@/components/card-change';
 import { askData } from '@/components/chat/ask-about';
@@ -42,7 +42,7 @@ import { RoomHeader, c } from './shared';
 /* ------------------------------------------------------------- minhas tarefas */
 
 /** O endereço do pull request mais recente da tarefa: da subida mais adiante, ou da correção do agente. */
-function pullRequestOf(task: Task): string | undefined {
+export function pullRequestOf(task: Task): string | undefined {
   for (const environment of [...ENVIRONMENT_ORDER].reverse()) {
     const url = task.promotions[environment].pullRequests?.find((each) => !each.done)?.url;
     if (url) return url;
@@ -50,7 +50,7 @@ function pullRequestOf(task: Task): string | undefined {
   return task.fix?.branches.find((branch) => branch.pullRequest)?.pullRequest?.url;
 }
 
-function CommentBox({ task }: { task: Task }): ReactNode {
+export function CommentBox({ task }: { task: Task }): ReactNode {
   const { api, notify } = useApp();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -286,7 +286,7 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
 }
 
 /** As pendências abertas de uma tarefa: marcar uma é na tela dela, a um clique daqui. */
-function PendingChip({ task }: { task: Task }): ReactNode {
+export function PendingChip({ task }: { task: Task }): ReactNode {
   const { snapshot } = useApp();
   const pending = openPendingCount(snapshot, task.id);
   if (pending === 0) return null;
@@ -317,12 +317,12 @@ const rawPath = (path: readonly CardAncestor[]): string => path.map((each) => `$
 /** Passos em que não há nada a apertar: a tarefa espera a pipeline, o PR ou acabou. */
 const PASSIVE_STEPS: ReadonlySet<NextAction['kind']> = new Set(['wait', 'none']);
 
-const MENU_ITEM = 'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted';
+export const MENU_ITEM = 'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted';
 
-const indentOf = (depth: number, toggles = false): { paddingLeft: string } => ({ paddingLeft: `${(toggles ? 0.5 : 1) + depth * (toggles ? 1.25 : 0.875)}rem` });
+export const indentOf = (depth: number, toggles = false): { paddingLeft: string } => ({ paddingLeft: `${(toggles ? 0.5 : 1) + depth * (toggles ? 1.25 : 0.875)}rem` });
 
 /** As guias da árvore à esquerda da linha: uma por nível acima dela. */
-function TreeGuides({ depth, toggles = false }: { depth: number; toggles?: boolean }): ReactNode {
+export function TreeGuides({ depth, toggles = false }: { depth: number; toggles?: boolean }): ReactNode {
   if (depth === 0) return null;
   return (
     <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0">
@@ -338,7 +338,7 @@ function TreeGuides({ depth, toggles = false }: { depth: number; toggles?: boole
  * A setinha de recolher e expandir uma linha com algo dentro. Uma linha sem
  * nada dentro ganha o mesmo espaço vazio, para os títulos ficarem alinhados.
  */
-function TreeToggle({ rowKey, title, inside, collapsed }: { rowKey: string; title: string; inside: number; collapsed?: Collapsed }): ReactNode {
+export function TreeToggle({ rowKey, title, inside, collapsed }: { rowKey: string; title: string; inside: number; collapsed?: Collapsed }): ReactNode {
   if (!collapsed) return null;
   if (inside === 0) return <span aria-hidden className="size-6 shrink-0" />;
   const closed = collapsed.keys.has(rowKey);
@@ -357,7 +357,7 @@ function TreeToggle({ rowKey, title, inside, collapsed }: { rowKey: string; titl
 }
 
 /** Os níveis escondidos acima da linha (um Épico com uma Feature só), numa linha curta e apagada. */
-function Skipped({ skipped }: { skipped: readonly CardAncestor[] }): ReactNode {
+export function Skipped({ skipped }: { skipped: readonly CardAncestor[] }): ReactNode {
   if (skipped.length === 0) return null;
   return (
     <span className="block truncate text-[0.6875rem] leading-tight text-muted-foreground" title={rawPath(skipped)}>
@@ -367,7 +367,7 @@ function Skipped({ skipped }: { skipped: readonly CardAncestor[] }): ReactNode {
 }
 
 /** Um card de cima que não é da pessoa (a Iniciativa, uma Feature com várias tarefas dela): só agrupa. */
-function TreeCardRow({ row, systemName, collapsed }: { row: TreeRow<Task>; systemName?: string; collapsed?: Collapsed }): ReactNode {
+export function TreeCardRow({ row, systemName, collapsed }: { row: TreeRow<Task>; systemName?: string; collapsed?: Collapsed }): ReactNode {
   const { open } = useApp();
   const card = row.card!;
   return (
@@ -510,7 +510,7 @@ function TaskRow({
   );
 }
 
-function LooseRequest({ item }: { item: InboxItem }): ReactNode {
+export function LooseRequest({ item }: { item: InboxItem }): ReactNode {
   const { api, setPicked, now, open } = useApp();
   const cardFirst = useCardFirst();
   return (
@@ -556,7 +556,7 @@ function LooseRequest({ item }: { item: InboxItem }): ReactNode {
 }
 
 /** Rápidas, demoradas ou todas: o tamanho que a IA deu a cada pedido. */
-type EffortFilter = 'all' | 'quick' | 'long';
+export type EffortFilter = 'all' | 'quick' | 'long';
 const EFFORT_FILTERS: readonly EffortFilter[] = ['all', 'quick', 'long'];
 
 /**
@@ -581,7 +581,7 @@ function useMyTaskTree(effort: EffortFilter): { rows: TreeRow<Task>[]; loose: In
   return { rows, loose };
 }
 
-function EffortFilterButtons({ value, onChange }: { value: EffortFilter; onChange: (value: EffortFilter) => void }): ReactNode {
+export function EffortFilterButtons({ value, onChange }: { value: EffortFilter; onChange: (value: EffortFilter) => void }): ReactNode {
   const { snapshot } = useApp();
   // O filtro só aparece quando a IA já deu tamanho a alguma coisa.
   const sized = snapshot.tasks.some((each) => each.effort) || snapshot.inbox.some((item) => item.suggestion?.effort);
@@ -607,7 +607,7 @@ function EffortFilterButtons({ value, onChange }: { value: EffortFilter; onChang
 }
 
 /** "Expandir tudo" e "Recolher tudo": um botão só, que faz o que ainda dá para fazer. */
-function ExpandAllButton({ rows, collapsed }: { rows: readonly TreeRow<Task>[]; collapsed: Collapsed }): ReactNode {
+export function ExpandAllButton({ rows, collapsed }: { rows: readonly TreeRow<Task>[]; collapsed: Collapsed }): ReactNode {
   const groups = groupKeys(rows);
   if (groups.length === 0) return null;
   const anyOpen = groups.some((key) => !collapsed.keys.has(key));
@@ -656,7 +656,7 @@ function TaskTreeList({ rows, loose, collapsed, className }: { rows: readonly Tr
  * ou do Teams): uma linha que explica a marca "Só no Maestro" das linhas e o
  * que fazer com elas. Nada é criado sozinho.
  */
-function NoCardNotice({ className }: { className?: string }): ReactNode {
+export function NoCardNotice({ className }: { className?: string }): ReactNode {
   const { snapshot, systemId } = useApp();
   const count = tasksWithoutCard(snapshot).filter((task) => systemId === null || task.systemId === systemId).length;
   if (count === 0) return null;
@@ -675,7 +675,7 @@ function NoCardNotice({ className }: { className?: string }): ReactNode {
  * as "Sessões do VS Code" já nas que pedem resposta. Some quando cada uma foi
  * ligada, virou card ou a pessoa disse que não precisa.
  */
-function SessionsNotice({ className }: { className?: string }): ReactNode {
+export function SessionsNotice({ className }: { className?: string }): ReactNode {
   const { snapshot, open } = useApp();
   const count = bigWithoutCard(snapshot.codeSessions).length;
   if (count === 0) return null;
@@ -693,7 +693,7 @@ function SessionsNotice({ className }: { className?: string }): ReactNode {
 }
 
 /** Abre as "Sessões do VS Code" (só quando o Maestro as lê). */
-function CodeSessionsButton(): ReactNode {
+export function CodeSessionsButton(): ReactNode {
   const { snapshot, open } = useApp();
   if (!snapshot.codeSessions) return null;
   return (
@@ -703,7 +703,7 @@ function CodeSessionsButton(): ReactNode {
   );
 }
 
-/** Quantos pedidos soltos cabem no painel; os outros estão em "Ver maior". */
+/** Quantos pedidos soltos cabem no painel; os outros estão na tela Tarefas ("Ver todas"). */
 const LOOSE_SHOWN = 4;
 
 /**
@@ -722,13 +722,12 @@ export function ReorganizeButton(): ReactNode {
 }
 
 export function MyTasks(): ReactNode {
-  const { open } = useApp();
   const { task } = useNow();
   const id = useId();
   const collapsed = useCollapsed();
   const { rows, loose } = useMyTaskTree('all');
   // Na Sala, só a tarefa atual e a árvore. Filtrar, recolher, atualizar do Azure e o aviso do limite
-  // ficam no "Ver maior" (0.61.0): menos botões à vista para quem só quer achar a próxima tarefa.
+  // ficam na tela Tarefas (0.77.0; antes no "Ver maior"): menos botões à vista para quem só quer achar a próxima tarefa.
   return (
     <Panel aria-labelledby={id} data-tour="tasks" className="gap-0 py-0">
       <RoomHeader
@@ -739,9 +738,10 @@ export function MyTasks(): ReactNode {
         action={
           <span className="flex items-center gap-1">
             <ReorganizeButton />
-            <Button size="sm" variant="ghost" icon={<Maximize2 aria-hidden className="size-3.5" />} title={c.tasks.expandHint} onClick={() => open({ kind: 'my-tasks' })}>
+            <a href={hrefFor({ screen: 'tasks' })} title={c.tasks.expandHint} className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium hover:bg-muted">
+              <Maximize2 aria-hidden className="size-3.5" />
               {c.tasks.expand}
-            </Button>
+            </a>
           </span>
         }
       />
@@ -764,73 +764,13 @@ export function MyTasks(): ReactNode {
             <SessionsNotice className="border-b border-border" />
             <TaskTreeList rows={rows} loose={loose.slice(0, LOOSE_SHOWN)} collapsed={collapsed} className="max-h-[26rem] overflow-y-auto @4xl:max-h-[32rem]" />
             {loose.length > LOOSE_SHOWN ? (
-              <button type="button" onClick={() => open({ kind: 'my-tasks' })} className="w-full cursor-pointer border-t border-border px-4 py-2 text-left text-caption font-medium text-primary hover:underline">
+              <a href={hrefFor({ screen: 'tasks' })} className="block w-full cursor-pointer border-t border-border px-4 py-2 text-left text-caption font-medium text-primary hover:underline">
                 {c.tasks.moreLoose(loose.length - LOOSE_SHOWN)}
-              </button>
+              </a>
             ) : null}
           </div>
         </div>
       </div>
     </Panel>
-  );
-}
-
-/** Abrir uma tarefa de dentro da janela leva para a tela dela: a janela fecha junto. */
-function CloseOnNavigate(): null {
-  const dismiss = useDismiss();
-  useEffect(() => {
-    window.addEventListener('hashchange', dismiss);
-    return () => window.removeEventListener('hashchange', dismiss);
-  }, [dismiss]);
-  return null;
-}
-
-/**
- * "Minhas tarefas" numa janela maior: a mesma árvore, com espaço para ver a
- * Iniciativa, os Épicos e os filhos de uma vez. O que for recolhido aqui fica
- * recolhido no painel da Sala também.
- */
-export function MyTasksDialog(): ReactNode {
-  const { close, snapshot, features, systemId } = useApp();
-  const { task } = useNow();
-  // Mais tarefas sendo feitas do que o limite dos Ajustes: o aviso mora aqui, junto da lista inteira.
-  const limit = snapshot.settings.maxTasksInProgress;
-  const overLimit = workTasks(snapshot.tasks.filter((each) => systemId === null || each.systemId === systemId)).filter((each) => each.stage === 'doing').length > limit;
-  const [effort, setEffort] = useState<EffortFilter>('all');
-  const collapsed = useCollapsed();
-  const { rows, loose } = useMyTaskTree(effort);
-  return (
-    <Modal title={c.tasks.title} kind="card" onClose={close} width="xl">
-      <CloseOnNavigate />
-      <div className="flex flex-col gap-3">
-        {task ? (
-          <p className="text-sm">
-            <span className="text-muted-foreground">{c.tasks.youAreIn} </span>
-            <a href={hrefFor(taskRoute(task))} className="font-medium hover:underline">
-              {task.cardId === undefined ? '' : `#${task.cardId} `}
-              {task.title}
-            </a>
-          </p>
-        ) : null}
-        {overLimit ? (
-          <p className="flex items-center gap-1.5 text-caption font-medium text-warning">
-            <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-            {c.tasks.overLimit(limit)}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <EffortFilterButtons value={effort} onChange={setEffort} />
-          <span className="flex flex-wrap items-center gap-1">
-            <ReorganizeButton />
-            <CodeSessionsButton />
-            {features.cards ? <RefreshCards size="sm" /> : null}
-            <ExpandAllButton rows={rows} collapsed={collapsed} />
-          </span>
-        </div>
-        <NoCardNotice className="-mx-6" />
-        <SessionsNotice className="-mx-6" />
-        <TaskTreeList rows={rows} loose={loose} collapsed={collapsed} className="-mx-6 border-y border-border" />
-      </div>
-    </Modal>
   );
 }

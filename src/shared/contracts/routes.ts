@@ -9,6 +9,8 @@ import { taskRef } from '../domain/tasks/naming';
 export type Route =
   /** A Sala de controle: tudo numa tela só (a tela inicial). */
   | { screen: 'control' }
+  /** Tarefas: a lista inteira do que a pessoa está fazendo, com filtros, busca e páginas (a Sala mostra o resumo). */
+  | { screen: 'tasks' }
   /** `ref` é o número do card quando a tarefa tem um; se não, o id da própria tarefa. */
   | { screen: 'task'; ref: string }
   | { screen: 'promotions' }
@@ -41,6 +43,7 @@ export type SettingsPart = 'advanced' | 'functions';
 
 const NAMES = {
   control: 'sala',
+  tasks: 'tarefas',
   promotions: 'subidas',
   environments: 'ambientes',
   pipelines: 'pipelines',
@@ -54,10 +57,10 @@ const NAMES = {
 
 /**
  * Endereços de telas que não existem mais e viraram a Sala: a Hoje (e as telas
- * que tinham virado a Hoje antes dela), o lugar "Trabalho" e a tela do check-in (saiu na 0.61.0). Um link antigo
+ * que tinham virado a Hoje antes dela; #tarefas voltou a ser uma tela na 0.77.0), o lugar "Trabalho" e a tela do check-in (saiu na 0.61.0). Um link antigo
  * continua chegando a algum lugar.
  */
-const OLD_HOME = new Set(['hoje', 'trabalho', 'visao-geral', 'tarefas', 'caixa-de-entrada', 'conversa']);
+const OLD_HOME = new Set(['hoje', 'trabalho', 'visao-geral', 'caixa-de-entrada', 'conversa']);
 
 /** Endereços de telas que mudaram de nome: Aprender virou Qualidade (0.29.0). */
 const RENAMED: Readonly<Record<string, Route>> = {
@@ -144,12 +147,13 @@ export function sectionOf(route: Route): Exclude<ScreenId, 'task'> {
  * abas dentro do lugar delas, e a Hoje saiu porque a Sala já mostra as
  * tarefas, os pedidos e o que precisa da pessoa. Na 0.29.0 o menu foi revisto
  * para cada coisa ficar onde a pessoa procura:
- * - Sala: o início, com as tarefas, e o Plano da semana (é sobre o trabalho); a tela de uma tarefa fica nela.
+ * - Sala: o início, com o resumo das tarefas, e o Plano da semana (é sobre o trabalho).
+ * - Tarefas (0.77.0): a lista inteira para manejar, com filtros e páginas; a tela de uma tarefa fica nela.
  * - Entregas: só o que sobe: Subidas, Ambientes e Pipelines.
  * - Inteligência: Agentes, Cérebro (com o Primeiro dia dentro), Custos (todo o custo num lugar só) e Qualidade (o antigo Aprender).
  * - Ajustes: as perguntas, as Conexões, as Funções (esconder o que não usa) e o Avançado.
  */
-export type PlaceId = 'room' | 'delivery' | 'intelligence' | 'settings';
+export type PlaceId = 'room' | 'tasks' | 'delivery' | 'intelligence' | 'settings';
 
 export interface Place {
   id: PlaceId;
@@ -159,6 +163,7 @@ export interface Place {
 
 export const PLACES: readonly Place[] = [
   { id: 'room', tabs: [{ screen: 'control' }] },
+  { id: 'tasks', tabs: [{ screen: 'tasks' }] },
   { id: 'delivery', tabs: [{ screen: 'promotions' }, { screen: 'environments' }, { screen: 'pipelines' }] },
   { id: 'intelligence', tabs: [{ screen: 'agents' }, { screen: 'brain' }, { screen: 'costs' }, { screen: 'learning' }] },
   { id: 'settings', tabs: [{ screen: 'settings' }, { screen: 'connections' }, { screen: 'settings', part: 'functions' }, { screen: 'settings', part: 'advanced' }] },
@@ -166,6 +171,7 @@ export const PLACES: readonly Place[] = [
 
 const PLACE_OF: Readonly<Record<Exclude<ScreenId, 'task'>, PlaceId>> = {
   control: 'room',
+  tasks: 'tasks',
   promotions: 'delivery',
   environments: 'delivery',
   pipelines: 'delivery',
@@ -182,8 +188,9 @@ export function tabSectionOf(route: Route): ScreenId {
   return sectionOf(route);
 }
 
-/** O lugar do menu a que uma rota pertence: uma tarefa fica na Sala. */
+/** O lugar do menu a que uma rota pertence: a tela de uma tarefa fica em Tarefas (0.77.0). */
 export function placeOf(route: Route): PlaceId {
+  if (route.screen === 'task') return 'tasks';
   return PLACE_OF[sectionOf(route)];
 }
 

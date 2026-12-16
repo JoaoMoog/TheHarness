@@ -1,0 +1,666 @@
+import { CircleDot, Code2, ExternalLink, FilterX, GitBranch, GitCommitHorizontal, GitPullRequest, ListTree, Lock, Rows3, Trash2, TriangleAlert, X } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { Task } from '@shared/domain/model';
+import { ENVIRONMENT_ORDER } from '@shared/domain/model';
+import { isUnder, taskTree, visibleRows, workTasks } from '@shared/domain/tasks/card-tree';
+import type { TreeRow } from '@shared/domain/tasks/card-tree';
+import { EMPTY_FILTER, attentionOf, branchesOf, cardTypesOf, doneTasks, fitsBoard, stageCounts, treePage } from '@shared/domain/tasks/task-board';
+import type { AttentionReason, BoardFilter, BoardStage, TaskCommits, TaskRepoCommits } from '@shared/domain/tasks/task-board';
+import { boardStages } from '@shared/domain/connections/features';
+import { nextAction, routeOptionsOf } from '@shared/domain/tasks/route';
+import { matches, pageOf } from '@shared/kernel/page';
+import { dueInfo, timeAgo } from '@shared/presentation/format/dates';
+import { taskRoute } from '@shared/contracts/routes';
+import { Button, Code, Modal, Panel, ScreenHeader, Select, Segmented, cx } from '@/components/kit';
+import { ListSearch, Pager } from '@/components/pager';
+import { HelpTip } from '@/components/help';
+import { CardTreePath, CardTypeBadge } from '@/components/card-tree';
+import { TaskKind } from '@/components/task-kind';
+import { NextStep } from '@/components/next-step';
+import { RouteTrail, routeApplies } from '@/components/journey';
+import { AgentWorking, RefreshCards, TaskAlerts, UrgentMark, useTaskAlerts } from '@/components/task-signals';
+import { WaitingChip } from '@/components/follow-ups';
+import { CardChangedPill } from '@/components/card-change';
+import { askData } from '@/components/chat/ask-about';
+import { useApp, useMediaQuery, useStartTask } from '@/lib/app';
+import { useCardFirst } from '@/lib/card-first';
+import { useCollapsed } from '@/lib/collapsed';
+import type { Collapsed } from '@/lib/collapsed';
+import { useRemembered } from '@/lib/remembered';
+import { hrefFor, navigate } from '@/lib/router';
+import { withoutCard } from '@shared/domain/tasks/card-required';
+import { t } from '@/textos';
+import {
+  CodeSessionsButton,
+  CommentBox,
+  EffortFilterButtons,
+  ExpandAllButton,
+  LooseRequest,
+  NoCardNotice,
+  PendingChip,
+  ReorganizeButton,
+  SessionsNotice,
+  Skipped,
+  TreeCardRow,
+  TreeGuides,
+  TreeToggle,
+  indentOf,
+} from './control/my-tasks';
+
+/**
+ * A tela "Tarefas" (0.77.0): a lista inteira do que a pessoa está fazendo, para
+ * manejar. Filtra por estado, tipo do card, tamanho e o que precisa de atenção;
+ * procura por título, número, branch ou Iniciativa; mostra em árvore
+ * (Iniciativa › Épico › Feature) ou em lista, em páginas. Escolhida uma
+ * tarefa, o detalhe ao lado mostra o card, a branch, os commits, os PRs e o
+ * próximo passo. A Sala continua com o resumo (a tarefa de agora e a árvore).
+ */
+
+const s = t.tasksScreen;
+
+/** Quantos grupos de cima (uma Iniciativa com tudo dentro) por página na árvore, e quantas tarefas na lista. */
+const TREE_PAGE = 8;
+const LIST_PAGE = 20;
+const VIEWS = ['tree', 'list'] as const;
+type View = (typeof VIEWS)[number];
+
+/** Do mais urgente para o mais calmo: prioridade, prazo e o que mexeu por último. */
+const byUrgency = (a: Task, b: Task): number =>
+  a.priority - b.priority || (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999') || b.lastActivityAt.localeCompare(a.lastActivityAt);
+
+const REASON_TONE: Record<AttentionReason, string> = {
+  late: 'bg-destructive/10 text-destructive',
+  'due-soon': 'bg-warning-soft text-warning',
+  stalled: 'bg-warning-soft text-warning',
+  'no-card': 'bg-warning-soft text-warning',
+  waiting: 'bg-muted text-foreground',
+};
+
+function ReasonChips({ reasons }: { reasons: readonly AttentionReason[] }): ReactNode {
+  // "Sem card" e "Esperando alguém" já têm a marca própria na linha.
+  const shown = reasons.filter((reason) => reason !== 'no-card' && reason !== 'waiting');
+  return shown.map((reason) => (
+    <span key={reason} className={cx('inline-flex shrink-0 items-center rounded px-1.5 text-[0.6875rem] font-medium', REASON_TONE[reason])}>
+      {s.reasons[reason]}
+    </span>
+  ));
+}
+
+/** O estado do card como o Azure chama ("Active", "Em andamento"), com a cor do lugar dele no caminho. */
+function CardState({ task }: { task: Task }): ReactNode {
+  if (!task.card) return null;
+  const tone =
+    task.card.category === 'completed' || task.card.category === 'resolved'
+      ? 'border-success/40 text-success'
+      : task.card.category === 'in-progress'
+        ? 'border-kind-card/50 text-kind-card'
+        : 'border-border text-muted-foreground';
+  return (
+    <span title={s.detail.state} className={cx('inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-px text-[0.6875rem] leading-4 font-medium', tone)}>
+      <CircleDot aria-hidden className="size-2.5" />
+      {task.card.state}
+    </span>
+  );
+}
+
+/** Uma tarefa na lista: um clique escolhe (o detalhe aparece ao lado); o título também leva à tela dela. */
+function BoardRow({
+  task,
+  selected,
+  onSelect,
+  depth = 0,
+  inside = 0,
+  skipped = [],
+  rowKey,
+  collapsed,
+}: {
+  task: Task;
+  selected: boolean;
+  onSelect: (id: string) => void;
+  depth?: number;
+  inside?: number;
+  skipped?: TreeRow<Task>['skipped'];
+  rowKey?: string;
+  collapsed?: Collapsed;
+}): ReactNode {
+  const { snapshot, now } = useApp();
+  const cardFirst = useCardFirst();
+  const system = snapshot.systems.find((each) => each.id === task.systemId);
+  const type = task.card?.type ?? task.cardType;
+  const branch = branchesOf(task)[0];
+  const current = snapshot.focus?.taskId === task.id;
+  const noCard = cardFirst.required && withoutCard(task);
+  const reasons = attentionOf(task, now, cardFirst.required);
+  const blocked = Math.max(task.card?.openChildren ?? 0, inside);
+  const label = `${task.cardId === undefined ? '' : `#${task.cardId} `}${task.title}`;
+  return (
+    <li
+      className={cx('relative flex items-start gap-2 py-2.5 pr-3 transition-colors', selected ? 'bg-accent/60' : 'hover:bg-muted/50')}
+      style={indentOf(depth, collapsed !== undefined)}
+      aria-current={selected || undefined}
+      data-board-task={task.id}
+      data-ask={askData({ kind: 'task', id: task.id, label })}
+    >
+      {selected ? <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-primary" /> : null}
+      <TreeGuides depth={depth} toggles={collapsed !== undefined} />
+      <span className="mt-0.5 flex shrink-0 items-center">
+        <TreeToggle rowKey={rowKey ?? task.id} title={task.title} inside={inside} collapsed={collapsed} />
+      </span>
+      <button type="button" onClick={() => onSelect(task.id)} title={s.detail.select(label)} aria-pressed={selected} className="min-w-0 flex-1 cursor-pointer rounded-sm text-left">
+        <Skipped skipped={skipped} />
+        <span className={cx('line-clamp-2 text-sm', inside > 0 ? 'font-semibold' : 'font-medium')}>
+          {task.cardId === undefined ? null : <span className="text-muted-foreground tabular-nums">#{task.cardId} </span>}
+          {task.title}
+        </span>
+        <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption text-muted-foreground">
+          {current ? <span className="rounded-sm bg-kind-card px-1.5 text-[0.6875rem] font-bold tracking-[0.04em] text-background uppercase">{t.control.tasks.youAreIn}</span> : null}
+          {noCard ? (
+            <span title={t.cardRequired.badgeHint} className="inline-flex shrink-0 items-center gap-1 rounded bg-warning-soft px-1.5 text-[0.6875rem] font-medium text-warning">
+              <TriangleAlert aria-hidden className="size-3" />
+              {t.cardRequired.badge}
+            </span>
+          ) : null}
+          {type ? <CardTypeBadge type={type} /> : null}
+          <CardState task={task} />
+          <TaskKind effort={task.effort} />
+          {system ? <span className="font-medium text-foreground/80">{system.name}</span> : null}
+          {task.dueOn ? <span>{t.control.tasks.detail.due(dueInfo(task.dueOn, now).day)}</span> : null}
+          {branch ? (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <GitBranch aria-hidden className="size-3 shrink-0" />
+              <Code className="max-w-[16rem] truncate">{branch}</Code>
+            </span>
+          ) : null}
+          <ReasonChips reasons={reasons} />
+          <WaitingChip task={task} />
+          {blocked > 0 ? (
+            <span title={t.control.tasks.tree.blockedHint} className="inline-flex shrink-0 items-center gap-1 rounded bg-warning-soft px-1.5 text-[0.6875rem] font-medium text-warning">
+              <Lock aria-hidden className="size-3" />
+              {t.control.tasks.tree.blocked(blocked)}
+            </span>
+          ) : null}
+          {task.priority === 1 ? <UrgentMark /> : null}
+          <CardChangedPill task={task} />
+        </span>
+      </button>
+      <span className="mt-0.5 flex shrink-0 items-center gap-1">
+        <PendingChip task={task} />
+        <a href={hrefFor(taskRoute(task))} className="rounded-md px-2 py-1 text-caption font-medium text-primary hover:bg-muted hover:underline" aria-label={`${s.detail.openTask}: ${task.title}`}>
+          {s.detail.openTask}
+        </a>
+      </span>
+    </li>
+  );
+}
+
+/** Os commits da branch em cada repositório, lidos do Git deste computador quando a tarefa é escolhida. */
+function useTaskCommits(task: Task): { found: TaskCommits | null; failed: boolean } {
+  const { api } = useApp();
+  const [found, setFound] = useState<TaskCommits | null>(null);
+  const [failed, setFailed] = useState(false);
+  const branches = task.repositories.map((entry) => `${entry.repositoryId}:${entry.branch}`).join('|');
+  useEffect(() => {
+    let alive = true;
+    setFound(null);
+    setFailed(false);
+    if (!branches) return;
+    api.taskCommits(task.id).then(
+      (result) => alive && setFound(result),
+      () => alive && setFailed(true),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [api, task.id, branches]);
+  return { found, failed };
+}
+
+/** Os commits de um repositório da tarefa, logo abaixo da branch dele. */
+function RepoCommits({ repo }: { repo: TaskRepoCommits }): ReactNode {
+  const { now } = useApp();
+  const d = s.detail;
+  if (repo.problem) return <p className="text-caption text-muted-foreground">{d.commitsProblem[repo.problem]}</p>;
+  if (repo.commits.length === 0) return <p className="text-caption text-muted-foreground">{d.commitsNone}</p>;
+  return (
+    <>
+      <ol aria-label={`${d.commits}: ${repo.repository}`} className="mt-1 flex flex-col border-l border-border pl-2">
+        {repo.commits.map((commit) => (
+          <li key={commit.sha} className="flex items-start gap-2 py-1 text-sm">
+            <GitCommitHorizontal aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2">{commit.subject}</span>
+              <span className="block text-caption text-muted-foreground">
+                <Code>{commit.sha.slice(0, 7)}</Code> · {commit.author}
+                {commit.at ? ` · ${timeAgo(commit.at, now)}` : ''}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {repo.base || repo.more ? (
+        <p className="text-caption text-muted-foreground">
+          {[repo.base ? d.commitsSince(repo.base) : null, repo.more ? d.commitsMore : null].filter(Boolean).join(' ')}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** Os pull requests da tarefa: os das subidas (dev, homologação, produção) e o da correção do agente. */
+function pullRequestsOf(task: Task): Array<{ url: string; label: string; done: boolean }> {
+  const found: Array<{ url: string; label: string; done: boolean }> = [];
+  for (const environment of ENVIRONMENT_ORDER) {
+    for (const pr of task.promotions[environment].pullRequests ?? []) found.push({ url: pr.url, label: `${pr.repository} #${pr.id} · ${t.environment[environment]}`, done: pr.done === true });
+  }
+  for (const branch of task.fix?.branches ?? []) {
+    if (branch.pullRequest) found.push({ url: branch.pullRequest.url, label: `#${branch.pullRequest.id} · ${branch.branch}`, done: false });
+  }
+  return found.filter((each, index) => found.findIndex((other) => other.url === each.url) === index);
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }): ReactNode {
+  return (
+    <section className="flex flex-col gap-2 border-t border-border pt-3">
+      <h3 className="text-caption font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** O detalhe da tarefa escolhida: card, onde parei, caminho, branch e commits, PRs e o que fazer. */
+function TaskDetail({ task, onClose }: { task: Task; onClose?: () => void }): ReactNode {
+  const { api, snapshot, features, open, notify, now } = useApp();
+  const start = useStartTask();
+  const cardFirst = useCardFirst();
+  const alerts = useTaskAlerts();
+  const [commenting, setCommenting] = useState(false);
+  const action = nextAction(task, routeOptionsOf(features));
+  const routed = routeApplies(task, features);
+  const current = snapshot.focus?.taskId === task.id;
+  const noCard = cardFirst.required && withoutCard(task);
+  const prs = pullRequestsOf(task);
+  const type = task.card?.type ?? task.cardType;
+  const repoName = (id: string): string => snapshot.repositories.find((each) => each.id === id)?.name ?? id;
+  const commits = useTaskCommits(task);
+  const d = s.detail;
+  return (
+    <div className="flex flex-col gap-3" data-testid="task-detail">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-1.5 text-caption text-muted-foreground">
+            {type ? <CardTypeBadge type={type} /> : null}
+            <CardState task={task} />
+            {task.priority === 1 ? <UrgentMark /> : null}
+          </p>
+          <h2 className="mt-1 font-heading text-base font-semibold">
+            {task.cardId === undefined ? '' : `#${task.cardId} · `}
+            {task.title}
+          </h2>
+        </div>
+        {onClose ? <Button size="sm" variant="ghost" icon={<X aria-hidden className="size-4" />} aria-label={d.close} title={d.close} onClick={onClose} /> : null}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => navigate(taskRoute(task))}>
+          {d.openTask}
+        </Button>
+        {task.card?.url ? (
+          <a href={task.card.url} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-sm hover:bg-muted">
+            <ExternalLink aria-hidden className="size-3.5" />
+            {d.openInAzure}
+          </a>
+        ) : null}
+      </div>
+      <AgentWorking task={task} />
+      <TaskAlerts task={task} alerts={alerts.get(task.id) ?? []} />
+
+      <Section title={d.card}>
+        {task.card ? (
+          <>
+            <CardTreePath task={task} />
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted-foreground">{d.state}:</span>
+              <span className="font-medium">{task.card.state}</span>
+              {task.card.openChildren ? <span className="text-caption text-warning">· {d.openChildren(task.card.openChildren)}</span> : null}
+              {task.cardId !== undefined && features.cardsMove ? (
+                <Button size="sm" variant="ghost" onClick={() => open({ kind: 'card-status', cardId: task.cardId!, title: task.title })}>
+                  {d.changeState}
+                </Button>
+              ) : null}
+            </p>
+          </>
+        ) : (
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-sm text-muted-foreground">{d.noCard}</p>
+            {noCard ? (
+              <Button size="sm" className="border-kind-card/70 text-kind-card" onClick={() => cardFirst.forTask(task)}>
+                {t.cardRequired.makeCard}
+              </Button>
+            ) : null}
+          </div>
+        )}
+      </Section>
+
+      <Section title={d.stopped}>
+        <p className="text-sm">{task.stoppedAt ? task.stoppedAt.note : <span className="text-muted-foreground">{d.noStopped}</span>}</p>
+      </Section>
+
+      {routed && task.stage !== 'todo' ? (
+        <Section title={d.path}>
+          <RouteTrail task={task} now={now} />
+          <div className="flex flex-wrap gap-1.5">
+            <NextStep task={task} action={action} compact />
+          </div>
+        </Section>
+      ) : null}
+
+      <Section title={d.code}>
+        {task.repositories.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{d.noCode}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {task.repositories.map((entry) => (
+              <li key={entry.repositoryId} className="flex flex-col gap-0.5 text-sm">
+                <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+                  <GitBranch aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="font-medium">{repoName(entry.repositoryId)}</span>
+                  <Code className="min-w-0 text-muted-foreground">{entry.branch}</Code>
+                </span>
+                <span className="text-caption text-muted-foreground">
+                  {[
+                    entry.from ? d.from(entry.from) : null,
+                    entry.unsentChanges > 0 ? d.unsent(entry.unsentChanges) : null,
+                    entry.changedFiles > 0 ? d.changed(entry.changedFiles) : null,
+                    entry.freshness && entry.freshness.behind > 0 ? d.behind(entry.freshness.behind, entry.freshness.base) : null,
+                    entry.freshness && entry.freshness.conflicts.length > 0 ? d.conflicts(entry.freshness.conflicts.length) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+                {commits.failed ? (
+                  <p className="text-caption text-muted-foreground">{d.commitsFailed}</p>
+                ) : !commits.found ? (
+                  <p className="text-caption text-muted-foreground" aria-live="polite">
+                    {d.commitsLoading}
+                  </p>
+                ) : (
+                  (() => {
+                    const repo = commits.found.repositories.find((each) => each.repositoryId === entry.repositoryId);
+                    return repo ? <RepoCommits repo={repo} /> : null;
+                  })()
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      {prs.length > 0 ? (
+        <Section title={d.prs}>
+          <ul className="flex flex-col gap-1">
+            {prs.map((pr) => (
+              <li key={pr.url}>
+                <a href={pr.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm hover:underline">
+                  <GitPullRequest aria-hidden className="size-3.5 text-muted-foreground" />
+                  {pr.label}
+                  <span className="text-caption text-muted-foreground">· {pr.done ? d.prDone : d.prOpen}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+
+      <Section title={d.actions}>
+        <div className="flex flex-wrap gap-2">
+          {task.stage === 'todo' && !noCard ? (
+            <Button size="sm" onClick={() => start(task)}>
+              {d.start}
+            </Button>
+          ) : null}
+          {task.stage === 'doing' ? (
+            current ? (
+              <span className="inline-flex h-8 items-center text-caption text-muted-foreground">{d.current}</span>
+            ) : (
+              <Button size="sm" onClick={() => void api.focusTask(task.id)}>
+                {d.focus}
+              </Button>
+            )
+          ) : null}
+          {features.branches && task.repositories.length > 0 ? (
+            <Button size="sm" variant="ghost" icon={<Code2 aria-hidden className="size-3.5" />} onClick={() => void api.openTaskInEditor(task.id).then(() => notify(t.control.tasks.openedEditor))}>
+              {d.openEditor}
+            </Button>
+          ) : null}
+          <Button size="sm" variant="ghost" aria-expanded={commenting} onClick={() => setCommenting(!commenting)}>
+            {t.control.tasks.commentOnCard}
+          </Button>
+          <Button size="sm" variant="ghost" className="text-destructive" icon={<Trash2 aria-hidden className="size-3.5" />} onClick={() => open({ kind: 'delete-task', taskId: task.id })}>
+            {d.delete}
+          </Button>
+        </div>
+        {commenting ? <CommentBox task={task} /> : null}
+      </Section>
+    </div>
+  );
+}
+
+/** Os estados como botões, cada um com quantas tarefas tem: um clique filtra. */
+function StageChips({ value, counts, stages, onChange }: { value: BoardStage; counts: Record<BoardStage, number>; stages: readonly BoardStage[]; onChange: (stage: BoardStage) => void }): ReactNode {
+  return (
+    <div role="group" aria-label={s.stagesLabel} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+      {stages.map((stage) => (
+        <button
+          key={stage}
+          type="button"
+          aria-pressed={value === stage}
+          onClick={() => onChange(stage)}
+          className={cx(
+            'inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm whitespace-nowrap',
+            value === stage ? 'border-primary bg-accent font-medium text-foreground' : 'border-border text-muted-foreground hover:border-border-strong hover:text-foreground',
+          )}
+        >
+          {s.stages[stage]}
+          <span className={cx('rounded px-1.5 text-caption tabular-nums', value === stage ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground')}>{counts[stage]}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function TasksScreen(): ReactNode {
+  const { snapshot, features, systemId, now } = useApp();
+  const cardFirst = useCardFirst();
+  const collapsed = useCollapsed();
+  const wide = useMediaQuery('(min-width: 80rem)');
+  const [filter, setFilter] = useState<BoardFilter>(EMPTY_FILTER);
+  const [view, setView] = useRemembered<View>('tarefas-vista', VIEWS);
+  const [page, setPage] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const listId = useId();
+
+  const scoped = useMemo(() => snapshot.tasks.filter((task) => systemId === null || task.systemId === systemId), [snapshot.tasks, systemId]);
+  const counts = useMemo(() => stageCounts(scoped), [scoped]);
+  const types = useMemo(() => cardTypesOf(scoped.filter((task) => task.stage !== 'done')), [scoped]);
+  const stages: BoardStage[] = ['open', ...boardStages(features), 'done'];
+  const change = (patch: Partial<BoardFilter>): void => {
+    setFilter((current) => ({ ...current, ...patch }));
+    setPage(0);
+  };
+  const fits = (task: Task): boolean => fitsBoard(task, filter, now, cardFirst.required);
+  const done = filter.stage === 'done';
+  const asTree = view === 'tree' && !done;
+
+  const rows = useMemo(() => (asTree ? taskTree(scoped, fits) : []), [asTree, scoped, filter, now, cardFirst.required]); // eslint-disable-line react-hooks/exhaustive-deps
+  const flat = useMemo(() => (asTree ? [] : done ? doneTasks(scoped).filter(fits) : workTasks(scoped.filter((task) => task.stage !== 'done')).filter(fits).sort(byUrgency)), [asTree, done, scoped, filter, now, cardFirst.required]); // eslint-disable-line react-hooks/exhaustive-deps
+  const treeShown = asTree ? treePage(visibleRows(rows, collapsed.keys), page, TREE_PAGE) : null;
+  const listShown = asTree ? null : pageOf(flat, page, LIST_PAGE);
+  const shownTasks = asTree ? rows.filter((row) => row.task && row.inside === 0).length : flat.length;
+  const total = done ? counts.done : counts.open;
+  const filtered = filter.query.trim() !== '' || filter.type !== null || filter.effort !== 'all' || filter.attention;
+
+  // Os pedidos soltos seguem o tamanho e a busca; os outros filtros são de tarefa.
+  const loose = snapshot.inbox
+    .filter((item) => item.auto?.step !== 'organizing' && (systemId === null || item.systemId === undefined || item.systemId === systemId))
+    .filter((item) => (filter.effort === 'all' || item.suggestion?.effort === filter.effort) && !filter.attention && filter.type === null)
+    .filter((item) => matches(filter.query, item.text, item.suggestion?.title, item.from));
+  const limit = snapshot.settings.maxTasksInProgress;
+  const overLimit = workTasks(scoped).filter((each) => each.stage === 'doing').length > limit;
+
+  // A escolhida que saiu da lista (concluída, excluída, outro sistema) deixa o detalhe vazio.
+  // Na tela larga, sem escolha ainda, o detalhe abre na tarefa de agora.
+  const selected = scoped.find((task) => task.id === (selectedId ?? (wide ? snapshot.focus?.taskId : undefined))) ?? null;
+  const systemName = (id: string | undefined): string | undefined => snapshot.systems.find((each) => each.id === id)?.name;
+  const select = (id: string): void => setSelectedId((current) => (current === id && wide ? current : id));
+
+  return (
+    <div className="flex flex-col gap-5">
+      <ScreenHeader
+        title={s.title}
+        help={<HelpTip topic="tasks" />}
+        intro={s.intro}
+        actions={
+          <>
+            <ReorganizeButton />
+            <CodeSessionsButton />
+            {features.cards ? <RefreshCards size="sm" /> : null}
+          </>
+        }
+      />
+
+      {overLimit ? (
+        <p className="flex items-center gap-1.5 text-caption font-medium text-warning">
+          <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+          {t.control.tasks.overLimit(limit)}
+        </p>
+      ) : null}
+
+      <div className="flex flex-col gap-3">
+        <StageChips value={filter.stage} counts={counts} stages={stages} onChange={(stage) => change({ stage })} />
+        <div className="flex flex-wrap items-center gap-2">
+          <ListSearch label={s.search} value={filter.query} onChange={(query) => change({ query })} className="max-w-md min-w-52" />
+          {types.length > 1 ? (
+            <Select aria-label={s.type} value={filter.type ?? ''} onChange={(event) => change({ type: event.target.value || null })} wrapperClassName="w-auto" className="h-7 text-caption">
+              <option value="">{s.allTypes}</option>
+              {types.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </Select>
+          ) : null}
+          <button
+            type="button"
+            aria-pressed={filter.attention}
+            title={s.attentionHint}
+            onClick={() => change({ attention: !filter.attention })}
+            className={cx(
+              'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-caption',
+              filter.attention ? 'border-warning bg-warning-soft font-medium text-warning' : 'border-border text-muted-foreground hover:border-border-strong',
+            )}
+          >
+            <TriangleAlert aria-hidden className="size-3.5" />
+            {s.attention}
+          </button>
+          <EffortFilterButtons value={filter.effort} onChange={(effort) => change({ effort })} />
+          {filtered ? (
+            <Button size="sm" variant="ghost" icon={<FilterX aria-hidden className="size-3.5" />} onClick={() => change({ query: '', type: null, effort: 'all', attention: false })}>
+              {s.clear}
+            </Button>
+          ) : null}
+          <span className="ml-auto flex items-center gap-2">
+            {asTree && treeShown ? <ExpandAllButton rows={rows} collapsed={collapsed} /> : null}
+            {done ? null : (
+              <Segmented
+                size="sm"
+                label={s.view}
+                value={view}
+                onChange={(next) => {
+                  setView(next);
+                  setPage(0);
+                }}
+                options={[
+                  { value: 'tree', label: s.views.tree, icon: <ListTree aria-hidden /> },
+                  { value: 'list', label: s.views.list, icon: <Rows3 aria-hidden /> },
+                ]}
+              />
+            )}
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
+        <Panel aria-labelledby={listId} className="gap-0 py-0">
+          <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+            <h2 id={listId} className="text-sm font-medium">
+              {s.stages[filter.stage]} <span className="font-normal text-muted-foreground">· {s.shown(shownTasks, total)}</span>
+            </h2>
+            {treeShown ? (
+              <Pager label={s.pagerTree} page={treeShown.page} onPage={setPage} />
+            ) : listShown ? (
+              <Pager label={s.pagerList} page={listShown} onPage={setPage} />
+            ) : null}
+          </div>
+          <NoCardNotice className="border-b border-border" />
+          <SessionsNotice className="border-b border-border" />
+          {(treeShown ? treeShown.rows.length : (listShown?.items.length ?? 0)) === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">{done ? s.noneDone : s.noneFound}</p>
+          ) : (
+            <ul aria-label={s.listLabel} className="divide-y divide-border">
+              {treeShown
+                ? treeShown.rows.map((row) =>
+                    row.task ? (
+                      <BoardRow
+                        key={row.key}
+                        task={row.task}
+                        selected={row.task.id === selected?.id}
+                        onSelect={select}
+                        depth={row.depth}
+                        inside={row.inside}
+                        skipped={row.skipped}
+                        rowKey={row.key}
+                        collapsed={collapsed}
+                      />
+                    ) : (
+                      <TreeCardRow key={row.key} row={row} collapsed={collapsed} systemName={systemName(rows.find((other) => other.task && isUnder(other.task, row.card!.id))?.task?.systemId)} />
+                    ),
+                  )
+                : listShown!.items.map((task) => <BoardRow key={task.id} task={task} selected={task.id === selected?.id} onSelect={select} />)}
+            </ul>
+          )}
+          {treeShown && treeShown.page.pages > 1 ? (
+            <div className="border-t border-border px-4 py-2">
+              <Pager label={s.pagerTree} page={treeShown.page} onPage={setPage} />
+            </div>
+          ) : listShown && listShown.pages > 1 ? (
+            <div className="border-t border-border px-4 py-2">
+              <Pager label={s.pagerList} page={listShown} onPage={setPage} />
+            </div>
+          ) : null}
+          {loose.length > 0 && !done ? (
+            <div className="border-t border-border">
+              <p className="px-4 pt-3 text-caption font-medium" title={s.looseHint}>
+                {s.loose(loose.length)}
+              </p>
+              <ul aria-label={s.looseLabel} className="divide-y divide-border">
+                {loose.map((item) => (
+                  <LooseRequest key={item.id} item={item} />
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </Panel>
+
+        {wide ? (
+          <aside aria-label={selected ? s.detail.label(selected.title) : s.detail.pick} className="sticky top-4 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-xl border border-border bg-card p-4">
+            {selected ? <TaskDetail task={selected} /> : <p className="py-6 text-center text-sm text-muted-foreground">{s.detail.pick}</p>}
+          </aside>
+        ) : selected ? (
+          <Modal title={s.detail.title} kind="card" onClose={() => setSelectedId(null)} width="lg">
+            <TaskDetail task={selected} />
+          </Modal>
+        ) : null}
+      </div>
+    </div>
+  );
+}

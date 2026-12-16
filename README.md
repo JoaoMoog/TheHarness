@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.76.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.77.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.77.0
+
+- **Tarefas tem tela própria.** No menu lateral, "Tarefas" mostra tudo o que você está fazendo: por estado (a fazer, fazendo, homologação, prontas, concluídas), por tipo do card e as que precisam de atenção, com busca por título, número, branch ou Iniciativa, em árvore ou em lista, com páginas. Escolha uma e veja ao lado o card no Azure, onde parou, a branch, os commits e os PRs. A Sala continua com o resumo; o "Ver todas" leva para cá.
 
 ### 0.76.0
 
@@ -419,7 +423,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 | Bloco | O que mostra | O que fazer |
 | --- | --- | --- |
 | Novidades | O que mudou desde o seu último "Visto": build quebrado, card que mudou no Azure, PR esperando você, Subida que entrou no ar. Com a IA ligada, ela diz por onde começar. | Siga a ordem do "Comece por" e clique em "Visto" quando terminar de ler. |
-| Minhas tarefas | Em cima, a tarefa em que você está e onde parou. Embaixo, as outras em árvore: iniciativa, épico, feature. | Comente direto no card, anote um pedido que chegou ou abra a árvore inteira em "Ver maior". |
+| Minhas tarefas | Em cima, a tarefa em que você está e onde parou. Embaixo, as outras em árvore: iniciativa, épico, feature. | Na tela Tarefas (no menu lateral, ou "Ver todas") você filtra por estado e tipo do card, procura por número ou branch e vê o card, os commits e os PRs de cada uma. |
 | O time agora | Em que branch cada colega está mexendo, lido do Azure DevOps. | Antes de testar em homologação, avise o time daqui, para ninguém subir por cima do seu teste. |
 | Parado e prazos | As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado. | Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência. |
 | Meu dia | A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app. | Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo. |

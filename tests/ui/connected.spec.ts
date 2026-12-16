@@ -395,12 +395,12 @@ test.describe('seus cards no Azure', () => {
     // Meio-dia em São Paulo: "há cinco minutos" ainda é hoje (alguns minutos depois da meia-noite, aparece "ontem").
     await page.clock.install({ time: new Date('2026-11-25T15:00:00Z') });
     await page.goto('/#sala');
-    // O botão fica no "Ver maior" de "Minhas tarefas" (0.61.0) e diz, ao passar o mouse, quando os cards foram lidos.
+    // O botão fica na tela Tarefas (0.77.0) e diz, ao passar o mouse, quando os cards foram lidos.
     const refresh = (await openMyTasks(page)).getByRole('button', { name: 'Atualizar cards' });
     await expect(refresh).toHaveAttribute('title', /Seus cards do Azure, conferidos há 5 min/);
     await refresh.click();
     await expect(page.getByRole('status')).toContainText('1 card novo chegou.');
-    await page.keyboard.press('Escape');
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
 
     const card = page.getByRole('list', { name: 'As outras' }).getByRole('link', { name: /Exportar o extrato em CSV/ });
     await expect(card).toBeVisible();

@@ -17,6 +17,7 @@ import {
   Sparkles,
   Sun,
   Gauge,
+  ListTodo,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -66,13 +67,14 @@ interface PlaceEntry {
 
 const PLACE_ICONS: Record<PlaceId, LucideIcon> = {
   room: Gauge,
+  tasks: ListTodo,
   delivery: ArrowUpFromLine,
   intelligence: Sparkles,
   settings: SlidersHorizontal,
 };
 
 /** Os lugares de trabalho à esquerda; os Ajustes (com as Conexões dentro) separados, à direita ou embaixo. */
-const WORK: PlaceId[] = ['room', 'delivery', 'intelligence'];
+const WORK: PlaceId[] = ['room', 'tasks', 'delivery', 'intelligence'];
 const SETUP: PlaceId[] = ['settings'];
 
 const entry = (id: PlaceId): PlaceEntry => ({ id, label: t.nav.place[id], icon: PLACE_ICONS[id] });

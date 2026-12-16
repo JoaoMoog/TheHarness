@@ -750,9 +750,8 @@ test.describe('configuração', () => {
 
   test('o limite de tarefas ao mesmo tempo muda o que a primeira tela avisa', async ({ page }) => {
     await page.goto('/#sala');
-    // O aviso do limite mora no "Ver maior" de Minhas tarefas (0.61.0).
+    // O aviso do limite mora na tela Tarefas (0.77.0).
     await expect((await openMyTasks(page)).getByText('Acima do seu limite de 3 ao mesmo tempo')).toBeVisible();
-    await page.keyboard.press('Escape');
     await page.goto('/#ajustes');
     await page.getByRole('button', { name: 'Aumentar' }).click();
     await expect(page.locator('output')).toHaveText('4');

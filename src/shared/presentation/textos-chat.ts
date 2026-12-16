@@ -241,10 +241,12 @@ export const chatTexts = {
     learning: 'Qualidade',
     connections: 'Conexões',
     settings: 'Ajustes',
+    tasks: 'Tarefas',
   } satisfies Record<ScreenId, string>,
   suggestions: {
     control: ['Por onde começo?', 'O que mudou desde ontem?', 'O que está parado?'],
     task: ['O que falta nesta tarefa?', 'Explica o que esse PR muda', 'Qual o risco de subir?'],
+    tasks: ['O que está parado?', 'Quais estão atrasadas?', 'Por onde começo?'],
     promotions: ['O que sobe hoje?', 'Por que o risco é alto?', 'O que subiu na quinta?'],
     environments: ['O que está diferente entre homologação e produção?', 'O que está em homologação?'],
     pipelines: ['Por que a pipeline falhou?', 'Qual pipeline está quebrada?'],

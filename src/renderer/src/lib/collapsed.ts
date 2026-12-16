@@ -3,7 +3,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 /**
  * Os grupos recolhidos da árvore de "Minhas tarefas" (uma Iniciativa, um Épico,
  * um card da pessoa com filhos). Guardados no computador, para a árvore abrir
- * do jeito que a pessoa deixou, e iguais no painel da Sala e na janela maior:
+ * do jeito que a pessoa deixou, e iguais no painel da Sala e na tela Tarefas:
  * recolher num lugar recolhe no outro.
  */
 

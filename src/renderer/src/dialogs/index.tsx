@@ -31,7 +31,7 @@ import { TimeMachineDialog } from '@/components/time-machine';
 import { ForecastDialog } from '@/components/forecast';
 import { PasteVariablesDialog } from '@/screens/variables';
 import { TeachDialog } from '@/screens/brain';
-import { MyTasksDialog, RoomLayoutDialog } from '@/screens/control';
+import { RoomLayoutDialog } from '@/screens/control';
 import { GlossaryDialog } from '@/components/help';
 import { WorkMapDialog } from '@/components/work-map';
 import { MagnifierDialog } from '@/components/magnifier';
@@ -102,8 +102,6 @@ export function Overlays(): ReactNode {
       return <ForecastDialog key={overlay.cardId} cardId={overlay.cardId} title={overlay.title} />;
     case 'card-status':
       return <CardStatusDialog key={overlay.cardId} cardId={overlay.cardId} title={overlay.title} />;
-    case 'my-tasks':
-      return <MyTasksDialog />;
     case 'room-layout':
       return <RoomLayoutDialog />;
     case 'glossary':

@@ -17,6 +17,7 @@ import { testCommandSuggestions } from '@shared/domain/quality/test-command';
 import type { TestFolder } from '@shared/domain/quality/test-command';
 import { countBugFixes, parseNumstat } from '@shared/domain/delivery/risk';
 import { parseHeatLog } from '@shared/domain/delivery/hotspots';
+import { parseCommitLog } from '@shared/domain/tasks/task-board';
 import { DB_SCRIPT_CHARS, MANIFESTS_MAX, databaseFiles, isManifest } from '@shared/domain/delivery/release-contents';
 import type { ManifestPair } from '@shared/domain/delivery/release-contents';
 import { quickTestCommand } from '@shared/domain/quality/quick-tests';
@@ -670,6 +671,23 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const log = await inRepo(['log', '--no-merges', `--since=${Math.max(1, Math.round(days))}.days.ago`, '--format=%x1e%an%x1f%aI%x1f%s', '--name-only', ref]);
       if (log.code !== 0) throw fixProblem(log.stderr, 'no-base');
       return { branch: ref === 'HEAD' ? branch : ref.replace(/^origin\//, ''), files: parseHeatLog(log.stdout) };
+    },
+
+    async taskCommits({ path, branch, base, max, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[]) => runGit(git, args, { cwd: path, signal, timeoutMs: 60_000 });
+      const exists = async (ref: string): Promise<boolean> => (await inRepo(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])).code === 0;
+      // A branch deste computador, onde a pessoa trabalha; sem ela, a do servidor como foi trazida da última vez.
+      const ref = (await exists(`refs/heads/${branch}`)) ? `refs/heads/${branch}` : (await exists(`refs/remotes/origin/${branch}`)) ? `refs/remotes/origin/${branch}` : null;
+      if (!ref) return null;
+      // Só o que a base ainda não tem: os commits da tarefa. Sem a base aqui, os últimos da branch.
+      const baseRef = base ? ((await exists(`refs/remotes/origin/${base}`)) ? `refs/remotes/origin/${base}` : (await exists(`refs/heads/${base}`)) ? `refs/heads/${base}` : null) : null;
+      const range = baseRef ? [`${baseRef}..${ref}`] : [ref];
+      const logged = await inRepo(['log', '--no-merges', '-n', String(max + 1), '--format=%x1e%H%x1f%an%x1f%aI%x1f%s', ...range]);
+      if (logged.code !== 0) throw new FixError('unexpected', logged.stderr.trim().slice(0, 300));
+      const commits = parseCommitLog(logged.stdout);
+      return { commits: commits.slice(0, max), more: commits.length > max, ...(baseRef ? { base } : {}) };
     },
 
     async releaseContents({ path, repository, base, branch, head, signal }) {

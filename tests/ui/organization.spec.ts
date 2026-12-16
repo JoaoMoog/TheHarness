@@ -8,10 +8,10 @@ import { showQuietBlocks } from './tabs';
 
 const nav = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Lugares do app' });
 
-test.describe('o menu com quatro lugares', () => {
-  test('mostra Sala, Entregas, Inteligência e Ajustes, e cada um tem as abas dele', async ({ page }) => {
+test.describe('o menu com cinco lugares', () => {
+  test('mostra Sala, Tarefas, Entregas, Inteligência e Ajustes, e cada um tem as abas dele', async ({ page }) => {
     await page.goto('/#sala');
-    await expect(nav(page).getByRole('link')).toHaveText([/^Sala/, 'Entregas', 'Inteligência', 'Ajustes']);
+    await expect(nav(page).getByRole('link')).toHaveText([/^Sala/, 'Tarefas', 'Entregas', 'Inteligência', 'Ajustes']);
 
     await nav(page).getByRole('link', { name: 'Inteligência' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
@@ -46,11 +46,12 @@ test.describe('o menu com quatro lugares', () => {
       ['#cerebro', 'Cérebro', 'Inteligência'],
       ['#inteligencia', 'Agentes', 'Inteligência'],
       ['#conexoes', 'Conexões', 'Ajustes'],
-      // A Hoje e o lugar "Trabalho" saíram: os endereços deles levam à Sala, e uma tarefa fica na Sala.
+      // A Hoje e o lugar "Trabalho" saíram: os endereços deles levam à Sala. Uma tarefa fica em Tarefas (0.77.0).
       ['#hoje', 'Sala de controle', /^Sala/],
       ['#trabalho', 'Sala de controle', /^Sala/],
       ['#visao-geral', 'Sala de controle', /^Sala/],
-      ['#tarefa-4521', 'Limite do PIX por horário', /^Sala/],
+      ['#tarefas', 'Tarefas', 'Tarefas'],
+      ['#tarefa-4521', 'Limite do PIX por horário', 'Tarefas'],
     ] as const) {
       await page.goto(`/${hash}`);
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();

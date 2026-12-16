@@ -45,7 +45,7 @@ export const helpTexts = {
     tasks: {
       title: 'Minhas tarefas',
       what: 'Em cima, a tarefa em que você está e onde parou. Embaixo, as outras em árvore: iniciativa, épico, feature.',
-      todo: 'Comente direto no card, anote um pedido que chegou ou abra a árvore inteira em "Ver maior".',
+      todo: 'Na tela Tarefas (no menu lateral, ou "Ver todas") você filtra por estado e tipo do card, procura por número ou branch e vê o card, os commits e os PRs de cada uma.',
     },
     team: {
       title: 'O time agora',

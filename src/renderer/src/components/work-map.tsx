@@ -53,15 +53,15 @@ export function WorkMapDialog(): ReactNode {
     const then = (): void => {
       switch (step.id) {
         case 'request':
-          if (step.count > 0) open({ kind: 'my-tasks' });
+          if (step.count > 0) navigate({ screen: 'tasks' });
           else open({ kind: 'capture' });
           return;
         case 'card':
-          open({ kind: 'my-tasks' });
+          navigate({ screen: 'tasks' });
           return;
         case 'code':
           if (current) navigate(taskRoute(current));
-          else open({ kind: 'my-tasks' });
+          else navigate({ screen: 'tasks' });
           return;
         case 'review':
           open({ kind: 'peek-list', list: 'reviews' });

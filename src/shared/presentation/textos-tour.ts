@@ -28,7 +28,7 @@ export const tourTexts = {
     },
     tasks: {
       title: 'Suas tarefas',
-      body: ['Os seus cards do Azure, em árvore (iniciativa, épico, feature), e os pedidos que chegaram. "Ver maior" abre a árvore inteira numa janela.'],
+      body: ['Os seus cards do Azure, em árvore (iniciativa, épico, feature), e os pedidos que chegaram. "Ver todas" abre a tela Tarefas, com filtros, busca e o detalhe de cada uma.'],
     },
     needsMe: {
       title: 'Agora',

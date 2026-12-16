@@ -191,6 +191,7 @@ const LISTED_METHODS = [
   'sendReviewReplies',
   'assessRisk',
   'releaseContents',
+  'taskCommits',
   'openTaskInEditor',
   'stopAgentWork',
   'judgeFinding',

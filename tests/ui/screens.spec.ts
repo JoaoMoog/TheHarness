@@ -105,10 +105,10 @@ test.describe('andar pelo app', () => {
     expect(await main.evaluate((element) => element.scrollTop)).toBe(0);
   });
 
-  test('uma tarefa fica sob "Sala" no menu', async ({ page }) => {
+  test('uma tarefa fica sob "Tarefas" no menu', async ({ page }) => {
     await page.goto('/#tarefa-4467');
     await expect(page.getByRole('heading', { level: 1, name: 'Extrato em PDF' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Tarefas' })).toHaveAttribute('aria-current', 'page');
   });
 
   test('um endereço que não existe abre a primeira tela', async ({ page }) => {

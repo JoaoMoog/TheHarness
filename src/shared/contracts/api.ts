@@ -52,6 +52,7 @@ import type { FirstDayGuide } from '../domain/brain/first-day';
 import type { AlertGroup } from '../domain/control/alerts';
 import type { RiskFacts } from '../domain/delivery/risk';
 import type { ReleaseContents } from '../domain/delivery/release-contents';
+import type { TaskCommits } from '../domain/tasks/task-board';
 import type { CardStateResult, CardStatus } from '../domain/tasks/cards';
 import type { SpecLists } from '../domain/ai/spec';
 import type { Premortem } from '../domain/delivery/premortem';
@@ -602,6 +603,8 @@ export interface MaestroApi {
    * dependência que entram, mudam ou saem. Não muda nada.
    */
   releaseContents(releaseId: string): Promise<ReleaseContents>;
+  /** A tela "Tarefas": os commits da branch da tarefa em cada repositório dela, lidos do Git deste computador. Não muda nada. */
+  taskCommits(taskId: string): Promise<TaskCommits>;
   promote(input: PromoteInput): Promise<void>;
   /** A revisão da IA segurou o pull request de uma subida: a pessoa manda subir mesmo assim, e ele junta sozinho. */
   promoteAnyway(taskId: string, environment: EnvironmentId): Promise<void>;

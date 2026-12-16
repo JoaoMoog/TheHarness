@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.77.0',
+    items: [
+      {
+        title: 'Tarefas tem tela própria',
+        text: 'No menu lateral, "Tarefas" mostra tudo o que você está fazendo: por estado (a fazer, fazendo, homologação, prontas, concluídas), por tipo do card e as que precisam de atenção, com busca por título, número, branch ou Iniciativa, em árvore ou em lista, com páginas. Escolha uma e veja ao lado o card no Azure, onde parou, a branch, os commits e os PRs. A Sala continua com o resumo; o "Ver todas" leva para cá.',
+        go: { label: 'Abrir Tarefas', to: { screen: 'tasks' } },
+      },
+    ],
+  },
+  {
     version: '0.76.0',
     items: [
       {
@@ -1234,6 +1244,7 @@ export const whatsNewTexts = {
   singleIntro: (version: string) => `O que chegou na versão ${version}, separado pelo lugar do app onde fica.`,
   places: {
     room: 'Na Sala',
+    tasks: 'Em Tarefas',
     delivery: 'Em Entregas',
     intelligence: 'Em Inteligência',
     settings: 'Em Ajustes',

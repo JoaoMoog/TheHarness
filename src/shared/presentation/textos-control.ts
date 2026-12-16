@@ -83,8 +83,8 @@ export const controlTexts = {
     makeCard: 'Virar tarefa',
     noOthers: 'Nada mais na sua fila.',
     /** O botão que abre a árvore numa janela maior. */
-    expand: 'Ver maior',
-    expandHint: 'Abrir Minhas tarefas numa janela maior',
+    expand: 'Ver todas',
+    expandHint: 'Abrir a tela Tarefas: a lista inteira, com filtros, busca e o detalhe de cada uma',
     tree: {
       expand: (title: string) => `Expandir ${title}`,
       collapse: (title: string) => `Recolher ${title}`,

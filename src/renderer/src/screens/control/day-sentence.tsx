@@ -53,7 +53,7 @@ export function DaySentenceLine(): ReactNode {
         open({ kind: 'peek', target: { kind: 'release', releaseId: part.releaseId } });
         return;
       case 'tasks':
-        open({ kind: 'my-tasks' });
+        navigate({ screen: 'tasks' });
         return;
     }
   }

@@ -44,7 +44,7 @@ test.describe('o app sem nada conectado', () => {
     // Lugares que precisam de conexão não estão no menu, e os endereços deles levam ao início.
     const menu = page.getByRole('navigation', { name: 'Lugares do app' });
     // Aprender (em Inteligência) funciona só com as tarefas deste computador.
-    await expect(menu.getByRole('link')).toHaveText(['Sala', 'Inteligência', 'Ajustes']);
+    await expect(menu.getByRole('link')).toHaveText(['Sala', 'Tarefas', 'Inteligência', 'Ajustes']);
     await page.goto(`${LOCAL}#subidas`);
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
     await expect(page).toHaveURL(/#sala$/);

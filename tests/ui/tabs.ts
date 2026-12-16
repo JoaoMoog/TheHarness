@@ -88,12 +88,13 @@ export async function showServices(page: Page): Promise<void> {
   await page.getByRole('group', { name: 'Ver a saúde por' }).getByText(/^Datadog/).click();
 }
 
-/** "Ver maior" de Minhas tarefas: filtrar, recolher, atualizar do Azure e o aviso do limite moram ali (0.61.0). */
+/** A tela Tarefas ("Ver todas" na Sala): filtrar, recolher, atualizar do Azure e o aviso do limite moram ali (0.77.0). */
 export async function openMyTasks(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: 'Ver maior' }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Minhas tarefas' });
-  await dialog.waitFor();
-  return dialog;
+  // "Ver todas" leva à tela Tarefas (0.77.0), com a lista inteira, os filtros e o aviso do limite.
+  await page.getByRole('link', { name: 'Ver todas' }).first().click();
+  const screen = page.getByRole('main');
+  await screen.getByRole('heading', { level: 1, name: 'Tarefas' }).waitFor();
+  return screen;
 }
 
 /** O campo de comentar no card mora em "Mais" da tarefa atual (0.61.0). */

@@ -34,7 +34,6 @@ import { ROOM_BLOCKS, isQuiet } from '@shared/domain/control/layout';
 import { useOpenedBlocks } from '@/lib/room-day';
 import { useMemo, useState } from 'react';
 import { emptyCause } from '@shared/domain/help/empty';
-export { MyTasksDialog } from './my-tasks';
 
 /* --------------------------------------------------------------------- a tela */
 

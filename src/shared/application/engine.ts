@@ -78,6 +78,7 @@ import { teamActions } from './delivery/team';
 import { pipelineHistoryActions } from './delivery/pipeline-history';
 import { riskActions } from './delivery/risk';
 import { releaseContentsActions } from './delivery/release-contents';
+import { taskCommitsActions } from './tasks/task-commits';
 import { startActions } from './tasks/start';
 import { codeReviewActions } from './review/code-review';
 import { connectedActions } from './connections/connected';
@@ -593,6 +594,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const pipelineHistory = pipelineHistoryActions({ read: () => snapshot, write: update, context, services });
   const risk = riskActions({ read: () => snapshot, services });
   const contents = releaseContentsActions({ read: () => snapshot, services, now: () => context().now });
+  const commits = taskCommitsActions({ read: () => snapshot, services, now: () => context().now });
   // Parado e prazos: quem a tarefa espera (e o card de outro time, vigiado), e o modo foco.
   const followUp = followUpActions({ read: () => snapshot, write: update, context, services });
   const start = startActions({ read: () => snapshot, write: update, context, services });
@@ -1025,6 +1027,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     updateTaskBranch: freshness.updateTaskBranch,
     assessRisk: risk.assessRisk,
     releaseContents: contents.releaseContents,
+    taskCommits: commits.taskCommits,
     async sendTaskChanges(taskId) {
       // O que estava sem commit vai junto, com a mensagem da IA (agente "Mensagem de commit").
       await autopilot.commitBeforeSend(taskId).catch(() => undefined);

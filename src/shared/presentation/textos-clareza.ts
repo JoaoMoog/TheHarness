@@ -31,7 +31,7 @@ export const clarezaTexts = {
       failed: 'Ver as pipelines',
       waiting: 'Abrir o que espera você',
       release: 'Abrir a Subida',
-      tasks: 'Abrir Minhas tarefas',
+      tasks: 'Abrir Tarefas',
     },
   },
 
@@ -60,9 +60,9 @@ export const clarezaTexts = {
       production: 'No ar, com os erros vigiados.',
     } satisfies Record<MapStepId, string>,
     where: {
-      request: 'Minhas tarefas',
-      card: 'Minhas tarefas',
-      code: 'Minhas tarefas',
+      request: 'Tarefas',
+      card: 'Tarefas',
+      code: 'Tarefas',
       review: 'PRs para revisar',
       environments: 'Entregas › Ambientes',
       release: 'Entregas › Subidas',

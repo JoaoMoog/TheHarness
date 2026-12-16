@@ -43,8 +43,8 @@ test.describe('a Sala mais clara', () => {
     await expect(steps.first()).toContainText('Pedido');
     await expect(steps.last()).toContainText('Produção');
     await expect(map.getByRole('list', { name: 'As cores do Maestro' })).toBeVisible();
-    await map.getByRole('button', { name: 'Card: ir para Minhas tarefas' }).click();
-    await expect(page.getByRole('dialog', { name: 'Minhas tarefas' })).toBeVisible();
+    await map.getByRole('button', { name: 'Card: ir para Tarefas' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
     await expect(page.getByRole('dialog', { name: 'O caminho do trabalho' })).toHaveCount(0);
   });
 

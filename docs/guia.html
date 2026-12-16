@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.76.0</title>
+<title>Guia do Maestro 0.77.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -152,7 +152,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <thead><tr><th scope="col">Bloco</th><th scope="col">O que mostra</th><th scope="col">O que fazer</th></tr></thead>
 <tbody>
 <tr><td>Novidades</td><td>O que mudou desde o seu último &quot;Visto&quot;: build quebrado, card que mudou no Azure, PR esperando você, Subida que entrou no ar. Com a IA ligada, ela diz por onde começar.</td><td>Siga a ordem do &quot;Comece por&quot; e clique em &quot;Visto&quot; quando terminar de ler.</td></tr>
-<tr><td>Minhas tarefas</td><td>Em cima, a tarefa em que você está e onde parou. Embaixo, as outras em árvore: iniciativa, épico, feature.</td><td>Comente direto no card, anote um pedido que chegou ou abra a árvore inteira em &quot;Ver maior&quot;.</td></tr>
+<tr><td>Minhas tarefas</td><td>Em cima, a tarefa em que você está e onde parou. Embaixo, as outras em árvore: iniciativa, épico, feature.</td><td>Na tela Tarefas (no menu lateral, ou &quot;Ver todas&quot;) você filtra por estado e tipo do card, procura por número ou branch e vê o card, os commits e os PRs de cada uma.</td></tr>
 <tr><td>O time agora</td><td>Em que branch cada colega está mexendo, lido do Azure DevOps.</td><td>Antes de testar em homologação, avise o time daqui, para ninguém subir por cima do seu teste.</td></tr>
 <tr><td>Parado e prazos</td><td>As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado.</td><td>Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência.</td></tr>
 <tr><td>Meu dia</td><td>A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app.</td><td>Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo.</td></tr>
@@ -203,6 +203,10 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.77.0</h3>
+<ul class="news">
+<li><b>Tarefas tem tela própria.</b> No menu lateral, &quot;Tarefas&quot; mostra tudo o que você está fazendo: por estado (a fazer, fazendo, homologação, prontas, concluídas), por tipo do card e as que precisam de atenção, com busca por título, número, branch ou Iniciativa, em árvore ou em lista, com páginas. Escolha uma e veja ao lado o card no Azure, onde parou, a branch, os commits e os PRs. A Sala continua com o resumo; o &quot;Ver todas&quot; leva para cá.</li>
+</ul>
 <h3>0.76.0</h3>
 <ul class="news">
 <li><b>Sessões do VS Code ligadas aos cards.</b> O Maestro acompanha as sessões do Copilot no VS Code (o chat, o modo agente e a janela de agentes) e do Copilot CLI, e liga cada uma ao repositório, à branch, aos commits que você fez enquanto ela durou, ao card e ao pedido do Teams. Ele só lê o que o VS Code guarda neste computador: nada muda lá.</li>
@@ -221,11 +225,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <h3>0.73.0</h3>
 <ul class="news">
 <li><b>O Reorganizar lembra do que você respondeu.</b> Diga &quot;não sou responsável&quot; (ou &quot;é de outro sistema&quot;) e o Maestro não pergunta mais desse card nas próximas vezes. &quot;Deixar como está&quot; segura a mesma pergunta por 14 dias, e o que você contar de um card (&quot;esperando a infra&quot;) volta na conversa seguinte. Em &quot;O que eu lembro&quot;, no alto da conversa, dá para esquecer. Fica só neste computador.</li>
-</ul>
-<h3>0.72.0</h3>
-<ul class="news">
-<li><b>Só os pools de agentes dos seus projetos.</b> O aviso de agentes da pipeline desligados olhava os pools da organização inteira, inclusive os de outros times. Agora só entram os pools que os projetos escolhidos usam; o projeto que só guarda cards fica fora.</li>
-<li><b>Aviso só quando há pipeline esperando.</b> Um pool com agentes desligados só vira aviso quando alguma pipeline dos seus projetos está na fila dele. Sem ninguém esperando, aparece como informação em Conexões, sem tocar o sino.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -340,7 +339,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.76.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.77.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>
