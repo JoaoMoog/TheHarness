@@ -1,6 +1,7 @@
 import { net, powerMonitor } from 'electron';
 import type { Meeting } from '@shared/domain/model';
-import { meetingAt, nextChange, stretchAt } from '@shared/domain/calendar/calendar';
+import { meetingAt, nextChange, nextMeeting, stretchAt } from '@shared/domain/calendar/calendar';
+import { MEETING_HEADS_UP_MINUTES } from '@shared/domain/control/thread';
 import { data } from '../app/data';
 import { paced } from '../platform/pace';
 
@@ -67,6 +68,8 @@ export interface MeetingEvents {
   started(meeting: Meeting): void;
   /** A sequência acabou. */
   ended(): void;
+  /** Uma reunião começa daqui a poucos minutos (uma vez por reunião), fora de outra reunião. */
+  soon?(meeting: Meeting): void;
 }
 
 /**
@@ -78,6 +81,9 @@ export function followMeetings(events: MeetingEvents): () => void {
   let timer: NodeJS.Timeout | null = null;
   let inMeeting = false;
   let stopped = false;
+  /** As reuniões já lembradas antes de começar, para cada uma lembrar uma vez só. */
+  const warned = new Set<string>();
+  const HEADS_UP_MS = MEETING_HEADS_UP_MINUTES * 60_000;
 
   const meetings = (): Meeting[] => {
     const snapshot = data().getSnapshot();
@@ -99,8 +105,16 @@ export function followMeetings(events: MeetingEvents): () => void {
       inMeeting = false;
       events.ended();
     }
+    const coming = nextMeeting(items, now);
+    const until = coming ? Date.parse(coming.start) - now.getTime() : Infinity;
+    if (coming && events.soon && !inMeeting && until > 0 && until <= HEADS_UP_MS && !warned.has(coming.id)) {
+      warned.add(coming.id);
+      events.soon(coming);
+    }
     const next = nextChange(items, now);
-    const wait = next ? next.getTime() - now.getTime() + 250 : LOOK_AT_LEAST_EVERY_MS;
+    let wait = next ? next.getTime() - now.getTime() + 250 : LOOK_AT_LEAST_EVERY_MS;
+    // Acorda também na hora de lembrar a próxima reunião.
+    if (coming && events.soon && !warned.has(coming.id) && until > HEADS_UP_MS) wait = Math.min(wait, until - HEADS_UP_MS + 250);
     timer = setTimeout(look, Math.min(Math.max(wait, 1000), LOOK_AT_LEAST_EVERY_MS));
   }
 

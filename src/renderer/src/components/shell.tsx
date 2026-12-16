@@ -799,6 +799,12 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           if (item) open({ kind: 'spoken-card', text: requestCardText(item), inboxId: item.id, ...(item.systemId ? { systemId: item.systemId } : {}), ...(ready ? { ready } : {}) });
           return;
         }
+        if (typeof command === 'object' && command.kind === 'save-thread') {
+          // "Reunião em 10 min" no aviso do Windows: guardar onde parou na tarefa atual.
+          const focus = api.getSnapshot().focus;
+          if (focus) open({ kind: 'switch-thread', from: focus.taskId });
+          return;
+        }
         if (typeof command === 'object' && command.kind === 'open-approvals') {
           // O botão "Aprovar" da miniatura na barra de tarefas: a lista, para a pessoa aprovar um por um.
           open({ kind: 'alerts', tab: 'approve' });

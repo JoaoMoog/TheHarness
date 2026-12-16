@@ -49,7 +49,7 @@ export const reorgWords: ReorgWords = {
       case 'started-not-moved':
         return 'O trabalho já começou.';
       case 'idle':
-        return `Parado há ${days(card.idleDays)}.`;
+        return `Sem mexer há ${days(card.idleDays)}.`;
       case 'loose':
         return 'Estava solto na árvore.';
       case 'thin':

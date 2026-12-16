@@ -1716,6 +1716,14 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             model: input.model,
           };
         }
+        if (input.kind === 'next-step') {
+          const step = input.done
+            ? 'Rodar os testes do limite por horário e conferir o caso das 22h'
+            : input.files.length > 0
+              ? `Abrir ${input.files[0]!.split('/').pop()} e terminar o que falta do primeiro critério`
+              : `Ler o card e escrever o primeiro teste de "${input.task.acceptance[0] ?? input.task.title}"`;
+          return { answer: JSON.stringify({ step, note: input.files.length > 0 ? `Mexi em ${input.files.length === 1 ? '1 arquivo' : `${input.files.length} arquivos`}; falta testar.` : null }), credits: 0.1, model: input.model };
+        }
         if (input.kind === 'stopped-note') {
           return { answer: JSON.stringify({ note: `Mexi em ${input.files.length === 1 ? '1 arquivo' : `${input.files.length} arquivos`}: o cálculo dos juros já usa a taxa do dia. Falta o teste da segunda via.` }), credits: 0.2, model: input.model };
         }

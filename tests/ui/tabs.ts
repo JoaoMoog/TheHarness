@@ -118,3 +118,14 @@ export async function openNextRelease(page: Page): Promise<void> {
   await openMoreActions(page);
   await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: /^Próxima Subida/ }).click();
 }
+
+/**
+ * "Uma coisa por vez" (0.79.0): sair de uma tarefa em andamento para outra
+ * pergunta antes pelo fio. Os testes que só querem trocar seguem sem guardar.
+ */
+export async function passSwitch(page: Page): Promise<void> {
+  const ask = page.getByRole('dialog', { name: 'Antes de trocar de tarefa' });
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Trocar sem guardar' }).click();
+  await expect(ask).toHaveCount(0);
+}

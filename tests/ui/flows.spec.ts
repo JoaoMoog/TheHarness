@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openNote, openTab, openMyTasks } from './tabs';
+import { openNote, openTab, openMyTasks, passSwitch } from './tabs';
 import type { Locator, Page } from '@playwright/test';
 
 /** Um dia daqui a `days` dias (ou o primeiro com aquele dia da semana, 0 = domingo), em Brasília: "2026-12-12" e "12/12". */
@@ -245,6 +245,7 @@ test.describe('começar uma tarefa', () => {
     const row = myList(page).getByRole('listitem').filter({ hasText: 'Incluir o CNPJ no cabeçalho do extrato' });
     await expect(row).toBeVisible({ timeout: 10_000 });
     await row.getByRole('button', { name: /^Começar/ }).click();
+    await passSwitch(page);
 
     const start = page.getByRole('dialog', { name: 'Começar tarefa' });
     await expect(start.getByLabel('Nome da branch')).toHaveValue(/^feature\/52\d\d-incluir-cnpj-cabecalho-extrato$/);
@@ -259,6 +260,7 @@ test.describe('começar uma tarefa', () => {
   test('uma tarefa é começada pela lista da Sala, com a branch que a pessoa quiser', async ({ page }) => {
     await page.goto('/#sala');
     await myList(page).getByRole('button', { name: 'Começar: Filtro por centro de custo' }).click();
+    await passSwitch(page);
 
     const dialog = page.getByRole('dialog', { name: 'Começar tarefa' });
     await expect(dialog.getByText('Você já tem 4 tarefas em andamento. Seu limite é 3.')).toBeVisible();
@@ -320,6 +322,7 @@ test.describe('começar uma tarefa', () => {
     await page.goto('/#sala');
     const start = page.getByRole('button', { name: 'Começar: Aviso de pagamento recusado' });
     await start.click();
+    await passSwitch(page);
     await expect(page.getByRole('dialog', { name: 'Começar tarefa' })).toContainText('Aviso de pagamento recusado');
     await page.keyboard.press('Escape');
     await expect(start).toBeFocused();
@@ -358,6 +361,7 @@ test.describe('começar uma tarefa', () => {
     // Uma tarefa começada sem ele: nada para escrever aqui.
     await page.goto('/#tarefa-4533');
     await page.getByRole('button', { name: 'Fazer agora: Aviso de pagamento recusado' }).click();
+    await passSwitch(page);
     await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
     await expect(page.getByText('Ainda sem "onde parei".')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Corrigir onde parei' })).toHaveCount(0);

@@ -56,6 +56,7 @@ import type { RetroState } from './rituals/retro';
 import type { RepoHeat } from './delivery/hotspots';
 import type { VsCodeAgentsReading } from './vscode/agents';
 import type { CodeSessionsReading } from './vscode/sessions';
+import type { FocusThread } from './control/thread';
 
 /** Tudo o que as telas leem, como um retrato coerente. */
 export interface Snapshot {
@@ -118,6 +119,8 @@ export interface Snapshot {
   flowLog?: FlowMark[];
   /** As regras do time que a revisão aprendeu (adotadas) e as que a pessoa deixou de lado (`domain/review/lessons`). */
   reviewLessons?: ReviewLesson[];
+  /** "O fio" (`domain/control/thread`): próximo passo, tarefas deixadas para voltar, "para depois" e as tarefas de hoje. */
+  thread?: FocusThread;
   /** "Foco por 1h": o bloco de agora, ou o que acabou e ainda não foi visto (`domain/tasks/focus-mode`). */
   focusMode?: FocusMode;
   /** "Novidades": desde quando contam e o resumo da IA (`domain/tasks/news`). */

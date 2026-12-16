@@ -13,6 +13,7 @@ import { t } from '@shared/presentation/textos';
 import type { ModalLink } from '@shared/contracts/routes';
 import { rehearsalError, rehearsalText } from '@/lib/rehearsal';
 import { workTasks } from '@shared/domain/tasks/card-tree';
+import { asksBeforeSwitch } from '@shared/domain/control/thread';
 
 /** A única camada que pode estar aberta de cada vez, e do que ela trata. */
 export type Overlay =
@@ -109,6 +110,18 @@ export type Overlay =
   | { kind: 'time-machine' }
   /** "Quando fica pronto?" de uma Feature ou Épico. */
   | { kind: 'forecast'; cardId: number; title?: string }
+  /**
+   * "Antes de trocar de tarefa" (uma coisa por vez): onde parou e o próximo passo
+   * da tarefa `from`. Sem `to`, só guarda (antes de uma reunião). `start`: a
+   * troca começa a tarefa (branch), como "Começar".
+   */
+  | { kind: 'switch-thread'; from: string; to?: string; start?: boolean }
+  /** As tarefas de hoje, até três. */
+  | { kind: 'today' }
+  /** O que a pessoa anotou para depois. */
+  | { kind: 'later' }
+  /** De volta depois de um tempo longe: onde estava. */
+  | { kind: 'resume-thread'; away: number; since: string }
   /** O Plano da semana, o Primeiro dia e a sala de guerra de um incidente: modais, sem tela própria. */
   | ModalLink;
 
@@ -148,6 +161,8 @@ interface AppState {
   /** Onde não há janela de canto (o protótipo), o aviso sobre a tarefa atual aparece na página. */
   focusNotice: FocusSeed | null;
   setFocusNotice: (seed: FocusSeed | null) => void;
+  /** O fio já foi guardado (ou a pessoa preferiu não guardar): a próxima troca para `taskId` não pergunta de novo. */
+  passSwitch: (taskId: string) => void;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -212,10 +227,22 @@ export function AppProvider({ api, children }: { api: MaestroApi; children: Reac
   // conectada, o app pergunta se a pessoa quer deixar os agentes fazerem.
   const latest = useRef(snapshot);
   latest.current = snapshot;
+  // A troca que o modal "Antes de trocar" já liberou.
+  const passed = useRef<string | null>(null);
+  const passSwitch = useCallback((taskId: string) => {
+    passed.current = taskId;
+  }, []);
   const asking = useMemo<MaestroApi>(
     () => ({
       ...withRehearsalNotice(api, notify),
       async focusTask(taskId, how) {
+        // Um clique para outra tarefa, saindo de uma começada: primeiro o fio (uma coisa por vez).
+        const clicked = !how || how === 'click';
+        if (clicked && passed.current !== taskId && asksBeforeSwitch(latest.current, taskId)) {
+          setOverlay({ kind: 'switch-thread', from: latest.current.focus!.taskId, to: taskId });
+          return;
+        }
+        if (passed.current === taskId) passed.current = null;
         await api.focusTask(taskId, how);
         if (how && how !== 'click') return;
         const now = latest.current;
@@ -243,8 +270,9 @@ export function AppProvider({ api, children }: { api: MaestroApi; children: Reac
       setPicked,
       focusNotice,
       setFocusNotice,
+      passSwitch,
     }),
-    [asking, snapshot, features, now, systemId, overlay, close, toasts, notify, picked, focusNotice],
+    [asking, snapshot, features, now, systemId, overlay, close, toasts, notify, picked, focusNotice, passSwitch],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
@@ -267,7 +295,27 @@ export function notifyStarted(notify: (text: string) => void, result: StartTaskR
   if (result.keptChanges.length > 0) notify(t.start.keptChanges(new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(result.keptChanges)));
 }
 
+/**
+ * "Começar" e "Fazer agora" de uma tarefa: saindo de outra já começada, o
+ * modal "Antes de trocar" vem primeiro, para guardar o fio (uma coisa por vez).
+ */
 export function useStartTask(): (task: Pick<Task, 'id'>) => void {
+  const { snapshot, open } = useApp();
+  const now = useStartTaskNow();
+  return useCallback(
+    (task) => {
+      if (asksBeforeSwitch(snapshot, task.id)) {
+        open({ kind: 'switch-thread', from: snapshot.focus!.taskId, to: task.id, start: true });
+        return;
+      }
+      now(task);
+    },
+    [snapshot, open, now],
+  );
+}
+
+/** Começa a tarefa sem perguntar pelo fio: quem chama já perguntou. */
+export function useStartTaskNow(): (task: Pick<Task, 'id'>) => void {
   const { api, snapshot, features, open, notify } = useApp();
   return useCallback(
     (task) => {

@@ -21,7 +21,17 @@ export default defineConfig({
     // Completa, como alguém que já escolheu ver tudo. O começo da primeira vez tem teste próprio (primeiro-dia.spec.ts).
     storageState: {
       cookies: [],
-      origins: [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: 'maestro-sala-do-meu-jeito', value: JSON.stringify({ mode: 'complete' }) }] }],
+      origins: [
+        {
+          origin: `http://localhost:${PORT}`,
+          localStorage: [
+            { name: 'maestro-sala-do-meu-jeito', value: JSON.stringify({ mode: 'complete' }) },
+            // "Uma coisa por vez" (0.79.0) mostra a Sala com uma tarefa só; os testes dos blocos partem da Sala inteira.
+            // A Sala de uma coisa só tem teste próprio (uma-coisa-por-vez.spec.ts).
+            { name: 'maestro-lembrar:sala-inteira', value: '1' },
+          ],
+        },
+      ],
     },
   },
   projects: [

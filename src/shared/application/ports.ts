@@ -899,6 +899,20 @@ export type AssistInput =
       model: string;
     }
   | {
+      /**
+       * "O fio" (`domain/control/thread`): onde a pessoa parou e o próximo passo
+       * pequeno (até uns 15 minutos), pelo card, pelo onde parei e pelo que a
+       * branch muda. `done` é o passo que ela acabou de fazer, quando há um.
+       */
+      kind: 'next-step';
+      task: { title: string; summary: string; acceptance: string[] };
+      stopped?: string;
+      done?: string;
+      files: string[];
+      diff: string;
+      model: string;
+    }
+  | {
       /** "Passagem de bastão": o resumo de uma tarefa para o colega que vai continuar. Só os fatos que o app já tem; nenhum código. */
       kind: 'handoff';
       task: { title: string; summary: string; cardId?: number };

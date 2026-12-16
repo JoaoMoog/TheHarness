@@ -61,6 +61,16 @@ export function readStoppedNoteAnswer(raw: unknown): string | null {
   return note || null;
 }
 
+/** "O fio": o próximo passo pequeno (obrigatório) e onde parou (quando a IA sabe). */
+export function readNextStepAnswer(raw: unknown): { step: string; note?: string } | null {
+  const answer = asJson(raw);
+  if (!isRecord(answer)) return null;
+  const step = said(answer['step'], 220, true);
+  if (!step) return null;
+  const note = said(answer['note'], 400);
+  return { step, ...(note ? { note } : {}) };
+}
+
 /** A mensagem de commit: a primeira linha curta, e um corpo opcional. O card vai na frente, como o Azure liga os dois. */
 export function readCommitMessageAnswer(raw: unknown, cardId?: number): string | null {
   const answer = asJson(raw);

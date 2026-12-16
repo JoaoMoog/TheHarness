@@ -5,7 +5,9 @@ import { dayWord, daysLeft, dueToWarn, watchedCardDone } from '@shared/domain/ta
 import { freeMinutes } from '@shared/domain/calendar/calendar';
 import { t } from '@shared/presentation/textos';
 import { data } from '../app/data';
-import { quietNotices } from '../platform/notice';
+import { quietNotices, releaseBatch } from '../platform/notice';
+import { lastNoticeTime, oneThingOn } from '@shared/domain/control/thread';
+import { clock } from '@shared/presentation/format/dates';
 
 /**
  * Parado e prazos e o modo foco, do lado do computador:
@@ -15,7 +17,9 @@ import { quietNotices } from '../platform/notice';
  * - um prazo perto (hoje, amanhã ou já passado) dá um aviso por dia, no
  *   horário de trabalho, fora de reunião e de foco;
  * - um card de outro time que a tarefa espera andou: um aviso, na hora (no
- *   foco, ele espera o resumo do fim).
+ *   foco, ele espera o resumo do fim);
+ * - com "uma coisa por vez" ligado, o que não é urgente espera os horários
+ *   dos avisos juntos (11:00 e 15:00, se a pessoa não mudou) e sai num aviso só.
  */
 
 const CHECK_EVERY_MS = 30_000;
@@ -59,6 +63,45 @@ export function watchFollowUps(events: FollowUpEvents): () => void {
     if (moved) told.add(movedKey(task.id, moved.at));
   }
 
+  /** Os avisos juntos: o que esperou o próximo horário (um título por aviso), e o último horário já dito. */
+  const waiting: string[] = [];
+  let saidBatch = lastNoticeTime(data().getSnapshot().settings, new Date())?.getTime() ?? 0;
+  let batching = false;
+
+  /** Liga ou desliga os avisos juntos, quando a pessoa muda "Uma coisa por vez". */
+  function batchChanged(snapshot: Snapshot): void {
+    const on = oneThingOn(snapshot.settings);
+    if (on === batching) return;
+    batching = on;
+    quietNotices(on, 'batch');
+  }
+
+  /** Segura um aviso para o próximo horário, quando os avisos juntos valem. */
+  function hold(title: string): boolean {
+    if (!batching) return false;
+    waited(title);
+    return true;
+  }
+  const waited = (title: string): void => {
+    waiting.push(title);
+  };
+
+  /** Chegou um horário dos avisos juntos: um aviso só, com quantos esperaram. */
+  function batchTime(snapshot: Snapshot, now: Date): void {
+    if (!batching) return;
+    const due = lastNoticeTime(snapshot.settings, now);
+    if (!due || due.getTime() <= saidBatch) return;
+    saidBatch = due.getTime();
+    // No foco ou em reunião, a conta fica para quando eles acabarem.
+    if (focusModeOn(snapshot, now) || inMeeting(snapshot, now.getTime())) return;
+    const corner = releaseBatch();
+    const count = waiting.length + corner;
+    if (count === 0) return;
+    const first = waiting[0] ?? t.foco.batch.title(clock(due));
+    waiting.length = 0;
+    say(t.foco.batch.title(clock(due)), t.foco.batch.body(count, first), events.open);
+  }
+
   function focusChanged(snapshot: Snapshot, now: Date): void {
     const on = focusModeOn(snapshot, now);
     if (on === focusing) return;
@@ -87,6 +130,7 @@ export function watchFollowUps(events: FollowUpEvents): () => void {
       }
       told.add(key);
       const n = t.followUp.notice;
+      if (hold(n.moved(card.id, card.moved.from, card.moved.to, task.title))) continue;
       say(watchedCardDone(card) ? n.doneTitle : n.movedTitle, n.moved(card.id, card.moved.from, card.moved.to, task.title), () => events.openTask(task.id));
     }
   }
@@ -101,6 +145,7 @@ export function watchFollowUps(events: FollowUpEvents): () => void {
     void data().dueWarned(due.map((task) => task.id));
     const n = t.followUp.notice;
     const first = due[0]!;
+    if (hold(due.length === 1 ? n.dueOne(first.title, (daysLeft(first, now) ?? 0) < 0 ? n.late(first.dueOn ? dayWord(first.dueOn, now) : '') : n.due(first.dueOn ? dayWord(first.dueOn, now) : '')) : n.dueMany(due.slice(0, 3).map((task) => task.title).join('; ')))) return;
     if (due.length === 1) {
       const day = first.dueOn ? dayWord(first.dueOn, now) : '';
       const late = (daysLeft(first, now) ?? 0) < 0;
@@ -118,15 +163,19 @@ export function watchFollowUps(events: FollowUpEvents): () => void {
       void data().endFocusMode();
       return;
     }
+    batchChanged(snapshot);
     focusChanged(snapshot, now);
     cardsMoved(snapshot, now);
     deadlines(snapshot, now);
+    batchTime(snapshot, now);
   }
 
   // Uma mudança no retrato (começou ou terminou o foco, um card andou) é vista na hora; o relógio, a cada meio minuto.
+  batchChanged(data().getSnapshot());
   const unsubscribe = data().subscribe(() => {
     const snapshot = data().getSnapshot();
     const now = new Date();
+    batchChanged(snapshot);
     focusChanged(snapshot, now);
     cardsMoved(snapshot, now);
   });

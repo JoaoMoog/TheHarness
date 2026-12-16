@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { passSwitch } from './tabs';
 
 /**
  * O Cérebro como mapa (grafo): a visão principal da tela. Cada nota,
@@ -47,6 +48,7 @@ test.describe('o mapa do Cérebro', () => {
     // Um fluxo de agentes começa num bug: o agente da vez lê as notas que vão com o pedido.
     await page.goto('/#tarefa-4498');
     await page.getByRole('region', { name: 'Agora' }).getByRole('button', { name: 'Fazer agora: Erro ao gerar segunda via de boleto' }).click();
+    await passSwitch(page);
     await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Deixar os agentes fazerem' }).click();
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Inteligência' }).click();
     await page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Cérebro' }).click();

@@ -193,6 +193,10 @@ export interface Settings {
   recipeLater?: { key: string; until: string };
   /** As respostas da conversa fixadas na Sala (`domain/habits/pins`), no máximo três. */
   pins?: Pin[];
+  /** "Uma coisa por vez" (`domain/control/thread`): a Sala com a tarefa atual e as de hoje, avisos juntos. Ausente: ligado. */
+  oneThing?: false;
+  /** Os horários em que os avisos que não são urgentes chegam juntos, "HH:mm". Ausente: 11:00 e 15:00. */
+  noticeTimes?: string[];
 }
 
 /** O congelamento de produção, nos dias de Brasília. */

@@ -45,7 +45,8 @@ export function DuePill({ dueOn, now }: { dueOn: string; now: Date }): ReactNode
 export function UrgentMark(): ReactNode {
   return (
     <span className="inline-flex shrink-0 items-center gap-1 text-caption font-medium text-foreground">
-      <Flag aria-hidden className="size-3.5 text-destructive" fill="currentColor" />
+      {/* Vermelho é só para produção (uma coisa por vez): urgente é âmbar. */}
+      <Flag aria-hidden className="size-3.5 text-warning" fill="currentColor" />
       {t.tasks.urgent}
     </span>
   );

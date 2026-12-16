@@ -70,6 +70,7 @@ import { a11yTexts, rolesTexts } from './textos-roles';
 import { qualityTexts } from './textos-quality';
 import { functionsTexts, needsMeTexts } from './textos-arrumar';
 import { agentListTexts, resumeTexts } from './textos-resume';
+import { focoTexts } from './textos-foco';
 import { proofTexts } from './textos-proof';
 import { consentTexts } from './textos-consent';
 import { clarezaTexts } from './textos-clareza';
@@ -109,6 +110,8 @@ export const t = {
   autopilot: autopilotTexts,
   /** O trabalho de agente que parou quando o app fechou, e a aba Agentes numa lista (`textos-resume.ts`). */
   resume: resumeTexts,
+  /** Uma coisa por vez: o próximo passo, trocar com o fio guardado, as de hoje, avisos juntos (`textos-foco.ts`). */
+  foco: focoTexts,
   agentList: agentListTexts,
   /** A Sala de controle (`textos-control.ts`). */
   control: controlTexts,

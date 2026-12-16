@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
+import type { Task } from '@shared/domain/model';
 import { canCollapse, hiddenCount, ownBlocks, visibleBlocks } from '@shared/domain/control/layout';
 import type { RoomBlockId } from '@shared/domain/control/layout';
 import { ROOM_ROLES, layoutForRole, matchesRole, shouldAskRole } from '@shared/domain/control/roles';
@@ -34,6 +35,7 @@ import { ROOM_BLOCKS, isQuiet } from '@shared/domain/control/layout';
 import { useOpenedBlocks } from '@/lib/room-day';
 import { useMemo, useState } from 'react';
 import { emptyCause } from '@shared/domain/help/empty';
+import { DoneTodayLine, LaterLine, OrderChangeLine, ParkedLine, ProductionLine, TodayList, WholeRoomToggle, useOneThing, useWholeRoom } from '@/components/thread';
 
 /* --------------------------------------------------------------------- a tela */
 
@@ -226,6 +228,28 @@ function SideColumn({ blocks }: { blocks: readonly RoomBlockId[] }): ReactNode {
   );
 }
 
+/**
+ * A Sala com "uma coisa por vez": os erros em produção numa linha (eles nunca
+ * esperam), a ordem que mudou, a tarefa deixada para voltar, a tarefa atual
+ * com o próximo passo, as de hoje e o que ficou para depois. Nada de números
+ * grandes: o resto está em "Ver a Sala inteira" e em Minhas tarefas.
+ */
+function OneThingRoom({ task }: { task?: Task }): ReactNode {
+  return (
+    <div data-one-thing className="mx-auto flex w-full max-w-3xl flex-col gap-3">
+      <NoticeBanner />
+      <FocusSummary />
+      <ProductionLine />
+      <OrderChangeLine />
+      <ParkedLine />
+      {task ? <CurrentTask task={task} single /> : <p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">{t.foco.room.nothing}</p>}
+      <TodayList />
+      <LaterLine />
+      <DoneTodayLine />
+    </div>
+  );
+}
+
 export function ControlRoomScreen(): ReactNode {
   const [layout] = useRoomLayout();
   // O que a pessoa escondeu em Ajustes › Funções some da Sala, em qualquer jeito.
@@ -250,6 +274,10 @@ export function ControlRoomScreen(): ReactNode {
   const main = starting ? [] : mainAll;
   // Os blocos escolhidos antes de juntar os que viraram um só: o Fluxo ao vivo sabe se a Linha do tempo também foi escolhida.
   const allShown = shownBlocks(chosen, off);
+  const oneThing = useOneThing();
+  const [whole] = useWholeRoom();
+  // Uma coisa por vez (o padrão): a tarefa atual, o próximo passo e as de hoje. "Ver a Sala inteira" mostra o resto.
+  const single = oneThing && !whole && !starting;
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
@@ -263,14 +291,19 @@ export function ControlRoomScreen(): ReactNode {
               <LiveClock />
             </span>
           </div>
-          <WhatISeeBar />
+          <span className="flex flex-wrap items-center gap-2">
+            {oneThing && !starting ? <WholeRoomToggle /> : null}
+            {single ? null : <WhatISeeBar />}
+          </span>
         </div>
-        {focusing || starting ? null : <DaySentenceLine />}
+        {focusing || starting || single ? null : <DaySentenceLine />}
         <ActionBar />
       </header>
-      {focusing ? (
+      {single && !focusing ? (
+        <OneThingRoom task={task} />
+      ) : focusing ? (
         // No modo foco, só o bloco e a tarefa atual: o resto espera o fim.
-        <FocusRoom>{task ? <CurrentTask task={task} /> : undefined}</FocusRoom>
+        <FocusRoom>{task ? <CurrentTask task={task} single /> : undefined}</FocusRoom>
       ) : (
         <>
           <RoleQuestion />

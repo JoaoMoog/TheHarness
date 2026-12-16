@@ -24,11 +24,11 @@ export const followUpTexts = {
   /** O que cada motivo diz, na linha de baixo. */
   reason: {
     cardMoved: (card: number, from: string, to: string, done: boolean) => (done ? `#${card} ficou pronto (${from} → ${to}): pode destravar` : `#${card} andou: ${from} → ${to}`),
-    overdue: (count: number) => `passou do prazo há ${days(count)}`,
+    overdue: (count: number) => `o prazo era há ${days(count)}`,
     dueSoon: (count: number, guessed: boolean) => `${count === 0 ? 'vence hoje' : count === 1 ? 'vence amanhã' : `vence em ${days(count)}`}${guessed ? ' (prazo sugerido)' : ''}`,
     waiting: (who: string, count: number) => (count === 0 ? `travada por ${who} desde hoje` : `travada por ${who} há ${days(count)}`),
     nudged: (count: number) => (count === 0 ? 'cobrado hoje' : `cobrado há ${days(count)}`),
-    stalled: (count: number) => `parado há ${days(count)}`,
+    stalled: (count: number) => `sem mexer há ${days(count)}`,
   },
   nudge: 'Copiar cobrança',
   nudgeFor: (who: string, task: string) => `Copiar cobrança para ${who} sobre ${task}`,

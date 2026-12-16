@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { app, BrowserWindow, clipboard, ipcMain, nativeTheme, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, nativeTheme, Notification, safeStorage, shell } from 'electron';
 import { CHANNELS } from '@shared/contracts/desktop';
 import type { AppCommand } from '@shared/contracts/desktop';
 import { tasksCheckedOut } from '@shared/domain/delivery/branches';
@@ -13,6 +13,8 @@ import { closeNotice, followAutomatic, quietNotices, showFocus } from './platfor
 import { data, dataKept, keepMcpServer, openData, sayProblem, stopMcpServer, wireData } from './app/data';
 import { watchFollowUps } from './jobs/follow-up';
 import { focusModeOn } from '@shared/domain/control/focus-mode';
+import { currentTask, oneThingOn } from '@shared/domain/control/thread';
+import type { Meeting } from '@shared/domain/calendar/model';
 import { watchHealthNotices } from './jobs/health-notice';
 import { createServices, stopServices } from './adapters';
 import { keepGoingAfterErrors } from './platform/errors';
@@ -250,6 +252,22 @@ const shortcuts = {
   capture: { keys: '', registered: false },
   magnifier: { keys: '', registered: false },
 };
+
+/**
+ * Uma reunião começa daqui a pouco: com "uma coisa por vez" e uma tarefa em
+ * andamento, o Windows pergunta se a pessoa quer guardar onde parou. Clicar
+ * abre o modal; nada é guardado sem ela.
+ */
+function meetingSoon(meeting: Meeting, save: () => void): void {
+  const snapshot = data().getSnapshot();
+  if (!oneThingOn(snapshot.settings) || focusModeOn(snapshot, new Date()) || !Notification.isSupported()) return;
+  const task = currentTask(snapshot);
+  if (!task || task.stage !== 'doing') return;
+  const minutes = Math.max(1, Math.round((Date.parse(meeting.start) - Date.now()) / 60_000));
+  const notice = new Notification({ title: t.foco.meeting.noticeTitle(minutes), body: t.foco.meeting.noticeBody(task.title) });
+  notice.on('click', save);
+  notice.show();
+}
 
 /** Uma reunião começa: os avisos esperam, sem som, até ela acabar. Nada pergunta coisa alguma à pessoa. */
 function meetingStarted(): void {
@@ -629,7 +647,19 @@ if (!app.requestSingleInstanceLock()) {
       // Fazer checkout da branch de uma tarefa a torna a tarefa atual; o canto avisa.
       followBranches({ switched: (taskId) => showFocus({ kind: 'switched', taskId }) });
       // Reuniões: enquanto uma acontece, os avisos esperam, e o fim dela lembra a pessoa da tarefa atual.
-      followMeetings({ started: meetingStarted, ended: meetingEnded });
+      followMeetings({
+        started: meetingStarted,
+        ended: meetingEnded,
+        // Com "uma coisa por vez", 10 min antes: guardar onde parou, num aviso do Windows.
+        soon: (meeting) => {
+          if (window.isDestroyed()) return;
+          meetingSoon(meeting, () => {
+            if (window.isDestroyed()) return;
+            bringUp(window);
+            window.webContents.send(CHANNELS.appCommand, { kind: 'save-thread' } satisfies AppCommand);
+          });
+        },
+      });
     }
     if (isSmokeRun) void runSmokeCheck(window);
 

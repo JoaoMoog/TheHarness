@@ -59,6 +59,7 @@ import { cardPreviewOf } from '../../domain/tasks/cards';
 import { teamsActions } from '../../application/tasks/teams';
 import { homologGroupActions } from '../../application/delivery/homolog-group';
 import { followUpActions } from '../../application/tasks/follow-up';
+import { threadActions } from '../../application/control/thread';
 import { sampleTeamsMessages } from './teams';
 import { connectedActions } from '../../application/connections/connected';
 import { repositoryBranches } from '../../application/connections/branches';
@@ -240,6 +241,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const automatic = autoActions({ read: () => snapshot, write: (next) => update(next), context, services, connected });
   // Parado e prazos e o modo foco, como no app: o card de outro time vem do Azure de mentira.
   const followUp = followUpActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  // "O fio": uma coisa por vez, trocar de tarefa sem perder onde parou, as tarefas de hoje.
+  const thread = threadActions({ read: () => snapshot, write: (next) => update(next), context, services, sendToCards: () => sendToCards() });
   // O grupo de homologação, como no app: o post vai para o Teams de mentira, e quem testa responde um pouco depois.
   const homolog = homologGroupActions({
     read: () => snapshot,
@@ -556,6 +559,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   return {
     getSnapshot: () => snapshot,
     ...followUp,
+    ...thread,
 
     chooseLocalAiFiles: localAi.chooseLocalAiFiles,
     cancelLocalAi: localAi.cancelLocalAi,

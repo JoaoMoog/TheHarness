@@ -25,6 +25,7 @@ import type { ChangeContext, Changed } from '../domain/tasks/transitions';
 import { autoActions } from './tasks/auto';
 import { teamsActions } from './tasks/teams';
 import { followUpActions } from './tasks/follow-up';
+import { threadActions } from './control/thread';
 import { createMemoryBrainStore } from './brain/brain-store';
 import { studyActions } from './brain/study';
 import { archiveOld, bringBack } from '../domain/tasks/archive';
@@ -597,6 +598,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const commits = taskCommitsActions({ read: () => snapshot, services, now: () => context().now });
   // Parado e prazos: quem a tarefa espera (e o card de outro time, vigiado), e o modo foco.
   const followUp = followUpActions({ read: () => snapshot, write: update, context, services });
+  // "O fio": uma coisa por vez, trocar de tarefa sem perder onde parou, as tarefas de hoje.
+  const thread = threadActions({ read: () => snapshot, write: update, context, services, sendToCards: () => sendToCards() });
   const start = startActions({ read: () => snapshot, write: update, context, services });
   // Qualidade antes da homologação: critérios em testes, quem é afetado, o tamanho do PR e a lista de pronto.
   const quality = qualityActions({ read: () => snapshot, write: update, context, services });
@@ -1131,6 +1134,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     testLocalAi: localAi.testLocalAi,
     ...voice,
     ...followUp,
+    ...thread,
     // Um modelo apontado em Administração (IA_LOCAL_MODELO, IA_LOCAL_BUSCA) vale na hora, sem abrir o app de novo.
     async setVariable(name, value) {
       await connected.setVariable(name, value);

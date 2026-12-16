@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { passSwitch } from './tabs';
 
 /**
  * Os fluxos de agentes: "Fazer agora" pergunta se a pessoa quer deixar os
@@ -11,6 +12,7 @@ test.describe('fluxos de agentes', () => {
   test('"Fazer agora" num bug mostra o fluxo de bug, e os agentes trabalham um depois do outro', async ({ page }) => {
     await page.goto('/#tarefa-4498');
     await page.getByRole('region', { name: 'Agora' }).getByRole('button', { name: 'Fazer agora: Erro ao gerar segunda via de boleto' }).click();
+    await passSwitch(page);
     const ask = page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' });
     await expect(ask).toContainText('Este card parece ser bug.');
     await expect(ask.getByRole('combobox', { name: 'Fluxo' })).toHaveValue('bug');
@@ -34,6 +36,7 @@ test.describe('fluxos de agentes', () => {
   test('a tela Agentes mostra quem está trabalhando, ao vivo', async ({ page }) => {
     await page.goto('/#tarefa-4498');
     await page.getByRole('region', { name: 'Agora' }).getByRole('button', { name: 'Fazer agora: Erro ao gerar segunda via de boleto' }).click();
+    await passSwitch(page);
     await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Deixar os agentes fazerem' }).click();
     await page.goto('/#agentes');
     const live = page.getByRole('region', { name: 'Trabalhando agora' });
@@ -48,6 +51,7 @@ test.describe('fluxos de agentes', () => {
   test('"Não perguntar de novo" desliga a pergunta, e a tela Agentes liga de volta', async ({ page }) => {
     await page.goto('/#tarefa-4498');
     await page.getByRole('region', { name: 'Agora' }).getByRole('button', { name: 'Fazer agora: Erro ao gerar segunda via de boleto' }).click();
+    await passSwitch(page);
     const ask = page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' });
     await ask.getByRole('checkbox', { name: /Não perguntar de novo/ }).check();
     await ask.getByRole('button', { name: 'Eu mesmo faço' }).click();

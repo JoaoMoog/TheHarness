@@ -24,7 +24,7 @@ test.describe('o passeio da primeira vez', () => {
     await expect(page.getByRole('dialog', { name: 'Suas tarefas' })).toBeVisible();
     await page.keyboard.press('ArrowRight');
     await expect(page.getByRole('dialog', { name: 'Agora' })).toBeVisible();
-    await page.getByRole('button', { name: 'Voltar' }).click();
+    await page.getByRole('button', { name: 'Voltar', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Suas tarefas' })).toBeVisible();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');

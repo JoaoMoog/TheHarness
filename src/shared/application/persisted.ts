@@ -1,4 +1,6 @@
 import { readReorgMemory } from '../domain/tasks/reorganize';
+import { readNoticeTimes, readThread } from '../domain/control/thread';
+import type { FocusThread } from '../domain/control/thread';
 import { readSessionDecisions } from '../domain/vscode/sessions';
 import { MAGNIFIER_SHORTCUT } from '../domain/settings/outside';
 import { readRunbook } from '../domain/delivery/runbook';
@@ -195,6 +197,8 @@ export interface PersistedState {
   workLog?: WorkSpan[];
   /** O bloco de foco de agora, ou o que acabou e ainda não foi visto. */
   focusMode?: FocusMode;
+  /** "O fio": próximo passo, tarefas para voltar, "para depois" e as tarefas de hoje. */
+  thread?: FocusThread;
   /** Os alarmes de produção que viraram (ou podem virar) card de bug. */
   incidents?: ProductionIncident[];
   /** As bibliotecas de cada repositório, da última conferida. */
@@ -1239,6 +1243,8 @@ export function readSettings(value: unknown): Settings {
     ...appSettings(value),
     ...optionalQualitySettings(value),
     ...habitSettings(value),
+    ...(value['oneThing'] === false ? { oneThing: false as const } : {}),
+    ...(readNoticeTimes(value['noticeTimes']) ? { noticeTimes: readNoticeTimes(value['noticeTimes'])! } : {}),
   };
 }
 
@@ -1441,6 +1447,7 @@ const KNOWN_KEYS = new Set([
   'doneForYou',
   'workLog',
   'focusMode',
+  'thread',
   'incidents',
   'dependencies',
   'demoScript',
@@ -1518,6 +1525,7 @@ export function migrate(raw: unknown, { allowNewer = false }: { allowNewer?: boo
     ...present('doneForYou', nonEmpty(list(raw['doneForYou']).flatMap(doneEntry))),
     ...present('workLog', nonEmpty(list(raw['workLog']).flatMap((entry) => workSpan(entry, taskIds)))),
     ...present('focusMode', focusMode(raw['focusMode'])),
+    ...present('thread', readThread(raw['thread'], taskIds)),
     ...present('incidents', nonEmpty(list(raw['incidents']).flatMap(incident))),
     ...present('dependencies', nonEmpty(list(raw['dependencies']).flatMap(dependencyReport))),
     ...present('demoScript', demoScript(raw['demoScript'])),
@@ -1728,6 +1736,7 @@ export function toSnapshot(
     ...present('doneForYou', state.doneForYou),
     ...present('workLog', state.workLog),
     ...present('focusMode', state.focusMode),
+    ...present('thread', state.thread),
     ...present('incidents', state.incidents),
     ...present('dependencies', state.dependencies),
     ...present('demoScript', state.demoScript),
@@ -1802,6 +1811,7 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
     ...present('doneForYou', nonEmpty((snapshot.doneForYou ?? []).slice(0, DONE_KEEP))),
     ...present('workLog', nonEmpty(snapshot.workLog ?? [])),
     ...present('focusMode', snapshot.focusMode),
+    ...present('thread', snapshot.thread),
     ...present('incidents', nonEmpty(keepIncidents(snapshot.incidents ?? []))),
     ...present('dependencies', nonEmpty((snapshot.dependencies ?? []).map(dependencyKept))),
     ...present('demoScript', snapshot.demoScript),

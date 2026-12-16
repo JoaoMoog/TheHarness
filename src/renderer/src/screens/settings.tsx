@@ -7,6 +7,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import type { LocalAiChoice, LocalAiModel, LocalAiPurpose, Settings } from '@shared/domain/model';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { workdaysOf } from '@shared/domain/tasks/workdays';
+import { noticeTimesOf, oneThingOn } from '@shared/domain/control/thread';
 import { aiPaused, automaticBudget } from '@shared/domain/tasks/auto';
 import { monthlyBudget } from '@shared/domain/costs/budget';
 import { usd } from '@shared/presentation/textos-costs';
@@ -389,6 +390,7 @@ function CurrentTaskPanel(): ReactNode {
         </h2>
         <p className="text-sm text-muted-foreground">{t.settings.currentHint}</p>
       </header>
+      <OneThingRows />
       <Row title={t.settings.followBranch} hint={t.settings.followBranchHint} titleId={ids.branch}>
         <div className="flex items-center gap-3">
           {snapshot.isSampleData ? (
@@ -434,6 +436,51 @@ function CurrentTaskPanel(): ReactNode {
         <Switch checked={settings.sound} onChange={(sound) => save({ sound })} labelledBy={ids.sound} />
       </Row>
     </Panel>
+  );
+}
+
+/**
+ * "Uma coisa por vez" (`domain/control/thread`): ligado por padrão. E os
+ * horários em que os avisos que não são urgentes chegam juntos.
+ */
+function OneThingRows(): ReactNode {
+  const { api, snapshot } = useApp();
+  const f = t.foco.settings;
+  const ids = { one: useId(), times: useId() };
+  const on = oneThingOn(snapshot.settings);
+  const [times, setTimes] = useState<string[]>(() => noticeTimesOf(snapshot.settings));
+  const keep = (next: string[]): void => {
+    setTimes(next);
+    const valid = next.filter((time) => /^\d{2}:\d{2}$/.test(time));
+    if (valid.length > 0) void api.saveSettings({ noticeTimes: valid });
+  };
+  return (
+    <>
+      <Row title={f.oneThing} hint={f.oneThingHint} titleId={ids.one}>
+        <Switch checked={on} onChange={(checked) => void api.saveSettings({ oneThing: checked ? undefined : false })} labelledBy={ids.one} />
+      </Row>
+      {on ? (
+        <Row title={f.noticeTimes} hint={f.noticeTimesHint} titleId={ids.times}>
+          <div role="group" aria-labelledby={ids.times} className="flex flex-wrap items-center gap-2">
+            {times.map((time, index) => (
+              <span key={index} className="flex items-center gap-1">
+                <TextInput type="time" aria-label={f.timeLabel(index)} className="w-28 tabular-nums" value={time} onChange={(event) => keep(times.map((each, at) => (at === index ? event.target.value : each)))} />
+                {times.length > 1 ? (
+                  <Button size="sm" variant="ghost" aria-label={f.removeTime(time)} onClick={() => keep(times.filter((_, at) => at !== index))}>
+                    ×
+                  </Button>
+                ) : null}
+              </span>
+            ))}
+            {times.length < 4 ? (
+              <Button size="sm" variant="ghost" onClick={() => keep([...times, '17:00'])}>
+                {f.addTime}
+              </Button>
+            ) : null}
+          </div>
+        </Row>
+      ) : null}
+    </>
   );
 }
 

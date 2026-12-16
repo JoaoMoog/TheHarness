@@ -18,6 +18,28 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.79.0',
+    items: [
+      {
+        title: 'Uma coisa por vez',
+        text: 'A Sala mostra a tarefa em que você está, o próximo passo pequeno (o Copilot sugere um de até 15 minutos) e as de hoje. O resto fica a um clique, em "Ver a Sala inteira". Dá para desligar em Ajustes.',
+        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Trocar de tarefa sem perder o fio',
+        text: 'Antes de trocar, um modal guarda onde você parou e o próximo passo. Se a troca foi por urgência ou por um pedido, a tarefa deixada fica guardada e o Maestro oferece voltar a ela. Ao voltar depois de 20 minutos longe, ele mostra onde você estava.',
+      },
+      {
+        title: 'As de hoje, e a ordem só muda se você aceitar',
+        text: 'De manhã, escolha até três tarefas para o dia, com uma para um dia difícil. Quando algo urgente aparece, o Maestro pergunta antes de mudar a ordem. "Anotar para depois" guarda uma ideia sem você sair da tarefa.',
+      },
+      {
+        title: 'Menos interrupção',
+        text: 'Os avisos que não são urgentes chegam juntos (11:00 e 15:00, você muda em Ajustes); produção, Subidas e pedidos urgentes chegam na hora. A Sala mostra quanto falta até a próxima reunião, pergunta depois de 1 h 30 min na mesma tarefa e, 10 minutos antes de uma reunião, oferece guardar onde você parou. O "Feito hoje" se monta sozinho.',
+      },
+    ],
+  },
+  {
     version: '0.78.0',
     items: [
       {

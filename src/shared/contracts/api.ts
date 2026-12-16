@@ -32,6 +32,7 @@ import type {
   QueryResult,
 } from '../domain/model';
 import type { Snapshot } from '../domain/snapshot';
+import type { SwitchInput } from '../domain/control/thread';
 import type { CloudAsk } from '../domain/cloudformation/model';
 import type { RehearsalTarget } from '../domain/proof/model';
 import type { DemoRequest, DemoScript } from '../domain/delivery/demo-script';
@@ -375,6 +376,33 @@ export interface MaestroApi {
 
   /** "Fazer agora": a partir de agora, é a tarefa em que a pessoa está. Nada é cronometrado. */
   focusTask(taskId: string, how?: FocusHow): Promise<void>;
+
+  /* "O fio" (`domain/control/thread`): uma coisa por vez, sem perder onde parou. */
+
+  /** O rascunho do fio de uma tarefa antes de sair dela: onde parou e o próximo passo, pela IA (o Copilot) quando dá. Nada é guardado. */
+  draftThread(taskId: string): Promise<{ note?: string; step?: string; by: 'ai' | 'rules' }>;
+  /** Guarda o fio da tarefa de que a pessoa sai (onde parou, próximo passo) e, se a troca foi por prioridade, guarda-a para voltar. Não troca a tarefa atual. */
+  switchThread(input: SwitchInput): Promise<void>;
+  /** O próximo passo pequeno de uma tarefa, escrito pela pessoa (vazio tira). */
+  setNextStep(taskId: string, text: string): Promise<void>;
+  /** Pede à IA o próximo passo e o guarda; null sem IA. */
+  suggestNextStep(taskId: string): Promise<string | null>;
+  /** "Feito": o passo vai para o "Feito hoje" e a IA sugere o seguinte (null sem IA). */
+  finishNextStep(taskId: string): Promise<string | null>;
+  /** Tira uma tarefa da lista de voltar. */
+  unparkTask(taskId: string): Promise<void>;
+  /** "Anotar para depois", sem sair da tarefa. */
+  addLater(text: string, taskId?: string): Promise<void>;
+  dropLater(id: string): Promise<void>;
+  /** As tarefas de hoje (até três) e o plano mínimo. */
+  chooseToday(taskIds: string[], minimal?: string): Promise<void>;
+  /** "Hoje não": a pergunta não volta hoje. */
+  skipToday(): Promise<void>;
+  /** "A ordem mudou": aceitar a tarefa entre as de hoje, ou manter como está. */
+  acceptOrderChange(taskId: string): Promise<void>;
+  keepOrder(taskId: string): Promise<void>;
+  /** "Ainda é a mais importante?" "Sim": a pergunta volta só daqui a 90 minutos. */
+  stillOnTask(taskId: string): Promise<void>;
   /** Como "Concluir" move o card da tarefa ("Active" para "Resolved"), mostrado antes. `null` se não há card a mover. */
   previewConclude(taskId: string): Promise<{ from: string; to: string } | null>;
   /** "Concluir": a tarefa está feita. O card se move como mostrado, e a tarefa vai junto quando o Azure aceita. */

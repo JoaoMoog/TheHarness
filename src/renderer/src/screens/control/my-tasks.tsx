@@ -38,6 +38,7 @@ import { askData } from '@/components/chat/ask-about';
 import { t } from '@/textos';
 import { TASK_ROW_ATTRIBUTE } from '@/components/shortcuts';
 import { RoomHeader, c } from './shared';
+import { LaterButton, MeetingSoon, NextStepBox, StillAsk, TimeBar, useOneThing } from '@/components/thread';
 
 /* ------------------------------------------------------------- minhas tarefas */
 
@@ -131,7 +132,8 @@ function StoppedEditor({ task, onDone }: { task: Task; onDone: () => void }): Re
   );
 }
 
-export function CurrentTask({ task }: { task: Task }): ReactNode {
+/** `single`: a Sala de uma coisa por vez, que troca a linha do dia pela barra do tempo que falta. */
+export function CurrentTask({ task, single = false }: { task: Task; single?: boolean }): ReactNode {
   const { api, open, features, notify } = useApp();
   const [editing, setEditing] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -148,6 +150,7 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
   const pendingNow = openPendingCount(useApp().snapshot, task.id);
   const cardFirst = useCardFirst();
   const noCard = cardFirst.required && withoutCard(task);
+  const oneThing = useOneThing();
   return (
     <section aria-label={`${c.tasks.youAreIn}: ${task.title}`} data-tour="startTask" className="flex flex-col gap-3 rounded-lg border border-kind-card/50 bg-kind-card/[0.07] p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -187,8 +190,12 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
           )}
         </p>
       )}
-      {/* Com o calendário: livre até quando, numa linha (as reuniões de depois ficam na dica). */}
-      <Today compact />
+      {/* O próximo passo pequeno (uma coisa por vez): o que fazer nos próximos 15 minutos. */}
+      <NextStepBox task={task} />
+      {oneThing ? <MeetingSoon task={task} /> : null}
+      <StillAsk task={task} />
+      {/* Uma coisa por vez: o tempo que sobra numa barra. Sem ele, livre até quando, numa linha. */}
+      {single ? <TimeBar /> : <Today compact />}
       <AgentWorking task={task} />
       {/* A Subida de hoje já está no caminho da tarefa: o aviso não repete. */}
       <TaskAlerts task={task} alerts={(alerts.get(task.id) ?? []).filter((alert) => !(routed && alert.promotionToday))} />
@@ -198,6 +205,7 @@ export function CurrentTask({ task }: { task: Task }): ReactNode {
       {/* O caminho até a produção e só o próximo passo como botão; o resto fica em "Mais". */}
       <div className="flex flex-wrap items-center gap-2" data-next-step>
         {routed ? <NextStep task={task} action={action} compact /> : conclude}
+        <LaterButton task={task} />
         <Popover open={more} onOpenChange={setMore}>
           <PopoverTrigger asChild>
             <Button size="sm" variant="ghost" icon={<Ellipsis aria-hidden className="size-3.5" />} aria-label={t.sala.trail.moreFor(task.title)}>

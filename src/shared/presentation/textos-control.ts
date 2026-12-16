@@ -108,7 +108,8 @@ export const controlTexts = {
     },
     detail: {
       due: (when: string) => `vence ${when}`,
-      stalled: (days: number) => `parado há ${plural(days, '1 dia', `${days} dias`)}`,
+      // Sem culpa (uma coisa por vez): o fato, sem "parado".
+      stalled: (days: number) => `sem mexer há ${plural(days, '1 dia', `${days} dias`)}`,
       homologation: 'em homologação',
       ready: 'pronta para produção',
       doing: 'em andamento',
@@ -233,7 +234,7 @@ export const controlTexts = {
     status: { 'on-track': 'No prazo', attention: 'Atenção', risk: 'Risco' } satisfies Record<ForecastStatus, string>,
     overdue: (card: string, days: number) => `${card} passou do prazo há ${plural(days, '1 dia', `${days} dias`)}`,
     broken: (pipeline: string) => `build quebrado em ${pipeline}`,
-    stalled: (card: string, days: number, due: string) => `pode atrasar: ${card} parado há ${plural(days, '1 dia', `${days} dias`)}, prazo ${due}`,
+    stalled: (card: string, days: number, due: string) => `pode atrasar: ${card} sem mexer há ${plural(days, '1 dia', `${days} dias`)}, prazo ${due}`,
     notStarted: (card: string, days: number) => `${card} vence ${days === 0 ? 'hoje' : days === 1 ? 'amanhã' : `em ${days} dias`} e não começou`,
     fine: (doing: number, due: string | null) => `${plural(doing, '1 andando', `${doing} andando`)}${due ? ` · último prazo ${due}` : ''}`,
     done: (percent: number) => `${percent}% pronto`,

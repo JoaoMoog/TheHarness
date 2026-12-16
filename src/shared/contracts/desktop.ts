@@ -229,6 +229,19 @@ const LISTED_METHODS = [
   'startFocusMode',
   'endFocusMode',
   'dismissFocusSummary',
+  'draftThread',
+  'switchThread',
+  'setNextStep',
+  'suggestNextStep',
+  'finishNextStep',
+  'unparkTask',
+  'addLater',
+  'dropLater',
+  'chooseToday',
+  'skipToday',
+  'acceptOrderChange',
+  'keepOrder',
+  'stillOnTask',
   'cancelTranscription',
   'refreshCards',
   'refreshMeetings',
@@ -335,7 +348,9 @@ export type AppCommand =
   /** A lupa (Ctrl Alt M): o texto que estava na área de transferência. */
   | { kind: 'magnifier'; text: string }
   /** "Criar card no Azure" no aviso do canto: o rascunho do card daquele pedido, no app. */
-  | { kind: 'card-draft'; inboxId: string };
+  | { kind: 'card-draft'; inboxId: string }
+  /** "Reunião em 10 min" no aviso do Windows: o modal de guardar onde parou na tarefa atual. */
+  | { kind: 'save-thread' };
 
 /**
  * O que o Windows diz sobre o microfone para os aplicativos da área de trabalho

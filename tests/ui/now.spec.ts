@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { passSwitch } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -35,6 +36,7 @@ test.describe('a tarefa em que a pessoa está', () => {
     await expect(suggestion.locator('a').first()).not.toHaveText(first);
     const second = await suggestion.locator('a').first().innerText();
     await suggestion.getByRole('button', { name: `Começar ${second}` }).click();
+    await passSwitch(page);
     // Com a IA conectada, o app pergunta se a pessoa quer deixar os agentes fazerem; aqui, ela mesma faz.
     await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
     await expect(nowCard(page)).toContainText(second);
@@ -45,6 +47,7 @@ test.describe('a tarefa em que a pessoa está', () => {
     await page.goto('/#tarefa-4498');
     const strip = page.getByRole('region', { name: 'Agora' });
     await strip.getByRole('button', { name: 'Fazer agora: Erro ao gerar segunda via de boleto' }).click();
+    await passSwitch(page);
     await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
     await expect(strip).toContainText('Você está nesta tarefa agora.');
     await expect(page.getByRole('banner').getByRole('link', { name: /Agora: Erro ao gerar segunda via de boleto/ })).toBeVisible();

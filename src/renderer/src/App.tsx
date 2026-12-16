@@ -1,3 +1,4 @@
+import { useAskToday, useResumeAfterAway } from '@/components/thread';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import type { MaestroApi } from '@shared/contracts/api';
@@ -92,6 +93,9 @@ function Root(): ReactNode {
   // A tela e a rolagem ficam guardadas para o app voltar aqui na próxima vez; o tamanho escolhido vale já.
   useRememberPlace(target);
   useDensity();
+  // Uma coisa por vez: de volta depois de um tempo longe, onde você estava; e, uma vez por dia, as de hoje.
+  useResumeAfterAway();
+  useAskToday();
   // Na primeira vez que a pessoa abre o app, um passeio pela Sala de controle mostra o que é cada coisa.
   const atRoom = route.screen === 'control';
   useEffect(() => {

@@ -4,6 +4,7 @@ import { SpokenCardDialog } from './spoken-card';
 import { ReorganizeDialog } from './reorganize';
 import { CodeSessionsDialog } from './code-sessions';
 import { DeleteTaskDialog } from './delete-task';
+import { LaterDialog, ResumeThreadDialog, SwitchThreadDialog, TodayDialog } from './thread';
 import { SlicesDialog } from '@/components/card-slicing';
 import { PrEnvSettingsDialog } from '@/components/pr-environments';
 import { useEffect } from 'react';
@@ -52,6 +53,14 @@ export function Overlays(): ReactNode {
   if (!overlay) return null;
 
   switch (overlay.kind) {
+    case 'switch-thread':
+      return <SwitchThreadDialog key={`${overlay.from}-${overlay.to ?? ''}`} from={overlay.from} to={overlay.to} start={overlay.start} />;
+    case 'today':
+      return <TodayDialog />;
+    case 'later':
+      return <LaterDialog />;
+    case 'resume-thread':
+      return <ResumeThreadDialog away={overlay.away} since={overlay.since} />;
     case 'capture':
       return <CaptureDialog pasted={overlay.pasted} listen={overlay.listen} />;
     case 'search':
