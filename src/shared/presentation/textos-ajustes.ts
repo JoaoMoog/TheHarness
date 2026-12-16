@@ -18,7 +18,7 @@ export const questionTexts = {
     quality: 'Qualidade antes da homologação',
     spend: 'Quanto gastar com a IA',
     health: 'Produção depois de uma Subida',
-    requests: 'Pedidos e voz',
+    requests: 'Pedidos',
   } satisfies Record<QuestionGroupId, string>,
   ask: {
     RESUMO_IA: 'A IA resume as novidades e diz por onde começar?',

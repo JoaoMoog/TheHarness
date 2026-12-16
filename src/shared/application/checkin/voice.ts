@@ -20,7 +20,13 @@ export function checkSound(samples: unknown): Float32Array {
   return samples;
 }
 
-export function voiceActions(host: { services: Services }): VoiceActions {
+export interface VoiceHost {
+  services: Services;
+  /** Deixa o modelo da voz pronto (baixa sozinho quando falta); verdadeiro quando ele está lá. */
+  ready?: () => Promise<boolean>;
+}
+
+export function voiceActions(host: VoiceHost): VoiceActions {
   /** A transcrição em andamento: uma de cada vez, e a pessoa pode pará-la. */
   let working: AbortController | null = null;
 
@@ -33,7 +39,15 @@ export function voiceActions(host: { services: Services }): VoiceActions {
       const controller = new AbortController();
       working = controller;
       try {
-        const heard = await voice.transcribe(sound, controller.signal);
+        let heard = await voice.transcribe(sound, controller.signal);
+        // Sem o modelo ainda: o app o baixa (ou espera o download que já começou) e ouve de novo.
+        if ('problem' in heard && heard.problem === 'no-model' && host.ready) {
+          // Parar não para o download (ele continua para a próxima vez), só a espera por ele.
+          const stopped = new Promise<false>((resolve) => controller.signal.addEventListener('abort', () => resolve(false), { once: true }));
+          const ready = await Promise.race([host.ready(), stopped]);
+          if (controller.signal.aborted) return { problem: 'stopped' };
+          if (ready) heard = await voice.transcribe(sound, controller.signal);
+        }
         if ('problem' in heard) return heard;
         return { text: cleanTranscript(heard.text), seconds: Math.round(heard.seconds * 10) / 10 };
       } catch {

@@ -169,7 +169,7 @@ function Conversation({ thread }: { thread: ChatThread | undefined }): ReactNode
         <span className="tabular-nums" data-chat-cost>
           {thread && thread.credits > 0 ? ch.cost(thread.credits) : ch.costFree}
         </span>
-        <SpeakSwitch voiceReady={Boolean(snapshot.localAi?.voice.model) && snapshot.settings.localAi.voice} />
+        <SpeakSwitch voiceReady={Boolean(snapshot.localAi) && snapshot.settings.localAi.voice} />
         <span className="basis-full">{ch.privacy}</span>
       </footer>
     </>
@@ -279,7 +279,8 @@ function Composer({ busy }: { busy: boolean }): ReactNode {
   const fieldId = useId();
   const [typed, setTyped] = useState('');
   const [listening, setListening] = useState(false);
-  const voiceReady = Boolean(snapshot.localAi?.voice.model) && snapshot.settings.localAi.voice;
+  // Sem o modelo ainda, o microfone aparece do mesmo jeito: o app baixa a voz na primeira vez.
+  const voiceReady = Boolean(snapshot.localAi) && snapshot.settings.localAi.voice;
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();

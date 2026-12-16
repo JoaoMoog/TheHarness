@@ -262,6 +262,7 @@ describe('o modelo do jardineiro, no app', () => {
       status: async () => ({ search: {}, gardener: { model: { name: 'Qwen3.5 4B', bytes: 2_740_937_888, from: 'chosen' } }, voice: {} }),
       choose: async () => null,
       remove: async () => undefined,
+      download: async () => undefined,
       test: async () => ({}),
       meaning: async () => new Map(),
       index: async () => ({ added: 0, removed: 0 }),

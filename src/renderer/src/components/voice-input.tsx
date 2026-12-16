@@ -50,7 +50,10 @@ export function VoiceInput(props: VoiceInputProps): ReactNode {
 }
 
 function VoiceInputOn({ onHeard, onWorking, disabled = false, label = t.voice.talk, autoStart = false, compact = false }: VoiceInputProps): ReactNode {
-  const { api } = useApp();
+  const { api, snapshot } = useApp();
+  /** Na primeira vez, o modelo da voz ainda está chegando: o "Virando texto…" diz quanto falta. */
+  const preparing = snapshot.localAi?.voice.downloading;
+  const understandingText = preparing === undefined ? t.voice.understanding : t.voice.preparing(preparing);
   const [stage, setStage] = useState<Stage>('idle');
   const [trouble, setTrouble] = useState<string | null>(null);
   const [level, setLevel] = useState(0);
@@ -199,7 +202,7 @@ function VoiceInputOn({ onHeard, onWorking, disabled = false, label = t.voice.ta
           {stage === 'understanding' ? (
             <span role="status" className="inline-flex items-center gap-2">
               <Spinner />
-              {t.voice.understanding}
+              {understandingText}
             </span>
           ) : null}
           {trouble && stage === 'idle' ? (
@@ -245,7 +248,7 @@ function VoiceInputOn({ onHeard, onWorking, disabled = false, label = t.voice.ta
           {stage === 'understanding' ? (
             <>
               <Spinner />
-              {t.voice.understanding}
+              {understandingText}
             </>
           ) : null}
         </span>

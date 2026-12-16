@@ -18,6 +18,24 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.74.0',
+    items: [
+      {
+        title: 'Falar funciona de primeira',
+        text: 'O microfone não diz mais "falta o arquivo". Na primeira vez, o Maestro baixa a voz sozinho (uns 260 MB, de uma cópia conferida no GitHub) e depois ela funciona sem internet. O que você falou enquanto isso não se perde: vira texto assim que a voz chega.',
+      },
+      {
+        title: 'IA local com "Baixar"',
+        text: 'Em Ajustes › IA local, cada modelo que falta tem um botão "Baixar", com o andamento na tela. Trazer os arquivos à mão ficou recolhido, para quem está sem internet.',
+        go: { label: 'Abrir os Ajustes', to: { screen: 'settings' } },
+      },
+      {
+        title: 'Ajustes revisados',
+        text: '"Microfone" e "Teste de voz" viraram um cartão só, "Microfone e voz". Saíram dos textos o que já não existe (o check-in, o "pegar mensagem", a divergência entre ambientes e a voz pela AWS).',
+      },
+    ],
+  },
+  {
     version: '0.73.0',
     items: [
       {

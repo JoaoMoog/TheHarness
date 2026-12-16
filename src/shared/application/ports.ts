@@ -1399,6 +1399,12 @@ export interface LocalAiService {
   choose(progress: (percent: number) => void, signal: AbortSignal): Promise<LocalAiChoice | null>;
   /** Apaga o modelo guardado para este uso (um arquivo indicado em Administração fica onde está). */
   remove(purpose: LocalAiPurpose): Promise<void>;
+  /**
+   * Baixa sozinho o modelo deste uso (a cópia conferida no GitHub, ou o
+   * huggingface.co), confere e guarda. Diz em que ponto está. Falha com um
+   * erro que tem `problem` (LocalAiDownloadProblem).
+   */
+  download(purpose: LocalAiPurpose, progress: (percent: number) => void, signal: AbortSignal): Promise<void>;
   /** Carrega cada modelo que está lá e o mede, depois para o motor. */
   test(signal: AbortSignal): Promise<Partial<Record<LocalAiPurpose, LocalAiTest>>>;
   /**

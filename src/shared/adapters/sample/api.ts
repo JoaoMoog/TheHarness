@@ -466,7 +466,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       pumping = false;
     }
   }
-  const voice = voiceActions({ services });
+  const voice = voiceActions({ services, ready: () => localAi.voiceReady() });
 
   /** O que o organizador fez, para a tela Agentes. */
   function organizerDid(task: Task): AgentActivity {
@@ -552,6 +552,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     chooseLocalAiFiles: localAi.chooseLocalAiFiles,
     cancelLocalAi: localAi.cancelLocalAi,
     removeLocalAi: localAi.removeLocalAi,
+    downloadLocalAi: localAi.downloadLocalAi,
     testLocalAi: localAi.testLocalAi,
     studyBrain: study.studyAgain,
     makeIncidentCard: incidents.makeIncidentCard,

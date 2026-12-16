@@ -3,7 +3,7 @@ import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CATALOG, importModelFiles, modelHere, removeModels } from '../../src/main/workers/local-ai/models';
+import { CATALOG, downloadModel, importModelFiles, modelHere, modelUrls, removeModels } from '../../src/main/workers/local-ai/models';
 import type { ModelCatalog, ModelPin } from '../../src/main/workers/local-ai/models';
 
 /**
@@ -63,6 +63,7 @@ async function files(folder: string, named: Record<string, Buffer>): Promise<str
 }
 
 const options = (dir: string) => ({ dir, catalog: CATALOG_FOR_TESTS, freeBytes: async () => 1e12 });
+const CATALOG_OUTSIDE = CATALOG_FOR_TESTS;
 
 describe('o catálogo da IA local', () => {
   it('fixa cada arquivo real: o tamanho, a impressão digital e as partes que somam o todo', () => {
@@ -177,5 +178,65 @@ describe('trazendo os arquivos da IA local', () => {
     expect(await modelHere('voice', { ...options(dir), variable: gguf })).toEqual({ from: 'bad-variable', path: gguf });
     expect(await modelHere('search', { ...options(dir), variable: voice })).toEqual({ from: 'bad-variable', path: voice });
     expect(await modelHere('voice', options(dir))).toBeNull();
+  });
+});
+
+describe('baixando sozinho um modelo da IA local', () => {
+  const VOICE = bytesOf(4, 6000);
+  const CATALOG_FOR_TESTS: ModelCatalog = { ...CATALOG_OUTSIDE, models: [...CATALOG_OUTSIDE.models, pin('voz', 'voice', 'Voz', VOICE)] };
+  const options = (dir: string) => ({ dir, catalog: CATALOG_FOR_TESTS, freeBytes: async () => 1e12 });
+  /** Uma internet de mentira: cada endereço devolve os bytes dele, ou 404. */
+  function web(files: Record<string, Buffer>, asked: string[] = []) {
+    return async (url: string): Promise<Response> => {
+      asked.push(url);
+      const bytes = files[url];
+      return bytes ? new Response(new Uint8Array(bytes)) : new Response('não', { status: 404 });
+    };
+  }
+
+  it('a voz vem inteira da cópia do GitHub, conferida, e passa a valer', async () => {
+    const { dir } = await folders();
+    const voice = CATALOG_FOR_TESTS.models.find((model) => model.purpose === 'voice')!;
+    const [github] = modelUrls(voice);
+    const seen: number[] = [];
+    await downloadModel('voice', { ...options(dir), fetch: web({ [github![0]!]: VOICE }), onProgress: (percent) => seen.push(percent) });
+    expect(seen.at(-1)).toBe(100);
+    const here = await modelHere('voice', { dir, catalog: CATALOG_FOR_TESTS });
+    expect(here).toMatchObject({ from: 'chosen', pin: { id: voice.id } });
+    // Nada pela metade fica na pasta.
+    expect((await readdir(dir)).filter((name) => name.includes('baixando'))).toEqual([]);
+  });
+
+  it('as partes vêm em ordem e são juntadas; sem o GitHub, o huggingface.co', async () => {
+    const { dir } = await folders();
+    const big = CATALOG_FOR_TESTS.models.find((model) => model.id === 'grande')!;
+    const [github, hub] = modelUrls(big);
+    expect(github).toHaveLength(3);
+    expect(github![1]).toMatch(/\.parte-2-de-3$/);
+    const asked: string[] = [];
+    // O GitHub não responde; o huggingface.co tem o arquivo inteiro.
+    await downloadModel('gardener', { ...options(dir), catalog: { ...CATALOG_FOR_TESTS, models: [big] }, fetch: web({ [hub![0]!]: BIG }, asked) });
+    expect(asked[0]).toBe(github![0]);
+    expect(await modelHere('gardener', { dir, catalog: CATALOG_FOR_TESTS })).toMatchObject({ from: 'chosen' });
+  });
+
+  it('um arquivo diferente do esperado é recusado, e nada fica guardado', async () => {
+    const { dir } = await folders();
+    const voice = CATALOG_FOR_TESTS.models.find((model) => model.purpose === 'voice')!;
+    const all = modelUrls(voice).flat();
+    const wrong = Object.fromEntries(all.map((url) => [url, SEARCH]));
+    await expect(downloadModel('voice', { ...options(dir), fetch: web(wrong) })).rejects.toMatchObject({ problem: 'wrong-file' });
+    expect(await modelHere('voice', { dir, catalog: CATALOG_FOR_TESTS })).toBeNull();
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('sem espaço no disco, nem começa', async () => {
+    const { dir } = await folders();
+    await expect(downloadModel('voice', { ...options(dir), freeBytes: async () => 10, fetch: web({}) })).rejects.toMatchObject({ problem: 'no-space' });
+  });
+
+  it('o catálogo de verdade aponta para a cópia pública do GitHub', () => {
+    const voice = CATALOG.models.find((model) => model.purpose === 'voice')!;
+    expect(modelUrls(voice)[0]).toEqual(['https://github.com/JoaoMoog/TheHarness/releases/download/ia-local-1/ggml-small-q8_0.bin']);
   });
 });

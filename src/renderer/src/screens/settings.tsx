@@ -191,7 +191,7 @@ function OnThisPage(): ReactNode {
     ...(features.brain || snapshot.isSampleData ? [{ id: 'brain-settings-title', label: o.brain }] : []),
     ...(features.ai || snapshot.isSampleData ? [{ id: 'agent-support-title', label: t.agentSupport.title }] : []),
     ...(snapshot.localAi ? [{ id: 'local-ai-title', label: o.localAi }] : []),
-    { id: 'conversation-settings-title', label: o.voice },
+    ...(snapshot.localAi ? [{ id: 'voice-test-title', label: o.voice }] : []),
     { id: 'recipes-title', label: t.habits.recipes.title },
     ...(features.release ? [{ id: 'release-rules-title', label: o.release }] : []),
     { id: 'app-settings-title', label: o.app },
@@ -641,11 +641,11 @@ function BrainPanel(): ReactNode {
 }
 
 /** Como está um modelo da IA local: se está lá ou não, de onde veio e como foi o último "Testar". */
-function localAiStatus(model: LocalAiModel): string {
+function localAiStatus(purpose: LocalAiPurpose, model: LocalAiModel): string {
   if (model.model?.from === 'variable') return t.settings.localAiFromVariable(model.model.name);
   if (model.model) return t.settings.localAiReady(model.model.name, sizeLabel(model.model.bytes));
   if (model.badVariable) return t.settings.localAiBadVariable(model.badVariable);
-  return t.settings.localAiMissing;
+  return purpose === 'voice' ? t.settings.localAiVoiceMissing : t.settings.localAiMissing;
 }
 
 function localAiTested(purpose: LocalAiPurpose, model: LocalAiModel): string | null {
@@ -704,7 +704,16 @@ function LocalAiPanel(): ReactNode {
                 {title}
               </h3>
               <p className="text-sm text-muted-foreground">{hint}</p>
-              <p className="mt-1 text-sm">{localAiStatus(model)}</p>
+              {model.downloading === undefined ? <p className="mt-1 text-sm">{localAiStatus(purpose, model)}</p> : null}
+              {model.downloadProblem && !model.model ? <p className="text-sm">{t.settings.localAiDownloadProblem[model.downloadProblem]}</p> : null}
+              {model.downloading !== undefined ? (
+                <div className="mt-2 flex items-center gap-3">
+                  <Progress value={model.downloading} aria-label={t.settings.localAiDownloading(model.downloading)} className="max-w-56" />
+                  <span className="text-sm tabular-nums" role="status">
+                    {t.settings.localAiDownloading(model.downloading)}
+                  </span>
+                </div>
+              ) : null}
               {purpose !== 'voice' && !features.brain && !snapshot.isSampleData ? (
                 <p className="text-sm text-muted-foreground">{t.settings.localAiNeedsCopilot}</p>
               ) : null}
@@ -723,14 +732,19 @@ function LocalAiPanel(): ReactNode {
               )}
             </div>
             <div className="flex items-center gap-3">
+              {!model.model && model.available && model.downloading === undefined && (
+                <Button size="sm" disabled={busy} onClick={() => void api.downloadLocalAi(purpose)}>
+                  {t.settings.localAiDownload(sizeLabel(model.available.bytes))}
+                </Button>
+              )}
               {model.model?.from === 'chosen' && (
                 <Button variant="ghost" size="sm" disabled={busy} onClick={() => void api.removeLocalAi(purpose)}>
                   {t.settings.localAiRemove(model.model.name)}
                 </Button>
               )}
               <Switch
-                checked={Boolean(model.model) && settings.localAi[purpose]}
-                disabled={!model.model}
+                checked={(purpose === 'voice' || Boolean(model.model)) && settings.localAi[purpose]}
+                disabled={purpose !== 'voice' && !model.model}
                 onChange={(on) => void api.saveSettings({ localAi: { ...settings.localAi, [purpose]: on } })}
                 labelledBy={ids[purpose]}
               />
@@ -739,18 +753,7 @@ function LocalAiPanel(): ReactNode {
         );
       })}
       <div className="space-y-3 px-5 py-4">
-        <h3 id={ids.how} className="font-sans text-[0.9375rem] font-semibold">
-          {t.settings.localAiHow}
-        </h3>
-        <ol aria-labelledby={ids.how} className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-          {t.settings.localAiSteps.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="primary" disabled={busy} onClick={() => void api.chooseLocalAiFiles()}>
-            {t.settings.localAiChoose}
-          </Button>
           <Button disabled={busy || !anyModel} onClick={() => void api.testLocalAi()}>
             {t.settings.localAiTest}
           </Button>
@@ -759,10 +762,24 @@ function LocalAiPanel(): ReactNode {
               {t.settings.pretendLocalAiRound}
             </Button>
           ) : null}
-          <a href={LOCAL_AI_FILES_PAGE} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
-            {t.settings.localAiPage}
-          </a>
         </div>
+        <Disclosure summary={<span id={ids.how}>{t.settings.localAiOtherWay}</span>} defaultOpen={checking !== undefined || Boolean(localAi.chosen)}>
+          <div className="space-y-3">
+            <ol aria-labelledby={ids.how} className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+              {t.settings.localAiSteps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button disabled={busy} onClick={() => void api.chooseLocalAiFiles()}>
+                {t.settings.localAiChoose}
+              </Button>
+              <a href={LOCAL_AI_FILES_PAGE} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+                {t.settings.localAiPage}
+              </a>
+            </div>
+          </div>
+        </Disclosure>
         {checking !== undefined && (
           <div className="flex items-center gap-3">
             <Progress value={checking} aria-label={t.settings.localAiChecking(checking)} className="max-w-sm" />
@@ -796,28 +813,6 @@ function LocalAiPanel(): ReactNode {
   );
 }
 
-/** Microfone: a resposta falada enviada sozinha quando a pessoa para de falar. */
-function ConversationPanel(): ReactNode {
-  const { api, snapshot } = useApp();
-  const ids = { send: useId() };
-  const settings = snapshot.settings;
-  const save = (patch: Partial<Settings['conversation']>): void => void api.saveSettings({ conversation: { ...settings.conversation, ...patch } });
-  const s = t.conversation.settings;
-  return (
-    <Panel aria-labelledby="conversation-settings-title" className="max-w-3xl divide-y divide-border">
-      <header className="px-5 pt-4 pb-3">
-        <h2 id="conversation-settings-title" className="font-heading text-base font-semibold">
-          {s.title}
-        </h2>
-        <p className="text-sm text-muted-foreground">{s.hint}</p>
-      </header>
-      <Row title={s.sendAlone} hint={s.sendAloneHint} titleId={ids.send}>
-        <Switch checked={settings.conversation.sendAlone} onChange={(sendAlone) => save({ sendAlone })} labelledBy={ids.send} />
-      </Row>
-    </Panel>
-  );
-}
-
 function GeneralSettings(): ReactNode {
   const { api, snapshot, features } = useApp();
   const [theme, setTheme] = useThemeChoice();
@@ -844,10 +839,9 @@ function GeneralSettings(): ReactNode {
       <BrainPanel />
       <AgentSupportPanel />
       <LocalAiPanel />
-      <ConversationPanel />
+      <VoiceTestCard />
       <RecipesPanel />
       {features.release ? <ReleaseRulesPanel /> : null}
-      <VoiceTestCard />
       <Panel aria-labelledby="app-settings-title" className="max-w-3xl divide-y divide-border">
         <h2 id="app-settings-title" className="px-5 pt-4 pb-3 font-heading text-base font-semibold">
           {t.settings.onThisPage.app}

@@ -159,7 +159,16 @@ export interface EngineOptions {
   brain?: BrainStore;
   /** A versão deste app, para o arquivo de ajustes exportado. */
   appVersion?: string;
+  /**
+   * Baixar sozinho, pouco depois de abrir, o modelo da voz quando ele falta (e a
+   * voz está ligada em Ajustes), para o microfone já funcionar na primeira vez.
+   * Só o app instalado faz isso; os testes nunca.
+   */
+  prepareVoice?: boolean;
 }
+
+/** Quanto o app espera, depois de abrir, para começar a baixar a voz: o começo do dia fica leve. */
+const PREPARE_VOICE_MS = 30_000;
 
 export interface Engine extends MaestroApi {
   /** Resolve quando tudo o que mudou até agora está guardado em segurança. */
@@ -686,11 +695,17 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // de o motor ser entregue: um arquivo apontado em Administração é lido pelo motor.
   const localAi = localAiActions({ read: () => snapshot, write: update, services });
   // A voz: o que a pessoa diz, como texto (o modelo dela é um dos arquivos da IA local).
-  const voice = voiceActions({ services });
+  const voice = voiceActions({ services, ready: () => localAi.voiceReady() });
   let firstLook: ReturnType<typeof setTimeout> | undefined;
+  let voiceLook: ReturnType<typeof setTimeout> | undefined;
   if (services.localAi) {
     update({ ...snapshot, localAi: { search: {}, gardener: {}, voice: {} } });
     firstLook = setTimeout(() => void localAi.refresh().catch(fail), 0);
+    if (options.prepareVoice) {
+      voiceLook = setTimeout(() => {
+        if (snapshot.settings.localAi.voice && !snapshot.localAi?.voice.model) void localAi.voiceReady().catch(() => undefined);
+      }, PREPARE_VOICE_MS);
+    }
   }
   // O que o app escreve nos cards da pessoa: o estado, as horas e o "onde parei".
   const board = boardActions({ read: () => snapshot, write: update, context, services, kept: () => saving });
@@ -1091,11 +1106,13 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       clearInterval(promotionTimer);
       clearTimeout(firstPromotionCheck);
       clearTimeout(firstModels);
+      clearTimeout(voiceLook);
     },
     ...cards,
     chooseLocalAiFiles: localAi.chooseLocalAiFiles,
     cancelLocalAi: localAi.cancelLocalAi,
     removeLocalAi: localAi.removeLocalAi,
+    downloadLocalAi: localAi.downloadLocalAi,
     testLocalAi: localAi.testLocalAi,
     ...voice,
     ...followUp,

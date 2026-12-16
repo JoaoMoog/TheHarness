@@ -538,6 +538,7 @@ export function createServices(secrets: Secrets | null): Services {
           variable: (purpose) => variable(LOCAL_AI_VARIABLE[purpose]),
           pickFiles: pickModelFiles,
           fork: () => forkLocalAi(),
+          fetch: fetchHere,
           // Feito a partir das notas, ao lado delas; nunca nas cópias de segurança, e refeito quando falta.
           vectorsFile: () => join(dataDir(), 'cerebro', '.indice', 'vetores.json'),
           catalog: testCatalog(),

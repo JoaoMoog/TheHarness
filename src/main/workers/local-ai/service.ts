@@ -7,7 +7,7 @@ import type { LocalAiService, NoteText } from '@shared/application/ports';
 import { PAIR_SCHEMA, PAIR_SYSTEM, cosine, documentText, pairPrompt, queryText, readPairAnswer } from '@shared/domain/brain/brain-ai';
 import { LocalAiClient, LocalAiError } from './client';
 import type { ForkWorker } from './client';
-import { CATALOG, importModelFiles, modelHere, removeModels } from './models';
+import { CATALOG, downloadModel, importModelFiles, modelHere, removeModels } from './models';
 import type { ModelCatalog, ModelHere } from './models';
 import type { AnswerSchema } from './protocol';
 
@@ -26,6 +26,8 @@ export interface LocalAiServiceOptions {
   pickFiles: () => Promise<string[]>;
   /** Inicia o processo da IA local. */
   fork: ForkWorker;
+  /** Pedidos à internet (pelo proxy de Ajustes): para baixar os modelos sozinho. */
+  fetch?: (url: string, init?: RequestInit) => Promise<Response>;
   /** Onde os vetores das notas ficam guardados: feitos a partir das notas, refeitos quando faltam. */
   vectorsFile: () => string;
   /** Quanto tempo o processo da IA local fica de pé sem nada para fazer. */
@@ -138,7 +140,13 @@ export function createLocalAiService(options: LocalAiServiceOptions): LocalAiSer
   return {
     async status() {
       const [search, gardener, voice] = await Promise.all([where('search'), where('gardener'), where('voice')]);
-      return { search: modelOf(search), gardener: modelOf(gardener), voice: modelOf(voice) };
+      // O que falta vem com o que dá para baixar (o nome e o tamanho), para o "Baixar" dizer quanto é.
+      const offer = (purpose: LocalAiPurpose, model: LocalAiModel): LocalAiModel => {
+        if (model.model) return model;
+        const pin = catalog.models.filter((each) => each.purpose === purpose).sort((a, b) => a.bytes - b.bytes)[0];
+        return pin ? { ...model, available: { name: pin.name, bytes: pin.bytes } } : model;
+      };
+      return { search: offer('search', modelOf(search)), gardener: offer('gardener', modelOf(gardener)), voice: offer('voice', modelOf(voice)) };
     },
 
     async choose(progress, signal) {
@@ -149,6 +157,10 @@ export function createLocalAiService(options: LocalAiServiceOptions): LocalAiSer
 
     async remove(purpose) {
       await removeModels(purpose, { dir: options.dir(), catalog });
+    },
+
+    async download(purpose, progress, signal) {
+      await downloadModel(purpose, { dir: options.dir(), fetch: options.fetch ?? fetch, catalog, onProgress: progress, signal });
     },
 
     async meaning(text, notes, signal) {

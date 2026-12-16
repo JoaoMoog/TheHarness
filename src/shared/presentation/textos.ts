@@ -1709,7 +1709,7 @@ export const t = {
     awsRegionHint: 'A região da AWS da empresa: us-east-1, sa-east-1…',
     awsProfile: 'Perfil da AWS (opcional)',
     awsProfileHint: 'O nome de um perfil do AWS CLI, inclusive de login único (aws sso login). Vazio: o que a AWS já usa neste computador.',
-    automaticOffer: 'Com o Automático, o que você pega ou cola vira tarefa sozinho, com o código lido pela IA.',
+    automaticOffer: 'Com o Automático, cada pedido que chega (colado, falado ou do Teams) vira tarefa sozinho, com o código lido pela IA.',
     turnOnAutomatic: 'Ligar o Automático',
     automaticOn: 'Automático ligado.',
     connect: 'Conectar',
@@ -2072,7 +2072,7 @@ export const t = {
     /** O projeto do Azure que só guarda os cards de todos os outros (`domain/connections/cards-project`). */
     cardsProject: {
       question: 'Algum projeto só guarda os cards dos outros?',
-      hint: 'Em muitos times, um projeto do Azure existe só para os cards. Os cards de todos os sistemas passam a ser lidos e criados nele, e ele fica de fora de pipelines, pull requests, saúde, Subidas e divergência.',
+      hint: 'Em muitos times, um projeto do Azure existe só para os cards. Os cards de todos os sistemas passam a ser lidos e criados nele, e ele fica de fora de pipelines, pull requests, saúde e Subidas.',
       label: 'Projeto que guarda os cards',
       none: 'Nenhum: cada projeto guarda os seus',
       save: 'Usar este projeto',
@@ -2607,7 +2607,7 @@ export const t = {
       TEAMS_CARD:
         'Quando uma mensagem do Teams vira tarefa. "propor" (padrão): o card fica em "Para aprovar", com o tipo que a IA escolheu (Bug, User Story, Feature...), e é criado com um clique. "fazer": o app cria o card no board sozinho.',
       IA_LOCAL_MODELO:
-        'Só se a TI deixou o modelo numa pasta: o caminho do arquivo .gguf. O app usa o arquivo onde ele está, sem copiar. Sem isto, use "Escolher arquivos" em Ajustes › Geral.',
+        'Só se a TI deixou o modelo numa pasta: o caminho do arquivo .gguf. O app usa o arquivo onde ele está, sem copiar. Sem isto, use "Baixar" em Ajustes › Geral › IA local.',
       IA_LOCAL_BUSCA: 'Como o de cima, para o modelo da busca por sentido.',
       IA_LOCAL_VOZ: 'Como os de cima, para o modelo da voz: o arquivo ggml-small-q8_0.bin.',
       HTTPS_PROXY: 'Só se o proxy do Windows não bastar. Pode ter usuário e senha: fica cifrado.',
@@ -3367,6 +3367,7 @@ export const t = {
     listeningHint: 'Fale e faça uma pausa no fim. Parar ou Esc encerra.',
     level: 'Volume do microfone',
     understanding: 'Virando texto…',
+    preparing: (percent: number) => `Preparando a voz pela primeira vez (uns 260 MB, só uma vez): ${percent}%`,
     nothing: 'Não ouvi nada. Fale mais perto do microfone e tente de novo.',
     unclear: 'Não deu para entender. Tente de novo, falando um pouco mais devagar.',
     took: (seconds: number) => `Virou texto em ${decimal(seconds)} s.`,
@@ -3378,10 +3379,10 @@ export const t = {
       other: 'O microfone não abriu. Tente de novo; se repetir, me conte.',
     } satisfies Record<MicProblem, string>,
     problem: {
-      'no-model': 'Falta o arquivo da voz. Traga em Ajustes › IA local.',
+      'no-model': 'Não deu para preparar a voz agora: a internet não deixou baixar. Tente de novo daqui a pouco; o que você falou não se perdeu.',
       'missing-runtime': 'O motor da voz não abriu neste computador. O antivírus pode ter bloqueado: peça à TI para liberar o Maestro.',
       'no-memory': 'Falta memória livre para a voz. Feche alguns programas e tente de novo.',
-      'bad-file': 'O arquivo da voz não abriu. Escolha os arquivos de novo em Ajustes › IA local.',
+      'bad-file': 'A voz não abriu neste computador. Em Ajustes › IA local, apague a Voz e baixe de novo.',
       crashed: 'A voz parou no meio. Tente de novo; se repetir, me conte.',
       timeout: 'Demorou demais para virar texto e foi parado. Tente de novo.',
     } satisfies Record<Exclude<HeardProblem, 'stopped'>, string>,
@@ -3394,14 +3395,14 @@ export const t = {
       title: 'Microfone',
       hint: 'Como o Maestro ouve o que você fala pelo microfone.',
       sendAlone: 'Enviar sozinho quando eu parar de falar',
-      sendAloneHint: 'A resposta vai 2 segundos depois que você para de falar. Nesse tempo, dá para corrigir.',
+      sendAloneHint: 'Na conversa com o Maestro, o que você falou vai 2 segundos depois que você para de falar. Nesse tempo, dá para corrigir.',
     },
   },
 
   voiceTest: {
-    title: 'Teste de voz',
-    intro: 'Confira se o microfone funciona e quanto a voz erra no seu jeito de falar. O áudio não sai do computador e não é guardado.',
-    noModel: 'Falta o arquivo da voz: traga em "IA local", aqui em Ajustes.',
+    title: 'Microfone e voz',
+    intro: 'Falar em vez de digitar: o que você diz vira texto neste computador. O áudio não sai daqui e não é guardado.',
+    noModel: 'Na primeira vez, o app baixa a voz sozinho (uns 260 MB) e depois funciona sem internet.',
     off: 'A voz está desligada em "IA local", aqui em Ajustes.',
     mic: 'Testar microfone',
     micHint: 'Fale uma frase qualquer: o que a voz entender aparece aqui.',
@@ -3430,13 +3431,13 @@ export const t = {
     proofRedo: 'Fazer de novo',
     proofKept: 'Nada fica guardado: nem o áudio, nem o texto. Ao sair desta tela, o resultado some.',
     listen: 'Ouvir',
-    listenTitle: 'A voz que lê as perguntas',
+    listenTitle: 'A voz que lê as respostas',
     listenHint:
-      'A primeira é a Faber, uma voz neural que roda neste computador, sem rede: nenhum texto sai daqui para virar som. As vozes do Windows também aparecem. Ela fica quieta durante as reuniões.',
+      'Lê as respostas da conversa com o Maestro, quando você liga "Responder em voz" nela. A primeira é a Faber, uma voz neural deste computador: nenhum texto sai daqui para virar som. As vozes do Windows também aparecem. Ela fica quieta durante as reuniões.',
     neuralVoice: 'Faber (voz neural, deste computador)',
     listenLooking: 'Procurando as vozes…',
     listenNone:
-      'Nenhuma voz em português no Windows: as perguntas aparecem só escritas. Para ter uma, adicione em Configurações › Hora e idioma › Fala › Adicionar vozes, e abra o Maestro de novo.',
+      'Nenhuma voz em português no Windows: as respostas aparecem só escritas. Para ter uma, adicione em Configurações › Hora e idioma › Fala › Adicionar vozes, e abra o Maestro de novo.',
     listenVoice: 'Voz',
     listenStop: 'Parar',
     listenSample: 'Oi! Onde você parou na tarefa do relatório de estornos?',
@@ -3481,7 +3482,7 @@ export const t = {
     prototype: 'Este é o protótipo do desenho. Nada aqui conecta de verdade ainda.',
     automatic: 'Automático',
     automaticHint:
-      'Quando você pega ou cola mensagens, o app cria a tarefa sozinho: a IA entende o pedido, escreve a tarefa e lê o código quando pode.',
+      'Quando chega um pedido (colado, falado ou do Teams), o app cria a tarefa sozinho: a IA entende o pedido, escreve a tarefa e lê o código quando pode.',
     automaticWithoutAi:
       'O GitHub Copilot não está conectado: as tarefas são escritas com regras simples e o código não é lido. Conecte em Conexões.',
     automaticPaused: 'O GitHub Copilot precisa de atenção em Conexões. O que chegar espera até ele voltar.',
@@ -3498,7 +3499,7 @@ export const t = {
       current: 'Tarefa atual',
       brain: 'Cérebro',
       localAi: 'IA local',
-      voice: 'Microfone',
+      voice: 'Microfone e voz',
       release: 'Subidas para produção',
       app: 'Aparência e atalhos',
     },
@@ -3549,7 +3550,16 @@ export const t = {
     localAiGardener: 'IA do jardineiro',
     localAiGardenerHint:
       'Com o computador parado, compara notas parecidas: junta as repetidas e manda para "Para conferir" as que discordam. Tudo com Desfazer.',
-    localAiMissing: 'Falta o arquivo.',
+    localAiMissing: 'Ainda não está neste computador.',
+    localAiVoiceMissing: 'Ainda não está neste computador. O app baixa sozinho na primeira vez que você usa o microfone.',
+    localAiDownload: (size: string) => `Baixar (${size})`,
+    localAiDownloading: (percent: number) => `Baixando: ${percent}%`,
+    localAiDownloadProblem: {
+      offline: 'Não deu para baixar: a internet ou o proxy não deixou. Tente de novo, ou traga o arquivo de outro lugar (abaixo).',
+      'no-space': 'Falta espaço no disco para baixar este modelo.',
+      'wrong-file': 'O arquivo que chegou não era o esperado e foi descartado. Tente de novo.',
+    },
+    localAiOtherWay: 'Sem internet aqui? Trazer os arquivos de outro lugar',
     localAiNeedsCopilot: 'Trabalha para o Cérebro, que precisa do GitHub Copilot conectado (em Conexões).',
     localAiReady: (name: string, size: string) => `Pronta: ${name}, ${size}.`,
     localAiFromVariable: (name: string) => `Pronta: ${name}, indicado em Ajustes › Avançado.`,
@@ -3563,7 +3573,7 @@ export const t = {
           }.`,
     localAiHow: 'Como trazer os arquivos',
     localAiSteps: [
-      'Baixe os arquivos na página da IA local no GitHub, já logado. O huggingface.co é bloqueado em algumas redes, como a do banco.',
+      'Baixe os arquivos na página da IA local no GitHub, num computador com internet.',
       'Clique em "Escolher arquivos" e marque todos de uma vez, as partes também. O app reconhece cada arquivo, confere e junta as partes.',
     ],
     localAiPage: 'Abrir a página dos arquivos',

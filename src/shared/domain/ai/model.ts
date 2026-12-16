@@ -423,7 +423,16 @@ export interface LocalAiModel {
   /** Administração aponta para um arquivo que não existe, ou que não é um modelo: o caminho dele. */
   badVariable?: string;
   test?: LocalAiTest;
+  /** Quando o modelo falta: o que o app pode baixar sozinho, o nome e o tamanho. */
+  available?: { name: string; bytes: number };
+  /** Enquanto o app baixa o modelo sozinho: o andamento, de 0 a 100. */
+  downloading?: number;
+  /** Por que a última vez que o app tentou baixar o modelo não deu certo. */
+  downloadProblem?: LocalAiDownloadProblem;
 }
+
+/** Por que um modelo não foi baixado: falta espaço, a rede não deixou, ou chegou outro arquivo. */
+export type LocalAiDownloadProblem = 'no-space' | 'offline' | 'wrong-file';
 
 /** O que resultou de "Escolher arquivos". */
 export interface LocalAiChoice {

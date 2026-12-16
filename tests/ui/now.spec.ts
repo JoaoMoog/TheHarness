@@ -100,7 +100,7 @@ test.describe('a tarefa em que a pessoa está', () => {
     await page.keyboard.press('Control+Alt+KeyO');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     // A voz e a conversa continuam com o painel delas.
-    await expect(page.getByRole('region', { name: 'Microfone' }).getByText('Enviar sozinho quando eu parar de falar')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Microfone e voz' }).getByText('Enviar sozinho quando eu parar de falar')).toBeVisible();
   });
 
   test('o protótipo simula uma troca de branch: o canto diz qual é a tarefa atual e que o card mudou, com "Desfazer"; ele não pergunta nada', async ({ page }) => {

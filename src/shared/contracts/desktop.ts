@@ -201,6 +201,7 @@ const LISTED_METHODS = [
   'cancelLocalAi',
   'removeLocalAi',
   'testLocalAi',
+  'downloadLocalAi',
   'transcribe',
   'allowSecretFindings',
   'dismissSecretScan',

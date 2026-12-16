@@ -425,8 +425,10 @@ test.describe('a IA local', () => {
     await page.goto('/#ajustes');
     const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'IA local', exact: true }) });
     await expect(panel.getByText('Pronta: Qwen3-Embedding 0.6B, 639 MB.')).toBeVisible();
-    await expect(panel.getByText('Falta o arquivo.')).toBeVisible();
+    await expect(panel.getByText('Ainda não está neste computador.')).toBeVisible();
     await expect(panel.getByRole('switch', { name: 'IA do jardineiro' })).toBeDisabled();
+    // Sem internet, os arquivos vêm de outro lugar: fica recolhido, o "Baixar" é o caminho de sempre.
+    await panel.getByText('Sem internet aqui? Trazer os arquivos de outro lugar').click();
     await expect(panel.getByRole('link', { name: 'Abrir a página dos arquivos' })).toHaveAttribute('href', /github\.com\/.+\/releases/);
 
     await panel.getByRole('button', { name: 'Escolher arquivos' }).click();
@@ -450,13 +452,22 @@ test.describe('a IA local', () => {
     await expect(panel.getByRole('switch', { name: 'IA do jardineiro' })).not.toBeChecked();
 
     await panel.getByRole('button', { name: 'Apagar Qwen3.5 4B' }).click();
-    await expect(panel.getByText('Falta o arquivo.')).toBeVisible();
+    await expect(panel.getByText('Ainda não está neste computador.')).toBeVisible();
+  });
+
+  test('"Baixar" traz o modelo sozinho, com o andamento na tela', async ({ page }) => {
+    await page.goto('/#ajustes');
+    const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'IA local', exact: true }) });
+    await panel.getByRole('button', { name: 'Baixar (2,7 GB)' }).click();
+    await expect(panel.getByRole('status').filter({ hasText: /^Baixando: \d+%$/ })).toBeVisible();
+    await expect(panel.getByText('Pronta: Qwen3.5 4B, 2,7 GB.')).toBeVisible();
+    await expect(panel.getByRole('button', { name: /^Baixar/ })).toHaveCount(0);
   });
 
   test('o que uma rodada da IA local fez aparece no Cérebro, avisado, com o motivo e Desfazer', async ({ page }) => {
     await page.goto('/#ajustes');
     const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'IA local', exact: true }) });
-    await panel.getByRole('button', { name: 'Escolher arquivos' }).click();
+    await panel.getByRole('button', { name: 'Baixar (2,7 GB)' }).click();
     await expect(panel.getByText('Pronta: Qwen3.5 4B, 2,7 GB.')).toBeVisible();
     await panel.getByRole('button', { name: 'Simular uma rodada da IA local' }).click();
     await expect(panel.getByText(/^Última vez agora/)).toBeVisible();

@@ -178,7 +178,7 @@ export const costsTexts = {
     copilot: 'GitHub Copilot: os créditos que o próprio Copilot informa em cada resposta (1 crédito = US$ 0,01). Quando uma resposta vem sem os créditos, a conta usa o preço por token que o Copilot publica daquele modelo, em vez de contar zero. No plano Free nada é cobrado, então o valor é o que custaria.',
     cache: (share: number) =>
       `Cache: ${Math.round(share * 100)}% do que a IA leu neste período veio do cache, que custa bem menos. Quanto mais alto, melhor.`,
-    bedrock: 'Até a versão 0.33 a IA também podia ser o Claude no AWS Bedrock; esses gastos antigos aparecem à parte. Hoje toda a IA passa pelo seu GitHub Copilot, e a AWS só cuida da voz, da saúde de produção e dos custos.',
+    bedrock: 'Até a versão 0.33 a IA também podia ser o Claude no AWS Bedrock; esses gastos antigos aparecem à parte. Hoje toda a IA passa pelo seu GitHub Copilot, e a AWS só cuida da saúde de produção, dos custos e do CloudFormation.',
     forecast: 'Previsão: o gasto do mês até hoje dividido pelos dias que passaram, vezes os dias do mês. É o ritmo, não uma promessa.',
     aws: 'AWS: o valor que o Cost Explorer informa por dia (UnblendedCost), por valor da tag de custo. Não é dividido por tarefa: não há base para isso sem estimar no chute.',
     licenses: 'Licenças fixas (assinatura do Copilot por pessoa, por exemplo) também não entram: são o mesmo valor todo mês.',

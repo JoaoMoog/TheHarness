@@ -2145,7 +2145,11 @@ const PRETEND_GARDENER = { name: 'Qwen3.5 4B', bytes: 2_740_937_888, from: 'chos
 const PRETEND_VOICE = { name: 'Whisper small', bytes: 264_464_607, from: 'chosen' as const };
 
 /** O que a IA local de mentira tem quando o protótipo abre: os modelos da busca e da voz, não o do jardineiro. */
-export const PRETEND_LOCAL_AI: LocalAiState = { search: { model: PRETEND_SEARCH }, gardener: {}, voice: { model: PRETEND_VOICE } };
+export const PRETEND_LOCAL_AI: LocalAiState = {
+  search: { model: PRETEND_SEARCH },
+  gardener: { available: { name: PRETEND_GARDENER.name, bytes: PRETEND_GARDENER.bytes } },
+  voice: { model: PRETEND_VOICE },
+};
 
 function pretendLocalAi(delay: number, ready: FakeServicesOptions['localAi'] = {}): LocalAiService {
   const SEARCH = PRETEND_SEARCH;
@@ -2155,9 +2159,9 @@ function pretendLocalAi(delay: number, ready: FakeServicesOptions['localAi'] = {
   return {
     async status() {
       return {
-        search: here.search ? { model: SEARCH } : {},
-        gardener: here.gardener ? { model: GARDENER } : {},
-        voice: here.voice ? { model: VOICE } : {},
+        search: here.search ? { model: SEARCH } : { available: { name: SEARCH.name, bytes: SEARCH.bytes } },
+        gardener: here.gardener ? { model: GARDENER } : { available: { name: GARDENER.name, bytes: GARDENER.bytes } },
+        voice: here.voice ? { model: VOICE } : { available: { name: VOICE.name, bytes: VOICE.bytes } },
       };
     },
     async choose(progress, signal) {
@@ -2170,6 +2174,14 @@ function pretendLocalAi(delay: number, ready: FakeServicesOptions['localAi'] = {
     },
     async remove(purpose) {
       here[purpose] = false;
+    },
+    // Baixar de mentira: o andamento sobe em poucos passos e o modelo fica lá.
+    async download(purpose, progress, signal) {
+      for (const percent of [0, 20, 45, 70, 95]) {
+        progress(percent);
+        await abortable(delay * 0.6, signal);
+      }
+      here[purpose] = true;
     },
     // O protótipo não tem modelo para comparar pelo sentido: as notas dele são achadas pelas palavras.
     async meaning() {

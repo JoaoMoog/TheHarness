@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, open, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import type { LocalAiChoice, LocalAiPurpose } from '@shared/domain/model';
 import catalogFile from './modelos.json';
 
@@ -313,4 +313,113 @@ async function sha256Of(path: string, signal?: AbortSignal): Promise<string> {
 async function freeBytesAt(dir: string): Promise<number> {
   const info = await statfs(dir);
   return Number(info.bavail) * Number(info.bsize);
+}
+
+/* ------------------------------------------------------------- baixar sozinho */
+
+/** A cópia dos arquivos no GitHub (pública, conferida): o huggingface.co é bloqueado em algumas redes. */
+export const RELEASE_FILES = 'https://github.com/JoaoMoog/TheHarness/releases/download/ia-local-1';
+
+/** De onde cada parte de um modelo pode vir, na ordem: a cópia do GitHub e, se ela falhar, o huggingface.co. */
+export function modelUrls(pin: ModelPin): string[][] {
+  const github =
+    pin.parts.length > 1
+      ? pin.parts.map((_, index) => `${RELEASE_FILES}/${pin.file}.parte-${index + 1}-de-${pin.parts.length}`)
+      : [`${RELEASE_FILES}/${pin.file}`];
+  const hub = [`https://huggingface.co/${pin.source.repo}/resolve/${pin.source.revision}/${pin.file}`];
+  return [github, hub];
+}
+
+export interface DownloadOptions {
+  dir: string;
+  fetch: (url: string, init?: RequestInit) => Promise<Response>;
+  catalog?: ModelCatalog;
+  onProgress?: (percent: number) => void;
+  signal?: AbortSignal;
+  freeBytes?: (dir: string) => Promise<number>;
+}
+
+/** Por que um modelo não foi baixado. */
+export class ModelDownloadError extends Error {
+  constructor(
+    readonly problem: 'no-space' | 'offline' | 'wrong-file',
+    detail: string,
+  ) {
+    super(detail);
+  }
+}
+
+/**
+ * Baixa o modelo deste fim, do catálogo, e o guarda conferido, como se a pessoa
+ * o tivesse escolhido. Tenta a cópia do GitHub e depois o huggingface.co; cada
+ * parte é conferida pela impressão digital no caminho, e nada fica pela metade
+ * na pasta. Um modelo que já está lá não é baixado de novo.
+ */
+export async function downloadModel(purpose: LocalAiPurpose, options: DownloadOptions): Promise<ModelPin> {
+  const catalog = options.catalog ?? CATALOG;
+  // O menor do fim: para a voz há um só; para o jardineiro, o mais leve basta para começar.
+  const pin = catalog.models.filter((model) => model.purpose === purpose).sort((a, b) => a.bytes - b.bytes)[0];
+  if (!pin) throw new ModelDownloadError('wrong-file', `no model for ${purpose}`);
+  const target = join(options.dir, pin.file);
+  if (await kept(target, pin)) return pin;
+  await mkdir(options.dir, { recursive: true });
+  const free = await (options.freeBytes ?? freeBytesAt)(options.dir);
+  if (free < pin.bytes + SPARE_BYTES) throw new ModelDownloadError('no-space', `needs ${pin.bytes + SPARE_BYTES}, has ${free}`);
+
+  let last: ModelDownloadError = new ModelDownloadError('offline', 'nothing tried');
+  for (const urls of modelUrls(pin)) {
+    try {
+      await fetchChecked(pin, urls, target, options);
+      return pin;
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      last = error instanceof ModelDownloadError ? error : new ModelDownloadError('offline', (error as Error)?.message ?? String(error));
+    }
+  }
+  throw last;
+}
+
+/** Baixa as partes, em ordem, para um arquivo só, conferindo cada uma e o todo; no lugar só quando tudo confere. */
+async function fetchChecked(pin: ModelPin, urls: readonly string[], target: string, options: DownloadOptions): Promise<void> {
+  const partial = join(dirname(target), `.${basename(target)}.baixando-${Date.now().toString(36)}`);
+  const whole = createHash('sha256');
+  const handle = await open(partial, 'w');
+  let finished = false;
+  let done = 0;
+  let lastPercent = -1;
+  try {
+    for (const [index, url] of urls.entries()) {
+      const expected = urls.length === 1 ? pin.sha256 : pin.parts[index]!.sha256;
+      const response = await options.fetch(url, { signal: options.signal ?? null });
+      if (!response.ok || !response.body) throw new ModelDownloadError('offline', `${url} answered ${response.status}`);
+      const part = createHash('sha256');
+      const reader = response.body.getReader();
+      for (;;) {
+        const { done: ended, value } = await reader.read();
+        if (ended) break;
+        part.update(value);
+        whole.update(value);
+        await handle.write(value);
+        done += value.length;
+        const percent = Math.min(99, Math.floor((done / pin.bytes) * 100));
+        if (percent !== lastPercent) {
+          lastPercent = percent;
+          options.onProgress?.(percent);
+        }
+      }
+      if (part.digest('hex') !== expected) throw new ModelDownloadError('wrong-file', `${url} is not the expected file`);
+    }
+    if (whole.digest('hex') !== pin.sha256) throw new ModelDownloadError('wrong-file', 'the joined file is not the expected one');
+    await handle.close();
+    finished = true;
+    await rm(target + CHECKED, { force: true });
+    await rename(partial, target);
+    await writeFile(target + CHECKED, `${pin.sha256}\n`);
+    options.onProgress?.(100);
+  } finally {
+    if (!finished) {
+      await handle.close().catch(() => undefined);
+      await rm(partial, { force: true });
+    }
+  }
 }

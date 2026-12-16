@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.73.0</title>
+<title>Guia do Maestro 0.74.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -203,6 +203,12 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.74.0</h3>
+<ul class="news">
+<li><b>Falar funciona de primeira.</b> O microfone não diz mais &quot;falta o arquivo&quot;. Na primeira vez, o Maestro baixa a voz sozinho (uns 260 MB, de uma cópia conferida no GitHub) e depois ela funciona sem internet. O que você falou enquanto isso não se perde: vira texto assim que a voz chega.</li>
+<li><b>IA local com &quot;Baixar&quot;.</b> Em Ajustes › IA local, cada modelo que falta tem um botão &quot;Baixar&quot;, com o andamento na tela. Trazer os arquivos à mão ficou recolhido, para quem está sem internet.</li>
+<li><b>Ajustes revisados.</b> &quot;Microfone&quot; e &quot;Teste de voz&quot; viraram um cartão só, &quot;Microfone e voz&quot;. Saíram dos textos o que já não existe (o check-in, o &quot;pegar mensagem&quot;, a divergência entre ambientes e a voz pela AWS).</li>
+</ul>
 <h3>0.73.0</h3>
 <ul class="news">
 <li><b>O Reorganizar lembra do que você respondeu.</b> Diga &quot;não sou responsável&quot; (ou &quot;é de outro sistema&quot;) e o Maestro não pergunta mais desse card nas próximas vezes. &quot;Deixar como está&quot; segura a mesma pergunta por 14 dias, e o que você contar de um card (&quot;esperando a infra&quot;) volta na conversa seguinte. Em &quot;O que eu lembro&quot;, no alto da conversa, dá para esquecer. Fica só neste computador.</li>
@@ -223,10 +229,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>Ambientes mais enxuto.</b> A tela de Ambientes perdeu o &quot;Lado a lado&quot; e a &quot;Divergência entre ambientes&quot;. Ficaram as bibliotecas e falhas de segurança, os ambientes de teste por PR e o histórico, cada um num painel que abre e recolhe.</li>
 <li><b>Bibliotecas por projeto.</b> Cada projeto virou uma linha com o que soma (falhas e desatualizadas). Abra o projeto para ver os repositórios e o repositório para ver as bibliotecas. Dá para procurar, ver só os com problema e abrir ou recolher todos; o app lembra o que você deixou aberto.</li>
 <li><b>Sem &quot;Levar para a dev&quot; de commit solto.</b> O aviso de commit fora do lugar saiu da Sala, da saúde por repositório e de &quot;Para aprovar&quot;, junto com o agente automático que levava o commit para a dev. O &quot;Levar para a dev&quot; do hotfix continua igual.</li>
-</ul>
-<h3>0.69.0</h3>
-<ul class="news">
-<li><b>Todos os projetos para os cards.</b> Em Conexões › Sistemas, a escolha de onde ficam os cards agora lista todos os projetos da organização, também os que não têm código nem um time seu. O Maestro passa a ler os times de todos os projetos; num projeto sem time conhecido, os cards vão para o time padrão dele.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -341,7 +343,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.73.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.74.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

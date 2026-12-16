@@ -1,5 +1,5 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
-import type { LocalAiModel, LocalAiRound, LocalAiState } from '../../domain/model';
+import type { LocalAiDownloadProblem, LocalAiModel, LocalAiPurpose, LocalAiRound, LocalAiState } from '../../domain/model';
 import { pairsToCheck } from '../../domain/brain/brain-ai';
 import { applyPairVerdict } from '../../domain/brain/brain-state';
 import type { ChangeContext } from '../../domain/tasks/transitions';
@@ -20,9 +20,15 @@ export interface LocalAiHost {
   services: Services;
 }
 
-export type LocalAiActions = Pick<MaestroApi, 'chooseLocalAiFiles' | 'cancelLocalAi' | 'removeLocalAi' | 'testLocalAi'> & {
+export type LocalAiActions = Pick<MaestroApi, 'chooseLocalAiFiles' | 'cancelLocalAi' | 'removeLocalAi' | 'testLocalAi' | 'downloadLocalAi'> & {
   /** Lê de novo o que está neste computador: quando o app abre, e depois de uma mudança. */
   refresh(): Promise<void>;
+  /**
+   * A voz pronta para ouvir: se o modelo dela falta, o app o baixa sozinho (uma
+   * vez só, mesmo que peçam de vários lugares) e espera. Verdadeiro quando ele
+   * está lá no fim.
+   */
+  voiceReady(): Promise<boolean>;
 };
 
 const NOTHING: LocalAiState = { search: {}, gardener: {}, voice: {} };
@@ -73,6 +79,8 @@ export function localAiActions(host: LocalAiHost): LocalAiActions {
   const { read, write, services } = host;
   /** A conferência ou o "Testar" em andamento: um de cada vez, e qualquer um pode ser parado. */
   let working: AbortController | null = null;
+  /** O que está sendo baixado agora, por uso: quem pede de novo espera o mesmo. */
+  const downloads = new Map<LocalAiPurpose, { promise: Promise<boolean>; controller: AbortController }>();
 
   const need = (): LocalAiService => {
     if (!services.localAi) throw new NotAvailableError('localAi');
@@ -110,8 +118,45 @@ export function localAiActions(host: LocalAiHost): LocalAiActions {
     }
   }
 
+  /** Baixa o modelo de um uso, dizendo o andamento na tela; verdadeiro quando ele está lá no fim. */
+  function download(purpose: LocalAiPurpose): Promise<boolean> {
+    const going = downloads.get(purpose);
+    if (going) return going.promise;
+    const service = need();
+    const controller = new AbortController();
+    const setModel = (patch: (model: LocalAiModel) => LocalAiModel): void => change((state) => ({ ...state, [purpose]: patch(state[purpose]) }));
+    const promise = (async () => {
+      setModel(({ downloadProblem: _before, ...model }) => ({ ...model, downloading: 0 }));
+      try {
+        await service.download(purpose, (percent) => setModel((model) => ({ ...model, downloading: percent })), controller.signal);
+        return true;
+      } catch (error) {
+        if (!isAbort(error) && !controller.signal.aborted) setModel((model) => ({ ...model, downloadProblem: downloadProblemOf(error) }));
+        return false;
+      } finally {
+        setModel(({ downloading: _done, ...model }) => model);
+        downloads.delete(purpose);
+        await refresh().catch(() => undefined);
+      }
+    })();
+    downloads.set(purpose, { promise, controller });
+    return promise;
+  }
+
   return {
     refresh,
+
+    async downloadLocalAi(purpose) {
+      await download(purpose);
+    },
+
+    async voiceReady() {
+      if (!services.localAi) return false;
+      if (read().localAi?.voice.model) return true;
+      await refresh().catch(() => undefined);
+      if (read().localAi?.voice.model) return true;
+      return download('voice');
+    },
 
     async chooseLocalAiFiles() {
       const service = need();
@@ -128,6 +173,7 @@ export function localAiActions(host: LocalAiHost): LocalAiActions {
 
     async cancelLocalAi() {
       working?.abort();
+      for (const going of downloads.values()) going.controller.abort();
     },
 
     async removeLocalAi(purpose) {
@@ -159,8 +205,20 @@ export function localAiActions(host: LocalAiHost): LocalAiActions {
   };
 }
 
+/** O motivo que o serviço deu, nas palavras que a tela conhece; a rede, quando não deu nenhum. */
+function downloadProblemOf(error: unknown): LocalAiDownloadProblem {
+  const problem = (error as { problem?: unknown } | null)?.problem;
+  return problem === 'no-space' || problem === 'wrong-file' ? problem : 'offline';
+}
+
 /** O último "Testar" fica com o modelo dele, enquanto esse mesmo modelo ainda estiver lá. */
 function keepTest(before: LocalAiModel, now: LocalAiModel): LocalAiModel {
   const same = before.model && now.model && before.model.name === now.model.name && before.model.bytes === now.model.bytes;
-  return same && before.test && !now.test ? { ...now, test: before.test } : now;
+  // Um download em andamento, ou o motivo de o último não ter dado certo, continua até o modelo chegar.
+  const kept: LocalAiModel = {
+    ...now,
+    ...(before.downloading !== undefined ? { downloading: before.downloading } : {}),
+    ...(before.downloadProblem && !now.model ? { downloadProblem: before.downloadProblem } : {}),
+  };
+  return same && before.test && !now.test ? { ...kept, test: before.test } : kept;
 }

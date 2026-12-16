@@ -1,3 +1,4 @@
+import { voiceActions } from '../../src/shared/application/checkin/voice';
 import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '../../src/shared/contracts/api';
 import type { BrainNote, LocalAiChoice, LocalAiModel, LocalAiPurpose, LocalAiTest } from '../../src/shared/domain/model';
@@ -17,6 +18,7 @@ import type { LocalAiService, VoiceService } from '../../src/shared/application/
 
 const READY: LocalAiModel = { model: { name: 'Qwen3.5 4B', bytes: 2_740_937_888, from: 'chosen' } };
 const SEARCH: LocalAiModel = { model: { name: 'Qwen3-Embedding 0.6B', bytes: 639_150_592, from: 'chosen' } };
+const VOICE_READY: LocalAiModel = { model: { name: 'Whisper small', bytes: 264_464_607, from: 'chosen' } };
 
 function host(service: LocalAiService, voice?: VoiceService) {
   let snapshot: Snapshot = { ...toSnapshot(emptyState()), localAi: { search: {}, gardener: {}, voice: {} } };
@@ -47,6 +49,11 @@ function scripted(overrides: Partial<LocalAiService> = {}): LocalAiService & { h
     },
     async remove(purpose) {
       here[purpose] = {};
+    },
+    async download(purpose, progress) {
+      progress(0);
+      progress(50);
+      here[purpose] = purpose === 'voice' ? VOICE_READY : READY;
     },
     async meaning() {
       return new Map();
@@ -243,5 +250,52 @@ describe('um modelo indicado em Administração', () => {
     service.here.gardener = READY;
     await engine.setVariable('IA_LOCAL_MODELO', '/modelos/Qwen3.5-4B-Q4_K_M.gguf');
     expect(engine.getSnapshot().localAi?.gardener.model?.name).toBe(READY.model?.name);
+  });
+});
+
+describe('a voz sem o arquivo dela', () => {
+  it('o app baixa o modelo sozinho, dizendo o andamento, e só uma vez', async () => {
+    const service = scripted();
+    const { actions, now, seen } = host(service);
+    const [first, second] = await Promise.all([actions.voiceReady(), actions.voiceReady()]);
+    expect(first && second).toBe(true);
+    expect(seen.some((snapshot) => snapshot.localAi?.voice.downloading === 50)).toBe(true);
+    expect(now().localAi?.voice.model?.name).toBe('Whisper small');
+    expect(now().localAi?.voice.downloading).toBeUndefined();
+  });
+
+  it('quando a rede não deixa, diz por quê, e tentar de novo limpa o motivo', async () => {
+    let fail = true;
+    const service = scripted({
+      async download(purpose, progress) {
+        progress(0);
+        if (fail) throw Object.assign(new Error('blocked'), { problem: 'offline' });
+        service.here[purpose] = VOICE_READY;
+      },
+    });
+    const { actions, now } = host(service);
+    expect(await actions.voiceReady()).toBe(false);
+    expect(now().localAi?.voice.downloadProblem).toBe('offline');
+    fail = false;
+    await actions.downloadLocalAi('voice');
+    expect(now().localAi?.voice).toMatchObject({ model: { name: 'Whisper small' } });
+    expect(now().localAi?.voice.downloadProblem).toBeUndefined();
+  });
+
+  it('o microfone espera o download e ouve de novo, sem a pessoa fazer nada', async () => {
+    const service = scripted();
+    const { actions } = host(service);
+    const voice: VoiceService = {
+      async warm() {},
+      async transcribe() {
+        return service.here.voice.model ? { text: 'cria um card de bug', seconds: 1 } : { problem: 'no-model' };
+      },
+      async test() {
+        return { at: '', ok: true };
+      },
+      release() {},
+    };
+    const heard = await voiceActions({ services: { voice }, ready: () => actions.voiceReady() }).transcribe(new Float32Array(16_000));
+    expect(heard).toEqual({ text: 'cria um card de bug', seconds: 1 });
   });
 });

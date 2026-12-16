@@ -25,10 +25,16 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.73.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.74.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.74.0
+
+- **Falar funciona de primeira.** O microfone não diz mais "falta o arquivo". Na primeira vez, o Maestro baixa a voz sozinho (uns 260 MB, de uma cópia conferida no GitHub) e depois ela funciona sem internet. O que você falou enquanto isso não se perde: vira texto assim que a voz chega.
+- **IA local com "Baixar".** Em Ajustes › IA local, cada modelo que falta tem um botão "Baixar", com o andamento na tela. Trazer os arquivos à mão ficou recolhido, para quem está sem internet.
+- **Ajustes revisados.** "Microfone" e "Teste de voz" viraram um cartão só, "Microfone e voz". Saíram dos textos o que já não existe (o check-in, o "pegar mensagem", a divergência entre ambientes e a voz pela AWS).
 
 ### 0.73.0
 
@@ -1168,8 +1174,11 @@ com `npm run prova`, com os arquivos numa pasta (`MODELOS_DIR`).
 impressão digital (sha256) e publica uma cópia na release
 [ia-local-1](https://github.com/JoaoMoog/TheHarness/releases/tag/ia-local-1),
 junto com as licenças. O arquivo do jardineiro vai em 2 partes, porque o GitHub
-aceita até 2 GB por arquivo. Você baixa no navegador e clica em **Escolher
-arquivos**: o app reconhece cada arquivo pelo conteúdo (mesmo que o navegador
+aceita até 2 GB por arquivo. Desde a 0.74.0 o app baixa sozinho dessa release
+(com o proxy de Ajustes, e o huggingface.co se ela falhar): a voz na primeira vez
+que o microfone é usado (e 30 s depois de abrir, se ela estiver ligada), os
+outros pelo botão **Baixar** em Ajustes › IA local. Sem internet, você baixa noutro
+computador e clica em **Escolher arquivos**: o app reconhece cada arquivo pelo conteúdo (mesmo que o navegador
 mude o nome), confere, junta as partes e guarda em `%LOCALAPPDATA%\Harness\ia-local`.
 A TI também pode deixar os arquivos numa pasta e indicar o caminho em
 Administração (`IA_LOCAL_MODELO` e `IA_LOCAL_BUSCA`).

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 /**
- * "Teste de voz" no protótipo, que roda as mesmas telas do app com microfone e
+ * "Microfone e voz" no protótipo, que roda as mesmas telas do app com microfone e
  * voz de mentira: "Testar microfone" mostra o que foi entendido, "Prova da voz"
  * conta as palavras ouvidas errado, e "Ouvir" lê uma pergunta com uma voz do
  * Windows, nunca com uma que mandaria o texto para fora.
@@ -10,7 +10,7 @@ import type { Page } from '@playwright/test';
 
 const HEARD = 'Parei na validação do valor, falta subir para homologação.';
 
-const card = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Teste de voz', exact: true }) });
+const card = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Microfone e voz', exact: true }) });
 const part = (page: Page, title: string) =>
   card(page).locator('section').filter({ has: page.getByRole('heading', { level: 3, name: title, exact: true }) });
 
@@ -117,7 +117,7 @@ test('"Ouvir" lê uma pergunta com uma voz em português deste computador, nunca
     (window as unknown as { spoken: string[] }).spoken = spoken;
   });
   await page.goto('/#ajustes');
-  const listen = part(page, 'A voz que lê as perguntas');
+  const listen = part(page, 'A voz que lê as respostas');
   const choice = listen.getByRole('combobox', { name: 'Voz' });
   await expect(choice.getByRole('option')).toHaveText(['Maria (Brasil)', 'Helia (Portugal)']);
   await listen.getByRole('button', { name: 'Ouvir' }).click();
@@ -133,14 +133,14 @@ test('"Ouvir" lê uma pergunta com uma voz em português deste computador, nunca
   expect(await page.evaluate(() => (window as unknown as { spoken: string[] }).spoken[1])).toMatch(/^Microsoft Helia/);
 });
 
-test('sem voz em português no computador, as perguntas aparecem só escritas, e nada quebra', async ({ page }) => {
+test('sem voz em português no computador, as respostas aparecem só escritas, e nada quebra', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'speechSynthesis', {
       value: { getVoices: () => [], speak() {}, cancel() {}, addEventListener() {}, removeEventListener() {} },
     });
   });
   await page.goto('/#ajustes');
-  const listen = part(page, 'A voz que lê as perguntas');
-  await expect(listen).toContainText('Nenhuma voz em português no Windows: as perguntas aparecem só escritas.', { timeout: 5_000 });
+  const listen = part(page, 'A voz que lê as respostas');
+  await expect(listen).toContainText('Nenhuma voz em português no Windows: as respostas aparecem só escritas.', { timeout: 5_000 });
   await expect(listen.getByRole('button', { name: 'Ouvir' })).toHaveCount(0);
 });

@@ -74,8 +74,9 @@ test('a pessoa escolhe os arquivos da IA local, o app os confere e guarda, e "Te
   });
   const panel = window.locator('section').filter({ has: window.getByRole('heading', { name: 'IA local', exact: true }) });
   // O da voz, o da busca e o do jardineiro.
-  await expect(panel.getByText('Falta o arquivo.')).toHaveCount(3);
+  await expect(panel.getByText('Ainda não está neste computador.')).toHaveCount(3);
 
+  await panel.getByText('Sem internet aqui? Trazer os arquivos de outro lugar').click();
   await panel.getByRole('button', { name: 'Escolher arquivos' }).click();
   await expect(panel.getByText('Pronto: Tiny busca e Tiny jardineiro.')).toBeVisible({ timeout: 20_000 });
   await expect(panel.getByText(/^Pronta: Tiny busca, /)).toBeVisible();
@@ -94,6 +95,6 @@ test('a pessoa escolhe os arquivos da IA local, o app os confere e guarda, e "Te
   await expect(panel.getByText(/escreve cerca de .+ palavras por segundo/)).toBeVisible();
 
   await panel.getByRole('button', { name: 'Apagar Tiny jardineiro' }).click();
-  await expect(panel.getByText('Falta o arquivo.')).toHaveCount(2);
+  await expect(panel.getByText('Ainda não está neste computador.')).toHaveCount(2);
   expect((await readdir(join(dataDir, 'ia-local'))).sort()).toEqual(['tiny-busca.gguf', 'tiny-busca.gguf.conferido']);
 });

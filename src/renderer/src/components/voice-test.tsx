@@ -5,7 +5,7 @@ import type { LocalAiTest } from '@shared/domain/model';
 import { meetingAt } from '@shared/domain/calendar/calendar';
 import { PROOF_SIZE, proofScore, proofSentences, wordErrors } from '@shared/domain/checkin/voice';
 import type { ProofAnswer } from '@shared/domain/checkin/voice';
-import { Button, Disclosure, Panel, Select } from '@/components/kit';
+import { Button, Disclosure, Panel, Select, Switch } from '@/components/kit';
 import { Progress } from '@/components/ui/progress';
 import { VoiceInput } from '@/components/voice-input';
 import { useApp } from '@/lib/app';
@@ -22,10 +22,14 @@ import { t } from '@/textos';
  * esquece tudo.
  */
 export function VoiceTestCard(): ReactNode {
-  const { snapshot } = useApp();
+  const { api, snapshot } = useApp();
+  const sendAloneId = useId();
   const voice = snapshot.localAi?.voice;
   if (!voice) return null;
-  const ready = Boolean(voice.model) && snapshot.settings.localAi.voice;
+  const conversation = snapshot.settings.conversation;
+  const s = t.conversation.settings;
+  // Sem o modelo ainda, o microfone funciona do mesmo jeito: o app baixa a voz na primeira vez.
+  const ready = snapshot.settings.localAi.voice;
   const v = t.voiceTest;
 
   return (
@@ -35,10 +39,23 @@ export function VoiceTestCard(): ReactNode {
           {v.title}
         </h2>
         <p className="text-muted-foreground">{v.intro}</p>
-        {ready ? null : <p className="text-sm">{voice.model ? v.off : v.noModel}</p>}
+        {!ready ? <p className="text-sm">{v.off}</p> : voice.model ? null : <p className="text-sm text-muted-foreground">{v.noModel}</p>}
+      </div>
+      <div className="flex items-start justify-between gap-6">
+        <div>
+          <h3 id={sendAloneId} className="font-sans text-[0.9375rem] font-semibold">
+            {s.sendAlone}
+          </h3>
+          <p className="text-sm text-muted-foreground">{s.sendAloneHint}</p>
+        </div>
+        <Switch
+          checked={conversation.sendAlone}
+          onChange={(sendAlone) => void api.saveSettings({ conversation: { ...conversation, sendAlone } })}
+          labelledBy={sendAloneId}
+        />
       </div>
       <MicTest ready={ready} />
-      <ProofTest ready={ready} model={voice.model?.name ?? ''} tested={voice.test} />
+      <ProofTest ready={ready} model={voice.model?.name ?? voice.available?.name ?? ''} tested={voice.test} />
       <ListenTest />
     </Panel>
   );

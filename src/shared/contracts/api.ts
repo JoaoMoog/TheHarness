@@ -771,6 +771,8 @@ export interface MaestroApi {
   removeLocalAi(purpose: LocalAiPurpose): Promise<void>;
   /** "Testar": carrega cada modelo que estiver lá e diz quanto tempo levou e com que velocidade ele trabalha. */
   testLocalAi(): Promise<void>;
+  /** "Baixar": o app baixa sozinho o modelo deste uso e o guarda conferido. O andamento aparece em `localAi`. */
+  downloadLocalAi(purpose: LocalAiPurpose): Promise<void>;
 
   /* A voz: o que a pessoa disse, como texto, neste computador. */
 

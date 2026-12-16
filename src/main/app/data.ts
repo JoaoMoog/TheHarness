@@ -70,7 +70,7 @@ export async function openData(options: OpenDataOptions = {}): Promise<Engine> {
   try {
     // O Cérebro é uma pasta só dele, ao lado do arquivo de dados: um arquivo Markdown por nota, e um diário.
     const brain = createBrainFolder({ dir: brainDir(), backups: join(dataDir(), 'backups') });
-    engine = await createEngine({ store: createJsonStore({ dir: dataDir(), onSaved: measureSaves }), brain, onSaveFailed, services, secretsKept, appVersion: app.getVersion(), saveEveryMs: SAVE_EVERY_MS });
+    engine = await createEngine({ store: createJsonStore({ dir: dataDir(), onSaved: measureSaves }), brain, onSaveFailed, services, secretsKept, appVersion: app.getVersion(), saveEveryMs: SAVE_EVERY_MS, prepareVoice: process.env['HARNESS_TEST'] !== '1' });
   } catch (error) {
     // Nem dá para abrir a pasta. O app ainda funciona, e avisa que nada será guardado.
     console.error('could not open the data', error);
