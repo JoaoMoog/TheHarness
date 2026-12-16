@@ -1754,6 +1754,19 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             model: input.model,
           };
         }
+        if (input.kind === 'today-plan') {
+          // O exemplo: primeiro o que tem sessão no VS Code, depois o urgente, como a IA faria.
+          const ordered = [...input.candidates].sort((a, b) => b.sessions.length - a.sessions.length || Number(b.urgent) - Number(a.urgent));
+          const picks = ordered.slice(0, 3).map((candidate) => ({
+            id: candidate.id,
+            why: candidate.sessions[0]
+              ? `Continuar de onde a sessão "${candidate.sessions[0].title}" parou e entregar hoje.`
+              : candidate.urgent
+                ? 'Urgente: resolver hoje antes do resto.'
+                : 'Já está andando: dar o próximo passo e deixar pronta para revisão.',
+          }));
+          return { answer: JSON.stringify({ headline: `Hoje: ${ordered[0]?.title.replace(/^#\d+\s*/, '') ?? 'o que está em andamento'} primeiro.`, picks, minimal: picks[0]?.id ?? null }), credits: 0.1, model: input.model };
+        }
         if (input.kind === 'next-step') {
           const step = input.done
             ? 'Rodar os testes do limite por horário e conferir o caso das 22h'

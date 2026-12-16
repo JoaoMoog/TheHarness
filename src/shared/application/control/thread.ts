@@ -1,6 +1,8 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { RepositoryDef, Task } from '../../domain/model';
-import { readNextStepAnswer } from '../../domain/ai/assist';
+import { readNextStepAnswer, readTodayPlanAnswer } from '../../domain/ai/assist';
+import { freeMinutes } from '../../domain/calendar/calendar';
+import { t } from '../../presentation/textos';
 import { withOutsideSpend } from '../../domain/costs/spend-log';
 import { monthAllowance } from '../../domain/costs/budget';
 import { basicModel } from '../../domain/tasks/teams';
@@ -13,7 +15,10 @@ import {
   dropLater,
   finishStep,
   keepOrder,
+  readTodayAnswer,
+  rulesToday,
   skipToday,
+  todayCandidates,
   stepOf,
   stillOn,
   switchThread,
@@ -51,6 +56,7 @@ export type ThreadActions = Pick<
   | 'unparkTask'
   | 'addLater'
   | 'dropLater'
+  | 'suggestTodayPlan'
   | 'chooseToday'
   | 'skipToday'
   | 'acceptOrderChange'
@@ -119,6 +125,13 @@ export function threadActions(host: ThreadHost): ThreadActions {
     }
   }
 
+  /** Conta o gasto da IA no livro do mês. */
+  function spend(credits: number): void {
+    if (credits <= 0) return;
+    const latest = read();
+    write(withOutsideSpend({ ...latest, aiUsage: { ...latest.aiUsage, used: latest.aiUsage.used + Math.ceil(credits) } }, 'organize', credits, now()));
+  }
+
   const changeNow = (change: (snapshot: Snapshot, at: Date) => Snapshot): void => write(change(read(), new Date(now())));
 
   return {
@@ -172,8 +185,45 @@ export function threadActions(host: ThreadHost): ThreadActions {
     async dropLater(id) {
       write(dropLater(read(), id));
     },
-    async chooseToday(taskIds, minimal) {
-      changeNow((snapshot, at) => chooseToday(snapshot, taskIds, minimal, at));
+    async suggestTodayPlan() {
+      const snapshot = read();
+      const at = new Date(now());
+      const rules = rulesToday(snapshot, at, (reason) => t.foco.today.reason[reason]);
+      const candidates = todayCandidates(snapshot, at);
+      if (candidates.length === 0 || !snapshot.features.ai) return rules;
+      const ai = aiOf(services, snapshot);
+      if (!ai?.service.assist || monthAllowance(snapshot, at)?.over) return rules;
+      const free = freeMinutes(snapshot, at);
+      const safe = candidates.map((candidate) => ({
+        ...candidate,
+        title: redactSecrets(candidate.title),
+        ...(candidate.stopped ? { stopped: redactSecrets(candidate.stopped) } : {}),
+        sessions: candidate.sessions.map((session) => ({
+          ...session,
+          title: redactSecrets(session.title),
+          prompts: session.prompts.map((prompt) => redactSecrets(prompt)),
+          commits: session.commits.map((commit) => redactSecrets(commit)),
+        })),
+      }));
+      try {
+        const answer = await ai.service.assist(
+          {
+            kind: 'today-plan',
+            candidates: safe,
+            today: at.toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }),
+            ...(free !== undefined ? { freeMinutes: free } : {}),
+            model: basicModel(snapshot),
+          },
+          AbortSignal.timeout(AI_TIMEOUT_MS),
+        );
+        spend(answer.credits);
+        return readTodayAnswer(readTodayPlanAnswer(answer.answer), candidates) ?? rules;
+      } catch {
+        return rules;
+      }
+    },
+    async chooseToday(taskIds, minimal, said) {
+      changeNow((snapshot, at) => chooseToday(snapshot, taskIds, minimal, at, said));
     },
     async skipToday() {
       changeNow((snapshot, at) => skipToday(snapshot, at));

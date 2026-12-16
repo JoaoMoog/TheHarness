@@ -32,7 +32,7 @@ import type {
   QueryResult,
 } from '../domain/model';
 import type { Snapshot } from '../domain/snapshot';
-import type { SwitchInput } from '../domain/control/thread';
+import type { SwitchInput, TodaySuggestion } from '../domain/control/thread';
 import type { CloudAsk } from '../domain/cloudformation/model';
 import type { RehearsalTarget } from '../domain/proof/model';
 import type { DemoRequest, DemoScript } from '../domain/delivery/demo-script';
@@ -395,7 +395,9 @@ export interface MaestroApi {
   addLater(text: string, taskId?: string): Promise<void>;
   dropLater(id: string): Promise<void>;
   /** As tarefas de hoje (até três) e o plano mínimo. */
-  chooseToday(taskIds: string[], minimal?: string): Promise<void>;
+  /** As de hoje sugeridas: pelo Copilot, olhando as sessões do VS Code, os commits e os cards; sem ele, pelas regras. Nada é guardado. */
+  suggestTodayPlan(): Promise<TodaySuggestion>;
+  chooseToday(taskIds: string[], minimal?: string, said?: { why?: Record<string, string>; headline?: string }): Promise<void>;
   /** "Hoje não": a pergunta não volta hoje. */
   skipToday(): Promise<void>;
   /** "A ordem mudou": aceitar a tarefa entre as de hoje, ou manter como está. */

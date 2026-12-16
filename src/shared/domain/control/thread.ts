@@ -4,6 +4,8 @@ import { workTasks } from '../tasks/card-tree';
 import { daysToDue } from './room';
 import { toLocalDateString } from '../../kernel/time';
 import { ENVIRONMENT_ORDER } from '../model';
+import { sessionsOfTask } from '../vscode/sessions';
+import type { LinkedCodeSession } from '../vscode/sessions';
 
 /**
  * "O fio": o que o Maestro guarda para a pessoa não depender da memória quando
@@ -32,6 +34,7 @@ export const DEFAULT_NOTICE_TIMES: readonly string[] = ['11:00', '15:00'];
 const DONE_KEEP = 40;
 const STEP_MAX = 220;
 const NOTE_MAX = 400;
+const WHY_MAX = 200;
 
 /** Por que a pessoa trocou de tarefa: as três primeiras guardam a anterior para voltar. */
 export type SwitchWhy = 'priority' | 'urgent' | 'request' | 'stuck' | 'other';
@@ -73,6 +76,19 @@ export interface TodayPlan {
   at: string;
   /** "Hoje não": a pergunta não volta no mesmo dia. */
   skipped?: boolean;
+  /** Por que cada uma entrou, numa frase (a IA diz o que atacar e entregar). */
+  why?: Record<string, string>;
+  /** O dia numa frase, quando a IA escolheu. */
+  headline?: string;
+}
+
+/** A sugestão das de hoje: pela IA (sessões do VS Code, commits, cards) ou pelas regras. */
+export interface TodaySuggestion {
+  taskIds: string[];
+  minimal?: string;
+  why: Record<string, string>;
+  headline?: string;
+  by: 'ai' | 'rules';
 }
 
 /** Um passo pequeno que a pessoa marcou como feito. */
@@ -261,10 +277,13 @@ export function dropLater(snapshot: Snapshot, id: string): Snapshot {
 
 /* --------------------------------------------------------------- hoje */
 
-export type TodayReason = 'current' | 'urgent' | 'overdue' | 'due-today' | 'release-today' | 'due-soon' | 'doing' | 'waiting-me' | 'todo';
+export type TodayReason = 'current' | 'urgent' | 'overdue' | 'due-today' | 'release-today' | 'in-session' | 'due-soon' | 'doing' | 'waiting-me' | 'todo';
+
+/** Mexida no VS Code (sessão do Copilot ou commit) há tão pouco tempo conta como "você está nela". */
+export const ACTIVE_HOURS = 36;
 
 /** Por que uma tarefa pesa hoje, e quanto. A pessoa vê o motivo; o número só ordena. */
-export function todayReason(snapshot: Pick<Snapshot, 'focus'>, task: Task, now: Date): { reason: TodayReason; weight: number } {
+export function todayReason(snapshot: Pick<Snapshot, 'focus' | 'codeSessions'>, task: Task, now: Date): { reason: TodayReason; weight: number } {
   if (snapshot.focus?.taskId === task.id) return { reason: 'current', weight: 100 };
   if (task.priority === 1) return { reason: 'urgent', weight: 90 };
   const due = daysToDue(task, now);
@@ -274,6 +293,7 @@ export function todayReason(snapshot: Pick<Snapshot, 'focus'>, task: Task, now: 
   if (ENVIRONMENT_ORDER.some((environment) => task.promotions[environment]?.scheduledFor && dayOf(new Date(task.promotions[environment].scheduledFor!)) === today)) {
     return { reason: 'release-today', weight: 75 };
   }
+  if (recentSessions(snapshot, task, now).length > 0) return { reason: 'in-session', weight: 70 };
   if (due !== undefined && due <= 2) return { reason: 'due-soon', weight: 60 };
   if (task.stage === 'doing') return { reason: 'doing', weight: 40 };
   if (task.stage !== 'todo') return { reason: 'waiting-me', weight: 30 };
@@ -284,7 +304,7 @@ export function todayReason(snapshot: Pick<Snapshot, 'focus'>, task: Task, now: 
 const PRESSING: ReadonlySet<TodayReason> = new Set(['urgent', 'overdue', 'due-today', 'release-today']);
 
 /** As tarefas abertas na ordem que o Maestro sugere para hoje, com o motivo. */
-export function rankToday(snapshot: Pick<Snapshot, 'tasks' | 'focus'>, now: Date): Array<{ task: Task; reason: TodayReason }> {
+export function rankToday(snapshot: Pick<Snapshot, 'tasks' | 'focus' | 'codeSessions'>, now: Date): Array<{ task: Task; reason: TodayReason }> {
   return openWork(snapshot)
     .filter((task) => !task.waitingOn)
     .map((task) => ({ task, ...todayReason(snapshot, task, now) }))
@@ -293,7 +313,7 @@ export function rankToday(snapshot: Pick<Snapshot, 'tasks' | 'focus'>, now: Date
 }
 
 /** A sugestão do Maestro: até três tarefas, e a primeira como plano mínimo. */
-export function suggestToday(snapshot: Pick<Snapshot, 'tasks' | 'focus'>, now: Date): { taskIds: string[]; minimal?: string } {
+export function suggestToday(snapshot: Pick<Snapshot, 'tasks' | 'focus' | 'codeSessions'>, now: Date): { taskIds: string[]; minimal?: string } {
   const taskIds = rankToday(snapshot, now)
     .slice(0, TODAY_SIZE)
     .map(({ task }) => task.id);
@@ -313,10 +333,19 @@ export function shouldAskToday(snapshot: Pick<Snapshot, 'thread' | 'tasks' | 'se
   return openWork(snapshot).length > TODAY_SIZE;
 }
 
-export function chooseToday(snapshot: Snapshot, taskIds: readonly string[], minimal: string | undefined, now: Date): Snapshot {
+export function chooseToday(snapshot: Snapshot, taskIds: readonly string[], minimal: string | undefined, now: Date, said: { why?: Record<string, string>; headline?: string } = {}): Snapshot {
   const known = new Set(openWork(snapshot).map((task) => task.id));
   const ids = [...new Set(taskIds)].filter((id) => known.has(id)).slice(0, TODAY_SIZE);
-  const plan: TodayPlan = { day: dayOf(now), taskIds: ids, at: now.toISOString(), ...(minimal && ids.includes(minimal) ? { minimal } : {}) };
+  const why = Object.fromEntries(ids.flatMap((id) => (said.why?.[id] ? [[id, clip(said.why[id], WHY_MAX)]] : [])));
+  const headline = said.headline ? clip(said.headline, WHY_MAX) : '';
+  const plan: TodayPlan = {
+    day: dayOf(now),
+    taskIds: ids,
+    at: now.toISOString(),
+    ...(minimal && ids.includes(minimal) ? { minimal } : {}),
+    ...(Object.keys(why).length > 0 ? { why } : {}),
+    ...(headline ? { headline } : {}),
+  };
   return withThread(snapshot, (thread) => ({ ...thread, today: plan }));
 }
 
@@ -324,8 +353,80 @@ export function skipToday(snapshot: Snapshot, now: Date): Snapshot {
   return withThread(snapshot, (thread) => ({ ...thread, today: { day: dayOf(now), taskIds: [], at: now.toISOString(), skipped: true } }));
 }
 
+/** As sessões do VS Code (e os commits nelas) desta tarefa nas últimas horas, as mais novas primeiro. */
+export function recentSessions(snapshot: Pick<Snapshot, 'codeSessions'>, task: Pick<Task, 'id' | 'cardId'>, now: Date): LinkedCodeSession[] {
+  const since = now.getTime() - ACTIVE_HOURS * 3_600_000;
+  return sessionsOfTask(snapshot.codeSessions, task).filter((session) => Date.parse(session.lastAt) >= since || session.commits.some((commit) => Date.parse(commit.at) >= since));
+}
+
+/** O que vai para a IA escolher as de hoje: só fatos curtos de cada tarefa aberta, nenhum código. */
+export interface TodayCandidate {
+  id: string;
+  title: string;
+  type?: string;
+  stage: Task['stage'];
+  reason: TodayReason;
+  urgent: boolean;
+  /** Dias até o prazo (negativo: já passou). */
+  dueInDays?: number;
+  stopped?: string;
+  /** As sessões recentes do VS Code: o título, os primeiros pedidos e os commits. */
+  sessions: Array<{ title: string; hoursAgo: number; turns: number; prompts: string[]; commits: string[] }>;
+}
+
+/** As candidatas das de hoje, na ordem das regras (no máximo `max`). */
+export function todayCandidates(snapshot: Pick<Snapshot, 'tasks' | 'focus' | 'codeSessions'>, now: Date, max = 15): TodayCandidate[] {
+  return rankToday(snapshot, now)
+    .slice(0, max)
+    .map(({ task, reason }) => {
+      const due = daysToDue(task, now);
+      return {
+        id: task.id,
+        title: task.cardId === undefined ? task.title : `#${task.cardId} ${task.title}`,
+        ...(task.cardType ? { type: task.cardType } : {}),
+        stage: task.stage,
+        reason,
+        urgent: task.priority === 1,
+        ...(due !== undefined ? { dueInDays: due } : {}),
+        ...(task.stoppedAt?.note ? { stopped: task.stoppedAt.note } : {}),
+        sessions: recentSessions(snapshot, task, now)
+          .slice(0, 3)
+          .map((session) => ({
+            title: session.title,
+            hoursAgo: Math.max(0, Math.round((now.getTime() - Date.parse(session.lastAt)) / 3_600_000)),
+            turns: session.turns,
+            prompts: session.prompts.slice(0, 2),
+            commits: session.commits.slice(0, 5).map((commit) => commit.subject),
+          })),
+      };
+    });
+}
+
+/** A escolha das regras, com o motivo de cada uma em palavras. */
+export function rulesToday(snapshot: Pick<Snapshot, 'tasks' | 'focus' | 'codeSessions'>, now: Date, reasonText: (reason: TodayReason) => string): TodaySuggestion {
+  const ranked = rankToday(snapshot, now).slice(0, TODAY_SIZE);
+  const taskIds = ranked.map(({ task }) => task.id);
+  return { taskIds, ...(taskIds[0] ? { minimal: taskIds[0] } : {}), why: Object.fromEntries(ranked.map(({ task, reason }) => [task.id, reasonText(reason)])), by: 'rules' };
+}
+
+/** A resposta da IA só vale para tarefas abertas que ela recebeu; o resto sai. */
+export function readTodayAnswer(answer: { picks: Array<{ id: string; why: string }>; minimal?: string; headline?: string } | null, candidates: readonly TodayCandidate[]): TodaySuggestion | null {
+  if (!answer) return null;
+  const known = new Set(candidates.map((candidate) => candidate.id));
+  const picks = answer.picks.filter((pick, index, all) => known.has(pick.id) && all.findIndex((other) => other.id === pick.id) === index).slice(0, TODAY_SIZE);
+  if (picks.length === 0) return null;
+  const taskIds = picks.map((pick) => pick.id);
+  return {
+    taskIds,
+    minimal: answer.minimal && taskIds.includes(answer.minimal) ? answer.minimal : taskIds[0]!,
+    why: Object.fromEntries(picks.map((pick) => [pick.id, clip(pick.why, WHY_MAX)])),
+    ...(answer.headline ? { headline: clip(answer.headline, WHY_MAX) } : {}),
+    by: 'ai',
+  };
+}
+
 /** As tarefas de hoje ainda abertas, na ordem escolhida, e quantas ficaram guardadas fora delas. */
-export function todayList(snapshot: Pick<Snapshot, 'thread' | 'tasks'>, now: Date): { tasks: Task[]; minimal?: string; rest: number } | undefined {
+export function todayList(snapshot: Pick<Snapshot, 'thread' | 'tasks'>, now: Date): { tasks: Task[]; minimal?: string; rest: number; why: Record<string, string>; headline?: string } | undefined {
   const plan = todayPlan(snapshot, now);
   if (!plan) return undefined;
   const tasks = plan.taskIds.flatMap((id) => {
@@ -333,7 +434,13 @@ export function todayList(snapshot: Pick<Snapshot, 'thread' | 'tasks'>, now: Dat
     return task && isOpen(task) ? [task] : [];
   });
   const inPlan = new Set(tasks.map((task) => task.id));
-  return { tasks, ...(plan.minimal && inPlan.has(plan.minimal) ? { minimal: plan.minimal } : {}), rest: openWork(snapshot).filter((task) => !inPlan.has(task.id)).length };
+  return {
+    tasks,
+    ...(plan.minimal && inPlan.has(plan.minimal) ? { minimal: plan.minimal } : {}),
+    rest: openWork(snapshot).filter((task) => !inPlan.has(task.id)).length,
+    why: plan.why ?? {},
+    ...(plan.headline ? { headline: plan.headline } : {}),
+  };
 }
 
 /**
@@ -341,7 +448,7 @@ export function todayList(snapshot: Pick<Snapshot, 'thread' | 'tasks'>, now: Dat
  * venceu, tem Subida hoje). A lista não se mexe sozinha: a pessoa aceita ou
  * mantém. Uma por vez, a que mais pesa.
  */
-export function orderChange(snapshot: Pick<Snapshot, 'thread' | 'tasks' | 'focus'>, now: Date): { task: Task; reason: TodayReason } | undefined {
+export function orderChange(snapshot: Pick<Snapshot, 'thread' | 'tasks' | 'focus' | 'codeSessions'>, now: Date): { task: Task; reason: TodayReason } | undefined {
   const plan = todayPlan(snapshot, now);
   if (!plan) return undefined;
   const inPlan = new Set(plan.taskIds);
@@ -428,6 +535,10 @@ export function readThread(value: unknown, taskIds: ReadonlySet<string>): FocusT
           at: str(rawToday['at']) ?? new Date(0).toISOString(),
           ...(str(rawToday['minimal']) && taskIds.has(rawToday['minimal'] as string) ? { minimal: rawToday['minimal'] as string } : {}),
           ...(rawToday['skipped'] === true ? { skipped: true } : {}),
+          ...(isRecord(rawToday['why'])
+            ? { why: Object.fromEntries(Object.entries(rawToday['why']).flatMap(([id, why]) => (taskIds.has(id) && str(why) ? [[id, clip(why as string, WHY_MAX)]] : []))) }
+            : {}),
+          ...(str(rawToday['headline']) ? { headline: clip(rawToday['headline'] as string, WHY_MAX) } : {}),
         }
       : undefined;
   const kept = Array.isArray(value['kept']) ? value['kept'].filter((key): key is string => typeof key === 'string').slice(0, 50) : [];

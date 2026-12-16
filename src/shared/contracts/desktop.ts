@@ -233,6 +233,7 @@ const LISTED_METHODS = [
   'switchThread',
   'setNextStep',
   'suggestNextStep',
+  'suggestTodayPlan',
   'finishNextStep',
   'unparkTask',
   'addLater',

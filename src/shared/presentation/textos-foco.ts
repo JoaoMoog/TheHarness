@@ -135,6 +135,9 @@ export const focoTexts = {
   today: {
     title: 'As de hoje',
     intro: 'Escolha até três tarefas para hoje. O resto fica guardado, sem sumir. O Maestro sugeriu estas pelo prazo, pela prioridade e pelo que já está em andamento.',
+    introAi: 'O Copilot escolheu pelo que você está fazendo: as sessões do VS Code, os commits e os cards. Confira e comece; o resto fica guardado, sem sumir.',
+    thinking: 'O Copilot está olhando suas sessões do VS Code, os commits e os cards…',
+    byAi: 'escolhido pelo Copilot',
     count: (chosen: number, max: number) => `${chosen} de ${max}`,
     full: 'Já são três. Tire uma para pôr outra.',
     minimalLabel: 'Num dia difícil, só esta',
@@ -150,6 +153,7 @@ export const focoTexts = {
       overdue: 'o prazo já passou',
       'due-today': 'vence hoje',
       'release-today': 'tem Subida hoje',
+      'in-session': 'você mexeu nela no VS Code',
       'due-soon': 'vence logo',
       doing: 'em andamento',
       'waiting-me': 'esperando você',

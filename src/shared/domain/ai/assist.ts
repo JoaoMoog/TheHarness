@@ -62,6 +62,22 @@ export function readStoppedNoteAnswer(raw: unknown): string | null {
 }
 
 /** "O fio": o próximo passo pequeno (obrigatório) e onde parou (quando a IA sabe). */
+/** As de hoje pela IA: até 3 escolhas com o porquê, a do dia difícil e o dia numa frase. Ids conferidos por quem chama. */
+export function readTodayPlanAnswer(raw: unknown): { picks: Array<{ id: string; why: string }>; minimal?: string; headline?: string } | null {
+  const answer = asJson(raw);
+  if (!isRecord(answer) || !Array.isArray(answer['picks'])) return null;
+  const picks = answer['picks'].flatMap((pick) => {
+    if (!isRecord(pick)) return [];
+    const id = said(pick['id'], 200);
+    const why = said(pick['why'], 200);
+    return id ? [{ id, why }] : [];
+  });
+  if (picks.length === 0) return null;
+  const minimal = said(answer['minimal'], 200);
+  const headline = said(answer['headline'], 200);
+  return { picks: picks.slice(0, 3), ...(minimal ? { minimal } : {}), ...(headline ? { headline } : {}) };
+}
+
 export function readNextStepAnswer(raw: unknown): { step: string; note?: string } | null {
   const answer = asJson(raw);
   if (!isRecord(answer)) return null;

@@ -17,6 +17,10 @@ import {
   minutesOnTask,
   nextNoticeTime,
   oneThingOn,
+  readTodayAnswer,
+  recentSessions,
+  rulesToday,
+  todayCandidates,
   orderChange,
   parkedNow,
   readNoticeTimes,
@@ -224,5 +228,48 @@ describe('guardar e abrir de novo', () => {
     expect(without.thread?.steps?.['a']).toBeUndefined();
     expect(without.thread?.parked ?? []).toEqual([]);
     expect(laterNotes(without)).toHaveLength(1);
+  });
+});
+
+describe('as de hoje pelo que a pessoa está fazendo', () => {
+  const session = (taskId: string, hoursAgo: number) => ({
+    id: `s-${taskId}`,
+    source: 'chat' as const,
+    app: 'VS Code',
+    title: `Sessão de ${taskId}`,
+    startedAt: at(9 - hoursAgo).toISOString(),
+    lastAt: at(9 - hoursAgo).toISOString(),
+    turns: 6,
+    prompts: ['corrigir o teste do limite'],
+    files: [],
+    commits: [{ sha: 'abc', subject: 'Teste do limite', at: at(9 - hoursAgo).toISOString() }],
+    taskId,
+    big: false,
+    bigWhy: [],
+  });
+  const reading = (sessions: ReturnType<typeof session>[]) => ({ at: iso(9), sessions, places: [] });
+
+  it('a tarefa mexida no VS Code nas últimas horas sobe na frente das que só estão a fazer', () => {
+    const snapshot = picture({ tasks: five(), codeSessions: reading([session('d', 3)]) });
+    expect(recentSessions(snapshot, { id: 'd' }, at(9))).toHaveLength(1);
+    expect(recentSessions(snapshot, { id: 'd' }, at(9, 0, 19))).toHaveLength(0);
+    const rules = rulesToday(snapshot, at(9), (reason) => reason);
+    expect(rules.taskIds.slice(0, 2)).toEqual(['d', 'a']);
+    expect(rules.why['d']).toBe('in-session');
+    // A IA recebe a sessão, os pedidos e os commits, nunca o código.
+    const candidate = todayCandidates(snapshot, at(9)).find((each) => each.id === 'd');
+    expect(candidate?.sessions[0]).toMatchObject({ title: 'Sessão de d', hoursAgo: 3, commits: ['Teste do limite'] });
+  });
+
+  it('da resposta da IA só valem tarefas que ela recebeu, no máximo 3, e o porquê fica guardado', () => {
+    const snapshot = picture({ tasks: five() });
+    const candidates = todayCandidates(snapshot, at(9));
+    const picked = readTodayAnswer({ picks: [{ id: 'zz', why: 'x' }, { id: 'c', why: 'Fechar hoje' }, { id: 'c', why: 'repetida' }, { id: 'b', why: 'Depois' }], minimal: 'zz', headline: 'Hoje: fechar a c' }, candidates);
+    expect(picked).toEqual({ taskIds: ['c', 'b'], minimal: 'c', why: { c: 'Fechar hoje', b: 'Depois' }, headline: 'Hoje: fechar a c', by: 'ai' });
+    expect(readTodayAnswer({ picks: [{ id: 'zz', why: 'x' }] }, candidates)).toBeNull();
+    const chosen = chooseToday(snapshot, picked!.taskIds, picked!.minimal, at(9), picked!);
+    expect(todayList(chosen, at(10))).toMatchObject({ why: { c: 'Fechar hoje' }, headline: 'Hoje: fechar a c' });
+    const back = toSnapshot(migrate(JSON.parse(JSON.stringify(toPersisted(chosen)))));
+    expect(back.thread?.today?.why).toEqual({ c: 'Fechar hoje', b: 'Depois' });
   });
 });

@@ -413,6 +413,7 @@ export function TodayList(): ReactNode {
         <Button size="sm" variant="ghost" onClick={() => open({ kind: 'today' })}>
           {f.room.changeToday}
         </Button>
+        {list.headline ? <p className="w-full text-sm text-muted-foreground">{list.headline}</p> : null}
       </header>
       {others.length > 0 ? (
         <ul className="divide-y divide-border border-t border-border">
@@ -420,6 +421,7 @@ export function TodayList(): ReactNode {
             <li key={task.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
               <span className="min-w-0 flex-1 basis-56">
                 <span className="block truncate text-sm font-medium">{ref(task)}</span>
+                {list.why[task.id] ? <span className="block text-caption text-muted-foreground">{list.why[task.id]}</span> : null}
                 {list.minimal === task.id ? <span className="text-caption text-muted-foreground">{f.room.minimal}</span> : null}
               </span>
               <Button size="sm" onClick={() => start(task)}>

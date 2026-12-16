@@ -67,7 +67,7 @@ test.describe('uma coisa por vez', () => {
     await openRoom(page);
     await room(page).getByRole('button', { name: 'Escolher as de hoje' }).click();
     const today = page.getByRole('dialog', { name: 'As de hoje' });
-    await expect(today.getByRole('status')).toContainText('de 3');
+    await expect(today.getByText(/^3 de 3/)).toBeVisible();
     await today.getByRole('button', { name: 'Começar o dia com estas' }).click();
     await expect(today).toHaveCount(0);
 
@@ -90,6 +90,19 @@ test.describe('uma coisa por vez', () => {
     await passSwitch(page);
     await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
     await expect(room(page).getByText('Conferir o caso das 22h')).toBeVisible();
+  });
+
+  test('o Copilot escolhe as de hoje pelo que você está fazendo, com o porquê de cada uma', async ({ page }) => {
+    await openRoom(page);
+    await room(page).getByRole('button', { name: 'Escolher as de hoje' }).click();
+    const today = page.getByRole('dialog', { name: 'As de hoje' });
+    await expect(today.getByText(/O Copilot escolheu pelo que você está fazendo/)).toBeVisible();
+    await expect(today.getByText(/^Hoje: /)).toBeVisible();
+    await expect(today.getByRole('checkbox', { checked: true })).toHaveCount(3);
+    await today.getByRole('button', { name: 'Começar o dia com estas' }).click();
+    const list = room(page).locator('[data-today-list]');
+    await expect(list.getByText(/^Hoje: /)).toBeVisible();
+    await expect(list.getByRole('listitem').first().locator('.text-caption').first()).not.toBeEmpty();
   });
 
   test('desligar em Ajustes traz a Sala de sempre', async ({ page }) => {

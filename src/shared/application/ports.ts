@@ -1,4 +1,5 @@
 import type { SecurityAlert } from '../domain/quality/security-alerts';
+import type { TodayCandidate } from '../domain/control/thread';
 import type { LogLeak } from '../domain/delivery/log-secrets';
 import type { DecisionInput, DecisionResult } from '../domain/ai/decisions';
 import type { ProofJudgeInput } from './ai/agent-proof';
@@ -904,6 +905,16 @@ export type AssistInput =
        * pequeno (até uns 15 minutos), pelo card, pelo onde parei e pelo que a
        * branch muda. `done` é o passo que ela acabou de fazer, quando há um.
        */
+      /** As de hoje: a IA escolhe até três tarefas pelo que a pessoa está fazendo (sessões do VS Code, commits, cards). Nenhum código vai junto. */
+      kind: 'today-plan';
+      candidates: TodayCandidate[];
+      /** "quarta-feira, 16 de dezembro, 09:12". */
+      today: string;
+      /** Minutos livres até o fim do dia de trabalho, tirando reuniões, quando se sabe. */
+      freeMinutes?: number;
+      model: string;
+    }
+  | {
       kind: 'next-step';
       task: { title: string; summary: string; acceptance: string[] };
       stopped?: string;

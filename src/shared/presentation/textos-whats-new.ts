@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.82.0',
+    items: [
+      {
+        title: 'As de hoje escolhidas pelo Copilot',
+        text: 'Ao escolher as de hoje, o Copilot olha o que você está fazendo: as sessões do VS Code, os commits e os cards. Ele já marca até três tarefas, diz o que entregar em cada uma e o dia numa frase. Você confere e começa; nada vai para o Azure.',
+        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.81.0',
     items: [
       {

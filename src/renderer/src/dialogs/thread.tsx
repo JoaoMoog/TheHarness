@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Task } from '@shared/domain/model';
 import { SWITCH_WHYS, TODAY_SIZE, laterNotes, rankToday, stepOf, suggestToday, todayPlan } from '@shared/domain/control/thread';
-import type { SwitchWhy } from '@shared/domain/control/thread';
+import type { SwitchWhy, TodaySuggestion } from '@shared/domain/control/thread';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { Button, CancelButton, Field, Modal, TextArea, TextInput, closeDialogThen, cx } from '@/components/kit';
 import { useApp, useStartTaskNow } from '@/lib/app';
@@ -151,6 +151,33 @@ export function TodayDialog(): ReactNode {
   const [minimal, setMinimal] = useState<string | undefined>(() => todayPlan(snapshot, now)?.minimal ?? suggestToday(snapshot, now).minimal);
   const [all, setAll] = useState(false);
   const minimalName = useId();
+  // Sem plano de hoje, o Copilot escolhe pelo que a pessoa está fazendo; ela só confere. Com plano, ele fica.
+  const kept = todayPlan(snapshot, now);
+  const [suggestion, setSuggestion] = useState<TodaySuggestion | null>(() => (kept ? { taskIds: kept.taskIds, why: kept.why ?? {}, ...(kept.headline ? { headline: kept.headline } : {}), by: 'rules' } : null));
+  const [thinking, setThinking] = useState(!kept);
+  const touched = useRef(false);
+  useEffect(() => {
+    if (kept) return;
+    let alive = true;
+    void api
+      .suggestTodayPlan()
+      .then((found) => {
+        if (!alive) return;
+        setSuggestion(found);
+        // O que a pessoa já marcou enquanto a IA pensava fica.
+        if (touched.current || found.taskIds.length === 0) return;
+        setChosen(found.taskIds);
+        setMinimal(found.minimal);
+      })
+      .catch(() => undefined)
+      .finally(() => alive && setThinking(false));
+    return () => {
+      alive = false;
+    };
+    // Uma vez, ao abrir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const why = suggestion?.why ?? {};
   // As escolhidas primeiro, depois as que o Maestro sugere; o resto atrás de "Ver as outras".
   const shownFirst = 6;
   const ordered = [...ranked.filter(({ task }) => chosen.includes(task.id)), ...ranked.filter(({ task }) => !chosen.includes(task.id))];
@@ -158,6 +185,7 @@ export function TodayDialog(): ReactNode {
   const full = chosen.length >= TODAY_SIZE;
 
   function toggle(taskId: string): void {
+    touched.current = true;
     if (chosen.includes(taskId)) {
       const next = chosen.filter((id) => id !== taskId);
       setChosen(next);
@@ -191,7 +219,7 @@ export function TodayDialog(): ReactNode {
             disabled={chosen.length === 0}
             data-testid="today-save"
             onClick={() =>
-              void api.chooseToday(chosen, minimal).then(() => {
+              void api.chooseToday(chosen, minimal, { why, ...(suggestion?.headline ? { headline: suggestion.headline } : {}) }).then(() => {
                 notify(f.today.saved);
                 close();
               })
@@ -203,7 +231,22 @@ export function TodayDialog(): ReactNode {
       }
     >
       <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">{f.today.intro}</p>
+        {thinking ? (
+          <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Sparkles aria-hidden className="size-3.5 animate-pulse motion-reduce:animate-none" />
+            {f.today.thinking}
+          </p>
+        ) : suggestion?.by === 'ai' ? (
+          <>
+            {suggestion.headline ? <p className="font-medium">{suggestion.headline}</p> : null}
+            <p className="flex items-start gap-2 text-sm text-muted-foreground">
+              <Sparkles aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              {f.today.introAi}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">{f.today.intro}</p>
+        )}
         <p role="status" className="text-caption font-medium text-muted-foreground">
           {f.today.count(chosen.length, TODAY_SIZE)}
           {full ? ` · ${f.today.full}` : ''}
@@ -217,7 +260,7 @@ export function TodayDialog(): ReactNode {
                   <input type="checkbox" checked={on} disabled={!on && full} onChange={() => toggle(task.id)} className="size-4 shrink-0 accent-primary" />
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{ref(task)}</span>
-                    <span className="text-caption text-muted-foreground">{f.today.reason[reason]}</span>
+                    <span className="text-caption text-muted-foreground">{why[task.id] ?? f.today.reason[reason]}</span>
                   </span>
                 </label>
                 {on ? (
