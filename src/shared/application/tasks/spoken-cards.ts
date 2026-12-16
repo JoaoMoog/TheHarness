@@ -3,6 +3,8 @@ import { withOutsideSpend } from '../../domain/costs/spend-log';
 import { monthAllowance } from '../../domain/costs/budget';
 import { basicModel } from '../../domain/tasks/teams';
 import { cardFieldsOf } from '../../domain/tasks/cards';
+import { boardFieldsOf, storyHtml } from '../../domain/tasks/board-pattern';
+import type { BoardPattern } from '../../domain/tasks/board-pattern';
 import { cleanSpokenCards, inboxTextOf, parentOptions, plainSpokenCards, readSpokenAnswer } from '../../domain/tasks/spoken-cards';
 import type { SpokenCreated, SpokenDraft } from '../../domain/tasks/spoken-cards';
 import { variableValue } from '../../domain/connections/variables';
@@ -42,6 +44,8 @@ export type SpokenCardsActions = Pick<MaestroApi, 'understandSpokenCards' | 'cre
 
 /** Quanto a IA pode levar: a pessoa está esperando com o modal aberto. */
 const AI_TIMEOUT_MS = 45_000;
+/** Quanto a leitura do padrão do board pode levar: sem ele, o card sai só com a sprint de agora. */
+const PATTERN_TIMEOUT_MS = 10_000;
 
 /** O que o Azure (ou a rede) disse, em palavras simples. */
 function saidOf(error: unknown): string {
@@ -63,6 +67,16 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
     return { org, project: system.cards.azureProject, board: system.cards.board, systemId: system.id };
   }
 
+  /** Como o time preenche os cards do board: sem o Azure responder a tempo, nada (o card sai sem o padrão). */
+  async function patternOf(where: { org: string; project: string; board: string }): Promise<BoardPattern | undefined> {
+    if (!services.azure?.boardPattern) return undefined;
+    const signal = AbortSignal.timeout(PATTERN_TIMEOUT_MS);
+    return Promise.race([
+      services.azure.boardPattern(where.org, where.project, where.board, signal),
+      new Promise<undefined>((resolve) => signal.addEventListener('abort', () => resolve(undefined), { once: true })),
+    ]).catch(() => undefined);
+  }
+
   return {
     async understandSpokenCards({ text, systemId, ready }) {
       const said = text.replace(/\s+/g, ' ').trim().slice(0, 2000);
@@ -72,18 +86,28 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
       const types = where ? (await cardTypesIn(snapshot, services, where.project)).map((type) => type.name) : [];
       const parents = parentOptions(snapshot.tasks, system?.id);
       const chosen = system?.id ?? where?.systemId;
-      const base = { said, ...(chosen ? { systemId: chosen } : {}), goes: where ? ('azure' as const) : ('inbox' as const), types, parents };
+      const board = where ? await patternOf(where) : undefined;
+      const base = {
+        said,
+        ...(chosen ? { systemId: chosen } : {}),
+        goes: where ? ('azure' as const) : ('inbox' as const),
+        types,
+        parents,
+        ...(board ? { board } : {}),
+        ...(ready?.title.trim() ? { known: true as const } : {}),
+      };
 
       const ai = snapshot.features.ai ? aiOf(services, snapshot) : null;
       const month = monthAllowance(snapshot, new Date(now()));
       const rules = (noAi: NonNullable<SpokenDraft['noAi']>): SpokenDraft => ({ ...base, cards: plainSpokenCards(said, types), by: 'rules', noAi });
-      if (ready?.title.trim()) {
-        // Já escrito: o tipo só fica quando o projeto o tem; senão, o padrão do time.
-        const type = ready.type && types.includes(ready.type) ? ready.type : '';
-        return { ...base, cards: [{ id: 'c1', title: ready.title.trim(), summary: ready.summary.trim(), acceptance: ready.acceptance.filter((line) => line.trim()), type }], by: 'kept' };
-      }
-      if (!said) return { ...base, cards: [], by: 'rules' };
-      if (!ai?.service.assist || month?.over) return rules(month?.over && ai?.service.assist ? 'budget' : 'no-ai');
+      const known = ready?.title.trim() ? ready : undefined;
+      // Já escrito e sem a IA: vai como está. O tipo só fica quando o projeto o tem; senão, o padrão do time.
+      const kept = (): SpokenDraft => {
+        const type = known?.type && types.includes(known.type) ? known.type : '';
+        return { ...base, cards: [{ id: 'c1', title: known!.title.trim(), summary: known!.summary.trim(), acceptance: known!.acceptance.filter((line) => line.trim()), type }], by: 'kept' };
+      };
+      if (!said && !known) return { ...base, cards: [], by: 'rules' };
+      if (!ai?.service.assist || month?.over) return known ? kept() : rules(month?.over && ai?.service.assist ? 'budget' : 'no-ai');
       try {
         const answer = await ai.service.assist(
           {
@@ -93,6 +117,28 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
             ...(system ? { system: system.name } : {}),
             types,
             parents: parents.map((parent) => ({ id: parent.id, type: parent.type, title: redactSecrets(parent.title) })),
+            ...(known
+              ? {
+                  known: {
+                    title: redactSecrets(known.title),
+                    summary: redactSecrets(known.summary.slice(0, 3000)),
+                    acceptance: known.acceptance.map((line) => redactSecrets(line)),
+                    ...(known.type ? { type: known.type } : {}),
+                    facts: (known.facts ?? []).slice(0, 30).map((fact) => redactSecrets(fact.slice(0, 300))),
+                  },
+                }
+              : {}),
+            ...(board
+              ? {
+                  board: {
+                    tags: board.tags,
+                    iterations: board.iterations,
+                    dates: board.dates,
+                    ...(board.effort ? { effort: { label: board.effort.label, typical: board.effort.typical } } : {}),
+                    titles: board.titles.map((title) => redactSecrets(title)),
+                  },
+                }
+              : {}),
             model: basicModel(snapshot),
           },
           AbortSignal.timeout(AI_TIMEOUT_MS),
@@ -101,11 +147,11 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
           const latest = read();
           write(withOutsideSpend({ ...latest, aiUsage: { ...latest.aiUsage, used: latest.aiUsage.used + Math.ceil(answer.credits) } }, 'organize', answer.credits, now()));
         }
-        const parsed = readSpokenAnswer(typeof answer.answer === 'string' ? jsonIn(answer.answer) : answer.answer, types, parents);
-        if (!parsed) return rules('failed');
+        const parsed = readSpokenAnswer(typeof answer.answer === 'string' ? jsonIn(answer.answer) : answer.answer, types, parents, board);
+        if (!parsed) return known ? kept() : rules('failed');
         return { ...base, cards: parsed.cards, by: 'ai', credits: answer.credits, ...(answer.model ? { model: answer.model } : {}) };
       } catch {
-        return rules('failed');
+        return known ? kept() : rules('failed');
       }
     },
 
@@ -134,12 +180,20 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
       const snapshot = read();
       const target = await azure.cardTarget(where.org, where.project, where.board);
       const known = await cardTypesIn(snapshot, services, where.project);
+      const board = draft.board ?? (await patternOf(where));
       const account = connected.connectionOf(snapshot, 'azure')?.account;
       let problem: string | undefined;
       for (const card of cards) {
         const type = known.find((each) => each.name.toLowerCase() === card.type.toLowerCase()) ??
           known.find((each) => each.name === target.type) ?? { name: target.type, fields: undefined };
-        const fields = cardFieldsOf({ title: card.title, summary: card.summary || card.title, acceptance: card.acceptance, priority: 2 }, target, account, type.fields);
+        const base = cardFieldsOf(
+          { title: card.title, summary: card.summary || card.title, acceptance: card.acceptance, priority: 2, ...(card.story ? { descriptionHtml: storyHtml(card.summary, card.story) } : {}) },
+          target,
+          account,
+          type.fields,
+        );
+        // O padrão do board: tags, sprint, datas, esforço e os campos que o time sempre preenche.
+        const fields = [...base, ...boardFieldsOf(card, board, type.fields, base)];
         const parentId =
           card.parent?.kind === 'card' ? card.parent.id : card.parent?.kind === 'draft' ? created.find((made) => made.draftId === card.parent?.id)?.cardId : undefined;
         try {

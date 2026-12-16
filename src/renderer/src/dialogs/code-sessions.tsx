@@ -185,6 +185,7 @@ function SessionRow({ session, notify }: { session: LinkedCodeSession; notify: (
     const request = session.maybeRequest;
     open({
       kind: 'spoken-card',
+      // O material vai para a IA escrever o card completo no padrão do board; sem a IA, vai como está.
       text: [card.title, card.summary].join('\n'),
       ready: card,
       codeSessionId: session.id,

@@ -118,6 +118,8 @@ export interface ReadyCard {
   summary: string;
   acceptance: string[];
   type?: string;
+  /** Fatos a mais para a IA escrever o card (branch, commits, arquivos), uma linha cada. */
+  facts?: string[];
 }
 
 export interface Toast {

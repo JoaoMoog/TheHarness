@@ -36,8 +36,19 @@ test.describe('sessões do VS Code', () => {
 
     // Criar card: o rascunho de sempre, com o título da sessão.
     await estornos.getByRole('button', { name: 'Criar card' }).click();
-    const draft = page.getByRole('dialog').filter({ hasText: 'Estornos no relatório mensal de pagamentos' }).last();
+    const draft = page.getByRole('dialog', { name: 'Confira antes de criar' });
     await expect(draft).toBeVisible();
+    await expect(draft.getByLabel('Título')).toHaveValue(/Estornos no relatório mensal/);
+    // A IA escreve o card completo, no padrão do board (0.78.0): descrição em partes, andamento, tags, sprint, datas e esforço.
+    await expect(draft.getByLabel('O que foi pedido')).not.toHaveValue('');
+    await expect(draft.getByLabel('O que foi feito')).toHaveValue(/commits/);
+    await expect(draft.getByLabel(/^Andamento/)).toHaveValue('60');
+    await expect(draft.getByLabel('Tags')).toHaveValue('Pagamentos');
+    await expect(draft.getByLabel('Sprint')).toHaveValue(/Sprint 42$/);
+    await expect(draft.getByLabel('Story Points')).toHaveValue('3');
+    await expect(draft.getByLabel('Início')).not.toHaveValue('');
+    await expect(draft.getByTestId('spoken-pattern')).toContainText('Value Area: Business');
+    await expect(draft.getByTestId('spoken-pattern')).toContainText('Sistema: Pagamentos');
   });
 
   test('todas as sessões: ligadas pelo card e pela branch, e registrar no card com aprovação', async ({ page }) => {
@@ -66,6 +77,18 @@ test.describe('sessões do VS Code', () => {
   });
 
   for (const theme of ['light', 'dark'] as const) {
+    test(`acessível no tema ${theme === 'light' ? 'claro' : 'escuro'}: o card completo para conferir`, async ({ page }) => {
+      await page.addInitScript((choice) => localStorage.setItem('harness-theme', choice), theme);
+      await page.goto('/#sala');
+      await page.getByTestId('sessions-notice').first().getByRole('button', { name: 'Ver sessões' }).click();
+      await page.getByRole('dialog', { name: 'Sessões do VS Code' }).locator('[data-session="sessao-estornos"]').getByRole('button', { name: 'Criar card' }).click();
+      const draft = page.getByRole('dialog', { name: 'Confira antes de criar' });
+      await expect(draft.getByTestId('spoken-planning')).toBeVisible();
+      await page.waitForTimeout(400);
+      const result = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+      expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).slice(0, 3).join(', ')}`)).toEqual([]);
+    });
+
     test(`acessível no tema ${theme === 'light' ? 'claro' : 'escuro'}: o modal aberto, com os detalhes`, async ({ page }) => {
       await page.addInitScript((choice) => localStorage.setItem('harness-theme', choice), theme);
       await page.goto('/#sala');

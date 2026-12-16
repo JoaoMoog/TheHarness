@@ -25,10 +25,15 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.77.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.78.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.78.0
+
+- **O card sai completo, escrito pela IA.** Todo card que o Maestro cria passa pelo seu Copilot: de uma fala, de um pedido, de uma tarefa ou de uma sessão do VS Code. O título sai limpo (sem barra, ponto solto nem caminho de arquivo) e a descrição segue um padrão: um resumo, o que foi pedido, o que foi feito e como está, com o andamento em porcentagem. Os critérios de aceite vêm junto.
+- **No padrão do board.** Antes de escrever, o Maestro lê os cards mais novos do board escolhido e as sprints do time (só leitura). O card ganha as tags que o time usa, a sprint em que encaixa, início e fim, o esforço no campo do time (Story Points, Effort...) e os campos que todo card do time tem igual, como "Sistema" ou "Value Area". Você confere e muda tudo no "Confira antes de criar"; só o "Criar" manda para o Azure.
 
 ### 0.77.0
 
@@ -517,6 +522,29 @@ Código: `domain/vscode/sessions.ts` (ler e ligar), `main/adapters/vscode/chat-h
 (o disco), `ReposService.sessionCommits` (o `git log`), `application/ai/code-sessions.ts`,
 `dialogs/code-sessions.tsx`. O formato dos arquivos do VS Code não é documentado: o
 leitor tolera campos que mudam e pula o que não entende.
+
+## Card completo no padrão do board (0.78.0)
+
+Todo card que o Maestro cria passa pelo Copilot da pessoa, também quando parte de algo
+já escrito (uma tarefa, um pedido entendido, uma sessão do VS Code): o texto que existe
+vira material, e a IA (modelo básico) escreve o card limpo. Sem a IA, vai como estava.
+
+- **Descrição no padrão:** um resumo e três partes com título no Azure: *O que foi pedido*,
+  *O que foi feito* e *Como está* (`Andamento: N%` e o que falta). Mais os critérios de aceite.
+- **Padrão do board:** `AzureService.boardPattern` lê os até 40 cards mais novos (120 dias)
+  da área do time com todos os campos e as sprints de agora e as próximas
+  (`teamsettings/iterations`), guardado por 10 minutos. Daí saem as tags mais usadas, se o
+  time põe datas, o campo de esforço (Story Points, Effort, Size ou estimativa em horas) e
+  os campos que 60% ou mais dos cards têm com o mesmo valor (um `Custom.Sistema`, o
+  `Value Area`...), que vão sozinhos.
+- **O que vai no card:** `System.Tags`, `System.IterationPath`, `StartDate`, `TargetDate`,
+  o esforço e os campos de sempre, só os que o tipo do card tem. O card de uma tarefa
+  (o automático) e as partes de um card fatiado ganham a sprint e os campos de sempre.
+- **Conferir:** no "Confira antes de criar" a pessoa muda resumo, as três partes, o andamento,
+  tags (as do time aparecem ao digitar), sprint, início, fim e esforço. Só o "Criar" manda.
+
+Código: `domain/tasks/board-pattern.ts`, `application/tasks/spoken-cards.ts`, o prompt
+`spoken-cards` em `main/adapters/ai/prompts.ts` e `dialogs/spoken-card.tsx`.
 
 ## Rodadas até a 0.18.0
 

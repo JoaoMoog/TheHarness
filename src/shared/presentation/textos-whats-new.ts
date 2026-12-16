@@ -18,6 +18,19 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.78.0',
+    items: [
+      {
+        title: 'O card sai completo, escrito pela IA',
+        text: 'Todo card que o Maestro cria passa pelo seu Copilot: de uma fala, de um pedido, de uma tarefa ou de uma sessão do VS Code. O título sai limpo (sem barra, ponto solto nem caminho de arquivo) e a descrição segue um padrão: um resumo, o que foi pedido, o que foi feito e como está, com o andamento em porcentagem. Os critérios de aceite vêm junto.',
+      },
+      {
+        title: 'No padrão do board',
+        text: 'Antes de escrever, o Maestro lê os cards mais novos do board escolhido e as sprints do time (só leitura). O card ganha as tags que o time usa, a sprint em que encaixa, início e fim, o esforço no campo do time (Story Points, Effort...) e os campos que todo card do time tem igual, como "Sistema" ou "Value Area". Você confere e muda tudo no "Confira antes de criar"; só o "Criar" manda para o Azure.',
+      },
+    ],
+  },
+  {
     version: '0.77.0',
     items: [
       {

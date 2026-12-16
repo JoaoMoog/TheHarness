@@ -47,6 +47,7 @@ import type { OrganizeInput } from '../domain/tasks/organize';
 import type { TeamsMessage } from '../domain/tasks/teams';
 import type { PostReaction } from '../domain/delivery/homolog-group';
 import type { AzureCard, CardFieldChange, CardState, CardStatus, CardTarget, CardTypeInfo } from '../domain/tasks/cards';
+import type { BoardPattern } from '../domain/tasks/board-pattern';
 import type { ReviewAnswer } from '../domain/review/pr-review';
 import type { AzureDiscovery, AzureRepository, FoundRepository } from '../domain/connections/discovery';
 import type { SentNote } from '../domain/brain/brain-search';
@@ -288,6 +289,12 @@ export interface AzureService {
    * como Test Case), com os campos de cada um. Lido uma vez e guardado.
    */
   cardTypes?(org: string, project: string): Promise<CardTypeInfo[]>;
+  /**
+   * Como o time preenche os cards: os cards mais novos da área do time (até 40,
+   * dos últimos 120 dias) e as sprints de agora e as próximas. Só leitura;
+   * guardado por alguns minutos.
+   */
+  boardPattern?(org: string, project: string, team: string, signal?: AbortSignal): Promise<BoardPattern>;
   /**
    * Exclui um card. No Azure DevOps ele vai para a Lixeira do projeto (Boards ›
    * Work items › Lixeira), de onde pode ser restaurado; nada é destruído de vez.
@@ -1060,6 +1067,10 @@ export type AssistInput =
       system?: string;
       types: string[];
       parents: Array<{ id: number; type: string; title: string }>;
+      /** O card já escrito de onde a IA parte (uma tarefa, um pedido, uma sessão do VS Code), com os fatos que se sabem. */
+      known?: { title: string; summary: string; acceptance: string[]; type?: string; facts: string[] };
+      /** Como o time preenche os cards do board: tags, sprints, se usa datas, o esforço e títulos de exemplo. */
+      board?: { tags: string[]; iterations: Array<{ path: string; name: string; start?: string; finish?: string; when: 'current' | 'future' }>; dates: boolean; effort?: { label: string; typical: number }; titles: string[] };
       model: string;
     }
   | {

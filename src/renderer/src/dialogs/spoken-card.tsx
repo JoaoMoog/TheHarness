@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { MAX_SPOKEN_CARDS, cleanSpokenCards } from '@shared/domain/tasks/spoken-cards';
 import type { SpokenCard, SpokenCreated, SpokenDraft, SpokenParent } from '@shared/domain/tasks/spoken-cards';
+import type { BoardPattern, CardStory } from '@shared/domain/tasks/board-pattern';
 import { Button, CancelButton, Field, Modal, Select, TextArea, TextInput, ToneIcon, cx, useDismiss } from '@/components/kit';
 import { Spinner } from '@/components/ui/spinner';
 import { VoiceInput } from '@/components/voice-input';
@@ -307,7 +308,7 @@ function Review({
   return (
     <div className="flex flex-col gap-4" data-testid="spoken-review">
       <div className="flex flex-col gap-1">
-        {first.by === 'kept' ? null : <p className="text-sm">{s.saidQuote(first.said)}</p>}
+        {first.by === 'kept' || first.known ? null : <p className="text-sm">{s.saidQuote(first.said)}</p>}
         <p className="inline-flex items-center gap-1.5 text-caption text-muted-foreground">
           {first.by === 'ai' ? <Sparkles aria-hidden className="size-3.5 shrink-0" /> : null}
           {first.by === 'ai' ? s.byAi(first.model) : first.by === 'kept' ? t.cardRequired.kept : s.byRules[first.noAi ?? 'no-ai']}
@@ -418,8 +419,10 @@ function CardEditor({
         <label htmlFor={`${id}-summary`} className="text-sm font-medium">
           {s.summary}
         </label>
-        <TextArea grow id={`${id}-summary`} className="min-h-16" value={card.summary} onChange={(event) => onChange({ ...card, summary: event.target.value })} />
+        <TextArea grow id={`${id}-summary`} className="min-h-12" value={card.summary} onChange={(event) => onChange({ ...card, summary: event.target.value })} />
       </div>
+      <StoryEditor card={card} onChange={onChange} />
+      {draft.goes === 'azure' ? <PlanningEditor card={card} board={draft.board} onChange={onChange} /> : null}
       <details className="group">
         <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground">
           {s.criteriaCount(card.acceptance.filter((line) => line.trim()).length)}
@@ -466,6 +469,158 @@ function CardEditor({
         </div>
       ) : null}
     </li>
+  );
+}
+
+/** A descrição no padrão: o que foi pedido, o que foi feito, o que falta e o andamento. */
+function StoryEditor({ card, onChange }: { card: SpokenCard; onChange: (next: SpokenCard) => void }): ReactNode {
+  const id = useId();
+  const story: CardStory = card.story ?? { asked: '', done: '', next: '', progress: 0 };
+  const set = (patch: Partial<CardStory>): void => onChange({ ...card, story: { ...story, ...patch } });
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-md bg-muted/50 p-3" data-testid="spoken-story">
+      <legend className="sr-only">{s.story}</legend>
+      <p aria-hidden className="text-caption font-medium text-muted-foreground">
+        {s.story}
+      </p>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${id}-asked`} className="text-sm font-medium">
+          {s.asked}
+        </label>
+        <TextArea grow id={`${id}-asked`} className="min-h-10" value={story.asked} onChange={(event) => set({ asked: event.target.value })} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${id}-done`} className="text-sm font-medium">
+          {s.done}
+        </label>
+        <TextArea grow id={`${id}-done`} className="min-h-10" placeholder={s.donePlaceholder} value={story.done} onChange={(event) => set({ done: event.target.value })} />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <label htmlFor={`${id}-next`} className="text-sm font-medium">
+            {s.next}
+          </label>
+          <TextInput id={`${id}-next`} value={story.next} onChange={(event) => set({ next: event.target.value })} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <label htmlFor={`${id}-progress`} className="text-sm font-medium">
+            {s.progress} <span className="font-normal text-muted-foreground tabular-nums">{s.progressValue(story.progress)}</span>
+          </label>
+          <input
+            id={`${id}-progress`}
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={story.progress}
+            onChange={(event) => set({ progress: Number(event.target.value) })}
+            className="h-9 w-full accent-primary"
+          />
+        </div>
+      </div>
+    </fieldset>
+  );
+}
+
+/** "Como o time preenche": tags, sprint, datas e esforço, e o que vai sozinho. */
+function PlanningEditor({ card, board, onChange }: { card: SpokenCard; board: BoardPattern | undefined; onChange: (next: SpokenCard) => void }): ReactNode {
+  const id = useId();
+  const current = board?.iterations.find((each) => each.when === 'current');
+  const sprint = card.iteration ?? current?.path ?? '';
+  const habits = (board?.habits ?? []).map((habit) => `${habit.label}: ${habit.value}`).join(' · ');
+  const without = (key: 'start' | 'target' | 'effort'): SpokenCard => {
+    const { [key]: _gone, ...rest } = card;
+    return rest;
+  };
+  const [tagsText, setTagsText] = useState((card.tags ?? []).join(', '));
+  return (
+    <fieldset className="flex flex-col gap-3" data-testid="spoken-planning">
+      <legend className="sr-only">{s.planning}</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
+          <label htmlFor={`${id}-tags`} className="text-sm font-medium">
+            {s.tags}
+          </label>
+          <TextInput
+            id={`${id}-tags`}
+            list={board?.tags.length ? `${id}-known-tags` : undefined}
+            value={tagsText}
+            aria-describedby={`${id}-tags-hint`}
+            onChange={(event) => {
+              setTagsText(event.target.value);
+              const tags = event.target.value
+                .split(/[,;]/)
+                .map((tag) => tag.trim())
+                .filter(Boolean);
+              onChange({ ...card, tags });
+            }}
+          />
+          {board?.tags.length ? (
+            <datalist id={`${id}-known-tags`}>
+              {board.tags.map((tag) => (
+                <option key={tag} value={tag} />
+              ))}
+            </datalist>
+          ) : null}
+          <span id={`${id}-tags-hint`} className="text-caption text-muted-foreground">
+            {s.tagsHint}
+          </span>
+        </div>
+        {board?.iterations.length ? (
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label htmlFor={`${id}-sprint`} className="text-sm font-medium">
+              {s.sprint}
+            </label>
+            <Select id={`${id}-sprint`} value={sprint} onChange={(event) => onChange({ ...card, iteration: event.target.value })} wrapperClassName="w-full">
+              <option value="">{s.sprintNone}</option>
+              {board.iterations.map((each) => (
+                <option key={each.path} value={each.path}>
+                  {each.when === 'current' ? s.sprintCurrent(each.name) : each.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : null}
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <label htmlFor={`${id}-effort`} className="text-sm font-medium">
+            {s.effort(board?.effort?.label)}
+          </label>
+          <TextInput
+            id={`${id}-effort`}
+            type="number"
+            min={0}
+            step="any"
+            inputMode="decimal"
+            value={card.effort ?? ''}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              onChange(event.target.value && value > 0 ? { ...card, effort: value } : without('effort'));
+            }}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <label htmlFor={`${id}-start`} className="text-sm font-medium">
+            {s.start}
+          </label>
+          <TextInput id={`${id}-start`} type="date" value={card.start ?? ''} onChange={(event) => onChange(event.target.value ? { ...card, start: event.target.value } : without('start'))} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <label htmlFor={`${id}-target`} className="text-sm font-medium">
+            {s.target}
+          </label>
+          <TextInput
+            id={`${id}-target`}
+            type="date"
+            min={card.start}
+            value={card.target ?? ''}
+            onChange={(event) => onChange(event.target.value ? { ...card, target: event.target.value } : without('target'))}
+          />
+        </div>
+      </div>
+      <p className="text-caption text-muted-foreground" data-testid="spoken-pattern">
+        {board ? [habits ? s.habits(habits) : '', board.read > 0 ? s.patternRead(board.read) : ''].filter(Boolean).join(' ') || s.patternNone : s.patternNone}
+      </p>
+    </fieldset>
   );
 }
 

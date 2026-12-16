@@ -432,6 +432,12 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
         json(200, { queryType: 'flat', workItems: ids.map((id) => ({ id })) });
         return;
       }
+      // O padrão do board: os cards mais novos da área do time.
+      if (query.includes('[System.AreaPath] UNDER') && query.includes('[System.CreatedDate]')) {
+        const ids = project === 'Pagamentos' ? [101, 102, 103] : [];
+        json(200, { queryType: 'flat', workItems: ids.map((id) => ({ id })) });
+        return;
+      }
       // Os filhos de alguns cards: uma consulta de ligações, que responde com pares pai → filho.
       if (query.includes('FROM WorkItemLinks')) {
         const parents = (/\[Source\]\.\[System\.Id\] IN \(([\d,]+)\)/.exec(query)?.[1] ?? '').split(',').map(Number);
@@ -552,6 +558,12 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
     // Para onde vão os cards novos de um time: a área dele e o tipo que o backlog dele adiciona.
     if (parts.length === 7 && parts.slice(3).join('/') === '_apis/work/teamsettings/teamfieldvalues') {
       json(200, { field: { referenceName: 'System.AreaPath' }, defaultValue: `${parts[1]}\\${parts[2]}`, values: [{ value: `${parts[1]}\\${parts[2]}`, includeChildren: true }] });
+      return;
+    }
+    // As sprints do time: uma que já passou, a de agora e a próxima.
+    if (parts.length === 7 && parts.slice(3).join('/') === '_apis/work/teamsettings/iterations') {
+      const sprint = (name, timeFrame, start, finish) => ({ name, path: `${parts[1]}\\${name}`, attributes: { startDate: `${start}T00:00:00Z`, finishDate: `${finish}T00:00:00Z`, timeFrame } });
+      json(200, { count: 3, value: [sprint('Sprint 41', 'past', '2026-11-24', '2026-12-05'), sprint('Sprint 42', 'current', '2026-12-08', '2026-12-19'), sprint('Sprint 43', 'future', '2026-12-22', '2027-01-02')] });
       return;
     }
     if (parts.length === 6 && parts.slice(3).join('/') === '_apis/work/backlogconfiguration') {

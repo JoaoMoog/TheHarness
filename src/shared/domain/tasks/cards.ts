@@ -221,11 +221,14 @@ const REPRO_STEPS = 'Microsoft.VSTS.TCM.ReproSteps';
  * card tem), um campo que o tipo não tem fica de fora: um Bug sem critérios de
  * aceite, por exemplo, ganha a descrição nos passos para reproduzir.
  */
-export function cardFieldsOf(task: CardText, target: CardTarget, assignedTo: string | undefined, fields?: readonly string[]): CardFieldChange[] {
-  const description = task.summary
-    .split('\n')
-    .map((line) => escapeHtml(line))
-    .join('<br>');
+export function cardFieldsOf(task: CardText & { descriptionHtml?: string }, target: CardTarget, assignedTo: string | undefined, fields?: readonly string[]): CardFieldChange[] {
+  // Com `descriptionHtml` (a descrição padrão, já em HTML), ela vai como está.
+  const description =
+    task.descriptionHtml ??
+    task.summary
+      .split('\n')
+      .map((line) => escapeHtml(line))
+      .join('<br>');
   const has = (field: string): boolean => !fields || fields.includes(field);
   const all: CardFieldChange[] = [
     { op: 'add', path: '/fields/System.Title', value: task.title },

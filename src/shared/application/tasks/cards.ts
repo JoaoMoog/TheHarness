@@ -1,6 +1,7 @@
 import type { CardPreview, MaestroApi, Snapshot } from '../../contracts/api';
 import type { Task } from '../../domain/model';
 import { cardFieldsOf, cardPreviewOf, cardProjects, cardTypeFor, projectOfCard } from '../../domain/tasks/cards';
+import { boardFieldsOf } from '../../domain/tasks/board-pattern';
 import { cardBack, removeTask } from '../../domain/tasks/card-required';
 import { cardTypesIn } from './card-types';
 import { variableValue } from '../../domain/connections/variables';
@@ -184,7 +185,10 @@ export function cardActions(host: CardsHost): CardActions {
     const target = await targetOf(org, project, board);
     // O tipo que a IA escolheu (Bug, Feature...), quando o processo do projeto o tem; senão, o padrão do time.
     const type = cardTypeFor(task, target, await cardTypesIn(read(), services, project));
-    const fields = cardFieldsOf(task, target, account, type.fields);
+    const base = cardFieldsOf(task, target, account, type.fields);
+    // O padrão do board (a sprint de agora e os campos que o time sempre preenche); sem ele, o card vai como antes.
+    const pattern = await azure.boardPattern?.(org, project, board, AbortSignal.timeout(10_000)).catch(() => undefined);
+    const fields = [...base, ...boardFieldsOf({}, pattern, type.fields, base)];
     // O Azure diz antes se aceitaria; isto não cria nada.
     await azure.createCard(org, project, type.name, fields, { validateOnly: true });
 

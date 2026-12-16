@@ -1,0 +1,308 @@
+import type { CardFieldChange } from './cards';
+import { escapeHtml } from './cards';
+
+/**
+ * O padrão do board: como o time preenche os cards que cria. O Maestro lê os
+ * cards mais novos da área do time (só leitura) e as sprints dele, e tira daí
+ * o que um card novo precisa ter para ficar igual aos outros: as tags que o
+ * time usa, a sprint de agora, se o time põe datas de início e fim, onde fica
+ * o esforço (Story Points, Effort...) e os campos que quase todo card tem com
+ * o mesmo valor (um "Sistema" ou "Value Area" da empresa, por exemplo).
+ */
+
+/** Um card do time como o Azure guarda: só os campos que vieram preenchidos. */
+export interface BoardSample {
+  type: string;
+  title: string;
+  fields: Readonly<Record<string, unknown>>;
+}
+
+/** Uma sprint do time. */
+export interface BoardIteration {
+  /** "Pagamentos\\Sprint 42", como vai no card. */
+  path: string;
+  name: string;
+  /** "2026-12-08". */
+  start?: string;
+  finish?: string;
+  /** `current` é a de agora; `future` as próximas. */
+  when: 'current' | 'future';
+}
+
+/** Um campo que quase todo card do time tem com o mesmo valor. */
+export interface BoardHabit {
+  field: string;
+  /** Como a pessoa lê: "Value Area", "Sistema". */
+  label: string;
+  value: string | number;
+  /** Em quantos dos cards lidos ele aparece com esse valor (0–1). */
+  share: number;
+}
+
+export interface BoardPattern {
+  /** Quantos cards do time foram lidos para tirar o padrão. */
+  read: number;
+  /** As tags do time, das mais usadas para as menos. */
+  tags: string[];
+  /** A sprint de agora e as próximas. */
+  iterations: BoardIteration[];
+  /** Se o time costuma pôr início e fim nos cards. */
+  dates: boolean;
+  /** O campo de esforço que o time preenche, e o valor mais comum. */
+  effort?: { field: string; label: string; typical: number };
+  /** Os campos que vão sempre iguais (preenchidos sozinhos, sem a IA). */
+  habits: BoardHabit[];
+  /** Títulos de cards do time: para a IA escrever no mesmo jeito. */
+  titles: string[];
+}
+
+export const START_FIELD = 'Microsoft.VSTS.Scheduling.StartDate';
+export const TARGET_FIELD = 'Microsoft.VSTS.Scheduling.TargetDate';
+export const TAGS_FIELD = 'System.Tags';
+export const ITERATION_FIELD = 'System.IterationPath';
+
+/** Onde cada processo guarda o esforço: Agile (Story Points), Scrum (Effort), CMMI (Size) e horas. */
+export const EFFORT_FIELDS: ReadonlyArray<{ field: string; label: string }> = [
+  { field: 'Microsoft.VSTS.Scheduling.StoryPoints', label: 'Story Points' },
+  { field: 'Microsoft.VSTS.Scheduling.Effort', label: 'Effort' },
+  { field: 'Microsoft.VSTS.Scheduling.Size', label: 'Size' },
+  { field: 'Microsoft.VSTS.Scheduling.OriginalEstimate', label: 'Estimativa (horas)' },
+];
+
+/** Quantos cards do time são lidos, no máximo. */
+export const BOARD_SAMPLE_MAX = 40;
+/** Um costume só conta quando aparece em tantos dos cards lidos. */
+const HABIT_SHARE = 0.6;
+const DATES_SHARE = 0.3;
+const EFFORT_SHARE = 0.3;
+const TAGS_KEPT = 30;
+const TITLES_KEPT = 8;
+/** Com menos cards que isso, não há padrão: só a sprint. */
+const SAMPLE_MIN = 3;
+
+/**
+ * Campos que nunca viram costume: os que o Azure preenche sozinho, os que o
+ * Maestro já preenche (título, descrição, área, prioridade...) e os que mudam
+ * de card para card (datas, pessoas, estado).
+ */
+const NOT_HABITS = new Set([
+  'System.Title',
+  'System.Description',
+  'System.AreaPath',
+  'System.IterationPath',
+  'System.Tags',
+  'System.State',
+  'System.Reason',
+  'System.AssignedTo',
+  'System.WorkItemType',
+  'System.TeamProject',
+  'System.Parent',
+  'System.BoardColumn',
+  'System.BoardColumnDone',
+  'System.BoardLane',
+  'System.CommentCount',
+  'System.History',
+  'Microsoft.VSTS.Common.Priority',
+  'Microsoft.VSTS.Common.AcceptanceCriteria',
+  'Microsoft.VSTS.Common.StackRank',
+  'Microsoft.VSTS.Common.BacklogPriority',
+  'Microsoft.VSTS.Common.StateChangeDate',
+  'Microsoft.VSTS.Common.ActivatedDate',
+  'Microsoft.VSTS.Common.ActivatedBy',
+  'Microsoft.VSTS.Common.ResolvedDate',
+  'Microsoft.VSTS.Common.ResolvedBy',
+  'Microsoft.VSTS.Common.ResolvedReason',
+  'Microsoft.VSTS.Common.ClosedDate',
+  'Microsoft.VSTS.Common.ClosedBy',
+  'Microsoft.VSTS.TCM.ReproSteps',
+  'Microsoft.VSTS.TCM.SystemInfo',
+  'Microsoft.VSTS.Scheduling.RemainingWork',
+  'Microsoft.VSTS.Scheduling.CompletedWork',
+  START_FIELD,
+  TARGET_FIELD,
+  'Microsoft.VSTS.Scheduling.DueDate',
+  'Microsoft.VSTS.Scheduling.FinishDate',
+  ...EFFORT_FIELDS.map((each) => each.field),
+]);
+
+/** "Custom.SistemaAfetado" vira "Sistema Afetado"; "Microsoft.VSTS.Common.ValueArea" vira "Value Area". */
+export function fieldLabel(field: string): string {
+  const last = field.split('.').pop() ?? field;
+  return last
+    .replace(/_/g, ' ')
+    .replace(/([a-zà-ú0-9])([A-Z])/g, '$1 $2')
+    .trim();
+}
+
+/** Um valor que pode virar costume: texto curto ou número, nunca uma pessoa, data ou HTML. */
+function habitValue(value: unknown): string | number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value !== 'string') return undefined;
+  const clean = value.trim();
+  if (!clean || clean.length > 60 || /[<>]/.test(clean) || /^\d{4}-\d{2}-\d{2}T/.test(clean)) return undefined;
+  return clean;
+}
+
+const tagsOf = (value: unknown): string[] =>
+  typeof value === 'string'
+    ? value
+        .split(';')
+        .map((tag) => tag.trim())
+        .filter(Boolean)
+    : [];
+
+/** O padrão tirado dos cards do time e das sprints. */
+export function boardPatternOf(samples: readonly BoardSample[], iterations: readonly BoardIteration[]): BoardPattern {
+  const cards = samples.slice(0, BOARD_SAMPLE_MAX);
+  const total = cards.length;
+  const upcoming = iterations.filter((each) => each.when === 'current' || each.when === 'future').slice(0, 4);
+  const base: BoardPattern = { read: total, tags: [], iterations: upcoming, dates: false, habits: [], titles: cards.slice(0, TITLES_KEPT).map((card) => card.title) };
+  if (total < SAMPLE_MIN) return base;
+
+  const tagCount = new Map<string, number>();
+  for (const card of cards) for (const tag of new Set(tagsOf(card.fields[TAGS_FIELD]))) tagCount.set(tag, (tagCount.get(tag) ?? 0) + 1);
+  const tags = [...tagCount.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'))
+    .slice(0, TAGS_KEPT)
+    .map(([tag]) => tag);
+
+  const withDates = cards.filter((card) => card.fields[START_FIELD] !== undefined || card.fields[TARGET_FIELD] !== undefined).length;
+
+  let effort: BoardPattern['effort'];
+  for (const kind of EFFORT_FIELDS) {
+    const values = cards.map((card) => card.fields[kind.field]).filter((value): value is number => typeof value === 'number' && value > 0);
+    if (values.length / total < EFFORT_SHARE) continue;
+    const counted = new Map<number, number>();
+    for (const value of values) counted.set(value, (counted.get(value) ?? 0) + 1);
+    const typical = [...counted.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]![0];
+    effort = { field: kind.field, label: kind.label, typical };
+    break;
+  }
+
+  const seen = new Map<string, Map<string | number, number>>();
+  for (const card of cards) {
+    for (const [field, raw] of Object.entries(card.fields)) {
+      if (NOT_HABITS.has(field) || /Date$|By$/.test(field)) continue;
+      const value = habitValue(raw);
+      if (value === undefined) continue;
+      const values = seen.get(field) ?? new Map<string | number, number>();
+      values.set(value, (values.get(value) ?? 0) + 1);
+      seen.set(field, values);
+    }
+  }
+  const habits: BoardHabit[] = [];
+  for (const [field, values] of seen) {
+    const [value, count] = [...values.entries()].sort((a, b) => b[1] - a[1])[0]!;
+    const share = count / total;
+    if (share >= HABIT_SHARE) habits.push({ field, label: fieldLabel(field), value, share: Math.round(share * 100) / 100 });
+  }
+  habits.sort((a, b) => b.share - a.share || a.field.localeCompare(b.field));
+
+  return { ...base, tags, dates: withDates / total >= DATES_SHARE, ...(effort ? { effort } : {}), habits: habits.slice(0, 8) };
+}
+
+/** A sprint de agora, quando o time tem. */
+export const currentIteration = (pattern: BoardPattern | undefined): BoardIteration | undefined => pattern?.iterations.find((each) => each.when === 'current');
+
+/* -------------------------------------------- o que um card novo ganha */
+
+/** O que o rascunho de um card traz além de título, descrição e critérios. */
+export interface CardExtras {
+  tags?: readonly string[];
+  /** O caminho da sprint. */
+  iteration?: string;
+  /** "2026-12-16". */
+  start?: string;
+  target?: string;
+  effort?: number;
+}
+
+/** "2026-12-16" para o Azure: meia-noite em UTC. */
+const dateValue = (day: string): string | undefined => (/^\d{4}-\d{2}-\d{2}$/.test(day) ? `${day}T00:00:00Z` : undefined);
+
+/** Junta as tags sem repetir, do jeito que o Azure guarda ("a; b"). */
+export function tagsValue(tags: readonly string[]): string {
+  const kept: string[] = [];
+  for (const tag of tags.map((each) => each.replace(/;/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean)) {
+    if (!kept.some((each) => each.toLowerCase() === tag.toLowerCase())) kept.push(tag.slice(0, 60));
+  }
+  return kept.join('; ');
+}
+
+/**
+ * Os campos que um card novo ganha pelo padrão do board: tags, sprint, datas,
+ * esforço e os costumes do time. Um campo que o tipo do card não tem fica de
+ * fora (`fields` são os do tipo; sem eles, só os System.*); um campo que já
+ * está em `already` também.
+ */
+export function boardFieldsOf(extras: CardExtras, pattern: BoardPattern | undefined, fields: readonly string[] | undefined, already: readonly CardFieldChange[] = []): CardFieldChange[] {
+  // Sem a lista de campos do tipo, só os do próprio Azure (System.*): um campo que o tipo não tem faria o Azure recusar o card.
+  const has = (field: string): boolean => field.startsWith('System.') || (fields?.includes(field) ?? false);
+  const taken = new Set(already.map((change) => change.path));
+  const out: CardFieldChange[] = [];
+  const put = (field: string, value: string | number | undefined): void => {
+    const path = `/fields/${field}`;
+    if (value === undefined || value === '' || taken.has(path) || !has(field)) return;
+    taken.add(path);
+    out.push({ op: 'add', path, value });
+  };
+  put(TAGS_FIELD, extras.tags ? tagsValue(extras.tags) : undefined);
+  put(ITERATION_FIELD, extras.iteration ?? currentIteration(pattern)?.path);
+  put(START_FIELD, extras.start ? dateValue(extras.start) : undefined);
+  put(TARGET_FIELD, extras.target ? dateValue(extras.target) : undefined);
+  if (extras.effort !== undefined && extras.effort > 0) put(pattern?.effort?.field ?? EFFORT_FIELDS[0]!.field, extras.effort);
+  for (const habit of pattern?.habits ?? []) put(habit.field, habit.value);
+  return out;
+}
+
+/* ------------------------------------------------- a descrição padrão */
+
+/** As partes da descrição padrão de um card criado pelo Maestro. */
+export interface CardStory {
+  /** O que foi pedido: quem pediu e o quê, em uma a três frases. */
+  asked: string;
+  /** O que já foi feito (vazio: ainda não começou). */
+  done: string;
+  /** O que falta, ou o próximo passo. */
+  next: string;
+  /** Andamento, de 0 a 100. */
+  progress: number;
+}
+
+export const STORY_HEADINGS = { asked: 'O que foi pedido', done: 'O que foi feito', status: 'Como está' } as const;
+
+/** O texto de "Como está": o andamento e o que falta. */
+export function statusLine(story: Pick<CardStory, 'progress' | 'next'>): string {
+  const progress = Math.max(0, Math.min(100, Math.round(story.progress)));
+  const next = story.next.trim();
+  return `Andamento: ${progress}%${next ? `. ${next.replace(/[.\s]+$/, '')}.` : ''}`;
+}
+
+/** A descrição padrão como texto, para "Minhas tarefas" e para quem lê sem o Azure. */
+export function storyText(summary: string, story: CardStory | undefined): string {
+  if (!story) return summary.trim();
+  return [
+    summary.trim(),
+    `${STORY_HEADINGS.asked}\n${story.asked.trim() || '—'}`,
+    `${STORY_HEADINGS.done}\n${story.done.trim() || 'Ainda não começou.'}`,
+    `${STORY_HEADINGS.status}\n${statusLine(story)}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/** A descrição padrão em HTML, como o Azure mostra: o resumo e três partes com título. */
+export function storyHtml(summary: string, story: CardStory): string {
+  const paragraph = (text: string): string =>
+    text
+      .trim()
+      .split('\n')
+      .map((line) => escapeHtml(line))
+      .join('<br>');
+  return [
+    summary.trim() ? `<p>${paragraph(summary)}</p>` : '',
+    `<h3>${STORY_HEADINGS.asked}</h3><p>${paragraph(story.asked) || '—'}</p>`,
+    `<h3>${STORY_HEADINGS.done}</h3><p>${paragraph(story.done) || 'Ainda não começou.'}</p>`,
+    `<h3>${STORY_HEADINGS.status}</h3><p>${escapeHtml(statusLine(story))}</p>`,
+  ].join('');
+}

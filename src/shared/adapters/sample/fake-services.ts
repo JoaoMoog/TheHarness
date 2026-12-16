@@ -2,6 +2,8 @@ import { agentsMdByRules } from '../../domain/brain/agents-md';
 import { sampleBuildSummaries } from './pipelines';
 import type { DecisionAnswer, DecisionInput } from '../../domain/ai/decisions';
 import { titleFromSpeech } from '../../domain/tasks/spoken-cards';
+import { boardPatternOf } from '../../domain/tasks/board-pattern';
+import type { BoardPattern } from '../../domain/tasks/board-pattern';
 import type { AzureCard } from '../../domain/tasks/cards';
 import type { ForecastItem } from '../../domain/tasks/forecast';
 import type { TeamsMessage } from '../../domain/tasks/teams';
@@ -502,20 +504,25 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async cardTypes() {
         await abortable(delay * 0.2);
-        const fields = ['System.Title', 'System.Description', 'Microsoft.VSTS.Common.Priority', 'Microsoft.VSTS.Common.AcceptanceCriteria'];
+        const planning = ['Microsoft.VSTS.Scheduling.StoryPoints', 'Microsoft.VSTS.Scheduling.StartDate', 'Microsoft.VSTS.Scheduling.TargetDate', 'Microsoft.VSTS.Common.ValueArea', 'Custom.Sistema'];
+        const fields = ['System.Title', 'System.Description', 'Microsoft.VSTS.Common.Priority', 'Microsoft.VSTS.Common.AcceptanceCriteria', ...planning];
         return [
           { name: 'Initiative', fields },
           { name: 'Epic', fields },
           { name: 'Feature', fields },
           { name: 'User Story', fields },
           { name: 'Quick Win', fields },
-          { name: 'Bug', fields: ['System.Title', 'Microsoft.VSTS.TCM.ReproSteps', 'Microsoft.VSTS.Common.Priority'] },
+          { name: 'Bug', fields: ['System.Title', 'Microsoft.VSTS.TCM.ReproSteps', 'Microsoft.VSTS.Common.Priority', ...planning] },
           { name: 'Task', fields },
         ];
       },
       async cardTarget(_org, project, team) {
         await abortable(delay);
         return { type: 'User Story', areaPath: `${project}\\${team}` };
+      },
+      async boardPattern(_org, project, team) {
+        await abortable(delay * 0.5);
+        return pretendBoardPattern(project, team, new Date());
       },
       async createCard(_org, project, type, fields, options = {}) {
         await abortable(delay);
@@ -1423,22 +1430,37 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         }
         if (input.kind === 'spoken-cards') {
           // A IA de mentira tira o começo da fala ("registra uma atividade...") e, com "e outra"/"e outro", faz mais de um card.
-          const parts = input.said.split(/\s+e\s+(?:outr[oa]|mais um[a]?)\s+(?:(?:card|atividade|tarefa)\s+)?(?:de|para|pra)?\s*/i).filter(Boolean);
+          const known = input.known;
+          const parts = known ? [known.title] : input.said.split(/\s+e\s+(?:outr[oa]|mais um[a]?)\s+(?:(?:card|atividade|tarefa)\s+)?(?:de|para|pra)?\s*/i).filter(Boolean);
           const story = input.types.find((type) => /user story|product backlog item|requirement/i.test(type)) ?? null;
           const bug = input.types.find((type) => /^bug$/i.test(type)) ?? null;
           const front = input.parents.find((parent) => /feature/i.test(parent.type));
+          const sprint = input.board?.iterations.find((each) => each.when === 'current');
+          const started = Boolean(known?.facts.some((fact) => /^commit/i.test(fact)));
+          const addDays = (days: number): string => new Date(Date.parse(`${input.today}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
           return {
             answer: JSON.stringify({
               cards: parts.slice(0, 6).map((part) => {
-                const title = titleFromSpeech(part);
+                // A IA de mentira limpa o título: sem barra, ponto e caminho de arquivo.
+                const title = titleFromSpeech(part.replace(/[\\/]+/g, ' ').replace(/\s*[.:;]+\s*$/, ''));
                 const broken = /erro|bug|quebr|n[aã]o funciona/i.test(part);
+                const tag = input.board?.tags.find((each) => part.toLowerCase().includes(each.toLowerCase())) ?? input.board?.tags[0];
                 return {
                   title,
-                  summary: broken ? `Corrigir: ${title.toLowerCase()}. Quem usa hoje vê o problema.` : `Fazer ${title.toLowerCase()}, como foi pedido.`,
-                  acceptance: broken ? ['O problema não acontece mais', 'Um teste cobre o caso'] : [`${title} funcionando de ponta a ponta`],
+                  summary: broken ? `Corrigir ${title.toLowerCase()}, que hoje atrapalha quem usa.` : `Entregar ${title.toLowerCase()} para quem usa o sistema.`,
+                  acceptance: broken ? ['O problema não acontece mais', 'Um teste cobre o caso', 'Quem pediu confirma que resolveu'] : [`${title} funcionando de ponta a ponta`, 'Testes do que mudou passando', 'Quem pediu confere em homologação'],
                   type: broken ? bug : story,
                   parent: null,
                   parentCard: front && /aprova/i.test(part) ? front.id : null,
+                  asked: known ? `Pedido feito no VS Code: ${title.toLowerCase()}.` : `Pedido por voz: ${title.toLowerCase()}.`,
+                  done: started ? 'A primeira parte já está no código, com commits na branch.' : '',
+                  next: started ? 'Falta terminar os testes e abrir o PR.' : 'Começar pelo entendimento do que muda.',
+                  progress: started ? 60 : 0,
+                  tags: tag ? [tag] : [],
+                  iteration: sprint?.path ?? null,
+                  start: input.today,
+                  target: sprint?.finish ?? addDays(5),
+                  effort: input.board?.effort ? (broken ? 2 : input.board.effort.typical) : null,
                 };
               }),
             }),
@@ -2328,6 +2350,44 @@ function pretendVsCodeAgents(): NonNullable<Services['vscodeAgents']> {
 }
 
 /** As sessões do Copilot do exemplo, pelo relógio dele: hoje, ontem e dias atrás. */
+/**
+ * O padrão de um board de exemplo: cards do time com as tags de sempre,
+ * Story Points, datas e dois campos da empresa ("Sistema" e "Value Area"); e
+ * a sprint de agora (começou na segunda) e a próxima.
+ */
+function pretendBoardPattern(project: string, team: string, today: Date): BoardPattern {
+  const day = (offset: number): string => new Date(today.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+  const monday = -((today.getUTCDay() + 6) % 7);
+  const area = `${project}\\${team}`;
+  const titles = [
+    'Limite de crédito noturno no Pix',
+    'Segunda via do boleto pelo portal',
+    'Estorno parcial de cartão',
+    'Corrigir timeout na consulta de saldo',
+    'Relatório de conciliação diária',
+    'Cadastro de chave Pix aleatória',
+  ];
+  const tags = ['Pagamentos; Pix', 'Pagamentos; Boletos', 'Pagamentos; Cartões', 'Pagamentos; Sustentação', 'Pagamentos', 'Pagamentos; Pix'];
+  const samples = titles.map((title, index) => ({
+    type: index === 3 ? 'Bug' : 'User Story',
+    title,
+    fields: {
+      'System.Title': title,
+      'System.AreaPath': area,
+      'System.Tags': tags[index]!,
+      'Microsoft.VSTS.Scheduling.StoryPoints': [3, 5, 3, 2, 3, 8][index]!,
+      'Microsoft.VSTS.Scheduling.StartDate': `${day(monday - 7 * index)}T00:00:00Z`,
+      'Microsoft.VSTS.Scheduling.TargetDate': `${day(monday - 7 * index + 4)}T00:00:00Z`,
+      'Microsoft.VSTS.Common.ValueArea': 'Business',
+      'Custom.Sistema': 'Pagamentos',
+    },
+  }));
+  return boardPatternOf(samples, [
+    { path: `${project}\\Sprint 42`, name: 'Sprint 42', start: day(monday), finish: day(monday + 11), when: 'current' },
+    { path: `${project}\\Sprint 43`, name: 'Sprint 43', start: day(monday + 14), finish: day(monday + 25), when: 'future' },
+  ]);
+}
+
 function pretendCodeSessions(clock: () => Date): NonNullable<Services['codeSessions']> {
   return {
     async scan() {

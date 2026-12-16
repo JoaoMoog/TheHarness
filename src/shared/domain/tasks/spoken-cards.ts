@@ -1,5 +1,7 @@
 import type { Task } from './model';
 import { plain } from '../chat/intent';
+import { storyText } from './board-pattern';
+import type { BoardPattern, CardStory } from './board-pattern';
 
 /**
  * "Criar card falando": a pessoa clica no microfone e diz, do jeito que
@@ -25,6 +27,17 @@ export interface SpokenCard {
   /** O tipo no processo do projeto ("User Story", "Bug"...). Vazio: o padrão do time. */
   type: string;
   parent?: SpokenParent;
+  /** A descrição no padrão: o que foi pedido, o que foi feito e como está (com o andamento). */
+  story?: CardStory;
+  /** As tags, de preferência as que o time já usa. */
+  tags?: string[];
+  /** A sprint (o caminho dela). Vazio: a de agora. */
+  iteration?: string;
+  /** Início e fim previstos, "2026-12-16". */
+  start?: string;
+  target?: string;
+  /** O esforço no campo que o time usa (Story Points, Effort...). */
+  effort?: number;
 }
 
 /** Um card que já existe e pode ser o pai: uma Feature, um Épico, uma história... */
@@ -40,6 +53,8 @@ export interface SpokenDraft {
   said: string;
   systemId?: string;
   cards: SpokenCard[];
+  /** O rascunho partiu de um card já escrito (tarefa, pedido, sessão do VS Code), não de uma fala. */
+  known?: true;
   /** `kept`: o card veio pronto do que a tarefa (ou o pedido entendido) já dizia, sem perguntar à IA. */
   by: 'ai' | 'rules' | 'kept';
   /** Por que a IA não ajudou (sem IA, sem orçamento, não respondeu), quando foi pelas regras. */
@@ -50,6 +65,8 @@ export interface SpokenDraft {
   types: string[];
   /** Os cards que podem ser pai, para a pessoa trocar. */
   parents: ParentOption[];
+  /** Como o time preenche os cards do board escolhido (tags, sprints, datas, esforço e campos de sempre). */
+  board?: BoardPattern;
   credits?: number;
   model?: string;
   /**
@@ -169,7 +186,7 @@ const text = (value: unknown, max: number): string => (typeof value === 'string'
  * um card de antes no próprio rascunho) e no máximo `MAX_SPOKEN_CARDS`.
  * `null` quando não dá para aproveitar nada.
  */
-export function readSpokenAnswer(value: unknown, types: readonly string[], parents: readonly ParentOption[]): { cards: SpokenCard[] } | null {
+export function readSpokenAnswer(value: unknown, types: readonly string[], parents: readonly ParentOption[], board?: BoardPattern): { cards: SpokenCard[] } | null {
   if (!value || typeof value !== 'object') return null;
   const list = (value as { cards?: unknown }).cards;
   if (!Array.isArray(list)) return null;
@@ -205,9 +222,46 @@ export function readSpokenAnswer(value: unknown, types: readonly string[], paren
       acceptance,
       type: typeName,
       ...(parent ? { parent } : {}),
+      ...extrasOf(entry, board),
     });
   }
   return cards.length > 0 ? { cards } : null;
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const longText = (value: unknown, max: number): string => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+
+/**
+ * O que a IA preencheu além do texto, conferido com o board: a descrição no
+ * padrão, só tags (novas ou do time), uma sprint que o time tem, datas válidas
+ * (o fim nunca antes do início) e um esforço positivo.
+ */
+function extrasOf(entry: Record<string, unknown>, board: BoardPattern | undefined): Partial<SpokenCard> {
+  const out: Partial<SpokenCard> = {};
+  const asked = longText(entry['asked'], 1500);
+  const done = longText(entry['done'], 1500);
+  const next = longText(entry['next'], 600);
+  const rawProgress = entry['progress'];
+  const progress = typeof rawProgress === 'number' && Number.isFinite(rawProgress) ? Math.max(0, Math.min(100, Math.round(rawProgress))) : 0;
+  if (asked || done || next) out.story = { asked, done, next, progress };
+  if (Array.isArray(entry['tags'])) {
+    const known = new Map((board?.tags ?? []).map((tag) => [tag.toLowerCase(), tag]));
+    const tags = entry['tags']
+      .map((tag) => text(tag, 60).replace(/;/g, ' '))
+      .filter(Boolean)
+      .map((tag) => known.get(tag.toLowerCase()) ?? tag);
+    const unique = [...new Set(tags)].slice(0, 6);
+    if (unique.length > 0) out.tags = unique;
+  }
+  const iteration = typeof entry['iteration'] === 'string' ? board?.iterations.find((each) => each.path === entry['iteration'] || each.name === entry['iteration']) : undefined;
+  if (iteration) out.iteration = iteration.path;
+  const start = typeof entry['start'] === 'string' && DAY.test(entry['start']) ? entry['start'] : undefined;
+  const target = typeof entry['target'] === 'string' && DAY.test(entry['target']) ? entry['target'] : undefined;
+  if (start) out.start = start;
+  if (target && (!start || target >= start)) out.target = target;
+  const effort = entry['effort'];
+  if (typeof effort === 'number' && Number.isFinite(effort) && effort > 0 && effort <= 1000) out.effort = Math.round(effort * 10) / 10;
+  return out;
 }
 
 /* ------------------------------------------------- o rascunho conferido */
@@ -224,6 +278,7 @@ export function cleanSpokenCards(cards: readonly SpokenCard[]): SpokenCard[] {
       title: card.title.replace(/\s+/g, ' ').trim().slice(0, 160),
       summary: card.summary.trim(),
       acceptance: card.acceptance.map((line) => line.trim()).filter(Boolean),
+      ...(card.tags ? { tags: [...new Set(card.tags.map((tag) => tag.replace(/;/g, ' ').trim()).filter(Boolean))] } : {}),
     }))
     .filter((card) => card.title)
     .slice(0, MAX_SPOKEN_CARDS);
@@ -243,7 +298,7 @@ export function cleanSpokenCards(cards: readonly SpokenCard[]): SpokenCard[] {
 export function inboxTextOf(card: SpokenCard, parentTitle?: string): string {
   return [
     card.title,
-    card.summary && card.summary !== card.title ? card.summary : '',
+    card.summary && card.summary !== card.title ? storyText(card.summary, card.story) : card.story ? storyText('', card.story) : '',
     card.acceptance.length > 0 ? card.acceptance.map((line) => `- ${line}`).join('\n') : '',
     parentTitle ? `(dentro de: ${parentTitle})` : '',
   ]

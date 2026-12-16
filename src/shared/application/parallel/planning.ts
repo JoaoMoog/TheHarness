@@ -5,7 +5,10 @@ import { variableValue } from '../../domain/connections/variables';
 import { withTaskSpend } from '../../domain/tasks/cost';
 import { systemSummary } from '../../domain/brain/brain-search';
 import { cardProjects, escapeHtml, projectOfCard, systemOfCard, textOfHtml } from '../../domain/tasks/cards';
-import type { AzureCard } from '../../domain/tasks/cards';
+import type { AzureCard, CardFieldChange } from '../../domain/tasks/cards';
+import { boardFieldsOf } from '../../domain/tasks/board-pattern';
+import type { BoardPattern } from '../../domain/tasks/board-pattern';
+import { cardTypesIn } from '../tasks/card-types';
 import { MAX_SLICES, cleanOrder, plainSlices, readSliceAnswer, sliceCardType, sliceDescription } from '../../domain/tasks/slicing';
 import type { CardSlice, Slicing } from '../../domain/tasks/slicing';
 import { mondayOf, planWeek, readPlanAnswer, whoKnows } from '../../domain/delivery/week-plan';
@@ -138,12 +141,15 @@ export function planningActions(host: PlanningHost): PlanningActions {
     if (!project) throw new Error(t.parallel.slicing.noCard);
     let defaultType: string | undefined;
     let areaPath: string | undefined;
+    let pattern: BoardPattern | undefined;
     if (system) {
       const target = await azure.cardTarget(org, project, system.cards.board).catch(() => undefined);
       defaultType = target?.type;
       areaPath = target?.areaPath;
+      pattern = await azure.boardPattern?.(org, project, system.cards.board, AbortSignal.timeout(10_000)).catch(() => undefined);
     }
     const type = sliceCardType(task.card?.type, defaultType);
+    const typeFields = pattern ? (await cardTypesIn(read(), services, project)).find((each) => each.name === type)?.fields : undefined;
     setSlicing(taskId, { ...slicing, status: 'creating', cardType: type });
     // Uma parte já criada (numa tentativa que parou no meio) não é criada de novo.
     const created = [...(slicing.created ?? [])];
@@ -151,13 +157,16 @@ export function planningActions(host: PlanningHost): PlanningActions {
       for (const slice of slicing.slices) {
         if (created.some((made) => made.sliceId === slice.id)) continue;
         const after = slice.after.flatMap((id) => created.filter((made) => made.sliceId === id).map((made) => made.cardId));
-        const fields = [
+        const fields: CardFieldChange[] = [
           { op: 'add' as const, path: '/fields/System.Title', value: slice.title },
           { op: 'add' as const, path: '/fields/System.Description', value: sliceDescription(slice, { cardId: task.cardId, title: task.title }, slicing.slices) },
           ...(slice.acceptance.length > 0 ? [{ op: 'add' as const, path: '/fields/Microsoft.VSTS.Common.AcceptanceCriteria', value: `<ul>${slice.acceptance.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>` }] : []),
           ...(areaPath ? [{ op: 'add' as const, path: '/fields/System.AreaPath', value: areaPath }] : []),
           { op: 'add' as const, path: '/fields/Microsoft.VSTS.Common.Priority', value: task.priority },
         ];
+        // A sprint de agora e os campos que o time sempre preenche, como nos outros cards do board.
+        // Um campo que o tipo não tem fica de fora (sem a lista de campos, só os do próprio Azure).
+        fields.push(...boardFieldsOf({}, pattern, typeFields, fields));
         const card = await azure.createCard(org, project, type, fields, { links: [{ kind: 'parent', id: task.cardId }, ...after.map((id) => ({ kind: 'after' as const, id }))] });
         created.push({ sliceId: slice.id, cardId: card.id, url: card.url });
         setSlicing(taskId, { ...slicing, status: 'creating', cardType: type, created: [...created] });

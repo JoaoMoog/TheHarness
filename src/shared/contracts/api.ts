@@ -510,8 +510,12 @@ export interface MaestroApi {
   understandSpokenCards(input: {
     text: string;
     systemId?: string;
-    /** O card já escrito (uma tarefa só do Maestro, um pedido que a IA já entendeu): vai como está para conferir, sem perguntar à IA. */
-    ready?: { title: string; summary: string; acceptance: string[]; type?: string };
+    /**
+     * O card já escrito (uma tarefa só do Maestro, um pedido que a IA já entendeu, uma sessão do VS Code). Com a IA
+     * ligada, ele é o material de onde a IA escreve o card completo no padrão do board; sem ela, vai como está.
+     * `facts` são fatos a mais para a IA (branch, commits, arquivos, há quanto tempo), uma linha cada.
+     */
+    ready?: { title: string; summary: string; acceptance: string[]; type?: string; facts?: string[] };
   }): Promise<SpokenDraft>;
   /**
    * Cria no Azure os cards do rascunho conferido, cada um debaixo do pai escolhido (ou, sem o Azure ligado, guarda

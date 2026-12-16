@@ -179,11 +179,42 @@ describe('criar os cards', () => {
     expect(withTask.linked).toEqual([{ taskId: 't-local', cardId: result.created[0]!.cardId }]);
   });
 
-  it('um card já escrito (de uma tarefa) vai como está, sem perguntar à IA', async () => {
-    const { actions } = host(fakes());
-    const draft = await actions.understandSpokenCards({ text: 'qualquer', ready: { title: ' Trocar o botão ', summary: 'Diz Enviar.', acceptance: ['Diz Pagar.', ''], type: 'Bug' } });
-    expect(draft.by).toBe('kept');
-    expect(draft.cards).toEqual([{ id: 'c1', title: 'Trocar o botão', summary: 'Diz Enviar.', acceptance: ['Diz Pagar.'], type: 'Bug' }]);
+  it('um card já escrito (de uma tarefa) vira material da IA; sem a IA, vai como está', async () => {
+    const ready = { title: ' Trocar o botão ', summary: 'Diz Enviar.', acceptance: ['Diz Pagar.', ''], type: 'Bug' };
+    const withAi = await host(fakes()).actions.understandSpokenCards({ text: 'qualquer', ready });
+    expect(withAi).toMatchObject({ by: 'ai', known: true });
+    expect(withAi.cards).toHaveLength(1);
+    expect(withAi.cards[0]?.story?.asked).toBeTruthy();
+
+    const noAi = await host(fakes(), (snapshot) => ({ ...snapshot, features: { ...snapshot.features, ai: false } })).actions.understandSpokenCards({ text: 'qualquer', ready });
+    expect(noAi.by).toBe('kept');
+    expect(noAi.cards).toEqual([{ id: 'c1', title: 'Trocar o botão', summary: 'Diz Enviar.', acceptance: ['Diz Pagar.'], type: 'Bug' }]);
+  });
+
+  it('o card sai completo, no padrão do board: descrição em partes, tags, sprint, datas, esforço e campos de sempre', async () => {
+    const { actions, created } = host(fakes());
+    const draft = await actions.understandSpokenCards({ text: 'registra uma atividade de segunda via do boleto' });
+    expect(draft.board?.read).toBeGreaterThan(0);
+    expect(draft.board?.tags).toContain('Pagamentos');
+    const card = draft.cards[0]!;
+    expect(card.tags).toEqual(['Pagamentos']);
+    expect(card.iteration).toMatch(/Sprint 42$/);
+    expect(card.start).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(card.effort).toBe(3);
+    expect(card.story).toMatchObject({ progress: 0 });
+
+    await actions.createSpokenCards(draft);
+    const fields = new Map(created[0]!.fields.map((field) => [field.path, field.value]));
+    expect(fields.get('/fields/System.Tags')).toBe('Pagamentos');
+    expect(fields.get('/fields/System.IterationPath')).toMatch(/Sprint 42$/);
+    expect(fields.get('/fields/Microsoft.VSTS.Scheduling.StoryPoints')).toBe(3);
+    expect(fields.get('/fields/Microsoft.VSTS.Scheduling.StartDate')).toMatch(/T00:00:00Z$/);
+    expect(fields.get('/fields/Microsoft.VSTS.Common.ValueArea')).toBe('Business');
+    expect(fields.get('/fields/Custom.Sistema')).toBe('Pagamentos');
+    const description = String(fields.get('/fields/System.Description'));
+    expect(description).toContain('<h3>O que foi pedido</h3>');
+    expect(description).toContain('<h3>Como está</h3>');
+    expect(description).toContain('Andamento: 0%');
   });
 
   it('nada vai para o Azure só por entender a fala', async () => {

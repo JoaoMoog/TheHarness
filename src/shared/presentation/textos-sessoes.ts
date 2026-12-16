@@ -120,10 +120,37 @@ export function sessionComment(session: LinkedCodeSession, repositories: readonl
   return lines.join('\n');
 }
 
-/** O card que nasce de uma sessão: o título dela, e o resumo com os pedidos e os commits. A pessoa confere antes de criar. */
-export function sessionCard(session: LinkedCodeSession): { title: string; summary: string; acceptance: string[] } {
-  const parts = [`Trabalho feito com o GitHub Copilot no ${session.app}${session.repositoryName ? `, no ${session.repositoryName}` : ''}${session.branchSeen ? ` (branch ${session.branchSeen})` : ''}.`];
-  if (session.prompts.length > 0) parts.push(`O que foi pedido: ${session.prompts.join(' / ')}`);
-  if (session.commits.length > 0) parts.push(`Commits: ${session.commits.slice(0, 5).map((commit) => `${commit.sha.slice(0, 7)} ${commit.subject}`).join('; ')}.`);
-  return { title: session.title.slice(0, 120), summary: parts.join('\n\n'), acceptance: [] };
+/** Um texto de sessão sem o que atrapalha num card: barras, caminhos, pontos soltos e espaços. */
+export function tidySessionText(text: string): string {
+  return text
+    .replace(/[`*>]+/g, ' ')
+    .replace(/(^|\n)\s*#+\s*/g, '$1')
+    .replace(/(?:^|\s)(?:[\w.-]+[\\/])+([\w.-]+)/g, ' $1')
+    .replace(/\s*[\\/|]+\s*/g, ' ')
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .replace(/([.,;:!?]){2,}/g, '$1')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s.,;:!?-]+|[\s,;:-]+$/g, '')
+    .trim();
+}
+
+/**
+ * O material do card de uma sessão: o título e o que foi pedido, limpos, e
+ * os fatos (onde, quando, commits, arquivos) para a IA escrever o card
+ * completo no padrão do board. Sem a IA, o card vai com este texto.
+ */
+export function sessionCard(session: LinkedCodeSession): { title: string; summary: string; acceptance: string[]; facts: string[] } {
+  const asked = session.prompts.map(tidySessionText).filter(Boolean);
+  const sentence = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);
+  const title = tidySessionText(session.title).replace(/[.!?]+$/, '') || asked[0]?.slice(0, 80) || 'Trabalho no VS Code';
+  const summary = asked.length > 0 ? asked.map((text) => sentence(text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1))).join('\n') : sentence(title);
+  const facts = [
+    `Onde: ${session.app}${session.repositoryName ? `, repositório ${session.repositoryName}` : ''}${session.branchSeen ? `, branch ${session.branchSeen}` : ''}`,
+    `Quando: de ${session.startedAt.slice(0, 16).replace('T', ' ')} a ${session.lastAt.slice(0, 16).replace('T', ' ')} (${duration(minutesOf(session))}), ${plural(session.turns, 'pedido', 'pedidos')} ao Copilot`,
+    ...session.commits.slice(0, 10).map((commit) => `Commit ${commit.sha.slice(0, 7)} em ${commit.at.slice(0, 10)}: ${tidySessionText(commit.subject)}`),
+    ...(session.files.length > 0 ? [`Arquivos mexidos: ${[...new Set(session.files.map(fileName))].slice(0, 12).join(', ')}`] : []),
+    ...(session.request ? [`Pedido de ${session.request.from ?? 'alguém'}${session.request.chat ? ` (${session.request.chat})` : ''}`] : []),
+    ...(session.maybeRequest ? [`Pedido parecido de ${session.maybeRequest.from ?? 'alguém'}: ${tidySessionText(session.maybeRequest.text).slice(0, 200)}`] : []),
+  ];
+  return { title: title.slice(0, 120), summary, acceptance: [], facts };
 }

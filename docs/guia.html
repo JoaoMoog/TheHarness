@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.77.0</title>
+<title>Guia do Maestro 0.78.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -203,6 +203,11 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.78.0</h3>
+<ul class="news">
+<li><b>O card sai completo, escrito pela IA.</b> Todo card que o Maestro cria passa pelo seu Copilot: de uma fala, de um pedido, de uma tarefa ou de uma sessão do VS Code. O título sai limpo (sem barra, ponto solto nem caminho de arquivo) e a descrição segue um padrão: um resumo, o que foi pedido, o que foi feito e como está, com o andamento em porcentagem. Os critérios de aceite vêm junto.</li>
+<li><b>No padrão do board.</b> Antes de escrever, o Maestro lê os cards mais novos do board escolhido e as sprints do time (só leitura). O card ganha as tags que o time usa, a sprint em que encaixa, início e fim, o esforço no campo do time (Story Points, Effort...) e os campos que todo card do time tem igual, como &quot;Sistema&quot; ou &quot;Value Area&quot;. Você confere e muda tudo no &quot;Confira antes de criar&quot;; só o &quot;Criar&quot; manda para o Azure.</li>
+</ul>
 <h3>0.77.0</h3>
 <ul class="news">
 <li><b>Tarefas tem tela própria.</b> No menu lateral, &quot;Tarefas&quot; mostra tudo o que você está fazendo: por estado (a fazer, fazendo, homologação, prontas, concluídas), por tipo do card e as que precisam de atenção, com busca por título, número, branch ou Iniciativa, em árvore ou em lista, com páginas. Escolha uma e veja ao lado o card no Azure, onde parou, a branch, os commits e os PRs. A Sala continua com o resumo; o &quot;Ver todas&quot; leva para cá.</li>
@@ -221,10 +226,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>Falar funciona de primeira.</b> O microfone não diz mais &quot;falta o arquivo&quot;. Na primeira vez, o Maestro baixa a voz sozinho (uns 260 MB, de uma cópia conferida no GitHub) e depois ela funciona sem internet. O que você falou enquanto isso não se perde: vira texto assim que a voz chega.</li>
 <li><b>IA local com &quot;Baixar&quot;.</b> Em Ajustes › IA local, cada modelo que falta tem um botão &quot;Baixar&quot;, com o andamento na tela. Trazer os arquivos à mão ficou recolhido, para quem está sem internet.</li>
 <li><b>Ajustes revisados.</b> &quot;Microfone&quot; e &quot;Teste de voz&quot; viraram um cartão só, &quot;Microfone e voz&quot;. Saíram dos textos o que já não existe (o check-in, o &quot;pegar mensagem&quot;, a divergência entre ambientes e a voz pela AWS).</li>
-</ul>
-<h3>0.73.0</h3>
-<ul class="news">
-<li><b>O Reorganizar lembra do que você respondeu.</b> Diga &quot;não sou responsável&quot; (ou &quot;é de outro sistema&quot;) e o Maestro não pergunta mais desse card nas próximas vezes. &quot;Deixar como está&quot; segura a mesma pergunta por 14 dias, e o que você contar de um card (&quot;esperando a infra&quot;) volta na conversa seguinte. Em &quot;O que eu lembro&quot;, no alto da conversa, dá para esquecer. Fica só neste computador.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -339,7 +340,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.77.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.78.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

@@ -38,7 +38,29 @@ export const spokenTexts = {
   type: 'Tipo',
   typeDefault: (name: string) => (name ? `Padrão do time (${name})` : 'Padrão do time'),
   cardTitle: 'Título',
-  summary: 'Descrição',
+  summary: 'Resumo',
+  /** A descrição padrão: as três partes e o andamento (0.78.0). */
+  story: 'Descrição no padrão',
+  asked: 'O que foi pedido',
+  done: 'O que foi feito',
+  donePlaceholder: 'Ainda não começou',
+  next: 'O que falta',
+  progress: 'Andamento',
+  progressValue: (n: number) => `${n}%`,
+  /** Os campos do board. */
+  planning: 'Como o time preenche',
+  tags: 'Tags',
+  tagsHint: 'Separe por vírgula. As do time aparecem ao digitar.',
+  sprint: 'Sprint',
+  sprintNone: 'Sem sprint',
+  sprintCurrent: (name: string) => `${name} (a de agora)`,
+  start: 'Início',
+  target: 'Fim previsto',
+  effort: (label?: string) => label ?? 'Esforço',
+  /** Os campos que vão sozinhos, como o time sempre preenche. */
+  habits: (list: string) => `Vai também, como nos outros cards do time: ${list}.`,
+  patternRead: (n: number) => `Padrão tirado dos ${n} cards mais novos do board.`,
+  patternNone: 'Não deu para ler o padrão do board agora: o card vai com o que está aqui.',
   criteria: 'Critérios de aceite',
   criteriaHint: 'Um por linha.',
   criteriaCount: (n: number) => (n === 0 ? 'Critérios de aceite (nenhum)' : `Critérios de aceite (${n})`),
@@ -71,5 +93,5 @@ export const spokenTexts = {
   nothingUnderstood: 'Não deu para tirar um card disso. Tente dizer de novo, com o que precisa ser feito.',
   /** Ctrl K e o "?" do glossário. */
   command: 'Falar um pedido ou card (microfone)',
-  help: 'Clique no microfone, fale o card como falaria com alguém e confira o rascunho (tipo, título, descrição, onde fica na árvore). Só o seu clique em “Criar” manda para o Azure.',
+  help: 'Clique no microfone, fale o card como falaria com alguém e confira o rascunho: tipo, título, a descrição no padrão (o que foi pedido, o que foi feito, como está), tags, sprint, datas, esforço e onde fica na árvore, como o time preenche os outros cards do board. Só o seu clique em “Criar” manda para o Azure.',
 };

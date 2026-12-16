@@ -12,6 +12,8 @@ import { LOG_TAIL_LINES, logTail } from '@shared/domain/delivery/build-failure';
 import { findSecretsInLog } from '@shared/domain/delivery/log-secrets';
 import { advsecBase, readAzureAlert } from '@shared/domain/quality/security-alerts';
 import { MAX_DEPTH, movesFrom, pathsOf, sortChildren } from '@shared/domain/tasks/cards';
+import { BOARD_SAMPLE_MAX, boardPatternOf } from '@shared/domain/tasks/board-pattern';
+import type { BoardIteration, BoardPattern, BoardSample } from '@shared/domain/tasks/board-pattern';
 import { TEAM_BRANCHES_PER_REPOSITORY, TEAM_FILES_PER_BRANCH } from '@shared/domain/delivery/team';
 import type { FoundBranch, TeamBuild, TeamPullRequest } from '@shared/domain/delivery/team';
 import { NOTICE_TAG, noticeCardType, noticeDescription, noticeTitle, readNoticeText } from '@shared/domain/delivery/homolog-notice';
@@ -38,6 +40,8 @@ import type { Http } from '../http';
  */
 
 const API = 'api-version=7.1';
+/** Por quanto tempo o padrão do board lido vale: o time não muda de jeito a cada minuto. */
+const PATTERN_MS = 10 * 60_000;
 /** Quantos alertas de segurança por repositório: os mais graves primeiro; o resto fica no Azure. */
 const SECURITY_ALERTS_TOP = 200;
 /** Os comentários em cards ainda estão em preview na interface do Azure DevOps. */
@@ -427,6 +431,16 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
   const targets = new Map<string, Promise<CardTarget>>();
   /** Os tipos de card de cada projeto: o processo quase nunca muda, lido uma vez. */
   const types = new Map<string, Promise<CardTypeInfo[]>>();
+  /** Como cada time preenche os cards: lido de novo depois de alguns minutos. */
+  const patterns = new Map<string, { at: number; pattern: Promise<BoardPattern> }>();
+
+  /** O time padrão de um projeto (vazio quando não dá para ler). */
+  async function defaultTeamOf(at: string, project: string, authorization: string): Promise<string> {
+    return http
+      .json<{ defaultTeam?: { name?: string } }>(`${at}/_apis/projects/${encodeURIComponent(project)}?${API}`, { auth: authorization })
+      .then((answer) => answer.data.defaultTeam?.name ?? '')
+      .catch(() => '');
+  }
 
   /** Os cards da própria pessoa num projeto que batem com uma consulta: só os números. */
   async function idsOf(at: string, project: string, query: string, authorization: string, signal?: AbortSignal): Promise<number[]> {
@@ -679,12 +693,7 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
           const at = base(org);
           const authorization = await auth();
           // Sem time escolhido (o projeto dos cards antes de se saber os times dele): o time padrão do projeto.
-          const chosen =
-            team ||
-            (await http
-              .json<{ defaultTeam?: { name?: string } }>(`${at}/_apis/projects/${encodeURIComponent(project)}?${API}`, { auth: authorization })
-              .then((answer) => answer.data.defaultTeam?.name ?? '')
-              .catch(() => ''));
+          const chosen = team || (await defaultTeamOf(at, project, authorization));
           if (!chosen) return { type: 'User Story', areaPath: project };
           const teamAt = `${at}/${encodeURIComponent(project)}/${encodeURIComponent(chosen)}`;
           const [area, backlog] = await Promise.all([
@@ -737,6 +746,50 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         types.set(key, found);
       }
       return found;
+    },
+
+    boardPattern(org, project, team, signal) {
+      const key = [base(org), project, team].join('\n');
+      const kept = patterns.get(key);
+      if (kept && Date.now() - kept.at < PATTERN_MS) return kept.pattern;
+      const pattern = (async (): Promise<BoardPattern> => {
+        const at = base(org);
+        const authorization = await auth(signal);
+        const target = await service.cardTarget(org, project, team);
+        const area = target.areaPath.replace(/'/g, "''");
+        const query = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AreaPath] UNDER '${area}' AND [System.CreatedDate] >= @Today - 120 ORDER BY [System.CreatedDate] DESC`;
+        const ids = (await idsOf(at, project, query, authorization, signal)).slice(0, BOARD_SAMPLE_MAX);
+        const samples: BoardSample[] = [];
+        if (ids.length > 0) {
+          // Sem `fields`: o Azure devolve todos os campos preenchidos de cada card, os da empresa também.
+          const { data } = await http.json<{ value?: Array<WorkItemEntry | null> }>(`${at}/_apis/wit/workitems?ids=${ids.join(',')}&errorPolicy=omit&${API}`, { auth: authorization, signal });
+          for (const entry of data.value ?? []) {
+            const fields = entry?.fields;
+            if (!fields) continue;
+            samples.push({ type: String(fields['System.WorkItemType'] ?? ''), title: String(fields['System.Title'] ?? ''), fields });
+          }
+        }
+        const chosen = team || (await defaultTeamOf(at, project, authorization));
+        let iterations: BoardIteration[] = [];
+        if (chosen) {
+          type Iteration = { name?: string; path?: string; attributes?: { startDate?: string | null; finishDate?: string | null; timeFrame?: string } };
+          const answer = await http
+            .json<{ value?: Iteration[] }>(`${at}/${encodeURIComponent(project)}/${encodeURIComponent(chosen)}/_apis/work/teamsettings/iterations?${API}`, { auth: authorization, signal })
+            .catch(() => null);
+          iterations = (answer?.data.value ?? []).flatMap((each): BoardIteration[] => {
+            const when = each.attributes?.timeFrame;
+            if (!each.path || (when !== 'current' && when !== 'future')) return [];
+            const day = (value: string | null | undefined): string | undefined => (value ? value.slice(0, 10) : undefined);
+            const start = day(each.attributes?.startDate);
+            const finish = day(each.attributes?.finishDate);
+            return [{ path: each.path, name: each.name ?? each.path, when, ...(start ? { start } : {}), ...(finish ? { finish } : {}) }];
+          });
+        }
+        return boardPatternOf(samples, iterations);
+      })();
+      pattern.catch(() => patterns.delete(key));
+      patterns.set(key, { at: Date.now(), pattern });
+      return pattern;
     },
 
     async createCard(org, project, type, fields, options = {}) {
