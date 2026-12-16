@@ -46,6 +46,8 @@ export type ConnectionStep =
       kind: 'choose-projects';
       projects: Array<{ name: string; chosen: boolean; boards?: boolean; repositories?: string[] }>;
       cardsProject?: string;
+      /** Todos os projetos da organização, para escolher o que guarda os cards: ele pode não ter time da pessoa nem código. */
+      cardsChoices?: string[];
     };
 
 /** Por que uma conexão precisa de atenção. Cada motivo é dito em palavras simples, com o que fazer. */

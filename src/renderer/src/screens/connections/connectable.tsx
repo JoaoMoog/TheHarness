@@ -55,7 +55,8 @@ export function Step({ connection }: { connection: Connection & { id: Connectabl
       const repositories = Object.fromEntries(fresh.map((project) => [project.name, picked[project.name] ?? project.repositories ?? []]));
       void api.connect('azure', { projects: working, cardsProject, ...(fresh.length > 0 ? { repositories } : {}) });
     };
-    const withBoards = step.projects.filter((project) => project.boards).map((project) => project.name);
+    // Qualquer projeto da organização pode ser o dos cards, mesmo um sem time seu nem código.
+    const withBoards = step.cardsChoices ?? step.projects.map((project) => project.name);
     const anyInUse = step.projects.some((project) => project.chosen);
     return (
       <form onSubmit={submit} className="flex flex-col gap-3">
@@ -107,7 +108,7 @@ export function Step({ connection }: { connection: Connection & { id: Connectabl
           )}
           {anyInUse ? <p className="text-caption text-muted-foreground">{t.connections.step.laterInSystems}</p> : null}
         </fieldset>
-        {withBoards.length > 1 ? (
+        {withBoards.length > 0 ? (
           <div className="flex flex-col gap-1.5">
             <Field label={t.connections.cardsProject.question} htmlFor={cardsId}>
               <Select id={cardsId} value={cardsProject} onChange={(event) => setCardsProject(event.target.value)}>

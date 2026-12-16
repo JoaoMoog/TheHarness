@@ -24,8 +24,9 @@ export function CardsProjectPanel(): ReactNode {
   const [saving, setSaving] = useState(false);
   const id = useId();
   const words = t.connections.cardsProject;
-  const withBoards = snapshot.azureProjects.filter((project) => project.boards.length > 0).map((project) => project.name);
-  const options = current && !withBoards.includes(current) ? [current, ...withBoards] : withBoards;
+  // Todos os projetos da organização: o que guarda os cards quase nunca é um dos sistemas, e pode não ter time seu.
+  const all = snapshot.azureProjects.map((project) => project.name);
+  const options = current && !all.includes(current) ? [current, ...all] : all;
   // O sistema que era o próprio projeto escolhido sai: ele vira só o lugar dos cards.
   const leaving = draft
     ? snapshot.systems.filter((system) => system.code.azureProject === draft && (system.pipelines.azureProject === draft || !system.pipelines.azureProject))
@@ -107,7 +108,7 @@ function Where({
         {fixed ? <span className="text-caption font-normal text-muted-foreground">{fixed}</span> : null}
       </p>
       <Field label={t.connections.project} htmlFor={id}>
-        <Select id={id} value={project} disabled={Boolean(fixed)} onChange={(event) => onProject(event.target.value)}>
+        <Select id={id} value={project} onChange={(event) => onProject(event.target.value)}>
           {options.map((name) => (
             <option key={name} value={name}>
               {name}
@@ -199,11 +200,13 @@ export function SystemCard({ system }: { system: SystemDef }): ReactNode {
   // O projeto que só guarda cards fica de fora do código e das pipelines.
   const projects = snapshot.azureProjects;
   const codeProjects = projects.filter((project) => project.name !== cardsProject);
-  const withBoards = projects.filter((project) => project.boards.length > 0).map((project) => project.name);
+  // Os cards podem estar em qualquer projeto da organização, mesmo num sem time seu nem código.
+  const allProjects = projects.map((project) => project.name);
   const withCode = codeProjects.filter((project) => project.repositories.length > 0).map((project) => project.name);
   const withPipelines = codeProjects.filter((project) => project.pipelines.length > 0).map((project) => project.name);
   const boards = projects.find((project) => project.name === draft.cards.azureProject)?.boards ?? [];
-  const boardOptions = draft.cards.board && !boards.includes(draft.cards.board) ? [draft.cards.board, ...boards] : boards;
+  // Sem times conhecidos do projeto, fica o time padrão dele (o Azure diz qual na hora de criar o card).
+  const boardOptions = draft.cards.board && !boards.includes(draft.cards.board) ? [draft.cards.board, ...boards] : boards.length > 0 ? boards : [''];
   const repositories = snapshot.repositories.filter((repository) => system.repositoryIds.includes(repository.id));
   const tableId = `repositories-${system.id}`;
   // Os repositórios que dá para escolher: os do projeto do código, e os que o sistema já usa de outro projeto.
@@ -275,7 +278,7 @@ export function SystemCard({ system }: { system: SystemDef }): ReactNode {
               id={`cards-project-${system.id}`}
               question={t.connections.whereCards}
               project={draft.cards.azureProject}
-              projects={withBoards}
+              projects={allProjects}
               {...(cardsProject && draft.cards.azureProject === cardsProject ? { fixed: t.connections.cardsProject.fixed } : {})}
               onProject={(azureProject) => {
                 const first = projects.find((project) => project.name === azureProject)?.boards[0] ?? '';
@@ -290,7 +293,7 @@ export function SystemCard({ system }: { system: SystemDef }): ReactNode {
                 >
                   {boardOptions.map((board) => (
                     <option key={board} value={board}>
-                      {board}
+                      {board || t.connections.cardsProject.defaultTeam}
                     </option>
                   ))}
                 </Select>

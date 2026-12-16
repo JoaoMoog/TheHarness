@@ -225,7 +225,12 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       write(
         connected.patchConnection(read(), 'azure', {
           status: 'connecting',
-          step: { kind: 'choose-projects', projects, ...(cardsProject ? { cardsProject } : {}) },
+          step: {
+            kind: 'choose-projects',
+            projects,
+            cardsChoices: discovery.projects.map((project) => project.name),
+            ...(cardsProject ? { cardsProject } : {}),
+          },
           account: signedIn.account,
           method: signedIn.method,
           detail: signedIn.org.replace(/^https?:\/\//, ''),

@@ -65,7 +65,7 @@ export function ConnectionsScreen(): ReactNode {
             <p className="mt-1 text-muted-foreground">{t.connections.systemsIntro}</p>
           </div>
           {/* Antes dos sistemas: dizer qual projeto só guarda cards muda onde os cards de cada um moram. */}
-          {snapshot.azureProjects.some((project) => project.boards.length > 0) ? <CardsProjectPanel key={snapshot.settings.cardsProject ?? ''} /> : null}
+          {snapshot.azureProjects.length > 0 ? <CardsProjectPanel key={snapshot.settings.cardsProject ?? ''} /> : null}
           {snapshot.systems.map((system) => (
             // Quando o projeto dos cards muda, o rascunho de cada sistema recomeça do que ficou valendo.
             <SystemCard key={`${system.id}:${system.cards.azureProject}:${system.cards.board}`} system={system} />

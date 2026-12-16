@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.69.0',
+    items: [
+      {
+        title: 'Todos os projetos para os cards',
+        text: 'Em Conexões › Sistemas, a escolha de onde ficam os cards agora lista todos os projetos da organização, também os que não têm código nem um time seu. O Maestro passa a ler os times de todos os projetos; num projeto sem time conhecido, os cards vão para o time padrão dele.',
+        go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
+      },
+    ],
+  },
+  {
     version: '0.68.0',
     items: [
       {

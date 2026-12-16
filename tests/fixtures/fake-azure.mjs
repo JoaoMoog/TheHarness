@@ -28,6 +28,8 @@ const TEAMS = [
   { name: 'Squad Boletos', projectName: 'Pagamentos', projectId: 'p-1' },
   { name: 'Aprovações Team', projectName: 'Aprovações', projectId: 'p-2' },
 ];
+// Times de que a pessoa não faz parte: só vêm na lista de todos os times (o projeto que guarda os cards).
+const OTHER_TEAMS = [{ name: 'Legado Team', projectName: 'Legado', projectId: 'p-3' }];
 
 function repository(id, project, name, defaultBranch = 'refs/heads/main') {
   const url = (base) => `${base}/${FAKE_ORG}/${encodeURIComponent(project.name)}/_git/${encodeURIComponent(name)}`;
@@ -259,7 +261,7 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
       return;
     }
     if (key === '_apis/teams') {
-      json(200, { count: TEAMS.length, value: url.searchParams.get('$mine') === 'true' ? TEAMS : [] });
+      json(200, { count: TEAMS.length, value: url.searchParams.get('$mine') === 'true' ? TEAMS : [...TEAMS, ...OTHER_TEAMS] });
       return;
     }
     // O trabalho do time: as branches com o último commit, e o que cada uma muda.
@@ -535,6 +537,13 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
         json(200, comment);
         return;
       }
+    }
+    // Um projeto: o time padrão dele.
+    if (parts.length === 4 && parts[1] === '_apis' && parts[2] === 'projects') {
+      const project = PROJECTS.find((each) => each.name === parts[3] || each.id === parts[3]);
+      if (!project) return json(404, { message: 'projeto não encontrado' });
+      json(200, { ...project, defaultTeam: { name: `${project.name} Team` } });
+      return;
     }
     // Para onde vão os cards novos de um time: a área dele e o tipo que o backlog dele adiciona.
     if (parts.length === 7 && parts.slice(3).join('/') === '_apis/work/teamsettings/teamfieldvalues') {

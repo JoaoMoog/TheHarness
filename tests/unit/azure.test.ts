@@ -60,10 +60,10 @@ describe('Azure DevOps, só leitura', () => {
     expect(steps).toEqual([]);
 
     const { projects, repositories } = await azure.discover(fake.org);
-    // Em ordem, sem o projeto que está sendo apagado; um quadro é um time de que a pessoa faz parte.
+    // Em ordem, sem o projeto que está sendo apagado; um quadro é um time, também dos que a pessoa não faz parte.
     expect(projects).toEqual([
       { name: 'Aprovações', boards: ['Aprovações Team'], repositories: ['aprovacoes'], pipelines: [] },
-      { name: 'Legado', boards: [], repositories: [], pipelines: [] },
+      { name: 'Legado', boards: ['Legado Team'], repositories: [], pipelines: [] },
       { name: 'Pagamentos', boards: ['Pagamentos Team', 'Squad Boletos'], repositories: ['pagamentos-api', 'pagamentos-web'], pipelines: [] },
     ]);
     // Um repositório desativado fica de fora; a branch perde o "refs/heads/".
@@ -290,6 +290,8 @@ describe('criando um card no Azure', () => {
     // Lido uma vez por time.
     await azure.cardTarget(fake.org, 'Pagamentos', 'Squad Boletos');
     expect(fake.calls.filter((call) => call.path.endsWith('/teamfieldvalues'))).toHaveLength(1);
+    // Sem time escolhido (o projeto dos cards antes de se saber os times dele): o time padrão do projeto.
+    expect(await azure.cardTarget(fake.org, 'Legado', '')).toEqual({ type: 'User Story', areaPath: 'Legado\\Legado Team' });
 
     const fields = [
       { op: 'add' as const, path: '/fields/System.Title', value: 'Juros do boleto' },

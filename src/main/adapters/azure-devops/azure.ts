@@ -571,8 +571,13 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       const authorization = await auth(signal);
       const [projects, teams, repositories] = await Promise.all([
         http.all<ProjectEntry>(`${at}/_apis/projects?${API}&$top=500`, { auth: authorization, signal }),
-        // Os times de que a pessoa faz parte: o quadro de um projeto é o backlog de um time.
-        http.all<TeamEntry>(`${at}/_apis/teams?$mine=true&$top=1000&api-version=7.1-preview.3`, { auth: authorization, signal }).catch(() => [] as TeamEntry[]),
+        // Os times de todos os projetos: o quadro de um projeto é o backlog de um time. Todos, e não só os da
+        // pessoa, porque o projeto que guarda os cards costuma ter times de que ela não faz parte.
+        // Sem permissão para ver todos, ficam os times dela.
+        http
+          .all<TeamEntry>(`${at}/_apis/teams?$top=1000&api-version=7.1-preview.3`, { auth: authorization, signal })
+          .catch(() => http.all<TeamEntry>(`${at}/_apis/teams?$mine=true&$top=1000&api-version=7.1-preview.3`, { auth: authorization, signal }))
+          .catch(() => [] as TeamEntry[]),
         http.all<RepositoryEntry>(`${at}/_apis/git/repositories?includeAllUrls=true&${API}`, { auth: authorization, signal }),
       ]);
 
@@ -663,7 +668,15 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         target = (async (): Promise<CardTarget> => {
           const at = base(org);
           const authorization = await auth();
-          const teamAt = `${at}/${encodeURIComponent(project)}/${encodeURIComponent(team)}`;
+          // Sem time escolhido (o projeto dos cards antes de se saber os times dele): o time padrão do projeto.
+          const chosen =
+            team ||
+            (await http
+              .json<{ defaultTeam?: { name?: string } }>(`${at}/_apis/projects/${encodeURIComponent(project)}?${API}`, { auth: authorization })
+              .then((answer) => answer.data.defaultTeam?.name ?? '')
+              .catch(() => ''));
+          if (!chosen) return { type: 'User Story', areaPath: project };
+          const teamAt = `${at}/${encodeURIComponent(project)}/${encodeURIComponent(chosen)}`;
           const [area, backlog] = await Promise.all([
             http.json<{ defaultValue?: string }>(`${teamAt}/_apis/work/teamsettings/teamfieldvalues?${API}`, { auth: authorization }),
             http.json<{ requirementBacklog?: { defaultWorkItemType?: { name?: string }; workItemTypes?: Array<{ name?: string }> } }>(
