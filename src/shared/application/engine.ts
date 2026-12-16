@@ -877,6 +877,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     reorganizeStart: reorganize.reorganizeStart,
     reorganizeAnswer: reorganize.reorganizeAnswer,
     reorganizeSubmit: reorganize.reorganizeSubmit,
+    reorganizeRemember: reorganize.reorganizeRemember,
     proposeSlices: planning.proposeSlices,
     saveSlices: planning.saveSlices,
     createSlices: planning.createSlices,

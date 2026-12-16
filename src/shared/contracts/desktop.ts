@@ -104,6 +104,7 @@ const LISTED_METHODS = [
   'reorganizeStart',
   'reorganizeAnswer',
   'reorganizeSubmit',
+  'reorganizeRemember',
   'proposeSlices',
   'saveSlices',
   'createSlices',

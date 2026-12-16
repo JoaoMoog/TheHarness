@@ -66,6 +66,8 @@ export interface ReorgOption {
   id: string;
   label: string;
   changes: ReorgChange[];
+  /** O que se guarda ao escolher (o "não é meu", o "deixar como está"). */
+  remember?: ReorgRemember;
 }
 
 /** Uma pergunta do PO sobre um card. */
@@ -82,6 +84,8 @@ export interface ReorgQuestion {
   /** O motivo em poucas palavras, que acompanha cada mudança dela. */
   why: string;
   options: ReorgOption[];
+  /** O que a pessoa disse deste card da outra vez, quando disse. */
+  before?: string;
 }
 
 /** O panorama, as perguntas e o que a IA já deixou escrito. */
@@ -98,6 +102,10 @@ export interface ReorgSession {
   offline?: boolean;
   credits?: number;
   model?: string;
+  /** O que o Maestro lembra das outras conversas (o "O que eu lembro" do modal). */
+  memory?: ReorgMemory[];
+  /** Quantos cards ficaram de fora porque a pessoa disse que não são dela. */
+  skipped?: number;
 }
 
 /** O que a resposta escrita (ou falada) a uma pergunta quer dizer. */
@@ -105,6 +113,8 @@ export interface ReorgAnswer {
   reply: string;
   changes: ReorgChange[];
   by: 'ai' | 'rules';
+  /** O que ficou guardado na memória com esta resposta. */
+  remembered?: ReorgRemember;
 }
 
 /** Quantos dias sem nada para um card em andamento ser "parado". */
@@ -227,6 +237,7 @@ export interface ReorgWords {
     detail: string;
     keep: string;
     stillDoing: string;
+    notMine: string;
   };
   why(signal: ReorgSignal, card: ReorgCard): string;
 }
@@ -242,10 +253,14 @@ export function reorgQuestions(
   words: ReorgWords,
   hints: ReorgHints = {},
   hasChildren: (card: ReorgCard) => boolean = (card) => card.openChildren !== undefined && grouping(card.type),
+  memory: readonly ReorgMemory[] = [],
+  now: Date = new Date(),
 ): ReorgQuestion[] {
   const out: ReorgQuestion[] = [];
   const o = words.option;
+  const skip = notMine(memory);
   for (const card of cards) {
+    if (skip.has(card.cardId)) continue;
     const can = moves.get(card.cardId) ?? [];
     const state = (goal: 'done' | 'start' | 'back', label: (to: string) => string, signal: ReorgSignal): ReorgOption | null => {
       const to = stateTo(can, goal);
@@ -253,13 +268,17 @@ export function reorgQuestions(
         ? { id: `${goal}`, label: label(to), changes: [withId({ kind: 'state', cardId: card.cardId, title: card.title, from: card.state, to, why: words.why(signal, card) })] }
         : null;
     };
-    const keep: ReorgOption = { id: 'keep', label: o.keep, changes: [] };
-    const base = { cardId: card.cardId, taskId: card.taskId, title: card.title, type: card.type, state: card.state };
+    const keeping = (signal: ReorgSignal, label: string): ReorgOption => ({ id: 'keep', label, changes: [], remember: { cardId: card.cardId, title: card.title, kind: 'keep', signal, state: card.state } });
+    const notMineOption: ReorgOption = { id: 'not-mine', label: o.notMine, changes: [], remember: { cardId: card.cardId, title: card.title, kind: 'not-mine' } };
+    const before = noteOf(memory, card.cardId)?.text;
+    const base = { cardId: card.cardId, taskId: card.taskId, title: card.title, type: card.type, state: card.state, ...(before ? { before } : {}) };
     for (const signal of signalsOf(card, hasChildren(card))) {
+      if (held(memory, card, signal, now)) continue;
+      const keep = keeping(signal, o.keep);
       let options: Array<ReorgOption | null> = [];
       if (signal === 'live-open' || signal === 'children-done') options = [state('done', o.done, signal), keep];
       else if (signal === 'started-not-moved') options = [state('start', o.start, signal), keep];
-      else if (signal === 'idle') options = [state('done', o.done, signal), state('back', o.back, signal), { id: 'keep', label: o.stillDoing, changes: [] }];
+      else if (signal === 'idle') options = [state('done', o.done, signal), state('back', o.back, signal), keeping(signal, o.stillDoing)];
       else if (signal === 'loose') {
         const choices = parentChoices(card, cards);
         const hinted = hints.parents?.get(card.cardId);
@@ -279,7 +298,7 @@ export function reorgQuestions(
       const real = options.filter((each): each is ReorgOption => each !== null);
       // Só pergunta o que tem o que propor além de "deixar".
       if (!real.some((each) => each.changes.length > 0)) continue;
-      out.push({ id: `${signal}:${card.cardId}`, signal, ...base, ask: words.ask(signal, card), why: words.why(signal, card), options: real });
+      out.push({ id: `${signal}:${card.cardId}`, signal, ...base, ask: words.ask(signal, card), why: words.why(signal, card), options: [...real, notMineOption] });
     }
   }
   return out.sort((a, b) => SIGNAL_ORDER.indexOf(a.signal) - SIGNAL_ORDER.indexOf(b.signal)).slice(0, MAX_QUESTIONS);
@@ -388,9 +407,12 @@ export function readReorgAnswer(value: unknown, question: ReorgQuestion, moves: 
   const comment = typeof entry['comment'] === 'string' ? entry['comment'].trim().slice(0, 1000) : '';
   if (comment) changes.push(withId({ kind: 'comment', ...base, taskId: question.taskId, text: comment, why }));
   const summary = typeof entry['summary'] === 'string' ? entry['summary'].trim().slice(0, 4000) : '';
+  const memoryText = text(entry['memory'], 600);
+  // "Não é meu": nada muda no card; o Maestro só guarda e não pergunta mais dele.
+  if (entry['notMine'] === true) return { reply, changes: [], by: 'ai', remembered: { cardId: question.cardId, title: question.title, kind: 'not-mine', ...(memoryText ? { text: memoryText } : {}) } };
   if (summary) changes.push(withId({ kind: 'detail', ...base, summary, acceptance: lines(entry['acceptance']), why }));
-  if (!reply && changes.length === 0) return null;
-  return { reply, changes, by: 'ai' };
+  if (!reply && changes.length === 0 && !memoryText) return null;
+  return { reply, changes, by: 'ai', ...(memoryText ? { remembered: { cardId: question.cardId, title: question.title, kind: 'note', text: memoryText } } : {}) };
 }
 
 /**
@@ -406,3 +428,100 @@ export function mergeChanges(changes: readonly ReorgChange[]): ReorgChange[] {
   }
   return [...out.values()];
 }
+
+/* ------------------------------------------------------------ a memória */
+
+/**
+ * O que o Maestro guarda do que a pessoa respondeu, para a próxima conversa
+ * (só neste computador, nos Ajustes; nada vai para o Azure):
+ * - `not-mine`: o card não é dela (outro sistema, outro time): não pergunta mais dele;
+ * - `keep`: ela disse para deixar como está: a mesma pergunta só volta depois de um tempo, ou se o card mudar de estado;
+ * - `note`: o que ela contou do card ("esperando a infra"), que o PO leva em conta da próxima vez.
+ */
+export interface ReorgMemory {
+  cardId: number;
+  title: string;
+  kind: 'not-mine' | 'keep' | 'note';
+  /** Em `keep`: a pergunta que não volta por enquanto. */
+  signal?: ReorgSignal;
+  /** Em `keep`: o estado do card quando ela respondeu; se ele mudar, a pergunta volta. */
+  state?: string;
+  /** O que ela disse, nas palavras dela (o motivo, o recado). */
+  text?: string;
+  at: string;
+}
+
+/** O que se guarda de uma resposta, antes de ganhar a hora. */
+export type ReorgRemember = Omit<ReorgMemory, 'at'>;
+
+/** Quantas lembranças ficam guardadas, as mais novas. */
+export const MEMORY_KEPT = 200;
+/** Por quantos dias um "deixar como está" segura a mesma pergunta. */
+export const KEEP_DAYS = 14;
+
+const SIGNALS: readonly ReorgSignal[] = SIGNAL_ORDER;
+const KINDS: readonly ReorgMemory['kind'][] = ['not-mine', 'keep', 'note'];
+
+/** Lê a memória guardada, venha como vier: o que não se entende fica de fora. */
+export function readReorgMemory(value: unknown): ReorgMemory[] {
+  if (!Array.isArray(value)) return [];
+  const out: ReorgMemory[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const entry = raw as Record<string, unknown>;
+    const cardId = entry['cardId'];
+    const kind = KINDS.find((each) => each === entry['kind']);
+    const at = typeof entry['at'] === 'string' ? entry['at'] : '';
+    if (typeof cardId !== 'number' || !Number.isInteger(cardId) || cardId <= 0 || !kind || !at) continue;
+    const signal = SIGNALS.find((each) => each === entry['signal']);
+    const state = text(entry['state'], 120);
+    const said = text(entry['text'], 600);
+    out.push({ cardId, title: text(entry['title'], 300), kind, ...(signal ? { signal } : {}), ...(state ? { state } : {}), ...(said ? { text: said } : {}), at: at.slice(0, 40) });
+  }
+  return out.slice(0, MEMORY_KEPT);
+}
+
+/**
+ * A memória com o que acabou de ser dito: a lembrança nova fica por cima da
+ * antiga do mesmo card e do mesmo tipo (um "não é meu" troca o anterior; um
+ * "deixar como está" vale por pergunta). As mais novas primeiro.
+ */
+export function remember(memory: readonly ReorgMemory[], entries: readonly ReorgRemember[], at: string): ReorgMemory[] {
+  const same = (a: Pick<ReorgMemory, 'cardId' | 'kind' | 'signal'>, b: Pick<ReorgMemory, 'cardId' | 'kind' | 'signal'>): boolean =>
+    a.cardId === b.cardId && a.kind === b.kind && (a.kind !== 'keep' || a.signal === b.signal);
+  let next = [...memory];
+  for (const entry of entries) {
+    next = next.filter((each) => !same(each, entry));
+    next.unshift({ ...entry, at });
+  }
+  return next.slice(0, MEMORY_KEPT);
+}
+
+/** Esquece as lembranças de um card (todas, ou só de um tipo). */
+export function forget(memory: readonly ReorgMemory[], cardId: number, kind?: ReorgMemory['kind']): ReorgMemory[] {
+  return memory.filter((each) => each.cardId !== cardId || (kind !== undefined && each.kind !== kind));
+}
+
+/** Os cards que a pessoa disse que não são dela. */
+export const notMine = (memory: readonly ReorgMemory[]): Set<number> => new Set(memory.filter((each) => each.kind === 'not-mine').map((each) => each.cardId));
+
+/** Se a pergunta ainda está segurada por um "deixar como está": dentro do prazo e com o card no mesmo estado. */
+export function held(memory: readonly ReorgMemory[], card: Pick<ReorgCard, 'cardId' | 'state'>, signal: ReorgSignal, now: Date): boolean {
+  return memory.some(
+    (each) =>
+      each.kind === 'keep' &&
+      each.cardId === card.cardId &&
+      each.signal === signal &&
+      (!each.state || each.state === card.state) &&
+      now.getTime() - Date.parse(each.at) < KEEP_DAYS * 86_400_000,
+  );
+}
+
+/** O recado mais novo que a pessoa deixou sobre o card. */
+export const noteOf = (memory: readonly ReorgMemory[], cardId: number): ReorgMemory | undefined =>
+  memory.find((each) => each.cardId === cardId && (each.kind === 'note' || each.kind === 'keep') && Boolean(each.text));
+
+const NOT_MINE = /\b(nao (sou|e) (eu )?(o |a )?responsavel|nao (e|eh|ta|esta) (comigo|meu|minha|do meu|da minha)|nao e meu|nao e minha|de outr[oa] (sistema|time|equipe|pessoa|squad|area)|outr[oa] (sistema|time|equipe|squad) (cuida|que cuida|e responsavel)|nem e meu|nem e minha|caiu comigo por engano|me atribuiram errado)/;
+
+/** Pelas regras: a resposta diz que o card não é da pessoa. */
+export const saysNotMine = (said: string): boolean => NOT_MINE.test(plain(said));

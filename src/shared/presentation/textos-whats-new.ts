@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.73.0',
+    items: [
+      {
+        title: 'O Reorganizar lembra do que você respondeu',
+        text: 'Diga "não sou responsável" (ou "é de outro sistema") e o Maestro não pergunta mais desse card nas próximas vezes. "Deixar como está" segura a mesma pergunta por 14 dias, e o que você contar de um card ("esperando a infra") volta na conversa seguinte. Em "O que eu lembro", no alto da conversa, dá para esquecer. Fica só neste computador.',
+        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.72.0',
     items: [
       {

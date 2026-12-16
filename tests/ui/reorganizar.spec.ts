@@ -65,4 +65,34 @@ test.describe('reorganizar o board', () => {
     await expect(inbox.locator('[data-approval-batch]').first()).toContainText('Reorganizar o board');
     await expect(inbox).toContainText('Mudar #4540 Arquivo de retorno processado duas vezes para “Resolved”');
   });
+
+  test('"Não sou responsável" fica lembrado: o card não volta na próxima conversa, e dá para esquecer', async ({ page }) => {
+    await page.goto('/?cenario=board#sala');
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+    const open = async () => {
+      await page.getByTestId('reorganize-open').first().click();
+      const dialog = page.getByRole('dialog', { name: 'Reorganizar o board' });
+      await expect(dialog.locator('[data-reorganize-maestro]').nth(1)).toBeVisible({ timeout: 15_000 });
+      return dialog;
+    };
+    let dialog = await open();
+    await expect(dialog).toContainText('#4540');
+    await dialog.getByRole('button', { name: 'Não sou responsável' }).click();
+    await expect(dialog).toContainText('Não pergunto mais dele');
+    await dialog.getByRole('button', { name: 'Fechar' }).first().click();
+    await expect(dialog).toBeHidden();
+
+    dialog = await open();
+    await expect(dialog).toContainText('Deixei de fora 1 card que você disse não ser seu.');
+    await expect(dialog).not.toContainText('#4540 “');
+    await dialog.getByRole('button', { name: 'O que eu lembro (1)' }).click();
+    const memory = dialog.getByTestId('reorganize-memory');
+    await expect(memory).toContainText('Não é seu');
+    await memory.getByRole('button', { name: /^Esquecer o que lembro de #4540/ }).click();
+    await expect(dialog.getByRole('button', { name: 'O que eu lembro (0)' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Fechar' }).first().click();
+
+    dialog = await open();
+    await expect(dialog).toContainText('já está em produção, mas o card segue em “Active”');
+  });
 });

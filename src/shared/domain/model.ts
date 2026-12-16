@@ -1,3 +1,4 @@
+import type { ReorgMemory } from './tasks/reorganize';
 import type { Recipe } from './habits/recipes';
 import type { Pin } from './habits/pins';
 import type { PrEnvSettings } from './delivery/pr-environments';
@@ -141,6 +142,8 @@ export interface Settings {
   dismissedApprovals?: string[];
   /** Os cards que a pessoa tirou do Maestro sem excluir no Azure: a leitura dos cards não os traz de volta. */
   removedCards?: number[];
+  /** O que a pessoa respondeu em "Reorganizar o board" e o Maestro guarda para a próxima vez (`domain/tasks/reorganize`): "não sou responsável", "deixar como está", recados. */
+  reorgMemory?: ReorgMemory[];
   /** O que cada agente deve e não deve fazer, e o modelo padrão de todos (`domain/ai/agent-guides`). Ausente: os textos de fábrica. */
   agentGuides?: AgentGuides;
   /** Os fluxos de agentes por tipo de trabalho (`domain/ai/flows`). Ausente: os de fábrica. */

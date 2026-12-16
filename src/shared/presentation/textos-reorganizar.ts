@@ -38,6 +38,7 @@ export const reorgWords: ReorgWords = {
     detail: 'Usar a descrição nova',
     keep: 'Deixar como está',
     stillDoing: 'Ainda estou fazendo',
+    notMine: 'Não sou responsável',
   },
   why(signal: ReorgSignal, card: ReorgCard): string {
     switch (signal) {
@@ -138,6 +139,24 @@ export const reorganizeTexts = {
   stateGone: (to: string) => `o card não pode mais ir para “${to}” a partir de onde está.`,
   noAzure: 'o Azure DevOps não está ligado.',
   noParentLink: 'o Maestro não consegue mudar o pai por aqui.',
+  /** A memória: o que o Maestro guarda das respostas para a próxima conversa (só neste computador). */
+  memory: {
+    notMineNoted: 'Anotado: este card não é seu. Não pergunto mais dele nas próximas vezes.',
+    keepNoted: (days: number) => `Certo, fica como está. Só volto a perguntar daqui a ${days} dias, ou se o card mudar.`,
+    noteNoted: 'Anotado. Lembro disso da próxima vez.',
+    skipped: (n: number) => `Deixei de fora ${plural(n, 'card', 'cards')} que você disse não ser seu${n === 1 ? '' : 's'}.`,
+    before: (said: string) => `Da última vez você disse: “${said}”`,
+    open: (n: number) => `O que eu lembro (${n})`,
+    hint: 'O que você respondeu nas outras vezes. Fica só neste computador; esqueça o que não vale mais.',
+    kind: {
+      'not-mine': 'Não é seu',
+      keep: 'Deixar como está',
+      note: 'Recado',
+    } as Record<'not-mine' | 'keep' | 'note', string>,
+    forget: 'Esquecer',
+    forgetLabel: (card: string) => `Esquecer o que lembro de ${card}`,
+    empty: 'Ainda não lembro de nada: o que você responder aqui fica guardado para a próxima vez.',
+  },
   /** Em "Para aprovar". */
   request: {
     state: (card: string, to: string) => `Mudar ${card} para “${to}”`,

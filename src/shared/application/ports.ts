@@ -1070,6 +1070,8 @@ export type AssistInput =
         thin: boolean;
         /** Está solto, e estes são os pais possíveis. */
         parents?: Array<{ id: number; type: string; title: string }>;
+        /** O que a pessoa contou deste card numa conversa anterior (a memória do Reorganizar). */
+        note?: string;
       }>;
       model: string;
     }
@@ -1078,6 +1080,8 @@ export type AssistInput =
       kind: 'reorganize-answer';
       question: string;
       card: { id: number; type: string; state: string; title: string; summary: string };
+      /** O que a pessoa contou deste card numa conversa anterior. */
+      note?: string;
       /** Os estados para onde o card pode ir, com a categoria. */
       moves: Array<{ name: string; category: string }>;
       said: string;

@@ -12,6 +12,12 @@ import {
   reorgCounts,
   reorgQuestions,
   signalsOf,
+  forget,
+  held,
+  noteOf,
+  readReorgMemory,
+  remember,
+  saysNotMine,
   stateTo,
   thin,
 } from '@shared/domain/tasks/reorganize';
@@ -97,7 +103,7 @@ describe('as perguntas do PO', () => {
     ]);
     expect(questions[0]!.options[0]!.changes).toEqual([expect.objectContaining({ kind: 'state', cardId: 2, from: 'Active', to: 'Resolved' })]);
     expect(questions[1]!.options[0]!.changes[0]).toMatchObject({ kind: 'state', to: 'Active' });
-    expect(questions[2]!.options.map((each) => each.label)).toEqual(['Concluir (vai para “Resolved”)', 'Voltar para a fila (“New”)', 'Ainda estou fazendo']);
+    expect(questions[2]!.options.map((each) => each.label)).toEqual(['Concluir (vai para “Resolved”)', 'Voltar para a fila (“New”)', 'Ainda estou fazendo', 'Não sou responsável']);
     expect(questions[0]!.ask).toContain('já está em produção');
   });
 
@@ -264,7 +270,95 @@ describe('o que vai para a IA', () => {
     expect(prompt).toContain('<acima>Initiative 9 Pagamentos</acima>');
     expect(assistSchema(input)).toMatchObject({ required: ['summary', 'details', 'parents'] });
     expect(assistSchema({ kind: 'reorganize-answer', question: 'q', card: { id: 1, type: 'Bug', state: 'Active', title: 't', summary: '' }, moves: [], said: 's', model: 'm' })).toMatchObject({
-      required: ['reply', 'state', 'comment', 'summary', 'acceptance'],
+      required: ['reply', 'state', 'comment', 'summary', 'acceptance', 'notMine', 'memory'],
     });
+  });
+});
+
+describe('a memória do que a pessoa respondeu', () => {
+  const at = '2026-12-16T12:00:00.000Z';
+
+  it('lê só o que entende, e a lembrança nova fica por cima da antiga do mesmo card', () => {
+    expect(readReorgMemory([{ cardId: 1, title: 'A', kind: 'not-mine', at }, { cardId: 'x', kind: 'note', at }, { cardId: 2, kind: 'outro', at }, null])).toEqual([
+      { cardId: 1, title: 'A', kind: 'not-mine', at },
+    ]);
+    let memory = remember([], [{ cardId: 1, title: 'A', kind: 'note', text: 'esperando a infra' }], at);
+    memory = remember(memory, [{ cardId: 1, title: 'A', kind: 'note', text: 'a infra liberou' }], at);
+    expect(memory).toHaveLength(1);
+    expect(noteOf(memory, 1)?.text).toBe('a infra liberou');
+    memory = remember(memory, [{ cardId: 1, title: 'A', kind: 'not-mine' }], at);
+    expect(memory.map((each) => each.kind)).toEqual(['not-mine', 'note']);
+    expect(forget(memory, 1, 'not-mine').map((each) => each.kind)).toEqual(['note']);
+    expect(forget(memory, 1)).toEqual([]);
+  });
+
+  it('reconhece o "não sou responsável" e o "é de outro sistema" pelas regras', () => {
+    expect(saysNotMine('Não sou responsável por esse')).toBe(true);
+    expect(saysNotMine('esse é de outro sistema, do time de cobrança')).toBe(true);
+    expect(saysNotMine('não é meu')).toBe(true);
+    expect(saysNotMine('já terminei')).toBe(false);
+  });
+
+  it('o card que não é dela some das perguntas; o "deixar como está" segura a pergunta por um tempo, ou até o card mudar', () => {
+    const one = card({ cardId: 101, live: true });
+    const moves = new Map([[101, movesFrom('Active')]]);
+    const base = reorgQuestions([one], moves, reorgWords);
+    expect(base.map((each) => each.signal)).toEqual(['live-open']);
+    expect(base[0]!.options.map((each) => each.id)).toEqual(['done', 'keep', 'not-mine']);
+    expect(base[0]!.options.find((each) => each.id === 'keep')!.remember).toMatchObject({ kind: 'keep', signal: 'live-open', state: 'Active' });
+
+    const notMineNow = remember([], [{ cardId: 101, title: 'A', kind: 'not-mine' }], at);
+    expect(reorgQuestions([one], moves, reorgWords, {}, undefined, notMineNow, NOW)).toEqual([]);
+
+    const kept = remember([], [{ cardId: 101, title: 'A', kind: 'keep', signal: 'live-open', state: 'Active' }], at);
+    expect(held(kept, one, 'live-open', NOW)).toBe(true);
+    expect(reorgQuestions([one], moves, reorgWords, {}, undefined, kept, NOW)).toEqual([]);
+    expect(held(kept, { ...one, state: 'Resolved' }, 'live-open', NOW)).toBe(false);
+    expect(held(kept, one, 'live-open', new Date('2027-01-10T00:00:00Z'))).toBe(false);
+
+    const noted = remember([], [{ cardId: 101, title: 'A', kind: 'note', text: 'esperando o financeiro' }], at);
+    expect(reorgQuestions([one], moves, reorgWords, {}, undefined, noted, NOW)[0]!.before).toBe('esperando o financeiro');
+  });
+
+  it('a IA diz que não é dele: nada muda no card e fica lembrado', () => {
+    const question = reorgQuestions([card({ live: true })], new Map([[101, movesFrom('Active')]]), reorgWords)[0]!;
+    const answer = readReorgAnswer({ reply: 'Entendi.', state: 'done', comment: 'x', summary: null, acceptance: [], notMine: true, memory: 'é do time de cobrança' }, question, movesFrom('Active'), question.why);
+    expect(answer).toMatchObject({ changes: [], remembered: { cardId: 101, kind: 'not-mine', text: 'é do time de cobrança' } });
+  });
+
+  it('no exemplo: "não sou responsável" fica guardado e o card não volta na próxima conversa; esquecer traz de volta', async () => {
+    const api = createSampleApi({ now: () => NOW, agentDelayMs: 0, stageDelayMs: 0, scenario: 'board' });
+    const first = await api.reorganizeStart({});
+    const idle = first.questions.find((each) => each.cardId === 4498)!;
+    const answer = await api.reorganizeAnswer({ question: idle, said: 'Não sou responsável por esse, é de outro sistema' });
+    expect(answer.changes).toEqual([]);
+    expect(answer.remembered).toMatchObject({ cardId: 4498, kind: 'not-mine' });
+    expect((await api.getSnapshot()).settings.reorgMemory).toEqual([expect.objectContaining({ cardId: 4498, kind: 'not-mine' })]);
+
+    const second = await api.reorganizeStart({});
+    expect(second.questions.some((each) => each.cardId === 4498)).toBe(false);
+    expect(second.skipped).toBe(1);
+    expect(second.memory).toHaveLength(1);
+
+    // O botão "Deixar como está" também fica guardado, e esquecer devolve tudo.
+    const keep = second.questions[0]!.options.find((each) => each.id === 'keep')!;
+    await api.reorganizeRemember({ add: [keep.remember!] });
+    const third = await api.reorganizeStart({});
+    expect(third.questions.some((each) => each.id === second.questions[0]!.id)).toBe(false);
+    expect(await api.reorganizeRemember({ forget: [{ cardId: 4498 }, { cardId: second.questions[0]!.cardId }] })).toEqual([]);
+    expect((await api.reorganizeStart({})).questions.map((each) => each.id)).toEqual(first.questions.map((each) => each.id));
+  });
+
+  it('o recado de antes vai para a IA, e a resposta pede o "não é meu" e o que lembrar', () => {
+    const input = {
+      kind: 'reorganize' as const,
+      today: '2026-12-16',
+      cards: [{ id: 1, type: 'User Story', state: 'Active', title: 'A', summary: 'B', acceptance: [], path: [], idleDays: 3, live: false, thin: false, note: 'esperando a infra' }],
+      model: 'm',
+    };
+    expect(assistPrompt(input)).toContain('<lembrado>esperando a infra</lembrado>');
+    const answer = assistPrompt({ kind: 'reorganize-answer', question: 'q', card: { id: 1, type: 'Bug', state: 'Active', title: 't', summary: '' }, note: 'é da cobrança', moves: [], said: 's', model: 'm' });
+    expect(answer).toContain('"notMine"');
+    expect(answer).toContain('<lembrado>é da cobrança</lembrado>');
   });
 });

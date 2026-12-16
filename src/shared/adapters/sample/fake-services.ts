@@ -1383,10 +1383,18 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         }
         if (input.kind === 'reorganize-answer') {
           const said = input.said.toLowerCase();
+          // "Não sou responsável" / "é de outro sistema": não mexe no card e guarda para não perguntar mais.
+          if (/n[aã]o sou (o |a )?respons[aá]vel|n[aã]o [eé] (meu|minha|comigo)|de outr[oa] (sistema|time|equipe|pessoa)/.test(said)) {
+            return {
+              answer: JSON.stringify({ reply: 'Entendi: esse não é seu. Não pergunto mais dele.', state: null, comment: null, summary: null, acceptance: [], notMine: true, memory: input.said.trim().slice(0, 200) }),
+              credits: 0.2,
+              model: input.model,
+            };
+          }
           const state = /cancel|desist|n[aã]o vai/.test(said) ? 'removed' : /n[aã]o comecei|voltar|nem comecei/.test(said) ? 'back' : /termin|conclu|pront|feito|entreg/.test(said) ? 'done' : /fazendo|andamento/.test(said) ? 'start' : null;
           const comment = input.said.split(/\s+/).length >= 5 ? input.said.trim() : null;
           return {
-            answer: JSON.stringify({ reply: state === 'done' ? 'Combinado: proponho concluir.' : state === 'back' ? 'Certo, volta para a fila.' : state === 'removed' ? 'Entendi, proponho cancelar.' : 'Anotado no card.', state, comment, summary: null, acceptance: [] }),
+            answer: JSON.stringify({ reply: state === 'done' ? 'Combinado: proponho concluir.' : state === 'back' ? 'Certo, volta para a fila.' : state === 'removed' ? 'Entendi, proponho cancelar.' : 'Anotado no card.', state, comment, summary: null, acceptance: [], notMine: false, memory: /esperando|aguardando|depende/.test(said) ? input.said.trim().slice(0, 200) : null }),
             credits: 0.2,
             model: input.model,
           };

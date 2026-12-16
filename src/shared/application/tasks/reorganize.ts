@@ -4,8 +4,8 @@ import { monthAllowance } from '../../domain/costs/budget';
 import { basicModel } from '../../domain/tasks/teams';
 import { escapeHtml, openChildrenIn } from '../../domain/tasks/cards';
 import type { CardState, CardStateResult, CardStatus } from '../../domain/tasks/cards';
-import { MAX_DETAILS, mergeChanges, parentChoices, plainAnswer, readReorgAnswer, readReorgOverview, reorgCards, reorgCounts, reorgQuestions, thin } from '../../domain/tasks/reorganize';
-import type { ReorgCard, ReorgChange, ReorgHints, ReorgSession } from '../../domain/tasks/reorganize';
+import { MAX_DETAILS, forget, mergeChanges, noteOf, notMine, readReorgMemory, remember, saysNotMine, parentChoices, plainAnswer, readReorgAnswer, readReorgOverview, reorgCards, reorgCounts, reorgQuestions, thin } from '../../domain/tasks/reorganize';
+import type { ReorgAnswer, ReorgCard, ReorgChange, ReorgHints, ReorgMemory, ReorgRemember, ReorgSession } from '../../domain/tasks/reorganize';
 import type { SpokenCreated, SpokenDraft } from '../../domain/tasks/spoken-cards';
 import type { ChatRequest, ChatRequestDraft } from '../../domain/chat/model';
 import { keptChatRequests } from '../../domain/chat/requests';
@@ -51,7 +51,7 @@ export interface ReorganizeWriters {
   applyCardNew(draft: Extract<ChatRequestDraft, { kind: 'card-new' }>): Promise<void>;
 }
 
-export type ReorganizeActions = Pick<MaestroApi, 'reorganizeStart' | 'reorganizeAnswer' | 'reorganizeSubmit'>;
+export type ReorganizeActions = Pick<MaestroApi, 'reorganizeStart' | 'reorganizeAnswer' | 'reorganizeSubmit' | 'reorganizeRemember'>;
 
 /** Quanto a IA pode levar: a pessoa está esperando com o modal aberto. */
 const AI_TIMEOUT_MS = 60_000;
@@ -209,14 +209,56 @@ export function reorganizeActions(host: ReorganizeHost & { approve(requestId: st
     return { ai };
   }
 
+  /** A memória das respostas, como está guardada. */
+  const memoryOf = (snapshot: Snapshot): ReorgMemory[] => readReorgMemory(snapshot.settings.reorgMemory);
+
+  /** Guarda (ou esquece) na memória, só neste computador: nada vai para o Azure. */
+  function keep(change: (memory: ReorgMemory[]) => ReorgMemory[]): ReorgMemory[] {
+    const latest = read();
+    const memory = change(memoryOf(latest));
+    write({ ...latest, settings: { ...latest.settings, reorgMemory: memory } });
+    return memory;
+  }
+
+  /** A resposta, com o que ela deixa guardado para a próxima conversa. */
+  function remembering(answer: ReorgAnswer, said: string, question: { cardId: number; title: string }): ReorgAnswer {
+    let remembered = answer.remembered;
+    // Sem a IA, as regras ainda reconhecem o "não sou responsável"; e o que não virou mudança fica como recado.
+    if (!remembered && answer.by === 'rules' && said) {
+      remembered = saysNotMine(said)
+        ? { cardId: question.cardId, title: question.title, kind: 'not-mine', text: said.slice(0, 600) }
+        : answer.changes.length === 0 && said.split(' ').length >= 3
+          ? { cardId: question.cardId, title: question.title, kind: 'note', text: said.slice(0, 600) }
+          : undefined;
+    }
+    if (!remembered) return answer;
+    keep((memory) => remember(memory, [remembered], now()));
+    const m = r.memory;
+    if (remembered.kind === 'not-mine') return { ...answer, changes: [], reply: answer.by === 'ai' && answer.reply ? answer.reply : m.notMineNoted, remembered };
+    return { ...answer, remembered, reply: answer.changes.length === 0 && (answer.by === 'rules' || !answer.reply) ? m.noteNoted : answer.reply };
+  }
+
   return {
+    async reorganizeRemember({ add = [], forget: out = [] }) {
+      return keep((memory) => {
+        let next = memory;
+        for (const each of out) next = forget(next, each.cardId, each.kind);
+        return add.length > 0 ? remember(next, add as ReorgRemember[], now()) : next;
+      });
+    },
+
     async reorganizeStart({ systemId } = {}) {
       const snapshot = read();
       const at = now();
-      const empty = { summary: '', counts: reorgCounts([]), questions: [], at, by: 'rules' as const };
+      const memory = memoryOf(snapshot);
+      const empty = { summary: '', counts: reorgCounts([]), questions: [], at, by: 'rules' as const, memory };
       if (!services.azure || !snapshot.features.azure || !variableValue(snapshot.variables, 'AZURE_DEVOPS_ORG')) return { ...empty, summary: r.offline, offline: true };
-      const all = reorgCards(snapshot.tasks, new Date(at), systemId).slice(0, MAX_CARDS);
-      if (all.length === 0) return { ...empty, summary: r.noCards };
+      // O que a pessoa disse que não é dela fica de fora do panorama e das perguntas.
+      const outside = notMine(memory);
+      const mine = reorgCards(snapshot.tasks, new Date(at), systemId);
+      const all = mine.filter((card) => !outside.has(card.cardId)).slice(0, MAX_CARDS);
+      const skipped = mine.length - mine.filter((card) => !outside.has(card.cardId)).length;
+      if (all.length === 0) return { ...empty, summary: skipped > 0 ? `${r.noCards} ${r.memory.skipped(skipped)}` : r.noCards, ...(skipped > 0 ? { skipped } : {}) };
 
       // O card como está agora no Azure: para onde pode ir e os filhos (o "tudo dentro fechou" só vale com filhos de verdade).
       const statuses = await inTurns(all, (card) => host.cardStatus(card.cardId).catch(() => null));
@@ -259,6 +301,7 @@ export function reorganizeActions(host: ReorganizeHost & { approve(requestId: st
                   idleDays: card.idleDays,
                   live: card.live,
                   thin: thinOnes.has(card.cardId),
+                  ...(noteOf(memory, card.cardId)?.text ? { note: redactSecrets(noteOf(memory, card.cardId)!.text!) } : {}),
                   ...(parents.length > 0 ? { parents: parents.map((parent) => ({ ...parent, title: redactSecrets(parent.title) })) } : {}),
                 };
               }),
@@ -279,9 +322,21 @@ export function reorganizeActions(host: ReorganizeHost & { approve(requestId: st
           noAi = 'failed';
         }
       }
-      const questions = reorgQuestions(cards, moves, reorgWords, hints, (card) => withChildren.has(card.cardId));
+      const questions = reorgQuestions(cards, moves, reorgWords, hints, (card) => withChildren.has(card.cardId), memory, new Date(at));
       if (!summary) summary = questions.length === 0 ? `${r.overview(counts)} ${r.allGood}` : r.overview(counts);
-      return { summary, counts, questions, at, by, ...(noAi ? { noAi } : {}), ...(credits !== undefined ? { credits } : {}), ...(model ? { model } : {}) };
+      if (skipped > 0) summary = `${summary} ${r.memory.skipped(skipped)}`;
+      return {
+        summary,
+        counts,
+        questions,
+        at,
+        by,
+        memory,
+        ...(skipped > 0 ? { skipped } : {}),
+        ...(noAi ? { noAi } : {}),
+        ...(credits !== undefined ? { credits } : {}),
+        ...(model ? { model } : {}),
+      };
     },
 
     async reorganizeAnswer({ question, said }) {
@@ -296,7 +351,8 @@ export function reorganizeActions(host: ReorganizeHost & { approve(requestId: st
       if (!text) return { reply: r.noted(0), changes: [], by: 'rules' };
       const snapshot = read();
       const { ai } = aiNow(snapshot);
-      if (!ai) return rules();
+      if (!ai) return remembering(rules(), text, question);
+      const note = noteOf(memoryOf(snapshot), question.cardId)?.text;
       try {
         const task = snapshot.tasks.find((each) => each.id === question.taskId);
         const answer = await ai.service.assist!(
@@ -304,6 +360,7 @@ export function reorganizeActions(host: ReorganizeHost & { approve(requestId: st
             kind: 'reorganize-answer',
             question: question.ask,
             card: { id: question.cardId, type: question.type, state: status?.state ?? question.state, title: redactSecrets(question.title), summary: redactSecrets(task?.summary ?? '') },
+            ...(note ? { note: redactSecrets(note) } : {}),
             moves: moves.map((move) => ({ name: move.name, category: move.category })),
             said: redactSecrets(text),
             model: basicModel(snapshot),
@@ -312,9 +369,9 @@ export function reorganizeActions(host: ReorganizeHost & { approve(requestId: st
         );
         spent(answer.credits);
         const parsed = readReorgAnswer(typeof answer.answer === 'string' ? jsonIn(answer.answer) : answer.answer, question, moves, why);
-        return parsed ? { ...parsed, reply: parsed.reply || r.noted(parsed.changes.length) } : rules();
+        return remembering(parsed ? { ...parsed, reply: parsed.reply || r.noted(parsed.changes.length) } : rules(), text, question);
       } catch {
-        return rules();
+        return remembering(rules(), text, question);
       }
     },
 

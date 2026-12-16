@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.72.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.73.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.73.0
+
+- **O Reorganizar lembra do que você respondeu.** Diga "não sou responsável" (ou "é de outro sistema") e o Maestro não pergunta mais desse card nas próximas vezes. "Deixar como está" segura a mesma pergunta por 14 dias, e o que você contar de um card ("esperando a infra") volta na conversa seguinte. Em "O que eu lembro", no alto da conversa, dá para esquecer. Fica só neste computador.
 
 ### 0.72.0
 

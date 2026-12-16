@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.72.0</title>
+<title>Guia do Maestro 0.73.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -203,6 +203,10 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.73.0</h3>
+<ul class="news">
+<li><b>O Reorganizar lembra do que você respondeu.</b> Diga &quot;não sou responsável&quot; (ou &quot;é de outro sistema&quot;) e o Maestro não pergunta mais desse card nas próximas vezes. &quot;Deixar como está&quot; segura a mesma pergunta por 14 dias, e o que você contar de um card (&quot;esperando a infra&quot;) volta na conversa seguinte. Em &quot;O que eu lembro&quot;, no alto da conversa, dá para esquecer. Fica só neste computador.</li>
+</ul>
 <h3>0.72.0</h3>
 <ul class="news">
 <li><b>Só os pools de agentes dos seus projetos.</b> O aviso de agentes da pipeline desligados olhava os pools da organização inteira, inclusive os de outros times. Agora só entram os pools que os projetos escolhidos usam; o projeto que só guarda cards fica fora.</li>
@@ -223,12 +227,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <h3>0.69.0</h3>
 <ul class="news">
 <li><b>Todos os projetos para os cards.</b> Em Conexões › Sistemas, a escolha de onde ficam os cards agora lista todos os projetos da organização, também os que não têm código nem um time seu. O Maestro passa a ler os times de todos os projetos; num projeto sem time conhecido, os cards vão para o time padrão dele.</li>
-</ul>
-<h3>0.68.0</h3>
-<ul class="news">
-<li><b>Avançado enxuto.</b> A aba Avançado dos Ajustes ficou só com o que a TI costuma passar: proxy, atualizações, motor do Copilot, filtros de produção e do Datadog e a IA local. O que o login e os cartões de Conexões já preenchem saiu dela; os valores que você já tinha continuam valendo.</li>
-<li><b>Token só se o login não der.</b> Se o login da Microsoft ou do GitHub não funcionar no seu computador, o token pessoal agora fica em &quot;Outras formas de entrar&quot;, no próprio cartão do Azure DevOps ou do GitHub Copilot.</li>
-<li><b>Qualidade em duas perguntas.</b> Em Geral, a qualidade antes da homologação ficou com duas perguntas: se a lista de &quot;pronto&quot; segura a subida e se os critérios de aceite viram testes. O resto segue no padrão.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -343,7 +341,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.72.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.73.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

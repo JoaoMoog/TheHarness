@@ -722,6 +722,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     reorganizeStart: reorganize.reorganizeStart,
     reorganizeAnswer: reorganize.reorganizeAnswer,
     reorganizeSubmit: reorganize.reorganizeSubmit,
+    reorganizeRemember: reorganize.reorganizeRemember,
     proposeSlices: planning.proposeSlices,
     saveSlices: planning.saveSlices,
     createSlices: planning.createSlices,

@@ -1,9 +1,9 @@
-import { CheckCheck, CircleCheck, CircleX, Clock, MessagesSquare, SendHorizontal, Sparkles } from 'lucide-react';
+import { BookmarkCheck, CheckCheck, CircleCheck, CircleX, Clock, MessagesSquare, SendHorizontal, Sparkles } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { ReorgChange, ReorgQuestion, ReorgSession } from '@shared/domain/tasks/reorganize';
-import { mergeChanges } from '@shared/domain/tasks/reorganize';
-import { Button, Modal, TextArea, ToneIcon, cx, useDismiss } from '@/components/kit';
+import type { ReorgChange, ReorgMemory, ReorgOption, ReorgQuestion, ReorgRemember, ReorgSession } from '@shared/domain/tasks/reorganize';
+import { KEEP_DAYS, mergeChanges } from '@shared/domain/tasks/reorganize';
+import { Button, Disclosure, Modal, TextArea, ToneIcon, cx, useDismiss } from '@/components/kit';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
 import { VoiceInput } from '@/components/voice-input';
@@ -16,6 +16,8 @@ import { t } from '@/textos';
  * ponto desatualizado com botões de resposta (ou com o que ela escrever ou
  * falar). No fim, a lista das mudanças propostas: ela desmarca o que não
  * quiser e aprova ali (vai para o Azure agora) ou deixa em "Para aprovar".
+ * O que ela responde ("não sou responsável", "deixar como está", um recado)
+ * fica guardado neste computador para a próxima conversa ("O que eu lembro").
  */
 
 const r = t.reorganize;
@@ -41,6 +43,8 @@ export function ReorganizeDialog(): ReactNode {
   const [busy, setBusy] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  /** O que o Maestro lembra das outras conversas (e do que acabou de ouvir). */
+  const [memory, setMemory] = useState<ReorgMemory[]>([]);
   const mounted = useRef(true);
   const counter = useRef(0);
   /** A caixa de resposta (ou o fim da conversa): fica à vista a cada fala nova. */
@@ -58,7 +62,8 @@ export function ReorganizeDialog(): ReactNode {
         if (!mounted.current) return;
         const note = session.offline ? undefined : session.by === 'ai' ? r.byAi(session.model) : session.noAi ? r.byRules[session.noAi] : undefined;
         const opening = [say('maestro', session.summary, note)];
-        if (!session.offline && session.questions.length > 0) opening.push(say('maestro', `${r.startQuestions(session.questions.length)}\n\n${session.questions[0]!.ask}`));
+        setMemory(session.memory ?? []);
+        if (!session.offline && session.questions.length > 0) opening.push(say('maestro', `${r.startQuestions(session.questions.length)}\n\n${session.questions[0]!.ask}`, beforeOf(session.questions[0]!)));
         else if (!session.offline) opening.push(say('maestro', r.missingAsk));
         setLines(opening);
         setStage({ kind: 'talking', session });
@@ -87,11 +92,37 @@ export function ReorganizeDialog(): ReactNode {
     const ask = next < questions.length ? questions[next]!.ask : next === questions.length ? r.missingAsk : '';
     const ack = reply ?? r.noted(made.length);
     setChanges((before) => [...before, ...made]);
-    setLines((before) => [...before, say('me', said), say('maestro', ask ? `${ack}\n\n${ask}` : ack)]);
+    setLines((before) => [...before, say('me', said), say('maestro', ask ? `${ack}\n\n${ask}` : ack, next < questions.length ? beforeOf(questions[next]!) : undefined)]);
     setStep(next);
     setText('');
     setProblem(null);
     if (next > questions.length) setStage((before) => (before.kind === 'talking' ? { kind: 'review', session: before.session } : before));
+  }
+
+  /** Guarda na memória (neste computador) e mostra na lista "O que eu lembro". */
+  function keepInMemory(entry: ReorgRemember): void {
+    const at = new Date().toISOString();
+    setMemory((before) => [{ ...entry, at }, ...before.filter((each) => !(each.cardId === entry.cardId && each.kind === entry.kind && (each.kind !== 'keep' || each.signal === entry.signal)))]);
+  }
+
+  /** Um botão de resposta: as mudanças dele e, se for o caso, o que fica lembrado. */
+  function optionChosen(option: ReorgOption): void {
+    if (!current) {
+      answered(r.missingNoneSaid, option.changes);
+      return;
+    }
+    const remembered = option.remember;
+    if (remembered) {
+      keepInMemory(remembered);
+      void api.reorganizeRemember({ add: [remembered] }).then((kept) => mounted.current && setMemory(kept), () => undefined);
+    }
+    const reply = remembered?.kind === 'not-mine' ? r.memory.notMineNoted : remembered?.kind === 'keep' ? r.memory.keepNoted(KEEP_DAYS) : undefined;
+    answered(option.label, option.changes, reply);
+  }
+
+  function forgetCard(cardId: number): void {
+    setMemory((before) => before.filter((each) => each.cardId !== cardId));
+    void api.reorganizeRemember({ forget: [{ cardId }] }).then((kept) => mounted.current && setMemory(kept), () => undefined);
   }
 
   async function freeAnswer(said: string): Promise<void> {
@@ -102,7 +133,9 @@ export function ReorganizeDialog(): ReactNode {
     try {
       if (current) {
         const answer = await api.reorganizeAnswer({ question: current, said: clean });
-        if (mounted.current) answered(clean, answer.changes, answer.reply);
+        if (!mounted.current) return;
+        if (answer.remembered) keepInMemory(answer.remembered);
+        answered(clean, answer.changes, answer.reply);
       } else if (atMissing) {
         // Os cards que faltam: o mesmo rascunho de "Criar card falando", com o pai na árvore.
         const draft = await api.understandSpokenCards({ text: clean, ...(systemId ? { systemId } : {}) });
@@ -257,6 +290,7 @@ export function ReorganizeDialog(): ReactNode {
       }
     >
       <div className="flex flex-col gap-4" data-testid="reorganize">
+        {!reading && !session?.offline ? <Memory memory={memory} onForget={forgetCard} /> : null}
         <div className="flex flex-col gap-3" aria-live="polite">
           {reading ? (
             <p role="status" className="inline-flex items-center gap-2 text-sm">
@@ -280,7 +314,7 @@ export function ReorganizeDialog(): ReactNode {
           <Answer
             key={step}
             options={current ? current.options : [{ id: 'none', label: r.missingNone, changes: [] }]}
-            onOption={(option) => answered(current ? option.label : r.missingNoneSaid, option.changes)}
+            onOption={optionChosen}
             text={text}
             setText={setText}
             onSend={() => void freeAnswer(text)}
@@ -299,6 +333,57 @@ export function ReorganizeDialog(): ReactNode {
         <div ref={bottom} aria-hidden />
       </div>
     </Modal>
+  );
+}
+
+/** O "da última vez você disse", embaixo da pergunta. */
+const beforeOf = (question: ReorgQuestion): string | undefined => (question.before ? r.memory.before(question.before) : undefined);
+
+/** "O que eu lembro": as respostas guardadas das outras conversas, cada uma com "Esquecer". */
+function Memory({ memory, onForget }: { memory: readonly ReorgMemory[]; onForget(cardId: number): void }): ReactNode {
+  const m = r.memory;
+  const cards = useMemo(() => {
+    const byCard = new Map<number, ReorgMemory[]>();
+    for (const each of memory) byCard.set(each.cardId, [...(byCard.get(each.cardId) ?? []), each]);
+    return [...byCard.values()];
+  }, [memory]);
+  return (
+    <Disclosure
+      summary={
+        <span className="inline-flex items-center gap-1.5">
+          <BookmarkCheck aria-hidden className="size-4" />
+          {m.open(cards.length)}
+        </span>
+      }
+      className="rounded-lg border border-border px-3 py-2"
+    >
+      <div className="flex flex-col gap-2" data-testid="reorganize-memory">
+        <p className="text-caption text-muted-foreground">{cards.length === 0 ? m.empty : m.hint}</p>
+        {cards.length > 0 ? (
+          <ul className="flex max-h-56 flex-col divide-y divide-border overflow-y-auto">
+            {cards.map((entries) => {
+              const first = entries[0]!;
+              const card = `#${first.cardId} ${first.title}`;
+              const said = entries.find((each) => each.text)?.text;
+              return (
+                <li key={first.cardId} className="flex items-start gap-3 py-2" data-reorganize-memory={first.cardId}>
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-sm break-words">{card}</span>
+                    <span className="text-caption text-muted-foreground">
+                      {[...new Set(entries.map((each) => m.kind[each.kind]))].join(' · ')}
+                      {said ? ` · “${said}”` : ''}
+                    </span>
+                  </div>
+                  <Button size="sm" variant="ghost" aria-label={m.forgetLabel(card)} onClick={() => onForget(first.cardId)}>
+                    {m.forget}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </div>
+    </Disclosure>
   );
 }
 
@@ -333,7 +418,14 @@ function Answer({
     <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3" data-testid="reorganize-answer">
       <div className="flex flex-wrap gap-2" role="group" aria-label={r.answerLabel}>
         {options.map((option, index) => (
-          <Button key={option.id} size="sm" variant={index === 0 && option.changes.length > 0 ? 'primary' : 'secondary'} disabled={busy} onClick={() => onOption(option)}>
+          <Button
+            key={option.id}
+            size="sm"
+            variant={index === 0 && option.changes.length > 0 ? 'primary' : option.id === 'not-mine' ? 'ghost' : 'secondary'}
+            disabled={busy}
+            data-reorganize-option={option.id}
+            onClick={() => onOption(option)}
+          >
             {option.label}
           </Button>
         ))}

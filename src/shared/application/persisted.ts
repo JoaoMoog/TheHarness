@@ -1,3 +1,4 @@
+import { readReorgMemory } from '../domain/tasks/reorganize';
 import { MAGNIFIER_SHORTCUT } from '../domain/settings/outside';
 import { readRunbook } from '../domain/delivery/runbook';
 import { readPremortem } from '../domain/delivery/premortem';
@@ -1230,6 +1231,7 @@ export function readSettings(value: unknown): Settings {
     ...(Array.isArray(value['removedCards'])
       ? { removedCards: value['removedCards'].filter((id): id is number => Number.isInteger(id) && (id as number) > 0).slice(0, 500) }
       : {}),
+    ...(readReorgMemory(value['reorgMemory']).length > 0 ? { reorgMemory: readReorgMemory(value['reorgMemory']) } : {}),
     ...optionalAgentSettings(value),
     ...appSettings(value),
     ...optionalQualitySettings(value),

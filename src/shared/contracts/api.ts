@@ -43,7 +43,7 @@ import type { Retro, RetroMetric } from '../domain/rituals/retro';
 import type { CommandReading } from '../domain/control/command';
 import type { CardSlice } from '../domain/tasks/slicing';
 import type { SpokenCreated, SpokenDraft } from '../domain/tasks/spoken-cards';
-import type { ReorgAnswer, ReorgChange, ReorgQuestion, ReorgSession } from '../domain/tasks/reorganize';
+import type { ReorgAnswer, ReorgChange, ReorgMemory, ReorgQuestion, ReorgRemember, ReorgSession } from '../domain/tasks/reorganize';
 import type { DeleteTaskHow } from '../domain/tasks/card-required';
 import type { BranchFrom } from '../domain/tasks/naming';
 import type { WeekPlan } from '../domain/delivery/week-plan';
@@ -523,6 +523,11 @@ export interface MaestroApi {
   reorganizeStart(input?: { systemId?: string | null }): Promise<ReorgSession>;
   /** O que a pessoa respondeu (escrito ou falado) a uma pergunta do PO, em mudanças propostas. Nada vai para o Azure. */
   reorganizeAnswer(input: { question: ReorgQuestion; said: string }): Promise<ReorgAnswer>;
+  /**
+   * A memória do Reorganizar: guarda o que a pessoa respondeu ("não sou responsável", "deixar como está") ou esquece
+   * o que ela pediu. Fica só neste computador. Devolve a memória como ficou.
+   */
+  reorganizeRemember(input: { add?: ReorgRemember[]; forget?: Array<{ cardId: number; kind?: ReorgMemory['kind'] }> }): Promise<ReorgMemory[]>;
   /**
    * As mudanças escolhidas viram pedidos "Para aprovar", num lote. Com `apply`, a pessoa aprovou ali mesmo: cada uma é
    * aplicada no Azure, uma de cada vez, e o que falhar fica dito (e no sino, para tentar de novo).
