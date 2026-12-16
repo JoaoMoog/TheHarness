@@ -1,5 +1,6 @@
+import { canSolve } from '@/components/agent-solve';
 import { CertaintyChip } from '@/components/certainty';
-import { ArrowUpFromLine, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, Ellipsis, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, SquareKanban, Trash2, TriangleAlert, ListTodo, Wand2 } from 'lucide-react';
+import { ArrowUpFromLine, Bot, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, Ellipsis, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, SquareKanban, Trash2, TriangleAlert, ListTodo, Wand2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { CardAncestor, InboxItem, Task } from '@shared/domain/model';
@@ -219,6 +220,14 @@ export function CurrentTask({ task, single = false }: { task: Task; single?: boo
                   <button type="button" className={MENU_ITEM} onClick={() => void api.openTaskInEditor(task.id).then(() => notify(c.tasks.openedEditor))}>
                     <Code2 aria-hidden className="size-4 text-muted-foreground" />
                     {c.tasks.openEditor}
+                  </button>
+                </li>
+              ) : null}
+              {canSolve(task, features.ai) && task.solve?.status !== 'waiting' ? (
+                <li>
+                  <button type="button" className={MENU_ITEM} aria-label={t.resolver.openFor(task.title)} onClick={() => open({ kind: 'agent-flow', taskId: task.id, fromButton: true })}>
+                    <Bot aria-hidden className="size-4 text-muted-foreground" />
+                    {t.resolver.open}
                   </button>
                 </li>
               ) : null}

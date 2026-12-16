@@ -16,7 +16,7 @@ test.describe('o estado do card e os filhos', () => {
 
     // Os estados vêm do Azure, sem o atual.
     const select = panel.getByLabel('Mudar para');
-    await expect(select.locator('option')).toHaveText(['New (a fazer)', 'Resolved (resolvido)', 'Closed (concluído)', 'Removed (removido)']);
+    await expect(select.locator('option')).toHaveText(['New (a fazer)', 'Blocked (em andamento)', 'Resolved (resolvido)', 'Closed (concluído)', 'Removed (removido)']);
     await select.selectOption('Closed');
     await panel.getByRole('button', { name: 'Mudar estado' }).click();
     const warning = panel.getByRole('alert');
@@ -28,7 +28,7 @@ test.describe('o estado do card e os filhos', () => {
     await panel.getByRole('button', { name: 'Mudar estado' }).click();
     await panel.getByRole('button', { name: 'Mudar para “Closed” mesmo assim' }).click();
     await expect(page.getByText('Card #3260 agora está em “Closed”.')).toBeVisible();
-    await expect(panel.getByLabel('Mudar para').locator('option')).toHaveText(['New (a fazer)', 'Active (em andamento)', 'Resolved (resolvido)', 'Removed (removido)']);
+    await expect(panel.getByLabel('Mudar para').locator('option')).toHaveText(['New (a fazer)', 'Active (em andamento)', 'Blocked (em andamento)', 'Resolved (resolvido)', 'Removed (removido)']);
   });
 
   test('um card sem filhos abertos muda direto, e a tarefa acompanha', async ({ page }) => {

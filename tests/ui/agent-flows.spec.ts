@@ -13,12 +13,12 @@ test.describe('fluxos de agentes', () => {
     await page.goto('/#tarefa-4498');
     await page.getByRole('region', { name: 'Agora' }).getByRole('button', { name: 'Fazer agora: Erro ao gerar segunda via de boleto' }).click();
     await passSwitch(page);
-    const ask = page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' });
+    const ask = page.getByRole('dialog', { name: 'Resolver com o agente?' });
     await expect(ask).toContainText('Este card parece ser bug.');
     await expect(ask.getByRole('combobox', { name: 'Fluxo' })).toHaveValue('bug');
     for (const name of ['Pré-validador', 'Validador', 'Corretor', 'Revisor de código', 'Especialista em teste']) await expect(ask.getByText(name, { exact: true }).first()).toBeVisible();
     await expect(ask).toContainText('o pull request abre como rascunho');
-    await ask.getByRole('button', { name: 'Deixar os agentes fazerem' }).click();
+    await ask.getByRole('button', { name: 'Começar com o agente' }).click();
     await expect(ask).toHaveCount(0);
 
     // O fluxo começou: a aba Agentes da tarefa abre sozinha para mostrar o trabalho.
@@ -37,7 +37,7 @@ test.describe('fluxos de agentes', () => {
     await page.goto('/#tarefa-4498');
     await page.getByRole('region', { name: 'Agora' }).getByRole('button', { name: 'Fazer agora: Erro ao gerar segunda via de boleto' }).click();
     await passSwitch(page);
-    await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Deixar os agentes fazerem' }).click();
+    await page.getByRole('dialog', { name: 'Resolver com o agente?' }).getByRole('button', { name: 'Começar com o agente' }).click();
     await page.goto('/#agentes');
     const live = page.getByRole('region', { name: 'Trabalhando agora' });
     await expect(live).toContainText('1 fluxo rodando');
@@ -52,7 +52,7 @@ test.describe('fluxos de agentes', () => {
     await page.goto('/#tarefa-4498');
     await page.getByRole('region', { name: 'Agora' }).getByRole('button', { name: 'Fazer agora: Erro ao gerar segunda via de boleto' }).click();
     await passSwitch(page);
-    const ask = page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' });
+    const ask = page.getByRole('dialog', { name: 'Resolver com o agente?' });
     await ask.getByRole('checkbox', { name: /Não perguntar de novo/ }).check();
     await ask.getByRole('button', { name: 'Eu mesmo faço' }).click();
     await expect(page.getByRole('region', { name: 'Agora' })).toContainText('Você está nesta tarefa agora.');

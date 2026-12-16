@@ -1,3 +1,4 @@
+import { solveBaseOf } from '../../domain/ai/agent-solve';
 import { approvedSpec, criteriaOf, specAsText, specForAgent } from '../../domain/ai/spec';
 import { alertForFix, waitingSecurityFix } from '../../domain/quality/security-alerts';
 import { screenTestCommand, screenTestOfRun } from '../../domain/quality/screen-test';
@@ -386,7 +387,8 @@ export function agentActions(host: AgentsHost): AgentActions {
       for (const repository of targets) {
         // Um hotfix corrige a partir de produção, e a correção vai para produção (pelo "Subir agora" do hotfix).
         const prod = task.hotfix?.bases.find((each) => each.repositoryId === repository.id)?.base;
-        const from = task.repositories.find((entry) => entry.repositoryId === repository.id)?.from;
+        // A branch que a tarefa já usa, senão a escolhida em "Resolver com o agente" (produção, por padrão).
+        const from = solveBaseOf(task, repository);
         const base = prod ?? from ?? repository.baseBranch;
         const target = prod ?? (repository.environmentBranches.dev || base);
         const { worktree } = await prepareFix({ path: repository.localPath, base, branch, signal });

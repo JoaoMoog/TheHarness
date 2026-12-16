@@ -82,13 +82,13 @@ test.describe('uma coisa por vez', () => {
     await ask.getByTestId('switch-thread-save').click();
     await expect(ask).toHaveCount(0);
     // Com a IA conectada, a troca ainda pergunta pelos agentes, como sempre.
-    await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
+    await page.getByRole('dialog', { name: 'Resolver com o agente?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
 
     await expect(room(page).getByText(/Você deixou .*Limite do PIX por horário/)).toBeVisible();
     await room(page).getByRole('button', { name: 'Voltar para Limite do PIX por horário' }).click();
     // Voltar também passa pelo modal, porque a outra tarefa está em andamento; trocar sem guardar segue.
     await passSwitch(page);
-    await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
+    await page.getByRole('dialog', { name: 'Resolver com o agente?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
     await expect(room(page).getByText('Conferir o caso das 22h')).toBeVisible();
   });
 

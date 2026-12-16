@@ -18,6 +18,21 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.85.0',
+    items: [
+      {
+        title: 'Resolver com o agente',
+        text: 'Numa correção pontual, "Resolver com o agente" pergunta de qual branch partir (produção, por padrão) e se falta alguma resposta ou alguém para consultar. Sem pendência, o agente começa; com pendência, a tarefa espera e o card pode ir para um estado de pendente no Azure, só com o seu "Aprovar".',
+        go: { label: 'Ver as tarefas', to: { screen: 'tasks' } },
+      },
+      {
+        title: '"Antes de começar" na Sala',
+        text: 'Na Sala de uma coisa por vez, as tarefas que esperam uma resposta aparecem juntas, com quem e o quê. "Copiar pergunta" deixa a mensagem pronta; "Pode começar" põe o agente para trabalhar a partir da branch escolhida.',
+        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.84.0',
     items: [
       {

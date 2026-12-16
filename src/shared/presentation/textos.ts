@@ -71,6 +71,7 @@ import { qualityTexts } from './textos-quality';
 import { functionsTexts, needsMeTexts } from './textos-arrumar';
 import { agentListTexts, resumeTexts } from './textos-resume';
 import { focoTexts } from './textos-foco';
+import { resolverTexts } from './textos-resolver';
 import { proofTexts } from './textos-proof';
 import { consentTexts } from './textos-consent';
 import { clarezaTexts } from './textos-clareza';
@@ -113,6 +114,8 @@ export const t = {
   resume: resumeTexts,
   /** Uma coisa por vez: o próximo passo, trocar com o fio guardado, as de hoje, avisos juntos (`textos-foco.ts`). */
   foco: focoTexts,
+  /** "Resolver com o agente": a branch e a pendência antes de começar (`textos-resolver.ts`). */
+  resolver: resolverTexts,
   agentList: agentListTexts,
   /** A Sala de controle (`textos-control.ts`). */
   control: controlTexts,

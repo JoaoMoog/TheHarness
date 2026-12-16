@@ -336,6 +336,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   const STATES: CardState[] = [
     { name: 'New', category: 'proposed' },
     { name: 'Active', category: 'in-progress' },
+    // Um estado de espera, como muitos boards têm: "Resolver com o agente" propõe ele quando há pendência.
+    { name: 'Blocked', category: 'in-progress' },
     { name: 'Resolved', category: 'resolved' },
     { name: 'Closed', category: 'completed' },
     { name: 'Removed', category: 'removed' },

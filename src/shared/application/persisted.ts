@@ -1,3 +1,4 @@
+import { readAgentSolve } from '../domain/ai/agent-solve';
 import { readReorgMemory } from '../domain/tasks/reorganize';
 import { readNoticeTimes, readThread } from '../domain/control/thread';
 import type { FocusThread } from '../domain/control/thread';
@@ -851,6 +852,7 @@ function task(entry: unknown): Task[] {
       cloudCheck: agentWork<CloudCheck>(entry['cloudCheck'], (value) => isRecord(value['ask']) && Array.isArray(value['evidence'])),
       dataAnalysis: agentWork<DataAnalysis>(entry['dataAnalysis'], (value) => typeof value['question'] === 'string' && Array.isArray(value['databaseIds'])),
       flowRun: flowRun(entry['flowRun']),
+      solve: readAgentSolve(entry['solve']),
       resume: taskResume(entry['resume']),
     } satisfies Task),
   ];

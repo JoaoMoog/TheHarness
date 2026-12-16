@@ -362,7 +362,7 @@ test.describe('começar uma tarefa', () => {
     await page.goto('/#tarefa-4533');
     await page.getByRole('button', { name: 'Fazer agora: Aviso de pagamento recusado' }).click();
     await passSwitch(page);
-    await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
+    await page.getByRole('dialog', { name: 'Resolver com o agente?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
     await expect(page.getByText('Ainda sem "onde parei".')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Corrigir onde parei' })).toHaveCount(0);
   });

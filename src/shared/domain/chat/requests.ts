@@ -12,7 +12,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const text = (value: unknown, max: number): string | undefined => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined);
 
 const STATUSES: readonly ChatRequest['status'][] = ['waiting', 'done', 'refused', 'failed'];
-const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain', 'reorganize', 'vscode-session', 'real-time'];
+const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain', 'reorganize', 'vscode-session', 'real-time', 'agent-solve'];
 
 function batchOf(value: unknown): RequestBatch | undefined {
   if (!isRecord(value)) return undefined;

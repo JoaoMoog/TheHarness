@@ -9,6 +9,7 @@ import { Button, Panel, PanelHeader, Pill, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { readableCode } from '@/components/prevalidation';
 import { useApp } from '@/lib/app';
+import { SolveButton, SolveWaitingLine } from '@/components/agent-solve';
 import { t } from '@/textos';
 
 /**
@@ -292,11 +293,13 @@ export function TaskFlowPanel({ task }: { task: Task }): ReactNode {
               </div>
             </div>
             {why ? <p className="text-sm text-muted-foreground">{why}</p> : null}
-            <p>
-              <Button size="sm" variant="primary" disabled={Boolean(why)} icon={<Play aria-hidden className="size-4" />} onClick={() => void start()}>
-                {t.flows.task.run(flow.name)}
-              </Button>
-            </p>
+            <SolveWaitingLine task={task} />
+            {task.solve?.status === 'waiting' ? null : (
+              <p className="flex flex-wrap items-center gap-2">
+                {why ? null : <SolveButton task={task} variant="primary" />}
+                <span className="text-caption text-muted-foreground">{t.resolver.hint}</span>
+              </p>
+            )}
           </>
         )}
       </div>

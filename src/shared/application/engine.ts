@@ -1,3 +1,4 @@
+import { solveActions } from './ai/agent-solve';
 import { withTokens } from '../domain/costs/spend-log';
 import type { TokenTally } from '../domain/costs/spend-log';
 import type { MaestroApi, Snapshot } from '../contracts/api';
@@ -505,6 +506,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
           ? cloud.stopCloudCheck(taskId)
           : agents.stopAgentWork(taskId, agent === 'reproducer' ? 'reproduction' : agent === 'tester' ? 'testPlan' : 'fix'),
   });
+  // "Resolver com o agente": a branch e a pendência antes de começar, e o fluxo a partir dela.
+  const solve = solveActions({ read: () => snapshot, write: update, context, runAgentFlow: flows.runAgentFlow });
   // O que parou quando o app fechou: "Retomar" e "Deixar assim" no Agora.
   const resume = resumeActions({
     read: () => snapshot,
@@ -1045,6 +1048,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     endHomologNotice: team.endHomologNotice,
     stopAgentWork: agents.stopAgentWork,
     runAgentFlow: flows.runAgentFlow,
+    ...solve,
     whoTakesCard: decisions.whoTakesCard,
     compareModels: compare.compareModels,
     proposeAgentsMd: agentsMd.proposeAgentsMd,

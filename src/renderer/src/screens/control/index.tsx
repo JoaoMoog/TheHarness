@@ -1,3 +1,4 @@
+import { BeforeStartLine } from '@/components/agent-solve';
 import { ChevronDown, ChevronUp, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Task } from '@shared/domain/model';
@@ -242,6 +243,7 @@ function OneThingRoom({ task }: { task?: Task }): ReactNode {
       <ProductionLine />
       <OrderChangeLine />
       <ParkedLine />
+      <BeforeStartLine />
       {task ? <CurrentTask task={task} single /> : <p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">{t.foco.room.nothing}</p>}
       <TodayList />
       <LaterLine />

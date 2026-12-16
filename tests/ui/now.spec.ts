@@ -38,7 +38,7 @@ test.describe('a tarefa em que a pessoa está', () => {
     await suggestion.getByRole('button', { name: `Começar ${second}` }).click();
     await passSwitch(page);
     // Com a IA conectada, o app pergunta se a pessoa quer deixar os agentes fazerem; aqui, ela mesma faz.
-    await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
+    await page.getByRole('dialog', { name: 'Resolver com o agente?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
     await expect(nowCard(page)).toContainText(second);
     await expect(page.getByRole('region', { name: 'Por onde começo?' })).toHaveCount(0);
   });
@@ -48,7 +48,7 @@ test.describe('a tarefa em que a pessoa está', () => {
     const strip = page.getByRole('region', { name: 'Agora' });
     await strip.getByRole('button', { name: 'Fazer agora: Erro ao gerar segunda via de boleto' }).click();
     await passSwitch(page);
-    await page.getByRole('dialog', { name: 'Deixar os agentes fazerem?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
+    await page.getByRole('dialog', { name: 'Resolver com o agente?' }).getByRole('button', { name: 'Eu mesmo faço' }).click();
     await expect(strip).toContainText('Você está nesta tarefa agora.');
     await expect(page.getByRole('banner').getByRole('link', { name: /Agora: Erro ao gerar segunda via de boleto/ })).toBeVisible();
     await page.goto('/#sala');

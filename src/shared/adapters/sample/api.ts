@@ -1,3 +1,4 @@
+import { solveActions } from '../../application/ai/agent-solve';
 import { withSampleMessyBoard } from './messy-board';
 import { withSampleLocalTask } from './local-tasks';
 import type { CardPreview, MaestroApi, PromoteInput, RunPipelineInput, Snapshot } from '../../contracts/api';
@@ -329,6 +330,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
           ? cloud.stopCloudCheck(taskId)
           : agents.stopAgentWork(taskId, agent === 'reproducer' ? 'reproduction' : agent === 'tester' ? 'testPlan' : 'fix'),
   });
+  // "Resolver com o agente": a branch e a pendência antes de começar, e o fluxo a partir dela.
+  const solve = solveActions({ read: () => snapshot, write: (next) => update(next), context, runAgentFlow: flows.runAgentFlow });
   // O que parou quando o app fechou: "Retomar" e "Deixar assim" no Agora.
   const resume = resumeActions({
     read: () => snapshot,
@@ -1006,6 +1009,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     },
     stopAgentWork: agents.stopAgentWork,
     runAgentFlow: flows.runAgentFlow,
+    ...solve,
     whoTakesCard: decisions.whoTakesCard,
     compareModels: compare.compareModels,
     proposeAgentsMd: agentsMd.proposeAgentsMd,

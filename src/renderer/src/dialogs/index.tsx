@@ -102,7 +102,7 @@ export function Overlays(): ReactNode {
     case 'peek-list':
       return <PeekListDialog list={overlay.list} />;
     case 'agent-flow':
-      return <AgentFlowDialog key={overlay.taskId} taskId={overlay.taskId} />;
+      return <AgentFlowDialog key={overlay.taskId} taskId={overlay.taskId} fromButton={overlay.fromButton} />;
     case 'agent-guide':
       return <AgentGuideDialog key={overlay.agent} agent={overlay.agent} />;
     case 'spec':

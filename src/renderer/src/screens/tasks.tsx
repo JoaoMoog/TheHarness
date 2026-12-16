@@ -1,3 +1,4 @@
+import { SolveButton, SolveWaitingLine } from '@/components/agent-solve';
 import { CircleDot, Code2, ExternalLink, FilterX, GitBranch, GitCommitHorizontal, GitPullRequest, ListTree, Lock, Rows3, Trash2, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -411,6 +412,7 @@ function TaskDetail({ task, onClose }: { task: Task; onClose?: () => void }): Re
         </Section>
       ) : null}
 
+      <SolveWaitingLine task={task} />
       <Section title={d.actions}>
         <div className="flex flex-wrap gap-2">
           {task.stage === 'todo' && !noCard ? (
@@ -427,6 +429,7 @@ function TaskDetail({ task, onClose }: { task: Task; onClose?: () => void }): Re
               </Button>
             )
           ) : null}
+          <SolveButton task={task} />
           {features.branches && task.repositories.length > 0 ? (
             <Button size="sm" variant="ghost" icon={<Code2 aria-hidden className="size-3.5" />} onClick={() => void api.openTaskInEditor(task.id).then(() => notify(t.control.tasks.openedEditor))}>
               {d.openEditor}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.84.0</title>
+<title>Guia do Maestro 0.85.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -203,6 +203,11 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.85.0</h3>
+<ul class="news">
+<li><b>Resolver com o agente.</b> Numa correção pontual, &quot;Resolver com o agente&quot; pergunta de qual branch partir (produção, por padrão) e se falta alguma resposta ou alguém para consultar. Sem pendência, o agente começa; com pendência, a tarefa espera e o card pode ir para um estado de pendente no Azure, só com o seu &quot;Aprovar&quot;.</li>
+<li><b>&quot;Antes de começar&quot; na Sala.</b> Na Sala de uma coisa por vez, as tarefas que esperam uma resposta aparecem juntas, com quem e o quê. &quot;Copiar pergunta&quot; deixa a mensagem pronta; &quot;Pode começar&quot; põe o agente para trabalhar a partir da branch escolhida.</li>
+</ul>
 <h3>0.84.0</h3>
 <ul class="news">
 <li><b>A visão do líder: quem está em quê.</b> &quot;O time agora&quot; deixou de ser uma lista de branches. Cada pessoa aparece com as Features e os cards em que está, até onde cada card chegou (PR, dev, homologação, pipeline) e quando mexeu por último. Dá para ver também por Feature: quem está em cada uma. Com o bloco aberto, o Maestro lê o time a cada minuto.</li>
@@ -220,11 +225,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <h3>0.81.0</h3>
 <ul class="news">
 <li><b>Todo card nasce com horas.</b> Todo card que o Maestro monta vem com o tempo estimado em horas, num número par (8, 10, 12, 16, 24...), como uma pessoa faria a tarefa sem IA, com folga. A estimativa vai para o card e o que falta, pelo andamento, também. Você muda no &quot;Confira antes de criar&quot;.</li>
-</ul>
-<h3>0.80.0</h3>
-<ul class="news">
-<li><b>O card da sessão já nasce no lugar certo.</b> Em &quot;Criar card&quot; de uma sessão do VS Code, o Maestro escolhe o sistema pelo repositório onde você trabalhou, e o card vai para o board dele. A IA calcula o andamento pelo que já foi feito (commits, testes, PR) e estima as horas da tarefa toda: a estimativa e o que falta vão para o card.</li>
-<li><b>&quot;Fica dentro de&quot; com os cards que servem.</b> A lista mostra só os cards de cima do board no nível certo (um Bug ou uma História fica numa Feature; uma Feature num Épico), os mais parecidos primeiro, já com a escolha da IA. Se nenhum serve, a IA sugere criar uma Feature nova, marcada como &quot;Novo&quot;, e o card fica dentro dela. Nada é criado antes do seu &quot;Criar&quot;.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -339,7 +339,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.84.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.85.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

@@ -48,6 +48,7 @@ import type { SessionDecision } from '../domain/vscode/sessions';
 import type { ReorgAnswer, ReorgChange, ReorgMemory, ReorgQuestion, ReorgRemember, ReorgSession } from '../domain/tasks/reorganize';
 import type { DeleteTaskHow } from '../domain/tasks/card-required';
 import type { BranchFrom } from '../domain/tasks/naming';
+import type { SolveInput } from '../domain/ai/agent-solve';
 import type { WeekPlan } from '../domain/delivery/week-plan';
 import type { FirstDayGuide } from '../domain/brain/first-day';
 import type { AlertGroup } from '../domain/control/alerts';
@@ -792,6 +793,16 @@ export interface MaestroApi {
   whoTakesCard(taskId: string): Promise<WhoTakesCard>;
   /** "Deixar os agentes fazerem": roda o fluxo de agentes da tarefa (o do tipo do card, ou `flowId`), um agente depois do outro. Volta na hora. */
   runAgentFlow(taskId: string, flowId?: string): Promise<void>;
+  /**
+   * "Resolver com o agente": guarda a branch de onde ele parte e a pendência.
+   * Sem pendência, o fluxo do tipo do card começa; com pendência, a tarefa espera
+   * e o estado de pendente do card vira um pedido "Para aprovar".
+   */
+  solveWithAgent(taskId: string, input: SolveInput): Promise<{ started: boolean; requestId?: string }>;
+  /** "Pode começar": a pendência foi respondida e o agente começa a partir da branch guardada. */
+  startSolve(taskId: string): Promise<void>;
+  /** Tira a pendência e o pedido do card que ainda esperava; o agente não começa. */
+  dropSolve(taskId: string): Promise<void>;
   /** Para o fluxo de agentes da tarefa e o agente que estiver trabalhando nele. */
   stopAgentFlow(taskId: string): Promise<void>;
   /** "Pode seguir": o fluxo que esperava a pessoa (ou parou num passo) continua. */
