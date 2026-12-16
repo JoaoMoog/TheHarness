@@ -128,9 +128,14 @@ const CARD_FIELDS = [
 /** O que o app lê de um card acima dos da pessoa (Iniciativa, Épico, Feature...): só o bastante para mostrar a árvore. */
 const ANCESTOR_FIELDS = ['System.Id', 'System.TeamProject', 'System.WorkItemType', 'System.Title', 'System.Parent'];
 
-/** Os cards da pessoa num projeto, mudados nos últimos 90 dias: os mais recentes primeiro. */
+/**
+ * Os cards da pessoa num projeto: os mudados nos últimos 90 dias e todos os
+ * que seguem abertos, por mais velhos que sejam (o card esquecido é justo o que
+ * "Reorganizar o board" precisa ver). Os mais recentes primeiro. Um estado de
+ * "feito" com outro nome passa aqui e sai pela categoria, ao ler.
+ */
 const MY_CARDS =
-  'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AssignedTo] = @Me AND [System.ChangedDate] >= @Today - 90 ORDER BY [System.ChangedDate] DESC';
+  "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AssignedTo] = @Me AND ([System.ChangedDate] >= @Today - 90 OR [System.State] NOT IN ('Closed', 'Done', 'Removed', 'Resolved', 'Completed', 'Cut', 'Inactive')) ORDER BY [System.ChangedDate] DESC";
 
 /**
  * Os cards abertos do time num projeto (histórias, itens de backlog e bugs

@@ -1055,6 +1055,8 @@ export type AssistInput =
        */
       kind: 'reorganize';
       today: string;
+      /** Quantos cards abertos a pessoa tem ao todo (a lista abaixo pode ser só parte deles). */
+      total?: number;
       cards: Array<{
         id: number;
         type: string;

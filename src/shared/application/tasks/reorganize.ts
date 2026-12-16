@@ -4,7 +4,7 @@ import { monthAllowance } from '../../domain/costs/budget';
 import { basicModel } from '../../domain/tasks/teams';
 import { escapeHtml, openChildrenIn } from '../../domain/tasks/cards';
 import type { CardState, CardStateResult, CardStatus } from '../../domain/tasks/cards';
-import { MAX_DETAILS, forget, mergeChanges, noteOf, notMine, readReorgMemory, remember, saysNotMine, parentChoices, plainAnswer, readReorgAnswer, readReorgOverview, reorgCards, reorgCounts, reorgQuestions, thin } from '../../domain/tasks/reorganize';
+import { MAX_DETAILS, forget, mergeChanges, noteOf, notMine, readReorgMemory, remember, saysNotMine, parentChoices, plainAnswer, readReorgAnswer, readReorgOverview, reorgCards, reorgCounts, reorgQuestions, signalsOf, thin } from '../../domain/tasks/reorganize';
 import type { ReorgAnswer, ReorgCard, ReorgChange, ReorgHints, ReorgMemory, ReorgRemember, ReorgSession } from '../../domain/tasks/reorganize';
 import type { SpokenCreated, SpokenDraft } from '../../domain/tasks/spoken-cards';
 import type { ChatRequest, ChatRequestDraft } from '../../domain/chat/model';
@@ -55,9 +55,11 @@ export type ReorganizeActions = Pick<MaestroApi, 'reorganizeStart' | 'reorganize
 
 /** Quanto a IA pode levar: a pessoa está esperando com o modal aberto. */
 const AI_TIMEOUT_MS = 60_000;
-/** Quantos cards o panorama lê de uma vez no Azure, no máximo, e quantos ao mesmo tempo. */
-const MAX_CARDS = 30;
-const AT_ONCE = 4;
+/** Quantos cards o panorama lê no Azure, no máximo (na prática todos os da pessoa), e quantos ao mesmo tempo. */
+const MAX_CARDS = 300;
+const AT_ONCE = 6;
+/** Quantos cards vão para a IA no panorama: os que têm o que arrumar primeiro. */
+const AI_CARDS = 80;
 
 /** Vários pedidos ao Azure, alguns de cada vez. */
 async function inTurns<T, R>(items: readonly T[], work: (item: T) => Promise<R>): Promise<R[]> {
@@ -248,6 +250,9 @@ export function reorganizeActions(host: ReorganizeHost & { approve(requestId: st
     },
 
     async reorganizeStart({ systemId } = {}) {
+      const before = read();
+      // Todos os cards da pessoa de uma vez, lidos agora do Azure (os abertos, por mais velhos que sejam), e não só o que já estava na tela.
+      if (services.azure && before.features.azure && variableValue(before.variables, 'AZURE_DEVOPS_ORG')) await host.refreshCards().catch(() => undefined);
       const snapshot = read();
       const at = now();
       const memory = memoryOf(snapshot);
@@ -264,12 +269,14 @@ export function reorganizeActions(host: ReorganizeHost & { approve(requestId: st
       const statuses = await inTurns(all, (card) => host.cardStatus(card.cardId).catch(() => null));
       const moves = new Map<number, readonly CardState[]>();
       const withChildren = new Set<number>();
-      const cards: ReorgCard[] = all.map((card, index) => {
+      const cards: ReorgCard[] = all.flatMap((card, index) => {
         const status = statuses[index];
-        if (!status) return card;
+        if (!status) return [card];
+        // Fechado no Azure enquanto isso: já está em dia.
+        if (status.category === 'completed' || status.category === 'removed') return [];
         moves.set(card.cardId, status.moves);
         if (status.children.length > 0) withChildren.add(card.cardId);
-        return { ...card, state: status.state, category: status.category, openChildren: openChildrenIn(status.children).length };
+        return [{ ...card, state: status.state, category: status.category, openChildren: openChildrenIn(status.children).length }];
       });
       const counts = reorgCounts(cards);
 
@@ -283,12 +290,16 @@ export function reorganizeActions(host: ReorganizeHost & { approve(requestId: st
       if (!ai) noAi = why;
       else {
         const thinOnes = new Set(cards.filter((card) => thin(card)).slice(0, MAX_DETAILS).map((card) => card.cardId));
+        // Com muitos cards, a IA lê primeiro os que têm o que arrumar; as perguntas, pelas regras, saem para todos.
+        const toFix = new Set(cards.filter((card) => signalsOf(card, withChildren.has(card.cardId)).length > 0).map((card) => card.cardId));
+        const forAi = [...cards.filter((card) => toFix.has(card.cardId)), ...cards.filter((card) => !toFix.has(card.cardId))].slice(0, AI_CARDS);
         try {
           const answer = await ai.service.assist!(
             {
               kind: 'reorganize',
               today: at.slice(0, 10),
-              cards: cards.map((card) => {
+              total: cards.length,
+              cards: forAi.map((card) => {
                 const parents = card.path.length === 0 ? parentChoices(card, cards).slice(0, 8) : [];
                 return {
                   id: card.cardId,

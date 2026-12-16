@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.74.0</title>
+<title>Guia do Maestro 0.75.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -203,6 +203,10 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.75.0</h3>
+<ul class="news">
+<li><b>Reorganizar traz o board inteiro de uma vez.</b> Ao abrir, o Reorganizar lê agora do Azure todos os seus cards abertos, inclusive os esquecidos há meses, e pergunta de todos de uma vez, em vez de mostrar alguns e trazer outros a cada vez que você abre.</li>
+</ul>
 <h3>0.74.0</h3>
 <ul class="news">
 <li><b>Falar funciona de primeira.</b> O microfone não diz mais &quot;falta o arquivo&quot;. Na primeira vez, o Maestro baixa a voz sozinho (uns 260 MB, de uma cópia conferida no GitHub) e depois ela funciona sem internet. O que você falou enquanto isso não se perde: vira texto assim que a voz chega.</li>
@@ -223,12 +227,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>Reorganizar o board, conversando.</b> Em Minhas tarefas, &quot;Reorganizar&quot; abre uma conversa com o Maestro no papel de PO. Ele lê os seus cards no Azure e pergunta o que está desatualizado: o que já está em produção e segue aberto, o que está parado, o que começou e o card não andou, o que está solto na árvore. Responda com os botões, escrevendo ou falando.</li>
 <li><b>Descrição melhor e cards que faltam.</b> Nos seus cards com pouca descrição, o Copilot escreve uma descrição e critérios de aceite a partir do que o card já diz (os cards de cima, de outras pessoas, servem só de contexto). No fim, conte o que ainda não tem card e ele propõe o card no lugar certo da árvore.</li>
 <li><b>Nada muda sem o seu ok.</b> Tudo vira uma lista de mudanças: desmarque o que não quiser e aprove ali, ou deixe para depois. O que ficar vai como um lote só em &quot;Para aprovar&quot;, no sino.</li>
-</ul>
-<h3>0.70.0</h3>
-<ul class="news">
-<li><b>Ambientes mais enxuto.</b> A tela de Ambientes perdeu o &quot;Lado a lado&quot; e a &quot;Divergência entre ambientes&quot;. Ficaram as bibliotecas e falhas de segurança, os ambientes de teste por PR e o histórico, cada um num painel que abre e recolhe.</li>
-<li><b>Bibliotecas por projeto.</b> Cada projeto virou uma linha com o que soma (falhas e desatualizadas). Abra o projeto para ver os repositórios e o repositório para ver as bibliotecas. Dá para procurar, ver só os com problema e abrir ou recolher todos; o app lembra o que você deixou aberto.</li>
-<li><b>Sem &quot;Levar para a dev&quot; de commit solto.</b> O aviso de commit fora do lugar saiu da Sala, da saúde por repositório e de &quot;Para aprovar&quot;, junto com o agente automático que levava o commit para a dev. O &quot;Levar para a dev&quot; do hotfix continua igual.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -343,7 +341,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.74.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.75.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

@@ -1367,7 +1367,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           const idle = input.cards.filter((card) => card.idleDays >= 14 && !card.live).length;
           return {
             answer: JSON.stringify({
-              summary: `Olhei seus ${input.cards.length} cards. ${live > 0 ? `${live === 1 ? 'Um já está' : `${live} já estão`} em produção e ainda aberto${live === 1 ? '' : 's'}: dá para fechar agora. ` : ''}${idle > 0 ? `${idle === 1 ? 'Um está parado' : `${idle} estão parados`} há semanas. ` : ''}Vamos passar um por um.`,
+              summary: `Olhei seus ${input.total ?? input.cards.length} cards. ${live > 0 ? `${live === 1 ? 'Um já está' : `${live} já estão`} em produção e ainda aberto${live === 1 ? '' : 's'}: dá para fechar agora. ` : ''}${idle > 0 ? `${idle === 1 ? 'Um está parado' : `${idle} estão parados`} há semanas. ` : ''}Vamos passar um por um.`,
               details: input.cards
                 .filter((card) => card.thin)
                 .map((card) => ({

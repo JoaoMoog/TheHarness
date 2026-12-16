@@ -14,7 +14,7 @@ test.describe('reorganizar o board', () => {
     await page.getByRole('heading', { level: 1 }).first().waitFor();
     await page.getByTestId('reorganize-open').first().click();
     const dialog = page.getByRole('dialog', { name: 'Reorganizar o board' });
-    await expect(dialog).toContainText('Olhei seus 8 cards', { timeout: 15_000 });
+    await expect(dialog).toContainText('Olhei seus 9 cards', { timeout: 15_000 });
     await expect(dialog).toContainText('já está em produção, mas o card segue em “Active”');
 
     // Botões: concluir o bug que já está em produção.

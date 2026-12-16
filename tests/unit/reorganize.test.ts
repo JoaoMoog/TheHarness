@@ -362,3 +362,11 @@ describe('a memória do que a pessoa respondeu', () => {
     expect(answer).toContain('<lembrado>é da cobrança</lembrado>');
   });
 });
+
+describe('o board inteiro de uma vez', () => {
+  it('pergunta de todos os cards que precisam, e não só dos primeiros', () => {
+    const many = Array.from({ length: 40 }, (_, index) => card({ cardId: 1000 + index, taskId: `t-${index}`, live: true }));
+    const moves = new Map(many.map((each) => [each.cardId, movesFrom('Active')] as const));
+    expect(reorgQuestions(many, moves, reorgWords)).toHaveLength(40);
+  });
+});

@@ -160,6 +160,8 @@ describe('Azure DevOps, só leitura', () => {
     ]);
     expect(JSON.parse(queries[2]!.body!).query).toMatch(/FROM WorkItemLinks .*\[Source\]\.\[System\.Id\] IN \(101,102\).*Hierarchy-Forward/);
     expect(JSON.parse(queries[0]!.body!).query).toMatch(/\[System\.AssignedTo\] = @Me/);
+    // Os abertos vêm todos, por mais velhos que sejam; o limite de 90 dias vale só para os fechados.
+    expect(JSON.parse(queries[0]!.body!).query).toMatch(/\(\[System\.ChangedDate\] >= @Today - 90 OR \[System\.State\] NOT IN \('Closed'/);
     // O que um estado significa é lido uma vez por tipo de card.
     expect(fake.calls.filter((call) => call.path.endsWith('/states'))).toHaveLength(2);
     await azure.myCards(fake.org, ['Pagamentos']);

@@ -121,10 +121,10 @@ export interface ReorgAnswer {
 export const IDLE_DAYS = 14;
 /** Uma descrição com menos que isso (ou sem critérios num card de entrega) é "pouca descrição". */
 export const THIN_SUMMARY = 60;
-/** Quantas perguntas, no máximo: mais que isso cansa. As mais importantes primeiro. */
-export const MAX_QUESTIONS = 12;
+/** Quantas perguntas, no máximo: na prática todas (a pessoa vê o board inteiro de uma vez). As mais importantes primeiro. */
+export const MAX_QUESTIONS = 300;
 /** Quantos cards a IA detalha de uma vez. */
-export const MAX_DETAILS = 6;
+export const MAX_DETAILS = 15;
 
 const open = (task: Task): boolean => task.stage !== 'done' && !task.archivedAt;
 

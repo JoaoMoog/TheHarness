@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.75.0',
+    items: [
+      {
+        title: 'Reorganizar traz o board inteiro de uma vez',
+        text: 'Ao abrir, o Reorganizar lê agora do Azure todos os seus cards abertos, inclusive os esquecidos há meses, e pergunta de todos de uma vez, em vez de mostrar alguns e trazer outros a cada vez que você abre.',
+        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.74.0',
     items: [
       {
