@@ -18,6 +18,24 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.71.0',
+    items: [
+      {
+        title: 'Reorganizar o board, conversando',
+        text: 'Em Minhas tarefas, "Reorganizar" abre uma conversa com o Maestro no papel de PO. Ele lê os seus cards no Azure e pergunta o que está desatualizado: o que já está em produção e segue aberto, o que está parado, o que começou e o card não andou, o que está solto na árvore. Responda com os botões, escrevendo ou falando.',
+        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Descrição melhor e cards que faltam',
+        text: 'Nos seus cards com pouca descrição, o Copilot escreve uma descrição e critérios de aceite a partir do que o card já diz (os cards de cima, de outras pessoas, servem só de contexto). No fim, conte o que ainda não tem card e ele propõe o card no lugar certo da árvore.',
+      },
+      {
+        title: 'Nada muda sem o seu ok',
+        text: 'Tudo vira uma lista de mudanças: desmarque o que não quiser e aprove ali, ou deixe para depois. O que ficar vai como um lote só em "Para aprovar", no sino.',
+      },
+    ],
+  },
+  {
     version: '0.70.0',
     items: [
       {

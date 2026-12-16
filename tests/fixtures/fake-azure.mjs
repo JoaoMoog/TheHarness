@@ -489,7 +489,11 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
         return;
       }
       const type = card.fields['System.WorkItemType'];
-      for (const change of changes.filter((each) => each.op === 'add')) {
+      // O pai na árvore: a ligação Hierarchy-Reverse que entra (a de antes sai por "remove").
+      for (const change of changes.filter((each) => each.op === 'add' && each.path === '/relations/-')) {
+        if (change.value?.rel === 'System.LinkTypes.Hierarchy-Reverse') card.fields['System.Parent'] = Number(String(change.value.url).split('/').pop());
+      }
+      for (const change of changes.filter((each) => each.op === 'add' && each.path.startsWith('/fields/'))) {
         const field = change.path.replace('/fields/', '');
         if (field === 'System.State' && !(STATES[type] ?? []).some((state) => state.name === change.value)) {
           json(400, { message: `TF401347: Invalid tree name given for work item ${card.id}, field 'System.State'.` });
@@ -500,7 +504,7 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
           return;
         }
       }
-      for (const change of changes.filter((each) => each.op === 'add')) card.fields[change.path.replace('/fields/', '')] = change.value;
+      for (const change of changes.filter((each) => each.op === 'add' && each.path.startsWith('/fields/'))) card.fields[change.path.replace('/fields/', '')] = change.value;
       card.rev += 1;
       card.fields['System.ChangedDate'] = new Date().toISOString();
       json(200, card);

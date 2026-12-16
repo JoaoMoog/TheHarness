@@ -43,6 +43,7 @@ import type { Retro, RetroMetric } from '../domain/rituals/retro';
 import type { CommandReading } from '../domain/control/command';
 import type { CardSlice } from '../domain/tasks/slicing';
 import type { SpokenCreated, SpokenDraft } from '../domain/tasks/spoken-cards';
+import type { ReorgAnswer, ReorgChange, ReorgQuestion, ReorgSession } from '../domain/tasks/reorganize';
 import type { DeleteTaskHow } from '../domain/tasks/card-required';
 import type { BranchFrom } from '../domain/tasks/naming';
 import type { WeekPlan } from '../domain/delivery/week-plan';
@@ -515,6 +516,21 @@ export interface MaestroApi {
    * como pedidos em "Minhas tarefas"). Um card recusado para os seguintes: `problem` diz o que o Azure disse.
    */
   createSpokenCards(draft: SpokenDraft): Promise<{ created: SpokenCreated[]; problem?: string }>;
+  /**
+   * "Reorganizar o board": lê os cards da pessoa no Azure e devolve o panorama do PO e as perguntas, cada uma com as
+   * mudanças que cada resposta propõe. Só leitura: nada vai para o Azure.
+   */
+  reorganizeStart(input?: { systemId?: string | null }): Promise<ReorgSession>;
+  /** O que a pessoa respondeu (escrito ou falado) a uma pergunta do PO, em mudanças propostas. Nada vai para o Azure. */
+  reorganizeAnswer(input: { question: ReorgQuestion; said: string }): Promise<ReorgAnswer>;
+  /**
+   * As mudanças escolhidas viram pedidos "Para aprovar", num lote. Com `apply`, a pessoa aprovou ali mesmo: cada uma é
+   * aplicada no Azure, uma de cada vez, e o que falhar fica dito (e no sino, para tentar de novo).
+   */
+  reorganizeSubmit(input: { changes: ReorgChange[]; apply: boolean }): Promise<{
+    batchId?: string;
+    results: Array<{ changeId: string; requestId: string; status: 'waiting' | 'done' | 'failed'; problem?: string }>;
+  }>;
   /** "Fatiar o card grande": a IA (ou as regras) propõe as partes. Nada vai para o Azure. */
   proposeSlices(taskId: string): Promise<void>;
   /** Guarda as partes como a pessoa deixou (título, critérios, ordem). */

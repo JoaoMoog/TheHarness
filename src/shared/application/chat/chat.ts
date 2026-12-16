@@ -9,6 +9,7 @@ import { redactSecrets } from '../../kernel/redact';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { aiOf } from '../ai/ai';
 import type { Services } from '../ports';
+import type { ReorganizeWriters } from '../tasks/reorganize';
 
 /**
  * A conversa com o Maestro (`domain/chat`): responder com os fatos do app, pelo
@@ -33,6 +34,8 @@ export interface ChatHost {
   tellRequester?(taskId: string): Promise<void>;
   /** O AGENTS.md aprovado vira um PR no repositório (ideia 6 de dezembro). */
   publishAgentsMd?(repositoryId: string, text: string): Promise<void>;
+  /** As mudanças do "Reorganizar o board": estado, pai, descrição e card novo. */
+  reorganize?: ReorganizeWriters;
 }
 
 export type ChatActions = Pick<MaestroApi, 'chatAsk' | 'requestFromChat' | 'approveChatRequest' | 'refuseChatRequest' | 'editChatRequest'>;
@@ -121,6 +124,13 @@ export function chatActions(host: ChatHost): ChatActions {
           await host.commentOnCard(request.taskId, request.text);
         } else if (request.kind === 'card-done') {
           await host.concludeTask(request.taskId);
+        } else if (request.kind === 'card-state' || request.kind === 'card-parent' || request.kind === 'card-detail' || request.kind === 'card-new') {
+          const writers = host.reorganize;
+          if (!writers) throw new Error('O Maestro não consegue mudar o card por aqui.');
+          if (request.kind === 'card-state') await writers.applyCardState(request.cardId, request.to);
+          else if (request.kind === 'card-parent') await writers.applyCardParent(request.cardId, request.parentId);
+          else if (request.kind === 'card-detail') await writers.applyCardDetail(request.cardId, request.summary, request.acceptance);
+          else await writers.applyCardNew(request);
         } else if (request.kind === 'agents-md') {
           if (!host.publishAgentsMd) throw new Error('O Maestro não consegue abrir o PR por aqui.');
           await host.publishAgentsMd(request.repositoryId, request.text);

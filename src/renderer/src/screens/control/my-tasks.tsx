@@ -1,5 +1,5 @@
 import { CertaintyChip } from '@/components/certainty';
-import { ArrowUpFromLine, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, Ellipsis, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, SquareKanban, Trash2, TriangleAlert, ListTodo } from 'lucide-react';
+import { ArrowUpFromLine, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, Ellipsis, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, SquareKanban, Trash2, TriangleAlert, ListTodo, Wand2 } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { CardAncestor, InboxItem, Task } from '@shared/domain/model';
@@ -672,6 +672,21 @@ function NoCardNotice({ className }: { className?: string }): ReactNode {
 /** Quantos pedidos soltos cabem no painel; os outros estão em "Ver maior". */
 const LOOSE_SHOWN = 4;
 
+/**
+ * "Reorganizar": abre a conversa com o Maestro como PO, que revisa os cards da
+ * pessoa no Azure e propõe o que mudar. Só aparece com o Azure ligado: sem ele
+ * não há board para reorganizar.
+ */
+export function ReorganizeButton(): ReactNode {
+  const { open, features } = useApp();
+  if (!features.cardsMove) return null;
+  return (
+    <Button size="sm" variant="ghost" data-testid="reorganize-open" icon={<Wand2 aria-hidden className="size-3.5" />} title={t.reorganize.openHint} onClick={() => open({ kind: 'reorganize' })}>
+      {t.reorganize.open}
+    </Button>
+  );
+}
+
 export function MyTasks(): ReactNode {
   const { open } = useApp();
   const { task } = useNow();
@@ -688,9 +703,12 @@ export function MyTasks(): ReactNode {
         title={c.tasks.title}
         help="tasks"
         action={
-          <Button size="sm" variant="ghost" icon={<Maximize2 aria-hidden className="size-3.5" />} title={c.tasks.expandHint} onClick={() => open({ kind: 'my-tasks' })}>
-            {c.tasks.expand}
-          </Button>
+          <span className="flex items-center gap-1">
+            <ReorganizeButton />
+            <Button size="sm" variant="ghost" icon={<Maximize2 aria-hidden className="size-3.5" />} title={c.tasks.expandHint} onClick={() => open({ kind: 'my-tasks' })}>
+              {c.tasks.expand}
+            </Button>
+          </span>
         }
       />
       {/* Com a largura toda (a Sala simples), a tarefa atual fica à esquerda e a lista à direita. */}
@@ -768,6 +786,7 @@ export function MyTasksDialog(): ReactNode {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <EffortFilterButtons value={effort} onChange={setEffort} />
           <span className="flex flex-wrap items-center gap-1">
+            <ReorganizeButton />
             {features.cards ? <RefreshCards size="sm" /> : null}
             <ExpandAllButton rows={rows} collapsed={collapsed} />
           </span>

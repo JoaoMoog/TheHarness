@@ -249,6 +249,14 @@ export function chatRequestTitle(request: ChatRequest, snapshot: Pick<Snapshot, 
       return r.incident((snapshot.incidents ?? []).find((each) => each.id === request.incidentId)?.alarm ?? request.incidentId);
     case 'agents-md':
       return r.agentsMd(request.repository);
+    case 'card-state':
+      return t.reorganize.request.state(`#${request.cardId} ${request.title}`.trim(), request.to);
+    case 'card-parent':
+      return t.reorganize.request.parent(`#${request.cardId} ${request.title}`.trim(), `#${request.parentId} ${request.parentTitle}`.trim());
+    case 'card-detail':
+      return t.reorganize.request.detail(`#${request.cardId} ${request.title}`.trim());
+    case 'card-new':
+      return t.reorganize.request.new(request.title);
   }
 }
 
@@ -268,12 +276,21 @@ export function chatRequestEffect(request: ChatRequest): string {
       return e.incident;
     case 'agents-md':
       return e.agentsMd;
+    case 'card-state':
+    case 'card-parent':
+    case 'card-detail':
+    case 'card-new':
+      return t.reorganize.request.effect[request.kind === 'card-state' ? 'state' : request.kind === 'card-parent' ? 'parent' : request.kind === 'card-detail' ? 'detail' : 'new'];
   }
 }
 
 /** O texto que vai, quando há um. */
 export const chatRequestDetail = (request: ChatRequest): string =>
-  request.kind === 'agents-md' ? t.dezembro.agentsMd.approvalDetail : 'text' in request ? `"${request.text.length > 280 ? `${request.text.slice(0, 279)}…` : request.text}"` : '';
+  request.kind === 'card-state' || request.kind === 'card-parent'
+    ? request.asked
+    : request.kind === 'card-detail' || request.kind === 'card-new'
+      ? `"${request.summary.length > 280 ? `${request.summary.slice(0, 279)}…` : request.summary}"`
+      : request.kind === 'agents-md' ? t.dezembro.agentsMd.approvalDetail : 'text' in request ? `"${request.text.length > 280 ? `${request.text.slice(0, 279)}…` : request.text}"` : '';
 
 /** A chave de uma linha para aprovar, estável entre leituras. */
 export const approvalRowKey = (item: Approval): string => approvalKeyOf(item);

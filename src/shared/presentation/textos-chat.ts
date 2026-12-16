@@ -110,7 +110,7 @@ export const chatTexts = {
     cardDone: (card: string) => `Concluir o card ${card}`,
     teamsPost: (to: string, what: string) => `${what} no grupo ${to}`,
     agentsMd: (repository: string) => `PR com o AGENTS.md em ${repository}`,
-    teamsPostWhat: { chat: 'Post', recipe: 'Post', daily: 'Resumo da daily', retro: 'Retrospectiva', notes: 'Notas da Subida', delivery: 'Cartão de entrega', brain: 'AGENTS.md' },
+    teamsPostWhat: { chat: 'Post', recipe: 'Post', daily: 'Resumo da daily', retro: 'Retrospectiva', notes: 'Notas da Subida', delivery: 'Cartão de entrega', brain: 'AGENTS.md', reorganize: 'Reorganizar o board' },
     effect: {
       teams: 'Vai para a conversa do Teams com essa pessoa, como se fosse você.',
       comment: 'Entra como comentário no card, no Azure DevOps.',

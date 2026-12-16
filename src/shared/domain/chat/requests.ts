@@ -12,7 +12,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const text = (value: unknown, max: number): string | undefined => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined);
 
 const STATUSES: readonly ChatRequest['status'][] = ['waiting', 'done', 'refused', 'failed'];
-const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain'];
+const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain', 'reorganize'];
 
 function batchOf(value: unknown): RequestBatch | undefined {
   if (!isRecord(value)) return undefined;
@@ -57,10 +57,56 @@ function draftOf(value: Record<string, unknown>): ChatRequestDraft | null {
       const message = typeof value['text'] === 'string' && value['text'].trim() ? value['text'].slice(0, 12_000) : undefined;
       return repositoryId && repository && message ? { kind: 'agents-md', repositoryId, repository, text: message } : null;
     }
+    case 'card-state': {
+      const cardId = cardNumber(value['cardId']);
+      const title = text(value['title'], 300) ?? '';
+      const from = text(value['from'], 120) ?? '';
+      const to = text(value['to'], 120);
+      return cardId !== undefined && to ? { kind: 'card-state', cardId, title, from, to } : null;
+    }
+    case 'card-parent': {
+      const cardId = cardNumber(value['cardId']);
+      const parentId = cardNumber(value['parentId']);
+      const title = text(value['title'], 300) ?? '';
+      const parentTitle = text(value['parentTitle'], 300) ?? '';
+      return cardId !== undefined && parentId !== undefined && cardId !== parentId ? { kind: 'card-parent', cardId, title, parentId, parentTitle } : null;
+    }
+    case 'card-detail': {
+      const cardId = cardNumber(value['cardId']);
+      const title = text(value['title'], 300) ?? '';
+      const summary = text(value['summary'], 4000);
+      return cardId !== undefined && summary ? { kind: 'card-detail', cardId, title, summary, acceptance: linesOf(value['acceptance']) } : null;
+    }
+    case 'card-new': {
+      const title = text(value['title'], 160);
+      if (!title) return null;
+      const parentId = cardNumber(value['parentId']);
+      const parentTitle = text(value['parentTitle'], 300);
+      const systemId = text(value['systemId'], 200);
+      return {
+        kind: 'card-new',
+        title,
+        type: text(value['type'], 120) ?? '',
+        summary: text(value['summary'], 4000) ?? '',
+        acceptance: linesOf(value['acceptance']),
+        ...(parentId !== undefined ? { parentId } : {}),
+        ...(parentTitle ? { parentTitle } : {}),
+        ...(systemId ? { systemId } : {}),
+      };
+    }
     default:
       return null;
   }
 }
+
+const cardNumber = (value: unknown): number | undefined => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined);
+const linesOf = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value
+        .map((line) => text(line, 300))
+        .filter((line): line is string => Boolean(line))
+        .slice(0, 10)
+    : [];
 
 /** Lê os pedidos guardados, venham como vierem: o que não se entende fica de fora. */
 export function readChatRequests(value: unknown): ChatRequest[] {

@@ -113,10 +113,18 @@ export type ChatRequestDraft =
    */
   | { kind: 'teams-post'; to: string; chatId: string; text: string; image?: string }
   /** O AGENTS.md que o Cérebro escreveu e a pessoa conferiu: aprovado, vira um PR no repositório (ideia 6 de dezembro). */
-  | { kind: 'agents-md'; repositoryId: string; repository: string; text: string };
+  | { kind: 'agents-md'; repositoryId: string; repository: string; text: string }
+  /** "Reorganizar o board" (0.71.0): mudar o estado de um card da pessoa, para um dos que o processo deixa. */
+  | { kind: 'card-state'; cardId: number; title: string; from: string; to: string }
+  /** "Reorganizar o board": pôr um card da pessoa dentro de outro na árvore. */
+  | { kind: 'card-parent'; cardId: number; title: string; parentId: number; parentTitle: string }
+  /** "Reorganizar o board": a descrição e os critérios novos de um card da pessoa. */
+  | { kind: 'card-detail'; cardId: number; title: string; summary: string; acceptance: string[] }
+  /** "Reorganizar o board": um card que faltava. */
+  | { kind: 'card-new'; title: string; type: string; summary: string; acceptance: string[]; parentId?: number; parentTitle?: string; systemId?: string };
 
 /** De onde veio o pedido: a conversa, uma receita, o modo daily, a retrospectiva, as notas ou o cartão de entrega. */
-export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain';
+export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain' | 'reorganize';
 
 /** Os pedidos que nasceram juntos (uma receita rodada): a caixa "Para aprovar" mostra como um lote. */
 export interface RequestBatch {

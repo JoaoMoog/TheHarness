@@ -161,6 +161,8 @@ const FINISHED_MAX = 400;
 
 /** O tipo de ligação do Azure que vai do pai para o filho. */
 const HIERARCHY_FORWARD = 'System.LinkTypes.Hierarchy-Forward';
+/** A ligação "meu pai": a que fica no filho. */
+const HIERARCHY_REVERSE = 'System.LinkTypes.Hierarchy-Reverse';
 
 /** Os filhos diretos de alguns cards: uma consulta de ligações, que devolve pares pai → filho. */
 const childrenQuery = (ids: readonly number[]): string =>
@@ -1015,6 +1017,38 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         state,
         category: await categoryOf(at, text(fields['System.TeamProject']), text(fields['System.WorkItemType']), state, authorization),
       };
+    },
+
+    async setCardParent(org, id, parentId, rev) {
+      const at = base(org);
+      const authorization = await auth();
+      // As ligações como estão: o pai de antes sai pelo lugar dele na lista, e o novo entra.
+      const { data } = await http.json<{ rev?: number; relations?: Array<{ rel?: string; url?: string }> | null }>(`${at}/_apis/wit/workitems/${id}?$expand=relations&${API}`, { auth: authorization });
+      if (data.rev !== undefined && data.rev !== rev) throw new CardChangedError();
+      const index = (data.relations ?? []).findIndex((relation) => relation.rel === HIERARCHY_REVERSE);
+      let changed: WorkItemEntry;
+      try {
+        ({ data: changed } = await http.json<WorkItemEntry>(`${at}/_apis/wit/workitems/${id}?${API}`, {
+          auth: authorization,
+          method: 'PATCH',
+          body: [
+            { op: 'test', path: '/rev', value: rev },
+            ...(index >= 0 ? [{ op: 'remove', path: `/relations/${index}` }] : []),
+            { op: 'add', path: '/relations/-', value: { rel: HIERARCHY_REVERSE, url: `${at}/_apis/wit/workItems/${parentId}` } },
+          ],
+          contentType: 'application/json-patch+json',
+          repeat: 'change',
+        }));
+      } catch (error) {
+        if (!(error instanceof ConnectError) || error.kind !== 'unexpected') throw error;
+        const status = error.detail?.slice(0, 3);
+        if (status === '409' || status === '412') throw new CardChangedError();
+        if (status === '400') throw new CardRefusedError(said(error));
+        throw error;
+      }
+      const fields = changed.fields ?? {};
+      const state = text(fields['System.State']);
+      return { rev: changed.rev, state, category: await categoryOf(at, text(fields['System.TeamProject']), text(fields['System.WorkItemType']), state, authorization) };
     },
 
     async comments(org, project, id) {

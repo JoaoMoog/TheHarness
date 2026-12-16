@@ -319,6 +319,11 @@ export interface AzureService {
    */
   changeCard(org: string, id: number, changes: CardFieldChange[], rev: number): Promise<CardNow>;
   /**
+   * Põe um card dentro de outro na árvore (o pai), tirando o pai de antes: só se o card ainda estiver na revisão `rev`
+   * (senão, `CardChangedError`). Um não das regras do Azure é um `CardRefusedError`.
+   */
+  setCardParent?(org: string, id: number, parentId: number, rev: number): Promise<CardNow>;
+  /**
    * O trabalho feito no card (Microsoft.VSTS.Scheduling.CompletedWork, em horas) e
    * a revisão dele, para somar mais horas. `completed` ausente: o campo está vazio,
    * ou o tipo do card não tem esse campo.
@@ -1038,6 +1043,41 @@ export type AssistInput =
       system?: string;
       types: string[];
       parents: Array<{ id: number; type: string; title: string }>;
+      model: string;
+    }
+  | {
+      /**
+       * "Reorganizar o board": o panorama dos cards da pessoa, como um PO veria, a descrição melhor dos cards com pouca
+       * (só os dela) e um pai para os soltos. Vão os títulos, estados, descrições e a trilha de cima; nenhum código.
+       */
+      kind: 'reorganize';
+      today: string;
+      cards: Array<{
+        id: number;
+        type: string;
+        state: string;
+        title: string;
+        summary: string;
+        acceptance: string[];
+        /** A trilha acima, da raiz ao pai: "Initiative 3001 Pagamentos (de Renata)". Só contexto. */
+        path: string[];
+        idleDays: number;
+        live: boolean;
+        /** Pede descrição nova. */
+        thin: boolean;
+        /** Está solto, e estes são os pais possíveis. */
+        parents?: Array<{ id: number; type: string; title: string }>;
+      }>;
+      model: string;
+    }
+  | {
+      /** "Reorganizar o board": o que a pessoa respondeu, por escrito ou falando, a uma pergunta do PO sobre um card. */
+      kind: 'reorganize-answer';
+      question: string;
+      card: { id: number; type: string; state: string; title: string; summary: string };
+      /** Os estados para onde o card pode ir, com a categoria. */
+      moves: Array<{ name: string; category: string }>;
+      said: string;
       model: string;
     }
   | {

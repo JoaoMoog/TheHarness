@@ -81,6 +81,8 @@ export type Overlay =
    * `taskId`: a tarefa que existe só no Maestro e ganha agora o seu card.
    */
   | { kind: 'spoken-card'; listen?: boolean; text?: string; inboxId?: string; taskId?: string; systemId?: string; ready?: ReadyCard }
+  /** "Reorganizar o board": a conversa com o Maestro como PO, com as mudanças para aprovar. */
+  | { kind: 'reorganize' }
   /** "Excluir tarefa": só do Maestro, ou também o card no Azure. */
   | { kind: 'delete-task'; taskId: string }
   /** O caminho do trabalho, do pedido à produção, em sete passos: o app inteiro numa figura. */

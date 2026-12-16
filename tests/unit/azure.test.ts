@@ -375,6 +375,21 @@ describe('mudando o card da própria pessoa', () => {
     expect(bug.children).toEqual([]);
   });
 
+  it('muda o pai de um card na árvore: tira a ligação de antes, põe a nova, só na revisão lida', async () => {
+    const fake = await fakeAzure();
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    const before = await azure.cardStatus!(fake.org, 101);
+    await azure.setCardParent!(fake.org, 101, 30, before.rev);
+    const sent = fake.calls.filter((call) => call.method === 'PATCH').at(-1);
+    const body = JSON.parse(sent?.body ?? '[]') as Array<{ op: string; path: string; value?: { rel?: string; url?: string } }>;
+    expect(body[0]).toEqual({ op: 'test', path: '/rev', value: before.rev });
+    expect(body.at(-1)).toMatchObject({ op: 'add', path: '/relations/-', value: { rel: 'System.LinkTypes.Hierarchy-Reverse' } });
+    expect(body.at(-1)?.value?.url).toMatch(/\/_apis\/wit\/workItems\/30$/);
+    expect((await azure.cardStatus!(fake.org, 101)).parentId).toBe(30);
+    // Lido numa revisão que não é mais a de agora: nada muda.
+    await expect(azure.setCardParent!(fake.org, 101, 20, before.rev)).rejects.toMatchObject({ name: 'CardChangedError' });
+  });
+
   it('escreve um comentário, e muda o que escreveu', async () => {
     const fake = await fakeAzure();
     const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });

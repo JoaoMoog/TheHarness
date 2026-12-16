@@ -638,6 +638,16 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         cards.set(id, card);
         return card;
       },
+      // O card de mentira muda de pai na árvore do exemplo.
+      async setCardParent(_org, id, parentId) {
+        await abortable(delay / 3);
+        for (const card of Object.values(TREE)) if (card.children?.includes(id)) card.children = card.children.filter((child) => child !== id);
+        const parent = TREE[parentId];
+        if (parent) parent.children = [...(parent.children ?? []), id];
+        const card = { ...now(id), rev: now(id).rev + 1 };
+        cards.set(id, card);
+        return card;
+      },
       async comments(_org, _project, id) {
         return [...(comments.get(id) ?? [])].reverse();
       },
@@ -1350,6 +1360,36 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         }
         if (input.kind === 'agents-md') {
           return { answer: JSON.stringify({ text: agentsMdByRules(input.facts) }), credits: 0.4, model: input.model };
+        }
+        if (input.kind === 'reorganize') {
+          // O PO de mentira: um panorama curto, a descrição dos cards com pouca e o primeiro pai possível dos soltos.
+          const live = input.cards.filter((card) => card.live).length;
+          const idle = input.cards.filter((card) => card.idleDays >= 14 && !card.live).length;
+          return {
+            answer: JSON.stringify({
+              summary: `Olhei seus ${input.cards.length} cards. ${live > 0 ? `${live === 1 ? 'Um já está' : `${live} já estão`} em produção e ainda aberto${live === 1 ? '' : 's'}: dá para fechar agora. ` : ''}${idle > 0 ? `${idle === 1 ? 'Um está parado' : `${idle} estão parados`} há semanas. ` : ''}Vamos passar um por um.`,
+              details: input.cards
+                .filter((card) => card.thin)
+                .map((card) => ({
+                  cardId: card.id,
+                  summary: `${card.summary.trim() ? `${card.summary.trim()} ` : ''}Entregar ${card.title.toLowerCase()} de ponta a ponta, para quem usa o sistema não precisar de contorno manual.`,
+                  acceptance: [`${card.title} funciona do jeito descrito`, 'Quem usa vê uma mensagem clara quando algo não dá certo', 'Um teste automatizado cobre o caso principal'],
+                })),
+              parents: input.cards.flatMap((card) => (card.parents?.[0] ? [{ cardId: card.id, parentId: card.parents[0].id }] : [])),
+            }),
+            credits: 0.6,
+            model: input.model,
+          };
+        }
+        if (input.kind === 'reorganize-answer') {
+          const said = input.said.toLowerCase();
+          const state = /cancel|desist|n[aã]o vai/.test(said) ? 'removed' : /n[aã]o comecei|voltar|nem comecei/.test(said) ? 'back' : /termin|conclu|pront|feito|entreg/.test(said) ? 'done' : /fazendo|andamento/.test(said) ? 'start' : null;
+          const comment = input.said.split(/\s+/).length >= 5 ? input.said.trim() : null;
+          return {
+            answer: JSON.stringify({ reply: state === 'done' ? 'Combinado: proponho concluir.' : state === 'back' ? 'Certo, volta para a fila.' : state === 'removed' ? 'Entendi, proponho cancelar.' : 'Anotado no card.', state, comment, summary: null, acceptance: [] }),
+            credits: 0.2,
+            model: input.model,
+          };
         }
         if (input.kind === 'spoken-cards') {
           // A IA de mentira tira o começo da fala ("registra uma atividade...") e, com "e outra"/"e outro", faz mais de um card.

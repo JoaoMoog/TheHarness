@@ -69,6 +69,7 @@ import { securityActions } from './quality/security';
 import { qualityActions } from './quality/quality';
 import { peopleActions } from './people/people';
 import { chatActions } from './chat/chat';
+import { reorganizeActions, reorganizeWriters } from './tasks/reorganize';
 import { habitsActions } from './habits/habits';
 import { learningActions } from './learning/learning';
 import { newsActions } from './tasks/news';
@@ -711,7 +712,19 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   });
   const cardWriting = cardWritingActions({ read: () => snapshot, write: update, context, services });
   // A conversa com o Maestro: responde com os fatos do app e guarda o que pede para escrever fora, esperando aprovação.
-  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text) });
+  // "Reorganizar o board": o Maestro como PO; as mudanças viram pedidos "Para aprovar" e só o ok da pessoa as aplica.
+  const reorganizeHost = {
+    read: () => snapshot,
+    write: update,
+    context,
+    services,
+    cardStatus: (cardId: number) => board.cardStatus(cardId),
+    setCardState: (cardId: number, state: string, rev: number) => board.setCardState(cardId, state, rev),
+    createSpokenCards: (draft: Parameters<typeof spokenCards.createSpokenCards>[0]) => spokenCards.createSpokenCards(draft),
+    refreshCards: () => cards.refreshCards(),
+  };
+  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost) });
+  const reorganize = reorganizeActions({ ...reorganizeHost, approve: (requestId) => chat.approveChatRequest(requestId) });
   const habits = habitsActions({ read: () => snapshot, write: update, context, services });
   // IA que pensa antes (a especificação, o pré-mortem) e ver o tempo (arquivos quentes, a previsão).
   const spec = specActions({ read: () => snapshot, write: update, context, services });
@@ -861,6 +874,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     judgeBugOrigin: learning.judgeBugOrigin,
     understandSpokenCards: spokenCards.understandSpokenCards,
     createSpokenCards: spokenCards.createSpokenCards,
+    reorganizeStart: reorganize.reorganizeStart,
+    reorganizeAnswer: reorganize.reorganizeAnswer,
+    reorganizeSubmit: reorganize.reorganizeSubmit,
     proposeSlices: planning.proposeSlices,
     saveSlices: planning.saveSlices,
     createSlices: planning.createSlices,
