@@ -26,7 +26,6 @@ export const autopilotTexts = {
       releasePlan: 'Subida sugerida',
       stoppedNote: '"Onde parei" sozinho',
       commitMessage: 'Mensagem de commit',
-      driftBack: 'Levar para a dev',
     } satisfies Record<AutoAgentId, string>,
     does: {
       bug: {
@@ -73,11 +72,6 @@ export const autopilotTexts = {
         fazer: '"Enviar alterações" grava o que estava sem commit, com a mensagem escrita pela IA, antes de enviar.',
         propor: '',
         desligado: 'O que estiver sem commit fica para trás.',
-      },
-      driftBack: {
-        fazer: 'Um hotfix que está em produção e falta na dev ganha sozinho o pull request de volta.',
-        propor: 'O pull request de volta espera o seu ok em "Para aprovar" (ou o botão "Levar para a dev").',
-        desligado: '',
       },
     } satisfies Record<AutoAgentId, Record<AutoMode, string>>,
   },
@@ -187,9 +181,5 @@ export const autopilotTexts = {
 
   commitMessage: {
     fallback: (title: string) => `Trabalho em andamento: ${title}`,
-  },
-
-  driftBack: {
-    history: (sha: string) => `O commit ${sha.slice(0, 8)} falta na dev: o pull request de volta foi aberto sozinho.`,
   },
 } as const;

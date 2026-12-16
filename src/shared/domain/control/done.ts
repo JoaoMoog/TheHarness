@@ -15,7 +15,7 @@ import { canUndo as canReturnTask } from '../tasks/auto';
 export type DoneKind =
   /** O agente de bug ou o de build quebrado abriu o PR da correção. */
   | 'fix-pr'
-  /** Um commit de hotfix ganhou o PR de volta para a dev. */
+  /** Um commit de hotfix ganhou o PR de volta para a dev (a divergência saiu na 0.69.0; fica para o que já está no histórico). */
   | 'drift-pr'
   /** Uma pipeline que quebrou por instabilidade rodou de novo. */
   | 'pipeline-rerun'

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.69.0</title>
+<title>Guia do Maestro 0.70.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -157,10 +157,10 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <tr><td>Parado e prazos</td><td>As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado.</td><td>Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência.</td></tr>
 <tr><td>Meu dia</td><td>A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app.</td><td>Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo.</td></tr>
 <tr><td>Erros em produção</td><td>Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um.</td><td>Crie o card de bug com um clique, ou deixe o Maestro criar e começar a investigação sozinho (Ajustes).</td></tr>
-<tr><td>Saúde por repositório</td><td>Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou divergente.</td><td>O que tem problema vem primeiro. Clique numa célula para ver o log ou levar um commit de volta para a dev.</td></tr>
+<tr><td>Saúde por repositório</td><td>Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou instável.</td><td>O que tem problema vem primeiro. Clique numa célula para ver o log da pipeline.</td></tr>
 <tr><td>Serviços no Datadog</td><td>Cada serviço que o Datadog olha, com o pior estado dos monitores dele e os erros nos logs da última hora. Os que pedem atenção vêm primeiro. Só aparece com o Datadog conectado.</td><td>Clique em &quot;Ver erros no Datadog&quot; para abrir os logs do serviço. Um monitor em alerta também aparece em &quot;Erros em produção&quot; e pode virar card de bug.</td></tr>
 <tr><td>Custo da AWS</td><td>Quanto cada sistema custou na AWS na última semana, comparado com a semana anterior, lido do Cost Explorer pela tag de custo dos recursos. Um aumento grande logo depois de uma Subida aparece em destaque e vira aviso.</td><td>Defina a tag de custo dos recursos (AWS_CUSTO_TAG) em Ajustes › Avançado. Cada leitura custa US$ 0,01; o Maestro lê no máximo a cada 6 horas.</td></tr>
-<tr><td>Para aprovar</td><td>Tudo o que o Maestro faria lá fora e espera o seu ok: PR de correção, respostas a revisões, card novo ou mudado, comentário, post no Teams, pipeline de novo, PR de volta para a dev, a mensagem para quem pediu e a página da wiki. Nada disso acontece sozinho.</td><td>No sino, aba &quot;Para aprovar&quot;: veja o que cada um vai fazer e aprove ou recuse, um a um ou marcando vários. Em &quot;Deixar rodar sozinho&quot; você libera um tipo, se quiser; tudo vem desligado.</td></tr>
+<tr><td>Para aprovar</td><td>Tudo o que o Maestro faria lá fora e espera o seu ok: PR de correção, respostas a revisões, card novo ou mudado, comentário, post no Teams, pipeline de novo, PR de hotfix de volta para a dev, a mensagem para quem pediu e a página da wiki. Nada disso acontece sozinho.</td><td>No sino, aba &quot;Para aprovar&quot;: veja o que cada um vai fazer e aprove ou recuse, um a um ou marcando vários. Em &quot;Deixar rodar sozinho&quot; você libera um tipo, se quiser; tudo vem desligado.</td></tr>
 <tr><td>Projetos</td><td>Quanto falta em cada projeto e se ele está no prazo, pelos cards e prazos de cada sistema.</td><td>Clique num projeto para ver o card que pode atrasar.</td></tr>
 </tbody></table></div>
 <h3 style="margin-top:1.4em">Nas outras telas</h3>
@@ -203,6 +203,12 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.70.0</h3>
+<ul class="news">
+<li><b>Ambientes mais enxuto.</b> A tela de Ambientes perdeu o &quot;Lado a lado&quot; e a &quot;Divergência entre ambientes&quot;. Ficaram as bibliotecas e falhas de segurança, os ambientes de teste por PR e o histórico, cada um num painel que abre e recolhe.</li>
+<li><b>Bibliotecas por projeto.</b> Cada projeto virou uma linha com o que soma (falhas e desatualizadas). Abra o projeto para ver os repositórios e o repositório para ver as bibliotecas. Dá para procurar, ver só os com problema e abrir ou recolher todos; o app lembra o que você deixou aberto.</li>
+<li><b>Sem &quot;Levar para a dev&quot; de commit solto.</b> O aviso de commit fora do lugar saiu da Sala, da saúde por repositório e de &quot;Para aprovar&quot;, junto com o agente automático que levava o commit para a dev. O &quot;Levar para a dev&quot; do hotfix continua igual.</li>
+</ul>
 <h3>0.69.0</h3>
 <ul class="news">
 <li><b>Todos os projetos para os cards.</b> Em Conexões › Sistemas, a escolha de onde ficam os cards agora lista todos os projetos da organização, também os que não têm código nem um time seu. O Maestro passa a ler os times de todos os projetos; num projeto sem time conhecido, os cards vão para o time padrão dele.</li>
@@ -223,11 +229,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <ul class="news">
 <li><b>O bom dia falado e as vozes do Polly saíram.</b> O resumo do dia em áudio e as vozes do Amazon Polly (Camila, Carolina, Vitória, Leo, Thiago) saíram. Quando o Maestro lê algo em voz alta, usa a voz deste computador, sem mandar texto para a AWS. A conexão da AWS continua para a saúde de produção, os custos e o CloudFormation.</li>
 </ul>
-<h3>0.65.0</h3>
-<ul class="news">
-<li><b>Sala alinhada, com o &quot;Agora&quot; no fim.</b> Os blocos da direita ficam numa coluna só, começando na mesma linha de Minhas tarefas, sem buracos. O &quot;Agora&quot; foi para o fim da Sala, com os erros em produção em cima da fila.</li>
-<li><b>Pools de agentes num aviso só.</b> Quando vários pools de agentes do Azure estão sem nenhum agente ligado, chega um aviso só com o nome de todos, em vez de um por pool.</li>
-</ul>
 <!-- /gerado:novidades -->
   </div>
 </section>
@@ -244,7 +245,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <dt>Aviso de homologação</dt><dd>Um card no Azure que avisa o time que você está testando em homologação. Enquanto ele vale, ninguém sobe nada por cima.</dd>
 <dt>Congelamento</dt><dd>Uma janela em que nada sobe para produção, como o fim do mês ou uma data crítica. Uma exceção fica registrada com o motivo.</dd>
 <dt>Pipeline</dt><dd>A automação do Azure DevOps que compila, testa e publica o código de um repositório.</dd>
-<dt>Divergência</dt><dd>Um commit que está num ambiente (homologação ou produção) e não está na dev. O Maestro avisa e oferece &quot;Levar para a dev&quot;.</dd>
 <dt>Entrega</dt><dd>Uma tarefa que chegou em produção (ou foi concluída sem Subida). &quot;Entregas&quot; no menu é onde ficam as Subidas, os ambientes e as pipelines.</dd>
 <dt>Card</dt><dd>Um item do Azure Boards: iniciativa, épico, feature, história, tarefa ou bug. Cada tarefa do Maestro segue o card dela.</dd>
 <dt>Tarefa</dt><dd>O seu trabalho no Maestro sobre um card: a branch, o onde parei, os agentes e a subida. Um pedido vira card, e o card vira tarefa quando você começa.</dd>
@@ -342,7 +342,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.69.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.70.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

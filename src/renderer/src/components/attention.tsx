@@ -17,7 +17,6 @@ export function attentionLine(
   const said = attentionText(item, snapshot, now);
   if (!said) return null;
   if (item.kind === 'pipeline-failed') return { ...said, to: { screen: 'pipelines', pipelineId: item.pipelineId } };
-  if (item.kind === 'environment-drift') return { ...said, to: { screen: 'environments' } };
   const task = snapshot.tasks.find((candidate) => candidate.id === said.taskId);
   return task ? { title: said.title, reason: said.reason, to: taskRoute(task) } : null;
 }
@@ -34,5 +33,5 @@ export function attentionTone(item: AttentionItem): Tone {
  * ficam de fora: o cartão já mostra os dois do seu jeito.
  */
 export function showsOnCard(item: AttentionItem): boolean {
-  return item.kind !== 'overdue' && item.kind !== 'due-soon' && item.kind !== 'new-card' && item.kind !== 'pipeline-failed' && item.kind !== 'environment-drift';
+  return item.kind !== 'overdue' && item.kind !== 'due-soon' && item.kind !== 'new-card' && item.kind !== 'pipeline-failed';
 }

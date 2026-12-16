@@ -18,6 +18,25 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.70.0',
+    items: [
+      {
+        title: 'Ambientes mais enxuto',
+        text: 'A tela de Ambientes perdeu o "Lado a lado" e a "Divergência entre ambientes". Ficaram as bibliotecas e falhas de segurança, os ambientes de teste por PR e o histórico, cada um num painel que abre e recolhe.',
+        go: { label: 'Abrir Ambientes', to: { screen: 'environments' } },
+      },
+      {
+        title: 'Bibliotecas por projeto',
+        text: 'Cada projeto virou uma linha com o que soma (falhas e desatualizadas). Abra o projeto para ver os repositórios e o repositório para ver as bibliotecas. Dá para procurar, ver só os com problema e abrir ou recolher todos; o app lembra o que você deixou aberto.',
+        go: { label: 'Ver as bibliotecas', to: { screen: 'environments' } },
+      },
+      {
+        title: 'Sem "Levar para a dev" de commit solto',
+        text: 'O aviso de commit fora do lugar saiu da Sala, da saúde por repositório e de "Para aprovar", junto com o agente automático que levava o commit para a dev. O "Levar para a dev" do hotfix continua igual.',
+      },
+    ],
+  },
+  {
     version: '0.69.0',
     items: [
       {

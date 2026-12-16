@@ -161,7 +161,7 @@ describe('a saúde por repositório', () => {
 describe('a saúde com muitos repositórios', () => {
   const row = (name: string, states: HealthRow['cells'][number]['state'][]): HealthRow => ({
     repository: { id: name, name, environmentBranches: {} } as HealthRow['repository'],
-    cells: states.map((state, index) => ({ environment: (['dev', 'hml', 'prod'] as const)[index]!, state, branch: '', moving: 0, live: 0, diverged: 0 })),
+    cells: states.map((state, index) => ({ environment: (['dev', 'hml', 'prod'] as const)[index]!, state, branch: '', moving: 0, live: 0 })),
   });
 
   it('põe primeiro os repositórios com problema', () => {
@@ -171,7 +171,7 @@ describe('a saúde com muitos repositórios', () => {
   });
 
   it('procura pelo nome e mostra só os que têm problema', () => {
-    const rows = [row('pagamentos-api', ['ok', 'ok', 'ok']), row('boletos-web', ['failed', 'ok', 'ok']), row('extrato', ['ok', 'diverged', 'ok'])];
+    const rows = [row('pagamentos-api', ['ok', 'ok', 'ok']), row('boletos-web', ['failed', 'ok', 'ok']), row('extrato', ['ok', 'flaky', 'ok'])];
     expect(filterRows(rows, 'PAGA').map((each) => each.repository.name)).toEqual(['pagamentos-api']);
     expect(filterRows(rows, '', true).map((each) => each.repository.name)).toEqual(['boletos-web', 'extrato']);
   });

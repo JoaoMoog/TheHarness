@@ -29,7 +29,7 @@ export function approvalKind(item: Approval): Kind {
   if (item.kind === 'wiki' || item.kind === 'bug-fix' || item.kind === 'build-fix' || item.kind === 'branch-resolution' || item.kind === 'security-fix' || item.kind === 'screen-heal') return 'agent';
   if (item.kind === 'vscode') return 'agent';
   if (item.kind === 'flaky' || item.kind === 'pr-env-off') return 'release';
-  if (item.kind === 'drift-back' || item.kind === 'hotfix-back') return 'pr';
+  if (item.kind === 'hotfix-back') return 'pr';
   if (item.kind === 'homolog-post' || item.kind === 'card-sync' || item.kind === 'incident') return 'card';
   if (item.kind === 'chat-request') return item.request.kind === 'teams-message' || item.request.kind === 'teams-post' ? 'request' : 'card';
   return item.kind === 'request' ? 'request' : item.kind === 'teams-card' ? 'card' : item.kind === 'release-plan' || item.kind === 'runbook-step' ? 'release' : item.kind === 'fix' ? 'agent' : item.kind === 'pr-replies' ? 'pr' : 'card';
@@ -75,8 +75,6 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
         return { title: k.item.flaky(item.pipeline), detail: taskRef(item.task), action: k.approve, run: () => api.retryFlakyRun(item.runId) };
       case 'branch-resolution':
         return { title: k.item.branchResolution(item.repository), detail: taskRef(item.task), action: k.approve, run: () => api.useBranchResolution(item.task.id, item.repositoryId) };
-      case 'drift-back':
-        return { title: k.item.driftBack(item.repository), detail: `${item.sha.slice(0, 7)} · ${item.subject}`, action: k.approve, run: () => api.bringBackDrift({ repositoryId: item.repositoryId, sha: item.sha }) };
       case 'hotfix-back':
         return { title: k.item.hotfixBack(item.name), detail: '', action: k.approve, run: () => api.bringBackHotfix(item.releaseId) };
       case 'homolog-post':
@@ -204,8 +202,6 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
         return [e.flaky];
       case 'branch-resolution':
         return [e.branchResolution(item.base)];
-      case 'drift-back':
-        return [e.driftBack(item.subject)];
       case 'hotfix-back':
         return [e.hotfixBack];
       case 'homolog-post':

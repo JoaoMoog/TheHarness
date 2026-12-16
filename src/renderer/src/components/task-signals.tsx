@@ -162,7 +162,7 @@ export function useTaskAlerts(): ReadonlyMap<string, Alert[]> {
         byTask.set(taskId, [...(byTask.get(taskId) ?? []), { reason: `${line.title}: ${line.reason}`, tone: attentionTone(item), to: line.to }]);
         continue;
       }
-      if (item.kind === 'environment-drift' || !showsOnCard(item)) continue;
+      if (!showsOnCard(item)) continue;
       const line = attentionLine(item, snapshot, now);
       if (!line) continue;
       const alert: Alert = { reason: line.reason, tone: attentionTone(item) };

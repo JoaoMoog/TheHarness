@@ -60,6 +60,10 @@ test.describe('Erro em produção, estimativa e bibliotecas', () => {
     await page.goto('/#ambientes');
     const panel = page.getByRole('region', { name: 'Bibliotecas e falhas de segurança' });
     await expect(panel).toBeVisible();
+    // Cada projeto é uma linha recolhida; abre o projeto, depois o repositório.
+    await panel.getByRole('button', { name: 'Portal de Pagamentos MM' }).click();
+    await panel.getByRole('button', { name: 'portal-api', exact: true }).click();
+    await panel.getByRole('button', { name: 'portal-web', exact: true }).click();
     const api = panel.getByRole('region', { name: 'portal-api' });
     await expect(api.getByText('Falha crítica').first()).toBeVisible();
 

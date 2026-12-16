@@ -68,7 +68,6 @@ export type GlossaryTermId =
   | 'fluxo-de-agentes'
   | 'automatico'
   | 'cerebro'
-  | 'divergencia'
   | 'aviso-de-homologacao';
 
 /** A ordem do glossário: do caminho até a produção, depois o trabalho do dia, depois a IA. */
@@ -79,7 +78,6 @@ export const GLOSSARY_ORDER: readonly GlossaryTermId[] = [
   'aviso-de-homologacao',
   'congelamento',
   'pipeline',
-  'divergencia',
   'entrega',
   'card',
   'tarefa',
@@ -99,7 +97,7 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   followUps: ['pedido', 'card'],
   myDay: ['onde-parei', 'card'],
   incidents: ['card', 'subida', 'agente'],
-  health: ['homologacao', 'divergencia', 'subida'],
+  health: ['homologacao', 'pipeline', 'subida'],
   services: ['card', 'agente'],
   awsCost: ['subida'],
   approvals: ['agente', 'automatico'],
@@ -114,7 +112,7 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   weekPlan: ['card', 'cerebro'],
   firstDay: ['cerebro', 'card'],
   promotions: ['subida', 'promocao', 'congelamento'],
-  environments: ['homologacao', 'divergencia', 'promocao'],
+  environments: ['homologacao', 'promocao', 'pipeline'],
   pipelines: ['pipeline'],
   agents: ['agente', 'fluxo-de-agentes', 'automatico'],
   brain: ['cerebro'],

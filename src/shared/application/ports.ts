@@ -37,8 +37,7 @@ import type { ReproduceAnswer, FixAnswer } from '../domain/ai/agents';
 import type { TestPlanAnswer } from '../domain/ai/test-plan';
 import type { AcceptanceAnswer } from '../domain/quality/acceptance';
 import type { ReleaseNotesInput } from '../domain/delivery/release-notes';
-import type { DriftCommit } from '../domain/delivery/drift';
-import type { AiModelInfo, EnvironmentId } from '../domain/model';
+import type { AiModelInfo } from '../domain/model';
 import type { RiskFacts, RiskFile } from '../domain/delivery/risk';
 import type { ManifestPair } from '../domain/delivery/release-contents';
 import type { RememberIdea } from '../domain/brain/brain-judge';
@@ -651,18 +650,6 @@ export interface ReposService {
   workingChanges?(input: { path: string; branch: string; base?: string; signal?: AbortSignal }): Promise<{ files: string[]; diff: string }>;
   /** Grava tudo o que está mudado na branch aberta, com a mensagem. Não faz nada quando ela não está aberta. */
   commitAll?(input: { path: string; branch: string; message: string; signal?: AbortSignal }): Promise<{ committed: number }>;
-  /**
-   * Compara as branches dos ambientes como estão no servidor: os commits que
-   * estão num ambiente mais adiante e cuja mudança falta num de antes (um
-   * cherry-pick com outro hash conta como presente). Não muda nada.
-   */
-  environmentDrift?(input: { path: string; branches: Partial<Record<EnvironmentId, string>>; signal?: AbortSignal }): Promise<DriftCommit[]>;
-  /**
-   * Leva um commit de volta: uma branch nova a partir de `base` (como está no
-   * servidor) com o cherry-pick de `commit`, enviada. Nada muda em `base` até
-   * o pull request dela entrar. Um conflito para tudo e volta como erro.
-   */
-  prepareBringBack?(input: { path: string; base: string; commit: string; branch: string; message: string; signal?: AbortSignal }): Promise<void>;
   /**
    * Para a previsão de risco: o que `source` muda sobre `target` (linhas por
    * arquivo) e, nos últimos `historyDays` dias de `target`, quantos commits de

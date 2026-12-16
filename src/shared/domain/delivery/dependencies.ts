@@ -1,4 +1,4 @@
-import type { Dependency, DependencyEcosystem, DependencyReport, Vulnerability, VulnerabilitySeverity } from '../model';
+import type { Dependency, DependencyEcosystem, DependencyReport, RepositoryDef, SystemDef, Vulnerability, VulnerabilitySeverity } from '../model';
 
 /**
  * As bibliotecas velhas ou com falha conhecida, por sistema: o app lê os
@@ -272,6 +272,81 @@ export function countsOf(reports: readonly DependencyReport[]): { vulnerable: nu
     critical: items.filter((item) => ['critical', 'high'].includes(worstOf(item.vulnerabilities) ?? '')).length,
     outdated: items.filter((item) => item.vulnerabilities.length === 0 && item.behind !== undefined).length,
   };
+}
+
+/** Um repositório de um projeto, com a última conferida dele. */
+export interface DependencyRow {
+  repository: RepositoryDef;
+  report?: DependencyReport;
+}
+
+/** Um projeto (sistema) na tela de bibliotecas: os repositórios dele e o que somam. */
+export interface DependencyProject {
+  system: SystemDef;
+  rows: DependencyRow[];
+  counts: { vulnerable: number; outdated: number; critical: number };
+  /** Algum repositório não deu para conferir (não clonado, erro). */
+  problem: boolean;
+  checkedAt?: string;
+}
+
+/** 0 = falha crítica ou alta, 1 = outra falha, 2 = desatualizada, 3 = não conferiu, 4 = em dia, 5 = nunca conferido. */
+export function dependencyRank(report: DependencyReport | undefined): number {
+  if (!report) return 5;
+  const counts = countsOf([report]);
+  if (counts.critical > 0) return 0;
+  if (counts.vulnerable > 0) return 1;
+  if (counts.outdated > 0) return 2;
+  if (report.status === 'failed' || report.status === 'not-cloned') return 3;
+  return 4;
+}
+
+/** Se o projeto pede atenção: falha, desatualizada ou algo que não deu para conferir. */
+export const projectNeedsAttention = (project: DependencyProject): boolean => project.counts.vulnerable + project.counts.outdated > 0 || project.problem;
+
+/**
+ * Os projetos com os seus repositórios, o que mais pede atenção primeiro (nos
+ * projetos e dentro de cada um). Um repositório em dois sistemas aparece só no
+ * primeiro, para não conferir nem contar duas vezes.
+ */
+export function dependencyProjects(
+  snapshot: {
+    systems: readonly SystemDef[];
+    repositories: readonly RepositoryDef[];
+    dependencies?: readonly DependencyReport[];
+  },
+  systemId: string | null,
+): DependencyProject[] {
+  const seen = new Set<string>();
+  const reports = snapshot.dependencies ?? [];
+  const projects: DependencyProject[] = [];
+  for (const system of snapshot.systems) {
+    if (systemId && system.id !== systemId) continue;
+    const rows: DependencyRow[] = [];
+    for (const id of system.repositoryIds) {
+      const repository = snapshot.repositories.find((each) => each.id === id);
+      if (!repository || seen.has(id)) continue;
+      seen.add(id);
+      const report = reports.find((each) => each.repositoryId === id);
+      rows.push(report ? { repository, report } : { repository });
+    }
+    if (rows.length === 0) continue;
+    rows.sort((a, b) => dependencyRank(a.report) - dependencyRank(b.report) || a.repository.name.localeCompare(b.repository.name, 'pt-BR'));
+    const checked = rows
+      .map((row) => row.report?.checkedAt)
+      .filter((each): each is string => Boolean(each))
+      .sort();
+    const checkedAt = checked.at(-1);
+    projects.push({
+      system,
+      rows,
+      counts: countsOf(rows.flatMap((row) => (row.report ? [row.report] : []))),
+      problem: rows.some((row) => row.report?.status === 'failed' || row.report?.status === 'not-cloned'),
+      ...(checkedAt ? { checkedAt } : {}),
+    });
+  }
+  const weight = (project: DependencyProject): number => Math.min(...project.rows.map((row) => dependencyRank(row.report)));
+  return projects.sort((a, b) => weight(a) - weight(b) || a.system.name.localeCompare(b.system.name, 'pt-BR'));
 }
 
 /** Uma conferida com mais de um dia já pede outra. */

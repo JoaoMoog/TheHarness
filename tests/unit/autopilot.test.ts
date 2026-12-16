@@ -3,7 +3,6 @@ import type { Snapshot } from '@shared/contracts/api';
 import type { Task } from '@shared/domain/model';
 import { agentActions } from '@shared/application/ai/agents';
 import { autopilotActions } from '@shared/application/ai/autopilot';
-import { driftActions } from '@shared/application/delivery/drift';
 import { freshnessActions } from '@shared/application/tasks/freshness';
 import type { CardComment, PullRequestConversation, Services } from '@shared/application/ports';
 import { AUTO_AGENT_ORDER, AUTO_AGENTS, autoModeOf, needsTestPlan, needsTestPlanAttached, nextBugStep, readAutoModes } from '@shared/domain/ai/autopilot';
@@ -36,7 +35,6 @@ function host(services: Services, change: (snapshot: Snapshot) => Snapshot = (sn
   const autopilot = autopilotActions({
     ...base,
     agents,
-    drift: driftActions(base),
     freshness: freshnessActions(base),
     sendToCards: () => {
       sentToCards += 1;
@@ -75,12 +73,12 @@ const only = (id: string, mode = 'fazer'): Record<string, string> => Object.from
 
 describe('os modos dos agentes automáticos', () => {
   it('cada agente começa no modo padrão e só aceita os modos que tem', () => {
-    expect(AUTO_AGENT_ORDER).toHaveLength(10);
+    expect(AUTO_AGENT_ORDER).toHaveLength(9);
     const settings = buildSampleSnapshot(NOW).settings;
     for (const id of AUTO_AGENT_ORDER) expect(autoModeOf(settings, id)).toBe(AUTO_AGENTS[id].default);
     // Nada que escreve fora do app vem em "fazer" (0.44.0): tudo pede aprovação até a pessoa escolher.
     for (const id of AUTO_AGENT_ORDER) if (id !== 'stoppedNote' && id !== 'commitMessage') expect(AUTO_AGENTS[id].default).not.toBe('fazer');
-    expect(readAutoModes({ bug: 'propor', releasePlan: 'fazer', nada: 'fazer', testPlan: 'talvez' })).toEqual({ bug: 'propor' });
+    expect(readAutoModes({ bug: 'propor', releasePlan: 'fazer', nada: 'fazer', driftBack: 'fazer', testPlan: 'talvez' })).toEqual({ bug: 'propor' });
     expect(readAutoModes('lixo')).toEqual({});
   });
 
@@ -373,15 +371,6 @@ describe('o "onde parei" e a mensagem de commit', () => {
     const app = host(services, withModes(only('commitMessage')));
     await app.autopilot.commitBeforeSend('t-4521');
     expect(uncommitted[path]).toBeUndefined();
-  });
-});
-
-describe('levar para a dev', () => {
-  it('o que subiu direto em produção volta para a dev sozinho, uma vez', async () => {
-    const app = host(fakes(), withModes(only('driftBack')));
-    await app.autopilot.tick();
-    const drift = app.get().drift?.[0];
-    expect(Object.keys(drift?.bringBack ?? {}).length).toBeGreaterThan(0);
   });
 });
 

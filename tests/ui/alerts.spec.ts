@@ -110,7 +110,7 @@ test('"O que o Maestro fez": filtros, páginas e "Desfazer" com confirmação', 
 
   // O que não tem volta diz isso; o que o Azure recusou diz por quê.
   await box(page).locator('label').filter({ hasText: /^Tudo$/ }).click();
-  await box(page).getByRole('searchbox', { name: 'Buscar no que foi feito' }).fill('boleto');
+  await box(page).getByRole('searchbox', { name: 'Buscar no que foi feito' }).fill('portal-web');
   await expect(box(page).getByText('Não deu para desfazer: o PR já foi juntado na develop')).toBeVisible();
   await box(page).getByRole('searchbox', { name: 'Buscar no que foi feito' }).fill('');
   await box(page).getByLabel('Só o que dá para desfazer').check();

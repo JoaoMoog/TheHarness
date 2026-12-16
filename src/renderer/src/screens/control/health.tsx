@@ -21,7 +21,6 @@ const CELL_STYLE: Record<CellState, string> = {
   running: 'border-kind-pipeline/40 bg-kind-pipeline/10 text-kind-pipeline',
   failed: 'border-destructive/50 bg-destructive-soft text-destructive',
   flaky: 'border-warning/50 bg-warning-soft text-warning',
-  diverged: 'border-warning/50 bg-warning-soft text-warning',
   release: 'border-kind-release/50 bg-kind-release/10 text-kind-release',
   unknown: 'border-border bg-muted/50 text-muted-foreground',
 };
@@ -31,29 +30,25 @@ const CELL_ICON: Record<CellState, ReactNode> = {
   running: <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin" />,
   failed: <X aria-hidden className="size-3.5 shrink-0" />,
   flaky: <TriangleAlert aria-hidden className="size-3.5 shrink-0" />,
-  diverged: <TriangleAlert aria-hidden className="size-3.5 shrink-0" />,
   release: <CalendarClock aria-hidden className="size-3.5 shrink-0" />,
   unknown: null,
 };
 
-function Cell({ repository, repositoryId, cell }: { repository: string; repositoryId: string; cell: HealthCell }): ReactNode {
+function Cell({ repository, cell }: { repository: string; cell: HealthCell }): ReactNode {
   const { now } = useApp();
   const peek = usePeek();
   const h = c.health;
   const detail = [
     cell.release ? h.release(clock(new Date(cell.release.at)), cell.release.tasks) : null,
-    cell.diverged > 0 ? h.diverged(cell.diverged) : null,
     cell.moving > 0 ? h.moving(cell.moving) : null,
     cell.live > 0 && !cell.release ? h.live(cell.live) : null,
     cell.run?.failure?.summary && (cell.state === 'failed' || cell.state === 'flaky') ? cell.run.failure.summary : null,
   ].filter(Boolean);
   const link: { label: string; run: () => void } | null = cell.release
     ? { label: h.viewRelease, run: () => peek({ kind: 'release', releaseId: cell.release!.releaseId }) }
-    : cell.canBringBack
-      ? { label: h.bringBack, run: () => peek({ kind: 'drift', repositoryId, sha: cell.canBringBack!.sha }) }
-      : cell.run && (cell.state === 'failed' || cell.state === 'flaky' || cell.state === 'running')
-        ? { label: h.viewLog, run: () => peek({ kind: 'run', pipelineId: cell.run!.pipelineId, runId: cell.run!.id }) }
-        : null;
+    : cell.run && (cell.state === 'failed' || cell.state === 'flaky' || cell.state === 'running')
+      ? { label: h.viewLog, run: () => peek({ kind: 'run', pipelineId: cell.run!.pipelineId, runId: cell.run!.id }) }
+      : null;
   // Uma linha por célula: o estado e o resumo (cortado); o texto inteiro aparece ao passar o mouse.
   const when = cell.run ? `${cell.branch} · ${timeAgo(cell.run.startedAt, now)}` : cell.branch;
   return (
@@ -152,7 +147,7 @@ export function HealthGrid({ switcher }: { switcher?: ReactNode } = {}): ReactNo
                         {row.system ? <span className="block truncate text-[0.6875rem] leading-tight font-normal text-muted-foreground">{row.system.name}</span> : null}
                       </th>
                       {row.cells.map((cell) => (
-                        <Cell key={cell.environment} repository={row.repository.name} repositoryId={row.repository.id} cell={cell} />
+                        <Cell key={cell.environment} repository={row.repository.name} cell={cell} />
                       ))}
                     </tr>
                   ))}

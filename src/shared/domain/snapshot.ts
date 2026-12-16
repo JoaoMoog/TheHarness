@@ -34,7 +34,6 @@ import type {
   WorkSpan,
 } from './model';
 import type { Features } from './connections/features';
-import type { RepositoryDrift } from './delivery/drift';
 import type { Briefing } from './tasks/news';
 import type { TeamActivity } from './delivery/team';
 import type { HomologNotice } from './delivery/homolog-notice';
@@ -84,8 +83,6 @@ export interface Snapshot {
   doneForYou?: DoneEntry[];
   /** Os pull requests de outras pessoas em que você é revisor, lidos do Azure DevOps a cada poucos minutos. */
   reviewRequests?: ReviewRequest[];
-  /** Os commits fora do lugar entre dev, homologação e produção, por repositório. Conferidos de tempos em tempos; só na memória. */
-  drift?: RepositoryDrift[];
   /** O que o time está fazendo: as branches de cada pessoa, lidas do Azure DevOps de tempos em tempos. Só na memória. */
   team?: TeamActivity;
   /** As últimas execuções de cada pipeline, de todo mundo, lidas do Azure DevOps (`application/delivery/pipeline-history`). Só na memória. */

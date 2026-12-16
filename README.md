@@ -25,10 +25,16 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.69.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.70.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.70.0
+
+- **Ambientes mais enxuto.** A tela de Ambientes perdeu o "Lado a lado" e a "Divergência entre ambientes". Ficaram as bibliotecas e falhas de segurança, os ambientes de teste por PR e o histórico, cada um num painel que abre e recolhe.
+- **Bibliotecas por projeto.** Cada projeto virou uma linha com o que soma (falhas e desatualizadas). Abra o projeto para ver os repositórios e o repositório para ver as bibliotecas. Dá para procurar, ver só os com problema e abrir ou recolher todos; o app lembra o que você deixou aberto.
+- **Sem "Levar para a dev" de commit solto.** O aviso de commit fora do lugar saiu da Sala, da saúde por repositório e de "Para aprovar", junto com o agente automático que levava o commit para a dev. O "Levar para a dev" do hotfix continua igual.
 
 ### 0.69.0
 
@@ -388,10 +394,10 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 | Parado e prazos | As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado. | Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência. |
 | Meu dia | A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app. | Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo. |
 | Erros em produção | Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um. | Crie o card de bug com um clique, ou deixe o Maestro criar e começar a investigação sozinho (Ajustes). |
-| Saúde por repositório | Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou divergente. | O que tem problema vem primeiro. Clique numa célula para ver o log ou levar um commit de volta para a dev. |
+| Saúde por repositório | Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou instável. | O que tem problema vem primeiro. Clique numa célula para ver o log da pipeline. |
 | Serviços no Datadog | Cada serviço que o Datadog olha, com o pior estado dos monitores dele e os erros nos logs da última hora. Os que pedem atenção vêm primeiro. Só aparece com o Datadog conectado. | Clique em "Ver erros no Datadog" para abrir os logs do serviço. Um monitor em alerta também aparece em "Erros em produção" e pode virar card de bug. |
 | Custo da AWS | Quanto cada sistema custou na AWS na última semana, comparado com a semana anterior, lido do Cost Explorer pela tag de custo dos recursos. Um aumento grande logo depois de uma Subida aparece em destaque e vira aviso. | Defina a tag de custo dos recursos (AWS_CUSTO_TAG) em Ajustes › Avançado. Cada leitura custa US$ 0,01; o Maestro lê no máximo a cada 6 horas. |
-| Para aprovar | Tudo o que o Maestro faria lá fora e espera o seu ok: PR de correção, respostas a revisões, card novo ou mudado, comentário, post no Teams, pipeline de novo, PR de volta para a dev, a mensagem para quem pediu e a página da wiki. Nada disso acontece sozinho. | No sino, aba "Para aprovar": veja o que cada um vai fazer e aprove ou recuse, um a um ou marcando vários. Em "Deixar rodar sozinho" você libera um tipo, se quiser; tudo vem desligado. |
+| Para aprovar | Tudo o que o Maestro faria lá fora e espera o seu ok: PR de correção, respostas a revisões, card novo ou mudado, comentário, post no Teams, pipeline de novo, PR de hotfix de volta para a dev, a mensagem para quem pediu e a página da wiki. Nada disso acontece sozinho. | No sino, aba "Para aprovar": veja o que cada um vai fazer e aprove ou recuse, um a um ou marcando vários. Em "Deixar rodar sozinho" você libera um tipo, se quiser; tudo vem desligado. |
 | Projetos | Quanto falta em cada projeto e se ele está no prazo, pelos cards e prazos de cada sistema. | Clique num projeto para ver o card que pode atrasar. |
 
 #### Nas outras telas
@@ -433,7 +439,6 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 - **Aviso de homologação**: Um card no Azure que avisa o time que você está testando em homologação. Enquanto ele vale, ninguém sobe nada por cima.
 - **Congelamento**: Uma janela em que nada sobe para produção, como o fim do mês ou uma data crítica. Uma exceção fica registrada com o motivo.
 - **Pipeline**: A automação do Azure DevOps que compila, testa e publica o código de um repositório.
-- **Divergência**: Um commit que está num ambiente (homologação ou produção) e não está na dev. O Maestro avisa e oferece "Levar para a dev".
 - **Entrega**: Uma tarefa que chegou em produção (ou foi concluída sem Subida). "Entregas" no menu é onde ficam as Subidas, os ambientes e as pipelines.
 - **Card**: Um item do Azure Boards: iniciativa, épico, feature, história, tarefa ou bug. Cada tarefa do Maestro segue o card dela.
 - **Tarefa**: O seu trabalho no Maestro sobre um card: a branch, o onde parei, os agentes e a subida. Um pedido vira card, e o card vira tarefa quando você começa.

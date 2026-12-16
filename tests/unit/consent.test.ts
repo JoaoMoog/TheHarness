@@ -58,7 +58,7 @@ describe('a primeira abertura da 0.44.0', () => {
 
   it('de fábrica, nada roda sozinho', () => {
     const sample = buildSampleSnapshot(NOW);
-    for (const id of ['bug', 'flaky', 'prReplies', 'cardMessages', 'branchSync', 'testPlan', 'driftBack'] as const) expect(autoModeOf(sample.settings, id)).not.toBe('fazer');
+    for (const id of ['bug', 'flaky', 'prReplies', 'cardMessages', 'branchSync', 'testPlan'] as const) expect(autoModeOf(sample.settings, id)).not.toBe('fazer');
     expect(buildFixModeOf(sample)).toBe('propor');
     expect(mayActAlone(sample.settings, 'cards')).toBe(false);
     expect(readAlone(['cards', 'bug', 'nada', 'cards'])).toEqual(['cards']);

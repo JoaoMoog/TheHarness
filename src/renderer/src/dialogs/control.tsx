@@ -1,7 +1,7 @@
 import { ExternalLink, Play } from 'lucide-react';
 import { TeamBranchPeek } from '@/components/team';
 import { NoticePeek } from './team';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { RoomTarget } from '@shared/domain/control/room';
 import { agentBusy } from '@shared/domain/control/room';
@@ -26,7 +26,7 @@ import { t } from '@/textos';
 /**
  * As janelas da Sala de controle: escolher a pipeline para rodar, e o detalhe
  * de qualquer coisa da tela (uma tarefa, uma execução, uma Subida, um pedido,
- * um commit fora do lugar), por cima, sem sair da Sala.
+ * ...), por cima, sem sair da Sala.
  */
 
 const p = t.control.peek;
@@ -155,44 +155,6 @@ function ReleasePeek({ releaseId }: { releaseId: string }): ReactNode {
   return <ReleaseDetail release={release} />;
 }
 
-function DriftPeek({ repositoryId, sha }: { repositoryId: string; sha: string }): ReactNode {
-  const { api, snapshot, notify, close } = useApp();
-  const [busy, setBusy] = useState(false);
-  const repository = snapshot.repositories.find((each) => each.id === repositoryId);
-  const drift = (snapshot.drift ?? []).find((each) => each.repositoryId === repositoryId);
-  const commit = drift?.commits.find((each) => each.sha === sha);
-  if (!repository || !commit) return null;
-  return (
-    <div className="flex flex-col gap-4">
-      <p className="font-heading text-lg font-semibold">{commit.subject}</p>
-      <p className="text-caption text-muted-foreground">
-        <Code>{commit.sha.slice(0, 8)}</Code> · {commit.author} · {repository.name}
-      </p>
-      <p className="text-sm">{t.control.feed.drift(commit.foundIn.map((each) => t.environment[each]).join(', '))}</p>
-      {commit.missingIn.includes('dev') ? (
-        <Button
-          variant="primary"
-          className="self-start"
-          busy={busy}
-          onClick={() => {
-            setBusy(true);
-            void api
-              .bringBackDrift({ repositoryId, sha })
-              .then(() => {
-                notify(t.control.approvals.done);
-                close();
-              })
-              .catch(() => notify(t.control.approvals.failed))
-              .finally(() => setBusy(false));
-          }}
-        >
-          {t.control.feed.bringBack}
-        </Button>
-      ) : null}
-    </div>
-  );
-}
-
 function ReviewPeek({ reviewId }: { reviewId: string }): ReactNode {
   const { snapshot } = useApp();
   const review = (snapshot.reviewRequests ?? []).find((each) => each.id === reviewId);
@@ -223,8 +185,6 @@ function peekTitle(target: RoomTarget): string {
       return t.control.tasks.loose;
     case 'review':
       return t.control.peek.reviewsTitle;
-    case 'drift':
-      return t.nav.environments;
     case 'team-branch':
       return t.team.title;
     case 'notice':
@@ -245,8 +205,6 @@ function peekKind(target: RoomTarget): Kind | undefined {
       return 'request';
     case 'review':
       return 'pr';
-    case 'drift':
-      return 'danger';
     case 'team-branch':
     case 'notice':
       return undefined;
@@ -263,9 +221,7 @@ export function PeekDialog({ target }: { target: RoomTarget }): ReactNode {
         ? { to: { screen: 'pipelines', pipelineId: target.pipelineId }, label: p.openPipelines }
         : target.kind === 'release'
           ? { to: { screen: 'promotions' }, label: p.openReleases }
-          : target.kind === 'drift'
-            ? { to: { screen: 'environments' }, label: t.nav.environments }
-            : null;
+          : null;
   return (
     <Modal
       title={peekTitle(target)}
@@ -282,7 +238,6 @@ export function PeekDialog({ target }: { target: RoomTarget }): ReactNode {
       {target.kind === 'task' ? <TaskPeek taskId={target.taskId} /> : null}
       {target.kind === 'run' ? <RunPeek pipelineId={target.pipelineId} runId={target.runId} /> : null}
       {target.kind === 'release' ? <ReleasePeek releaseId={target.releaseId} /> : null}
-      {target.kind === 'drift' ? <DriftPeek repositoryId={target.repositoryId} sha={target.sha} /> : null}
       {target.kind === 'review' ? <ReviewPeek reviewId={target.reviewId} /> : null}
       {target.kind === 'inbox' ? <InboxPeek inboxId={target.inboxId} /> : null}
       {target.kind === 'team-branch' ? <TeamBranchPeek branchId={target.branchId} /> : null}

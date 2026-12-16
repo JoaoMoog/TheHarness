@@ -76,3 +76,19 @@ export function useRememberedText(key: string, fallback = ''): [string, (value: 
   const change = useCallback((next: string) => writeRemembered(key, next === fallback ? null : next), [key, fallback]);
   return [value, change];
 }
+
+const FOLD = ['aberto', 'fechado'] as const;
+
+/**
+ * Um pedaço da tela que abre e recolhe, lembrado: um painel, um projeto, um
+ * repositório. Sem escolha guardada vale `defaultOpen`.
+ */
+export function useFold(key: string, defaultOpen: boolean): [boolean, (open: boolean) => void] {
+  const [value, change] = useRemembered(key, FOLD, defaultOpen ? 'aberto' : 'fechado');
+  return [value === 'aberto', useCallback((open: boolean) => change(open ? 'aberto' : 'fechado'), [change])];
+}
+
+/** Abre ou recolhe de uma vez vários pedaços lembrados com `useFold`. */
+export function setFolds(keys: readonly string[], open: boolean): void {
+  for (const key of keys) writeRemembered(key, open ? 'aberto' : 'fechado');
+}

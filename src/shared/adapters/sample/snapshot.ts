@@ -22,7 +22,6 @@ import type {
   WorkSpan,
 } from '../../domain/model';
 import { fileOf } from '../../domain/brain/brain-file';
-import { sampleDrift } from './drift';
 import { sampleNotices, sampleTeam } from './team';
 import { recoverAudit } from '../../domain/delivery/audit';
 import { taskBranchName } from '../../domain/tasks/naming';
@@ -1161,7 +1160,6 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
     ],
     reviewRequests: sampleReviewRequests(now),
     prEnvironments: samplePrEnvironments(now),
-    drift: sampleDrift(now),
     agentActivity: [
       {
         id: 'act-5',

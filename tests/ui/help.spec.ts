@@ -15,11 +15,11 @@ test.describe('a ajuda de cada bloco', () => {
     await page.getByRole('button', { name: 'O que é Saúde por repositório?' }).click();
     const tip = page.getByRole('dialog', { name: 'Saúde por repositório' });
     await expect(tip.getByText(/em desenvolvimento, homologação e produção/)).toBeVisible();
-    await tip.getByRole('button', { name: 'Divergência' }).click();
+    await tip.getByRole('button', { name: 'Pipeline' }).click();
 
     const glossary = page.getByRole('dialog', { name: 'Glossário do Maestro' });
     await expect(glossary).toBeVisible();
-    await expect(glossary.locator('[aria-current="true"]')).toContainText('Divergência');
+    await expect(glossary.locator('[aria-current="true"]')).toContainText('Pipeline');
     await glossary.getByRole('searchbox', { name: 'Procurar uma palavra' }).fill('deploy');
     await expect(glossary.getByRole('term')).toHaveText(['Subida']);
     await page.keyboard.press('Escape');

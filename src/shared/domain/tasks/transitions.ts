@@ -294,15 +294,13 @@ export function saveSettings(snapshot: Snapshot, patch: Partial<Settings>): Snap
 export function saveSystem(snapshot: Snapshot, saved: SystemDef): Snapshot {
   const before = snapshot.systems.find((candidate) => candidate.id === saved.id);
   const known = Boolean(before);
-  // Um repositório que a pessoa deixou de usar leva junto as pipelines dele e a divergência que se sabia dele.
+  // Um repositório que a pessoa deixou de usar leva junto as pipelines dele.
   const dropped = new Set(before ? before.repositoryIds.filter((id) => !saved.repositoryIds.includes(id)) : []);
   if (dropped.size === 0) return putSystem(snapshot, saved, known);
   const pipelines = snapshot.pipelines.filter((pipeline) => !(pipeline.systemId === saved.id && dropped.has(pipeline.repositoryId)));
   const kept = new Set(pipelines.map((pipeline) => pipeline.id));
   const system = { ...saved, pipelineIds: saved.pipelineIds.filter((id) => kept.has(id)) };
-  const next = putSystem({ ...snapshot, pipelines }, system, known);
-  const used = new Set(next.systems.flatMap((each) => each.repositoryIds));
-  return next.drift ? { ...next, drift: next.drift.filter((each) => used.has(each.repositoryId)) } : next;
+  return putSystem({ ...snapshot, pipelines }, system, known);
 }
 
 function putSystem(snapshot: Snapshot, system: SystemDef, known: boolean): Snapshot {

@@ -149,16 +149,41 @@ export function PanelHeader({
   title,
   action,
   id,
+  fold,
+  summary,
 }: {
   title: string;
   action?: ReactNode;
   id?: string;
+  /**
+   * Um painel que recolhe: o título vira o botão que abre e fecha. Quem usa
+   * desenha o conteúdo só quando `open` (e guarda a escolha com `useFold`).
+   */
+  fold?: { open: boolean; onToggle: (open: boolean) => void; controls?: string };
+  /** O que o painel ainda diz ao lado do título, mesmo recolhido (uma contagem, um aviso). */
+  summary?: ReactNode;
 }): ReactNode {
   return (
-    <header className="flex min-h-14 items-center justify-between gap-3 px-5 pt-1">
-      <h2 id={id} className="font-heading text-base font-semibold">
-        {title}
-      </h2>
+    <header className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 pt-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 id={id} className="font-heading text-base font-semibold">
+          {fold ? (
+            <button
+              type="button"
+              aria-expanded={fold.open}
+              aria-controls={fold.open ? fold.controls : undefined}
+              onClick={() => fold.onToggle(!fold.open)}
+              className="-ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-1 text-left hover:text-foreground/80"
+            >
+              <ChevronRight aria-hidden className={cx('size-4 shrink-0 text-muted-foreground transition-transform', fold.open && 'rotate-90')} />
+              {title}
+            </button>
+          ) : (
+            title
+          )}
+        </h2>
+        {summary}
+      </div>
       {action}
     </header>
   );

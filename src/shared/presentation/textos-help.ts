@@ -84,12 +84,12 @@ export const helpTexts = {
     },
     health: {
       title: 'Saúde por repositório',
-      what: 'Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou divergente.',
-      todo: 'O que tem problema vem primeiro. Clique numa célula para ver o log ou levar um commit de volta para a dev.',
+      what: 'Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou instável.',
+      todo: 'O que tem problema vem primeiro. Clique numa célula para ver o log da pipeline.',
     },
     approvals: {
       title: 'Para aprovar',
-      what: 'Tudo o que o Maestro faria lá fora e espera o seu ok: PR de correção, respostas a revisões, card novo ou mudado, comentário, post no Teams, pipeline de novo, PR de volta para a dev, a mensagem para quem pediu e a página da wiki. Nada disso acontece sozinho.',
+      what: 'Tudo o que o Maestro faria lá fora e espera o seu ok: PR de correção, respostas a revisões, card novo ou mudado, comentário, post no Teams, pipeline de novo, PR de hotfix de volta para a dev, a mensagem para quem pediu e a página da wiki. Nada disso acontece sozinho.',
       todo: 'No sino, aba "Para aprovar": veja o que cada um vai fazer e aprove ou recuse, um a um ou marcando vários. Em "Deixar rodar sozinho" você libera um tipo, se quiser; tudo vem desligado.',
     },
     wiki: {
@@ -246,11 +246,6 @@ export const helpTexts = {
         meaning: 'A automação do Azure DevOps que compila, testa e publica o código de um repositório.',
         aliases: ['build', 'esteira'],
         avoid: ['esteira'],
-      },
-      divergencia: {
-        term: 'Divergência',
-        meaning: 'Um commit que está num ambiente (homologação ou produção) e não está na dev. O Maestro avisa e oferece "Levar para a dev".',
-        aliases: ['divergente', 'commit fora do lugar'],
       },
       entrega: {
         term: 'Entrega',

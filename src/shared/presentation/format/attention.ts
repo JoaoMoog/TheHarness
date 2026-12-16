@@ -26,7 +26,6 @@ export function attentionText(item: AttentionItem, snapshot: Pick<Snapshot, 'pip
       failure?.status === 'done' && failure.summary ? a.pipelineFailedBecause(failure.summary) : failure?.status === 'running' ? a.pipelineFailedReading : a.pipelineFailed;
     return pipeline ? { title: pipeline.name, reason } : null;
   }
-  if (item.kind === 'environment-drift') return { title: item.repository, reason: a.drift(item.count, t.environment.dev) };
   const task = snapshot.tasks.find((candidate) => candidate.id === item.taskId);
   if (!task) return null;
   const said = (reason: string): AttentionText => ({ title: task.title, reason, taskId: task.id });

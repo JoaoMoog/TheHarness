@@ -47,7 +47,7 @@ describe('blocos que só falam quando têm algo a dizer', () => {
   });
 
   it('a saúde toda verde é calma; um vermelho fala', () => {
-    const green: Snapshot = { ...sample, runs: [], drift: [], releases: [], tasks: sample.tasks.map((task) => ({ ...task, promotions: { dev: { status: 'not-started' }, hml: { status: 'not-started' }, prod: { status: 'not-started' } } })) } as Snapshot;
+    const green: Snapshot = { ...sample, runs: [], releases: [], tasks: sample.tasks.map((task) => ({ ...task, promotions: { dev: { status: 'not-started' }, hml: { status: 'not-started' }, prod: { status: 'not-started' } } })) } as Snapshot;
     expect(blockVoice('health', green, { now, systemId: null }).kind).toBe('calm');
     expect(blockVoice('health', sample, { now, systemId: null }).kind).toBe('speaks');
   });

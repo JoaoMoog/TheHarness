@@ -22,6 +22,7 @@ import { HelpTip } from '@/components/help';
 import { Pager } from '@/components/pager';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useApp } from '@/lib/app';
+import { useFold } from '@/lib/remembered';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 
@@ -201,8 +202,11 @@ export function PrEnvironmentsPanel(): ReactNode {
     () => prEnvCandidates({ settings, repositories: snapshot.repositories, tasks: snapshot.tasks, reviewRequests: snapshot.reviewRequests }),
     [settings, snapshot.repositories, snapshot.tasks, snapshot.reviewRequests],
   );
-  if (!features.pipelines) return null;
   const live = envs.filter(isLive).concat(envs.filter((env) => env.status === 'failed' && !env.stopFailed && !env.stoppedAt));
+  // Recolhido por padrão quando nada está ligado: com muitos projetos, a tela fica curta.
+  const [unfolded, setUnfolded] = useFold('ambientes:teste-por-pr', live.length > 0);
+  const bodyId = useId();
+  if (!features.pipelines) return null;
   const liveKeys = new Set(envs.filter(isLive).map((env) => `${env.repositoryId}#${env.branch}`));
   const free = candidates.filter((candidate) => !liveKeys.has(candidate.key));
   const monthFrom = new Date(clockNow.getFullYear(), clockNow.getMonth(), 1).toISOString();
@@ -215,6 +219,8 @@ export function PrEnvironmentsPanel(): ReactNode {
       <PanelHeader
         id="pr-env-title"
         title={e.title}
+        fold={{ open: unfolded, onToggle: setUnfolded, controls: bodyId }}
+        summary={configured ? <span className="text-caption text-muted-foreground">{e.liveCount(live.filter(isLive).length)}</span> : null}
         action={
           <span className="flex items-center gap-1">
             <HelpTip topic="prEnvironments" />
@@ -224,75 +230,79 @@ export function PrEnvironmentsPanel(): ReactNode {
           </span>
         }
       />
-      <p className="max-w-prose px-5 pb-3 text-sm text-muted-foreground">{e.intro}</p>
-      {!configured || !settings ? (
-        <div className="px-5 pb-5">
-          <EmptyNote>{e.notConfigured}</EmptyNote>
+      {unfolded ? (
+        <div id={bodyId}>
+          <p className="max-w-prose px-5 pb-3 text-sm text-muted-foreground">{e.intro}</p>
+          {!configured || !settings ? (
+            <div className="px-5 pb-5">
+              <EmptyNote>{e.notConfigured}</EmptyNote>
+            </div>
+          ) : (
+            <>
+              <MonthCost envs={envs} settings={settings} now={now} />
+              <section aria-labelledby="pr-env-live" className="border-t border-border">
+                <h3 id="pr-env-live" className="flex items-center gap-2 px-5 pt-3 text-sm font-semibold">
+                  {e.live}
+                  <span className="text-caption font-normal text-muted-foreground">{e.liveCount(live.length)}</span>
+                </h3>
+                {live.length === 0 ? (
+                  <p className="px-5 py-3 text-sm text-muted-foreground">{e.noneLive}</p>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {live.map((env) => (
+                      <LiveRow key={env.id} env={env} settings={settings} now={now} repositoryName={nameOf(env.repositoryId)} />
+                    ))}
+                  </ul>
+                )}
+              </section>
+              <section aria-labelledby="pr-env-candidates" className="border-t border-border">
+                <h3 id="pr-env-candidates" className="px-5 pt-3 text-sm font-semibold">
+                  {e.candidates}
+                </h3>
+                {free.length === 0 ? (
+                  <p className="px-5 py-3 text-sm text-muted-foreground">{e.noCandidates}</p>
+                ) : (
+                  <>
+                    <ul className="divide-y divide-border">
+                      {candidateSlice.items.map((candidate) => (
+                        <CandidateRow key={candidate.key} candidate={candidate} envs={envs} settings={settings} now={now} />
+                      ))}
+                    </ul>
+                    <Pager label={e.candidates} page={candidateSlice} onPage={setCandidatePage} className="px-5 pb-3" />
+                  </>
+                )}
+              </section>
+              <section aria-labelledby="pr-env-history" className="border-t border-border">
+                <h3 id="pr-env-history" className="px-5 pt-3 text-sm font-semibold">
+                  {e.history}
+                </h3>
+                {past.length === 0 ? (
+                  <p className="px-5 py-3 text-sm text-muted-foreground">{e.noHistory}</p>
+                ) : (
+                  <>
+                    <ul className="divide-y divide-border">
+                      {historySlice.items.map((env) => (
+                        <li key={env.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2.5 text-sm" data-env={env.name}>
+                          <span className="flex min-w-0 flex-1 basis-64 flex-col">
+                            <span className="truncate">{env.title}</span>
+                            <span className="text-caption text-muted-foreground">
+                              {nameOf(env.repositoryId)} · {env.name}
+                              {env.stopReason ? ` · ${e.reason[env.stopReason]}` : ''}
+                            </span>
+                          </span>
+                          <span className="text-caption tabular-nums text-muted-foreground">{e.totalCost(costOf(env, now), e.hours(hoursOn(env, now)))}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <Pager label={e.history} page={historySlice} onPage={setHistoryPage} className="px-5 pb-3" />
+                  </>
+                )}
+              </section>
+              <p className="border-t border-border px-5 py-3 text-caption text-muted-foreground">{e.estimateNote}</p>
+            </>
+          )}
         </div>
-      ) : (
-        <>
-          <MonthCost envs={envs} settings={settings} now={now} />
-          <section aria-labelledby="pr-env-live" className="border-t border-border">
-            <h3 id="pr-env-live" className="flex items-center gap-2 px-5 pt-3 text-sm font-semibold">
-              {e.live}
-              <span className="text-caption font-normal text-muted-foreground">{e.liveCount(live.length)}</span>
-            </h3>
-            {live.length === 0 ? (
-              <p className="px-5 py-3 text-sm text-muted-foreground">{e.noneLive}</p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {live.map((env) => (
-                  <LiveRow key={env.id} env={env} settings={settings} now={now} repositoryName={nameOf(env.repositoryId)} />
-                ))}
-              </ul>
-            )}
-          </section>
-          <section aria-labelledby="pr-env-candidates" className="border-t border-border">
-            <h3 id="pr-env-candidates" className="px-5 pt-3 text-sm font-semibold">
-              {e.candidates}
-            </h3>
-            {free.length === 0 ? (
-              <p className="px-5 py-3 text-sm text-muted-foreground">{e.noCandidates}</p>
-            ) : (
-              <>
-                <ul className="divide-y divide-border">
-                  {candidateSlice.items.map((candidate) => (
-                    <CandidateRow key={candidate.key} candidate={candidate} envs={envs} settings={settings} now={now} />
-                  ))}
-                </ul>
-                <Pager label={e.candidates} page={candidateSlice} onPage={setCandidatePage} className="px-5 pb-3" />
-              </>
-            )}
-          </section>
-          <section aria-labelledby="pr-env-history" className="border-t border-border">
-            <h3 id="pr-env-history" className="px-5 pt-3 text-sm font-semibold">
-              {e.history}
-            </h3>
-            {past.length === 0 ? (
-              <p className="px-5 py-3 text-sm text-muted-foreground">{e.noHistory}</p>
-            ) : (
-              <>
-                <ul className="divide-y divide-border">
-                  {historySlice.items.map((env) => (
-                    <li key={env.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2.5 text-sm" data-env={env.name}>
-                      <span className="flex min-w-0 flex-1 basis-64 flex-col">
-                        <span className="truncate">{env.title}</span>
-                        <span className="text-caption text-muted-foreground">
-                          {nameOf(env.repositoryId)} · {env.name}
-                          {env.stopReason ? ` · ${e.reason[env.stopReason]}` : ''}
-                        </span>
-                      </span>
-                      <span className="text-caption tabular-nums text-muted-foreground">{e.totalCost(costOf(env, now), e.hours(hoursOn(env, now)))}</span>
-                    </li>
-                  ))}
-                </ul>
-                <Pager label={e.history} page={historySlice} onPage={setHistoryPage} className="px-5 pb-3" />
-              </>
-            )}
-          </section>
-          <p className="border-t border-border px-5 py-3 text-caption text-muted-foreground">{e.estimateNote}</p>
-        </>
-      )}
+      ) : null}
     </Panel>
   );
 }

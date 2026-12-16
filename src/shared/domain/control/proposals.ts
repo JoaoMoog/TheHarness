@@ -3,7 +3,6 @@ import { screenTestOfRun } from '../quality/screen-test';
 import type { Task } from '../model';
 import { autoModeOf, looksLikeBug } from '../ai/autopilot';
 import { buildFixModeOf, fixableFailure, latestFailureOf } from '../delivery/build-failure';
-import { needsBringBack } from '../delivery/drift';
 import { homologGroupOf, notesForCard } from '../delivery/homolog-group';
 import { needsYou } from '../delivery/incident';
 import { envKey, monthSpent, prEnvCandidates, stopReasonOf } from '../delivery/pr-environments';
@@ -27,8 +26,6 @@ export type Proposal =
   | { kind: 'flaky'; at: string; task: Task; runId: string; pipeline: string }
   /** A IA resolveu o conflito com a dev numa cópia: juntar na branch da tarefa espera o ok. */
   | { kind: 'branch-resolution'; at: string; task: Task; repositoryId: string; repository: string; base: string }
-  /** Um commit de hotfix está em produção e falta na dev: o PR de volta espera o ok. */
-  | { kind: 'drift-back'; at: string; repositoryId: string; repository: string; sha: string; subject: string }
   /** Um hotfix subiu: os PRs de volta para a dev esperam o ok. */
   | { kind: 'hotfix-back'; at: string; releaseId: string; name: string }
   /** Chegou em homologação: o post no grupo do Teams espera o ok. */
@@ -101,21 +98,6 @@ function branchResolutions(snapshot: Snapshot): Proposal[] {
       if (entry.resolution?.status !== 'ready') continue;
       const repository = snapshot.repositories.find((each) => each.id === entry.repositoryId)?.name ?? entry.repositoryId;
       out.push({ kind: 'branch-resolution', at: entry.resolution.at, task, repositoryId: entry.repositoryId, repository, base: entry.resolution.base });
-    }
-  }
-  return out;
-}
-
-/** Os commits de hotfix que faltam na dev e ainda não têm PR de volta. */
-function driftBacks(snapshot: Snapshot): Proposal[] {
-  if (autoModeOf(snapshot.settings, 'driftBack') !== 'propor') return [];
-  const out: Proposal[] = [];
-  for (const drift of snapshot.drift ?? []) {
-    const repository = snapshot.repositories.find((each) => each.id === drift.repositoryId);
-    if (!repository) continue;
-    for (const commit of drift.commits) {
-      if (!needsBringBack(commit) || drift.bringBack?.[commit.sha]) continue;
-      out.push({ kind: 'drift-back', at: commit.at, repositoryId: drift.repositoryId, repository: repository.name, sha: commit.sha, subject: commit.subject });
     }
   }
   return out;
@@ -198,7 +180,6 @@ export function proposals(snapshot: Snapshot, now: Date, systemId: string | null
     ...buildFixes(snapshot),
     ...flakyRuns(snapshot),
     ...branchResolutions(snapshot),
-    ...driftBacks(snapshot),
     ...hotfixBacks(snapshot),
     ...homologPosts(snapshot),
     ...cardSyncs(snapshot),
@@ -209,7 +190,6 @@ export function proposals(snapshot: Snapshot, now: Date, systemId: string | null
   const repos = new Set(snapshot.systems.find((system) => system.id === systemId)?.repositoryIds ?? []);
   return all.filter((item) => {
     if ('task' in item) return item.task.systemId === systemId;
-    if (item.kind === 'drift-back') return repos.has(item.repositoryId);
     if (item.kind === 'pr-env-off') return repos.has(snapshot.prEnvironments?.find((env) => env.id === item.envId)?.repositoryId ?? '');
     return true;
   });

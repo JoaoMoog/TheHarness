@@ -6,7 +6,7 @@ import type { SystemDef } from '../model';
  * Azure DevOps pode existir só para guardar e mexer nos cards de todos os
  * outros. Quando a pessoa diz qual é, os cards de todo sistema moram nele (cada
  * sistema num time/quadro dele), e ele fica de fora de tudo que é de código:
- * repositórios, pipelines, pull requests, saúde, Subidas, divergência.
+ * repositórios, pipelines, pull requests, saúde, Subidas.
  */
 
 /** O projeto que guarda os cards, ou nada quando cada projeto guarda os seus. */

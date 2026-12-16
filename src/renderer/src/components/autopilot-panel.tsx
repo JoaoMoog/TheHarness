@@ -1,4 +1,4 @@
-import { Bug, FileText, GitBranch, GitCommitHorizontal, GitPullRequestArrow, MessageSquareText, MessagesSquare, RefreshCw, Rocket, StickyNote } from 'lucide-react';
+import { Bug, FileText, GitBranch, GitCommitHorizontal, MessageSquareText, MessagesSquare, RefreshCw, Rocket, StickyNote } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AUTO_AGENTS, AUTO_AGENT_ORDER, autoModeOf } from '@shared/domain/ai/autopilot';
@@ -17,7 +17,6 @@ const ICONS: Record<AutoAgentId, LucideIcon> = {
   flaky: RefreshCw,
   testPlan: FileText,
   releasePlan: Rocket,
-  driftBack: GitPullRequestArrow,
 };
 
 /** "O que os agentes fazem sozinhos": um modo por agente, guardado nos ajustes. */

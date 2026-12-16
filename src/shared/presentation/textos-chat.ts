@@ -303,7 +303,6 @@ export const chatTexts = {
     buildFix: 'correção de build',
     flaky: 'rodar de novo',
     branchResolution: 'conflito resolvido',
-    driftBack: 'levar para a dev',
     hotfixBack: 'hotfix de volta',
     homologPost: 'post de homologação',
     cardSync: 'atualizar card',

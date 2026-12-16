@@ -2,7 +2,6 @@ import type { Snapshot } from '../snapshot';
 import { ENVIRONMENT_ORDER } from '../model';
 import type { EnvironmentId, PendingItem, PipelineRun, Promotion, Task } from '../model';
 import { autoPromoteModeOf, readyForHomologation } from '../delivery/auto-promote';
-import { driftOf, needsBringBack } from '../delivery/drift';
 import { openPending } from './pending';
 import { workTasks } from './card-tree';
 import { calendarDaysBetween, isSameDay, parseLocalDate } from '../../kernel/time';
@@ -42,9 +41,7 @@ export type AttentionItem =
   /** No ar em dev com o build verde: pronta para subir para homologação, com um clique. */
   | { kind: 'homologation-ready'; severity: 'today'; taskId: string }
   /** A branch da tarefa ficou para trás da de desenvolvimento; `conflicts` diz se juntar as duas daria conflito. */
-  | { kind: 'branch-behind'; severity: 'warning'; taskId: string; repository: string; base: string; behind: number; conflicts: string[] }
-  /** Commits em homologação ou produção que não voltaram para a dev (um hotfix, por exemplo). */
-  | { kind: 'environment-drift'; severity: 'warning'; repositoryId: string; repository: string; count: number };
+  | { kind: 'branch-behind'; severity: 'warning'; taskId: string; repository: string; base: string; behind: number; conflicts: string[] };
 
 export interface UpcomingPromotion {
   taskId: string;
@@ -166,14 +163,6 @@ function failedPipelines(runs: readonly PipelineRun[]): AttentionItem[] {
     .map((run) => ({ kind: 'pipeline-failed', severity: 'danger', pipelineId: run.pipelineId, runId: run.id }));
 }
 
-/** Um aviso por repositório com commits adiante que não voltaram para a dev e ainda sem pull request de volta. */
-function driftAttention(snapshot: Snapshot, systemId: string | null): AttentionItem[] {
-  return driftOf(snapshot, systemId).flatMap((drift): AttentionItem[] => {
-    const open = drift.commits.filter((commit) => needsBringBack(commit) && (drift.bringBack?.[commit.sha]?.status ?? 'failed') === 'failed');
-    return open.length > 0 ? [{ kind: 'environment-drift', severity: 'warning', repositoryId: drift.repositoryId, repository: drift.repository.name, count: open.length }] : [];
-  });
-}
-
 /** O que bloqueia uma entrega vem primeiro, depois o que está marcado para hoje, depois o que só está atrasado. */
 function attentionWeight(item: AttentionItem): number {
   const days = 'days' in item ? item.days : 0;
@@ -209,7 +198,7 @@ export function buildOverview(snapshot: Snapshot, now: Date, systemId: string | 
 
   const propose = snapshot.features.promote && autoPromoteModeOf(snapshot) === 'propor';
   const repositoryNames = new Map(snapshot.repositories.map((repository) => [repository.id, repository.name]));
-  const attention = [...failedPipelines(runs), ...driftAttention(snapshot, systemId), ...today, ...tasks.flatMap((task) => taskAttention(task, now, repositoryNames, propose))].sort(
+  const attention = [...failedPipelines(runs), ...today, ...tasks.flatMap((task) => taskAttention(task, now, repositoryNames, propose))].sort(
     (a, b) => attentionWeight(b) - attentionWeight(a),
   );
 

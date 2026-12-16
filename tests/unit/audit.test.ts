@@ -6,7 +6,6 @@ import { promotionActions } from '@shared/application/delivery/promotion';
 import { releaseActions } from '@shared/application/delivery/release';
 import type { Services } from '@shared/application/ports';
 import { auditChanges, auditCsv, filterAudit, recoverAudit, withAudit } from '@shared/domain/delivery/audit';
-import { environmentsBoard } from '@shared/domain/delivery/environments';
 import { createFakeServices } from '@shared/adapters/sample/fake-services';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 
@@ -196,39 +195,6 @@ function csvFormula(title: string): string {
   const entry: AuditEntry = { id: 'a', at: 'x', kind: 'promotion', environment: 'dev', status: 'live', how: 'person', tasks: [{ id: 't', title }] };
   return auditCsv([entry], { header: [], environment: () => '', what: () => '', how: () => '', approval: () => '' }).split('\r\n')[1]!.split(';')[3]!;
 }
-
-describe('o painel de ambientes', () => {
-  it('mostra, lado a lado, o que está no ar em cada ambiente, o que está subindo e o que espera', () => {
-    const snapshot = buildSampleSnapshot(NOW);
-    const [portal] = environmentsBoard(snapshot, 'portal');
-    expect(portal?.system?.id).toBe('portal');
-    const [dev, hml, prod] = portal!.columns;
-    expect([dev?.environment, hml?.environment, prod?.environment]).toEqual(['dev', 'hml', 'prod']);
-    expect(dev?.live.map((each) => each.task.id)).toContain('t-4521');
-    // A 4521 está marcada para homologação.
-    expect(hml?.moving.find((each) => each.task.id === 't-4521')).toMatchObject({ status: 'scheduled' });
-    expect(prod?.live.map((each) => each.task.id)).toContain('t-4412');
-    // As mais novas primeiro.
-    const dates = prod!.live.map((each) => each.at ?? '');
-    expect([...dates].sort().reverse()).toEqual(dates);
-    // Cada repositório do sistema, com a branch do ambiente.
-    expect(prod?.branches.map((branch) => branch.repository)).toEqual(['portal-api', 'portal-web', 'portal-conciliacao']);
-    expect(prod?.lastLanding?.at).toBeTruthy();
-  });
-
-  it('uma tarefa no ar em homologação e ainda não em produção espera produção', () => {
-    const snapshot = withTask(buildSampleSnapshot(NOW), { dev: { status: 'live' }, hml: { status: 'live' }, prod: { status: 'not-started' } });
-    const [portal] = environmentsBoard(snapshot, 'portal');
-    expect(portal?.columns[2]?.waiting.map((task) => task.id)).toContain('t-4521');
-    expect(portal?.columns[0]?.waiting).toEqual([]);
-  });
-
-  it('sem filtro, mostra todos os sistemas', () => {
-    const snapshot = buildSampleSnapshot(NOW);
-    const boards = environmentsBoard(snapshot);
-    expect(boards.map((board) => board.system?.id)).toEqual(expect.arrayContaining(snapshot.systems.map((system) => system.id)));
-  });
-});
 
 describe('quem fez', () => {
   it('subir agora uma subida marcada para mais tarde é da pessoa, não do agendamento', async () => {

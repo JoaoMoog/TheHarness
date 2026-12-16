@@ -73,7 +73,6 @@ import { habitsActions } from './habits/habits';
 import { learningActions } from './learning/learning';
 import { newsActions } from './tasks/news';
 import { freshnessActions } from './tasks/freshness';
-import { driftActions } from './delivery/drift';
 import { teamActions } from './delivery/team';
 import { pipelineHistoryActions } from './delivery/pipeline-history';
 import { riskActions } from './delivery/risk';
@@ -577,7 +576,6 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // A branch de cada tarefa em andamento comparada com a de desenvolvimento.
   const freshness = freshnessActions({ read: () => snapshot, write: update, context, services });
   // Dev, homologação e produção comparadas: o que está adiante e falta antes.
-  const drift = driftActions({ read: () => snapshot, write: update, context, services });
   // O time: as branches de cada pessoa e os avisos de homologação, lidos do Azure DevOps.
   const team = teamActions({ read: () => snapshot, write: update, context, services });
   // As últimas execuções de cada pipeline, de todo mundo: a tela de Pipelines mostra onde cada uma parou.
@@ -637,7 +635,6 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     // O que as subidas marcaram nos cards (juntado em dev, em produção) vai para o Azure.
     await board.send();
     await freshness.tick().catch(() => undefined);
-    await drift.tick().catch(() => undefined);
     await team.tick().catch(() => undefined);
     await pipelineHistory.tick().catch(() => undefined);
     // Os cards de outros times que as tarefas esperam: cada um a cada poucos minutos.
@@ -735,7 +732,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // "Meu dia": as horas no card e a passagem de bastão.
   const myDay = myDayActions({ read: () => snapshot, write: update, context, services });
   // Os agentes automáticos: o que o app faz sozinho, no modo que a pessoa escolheu na tela Agentes.
-  const autopilot = autopilotActions({ read: () => snapshot, write: update, context, services, agents, drift, freshness, sendToCards, refill: true });
+  const autopilot = autopilotActions({ read: () => snapshot, write: update, context, services, agents, freshness, sendToCards, refill: true });
   // As notas que a pessoa muda na pasta do Cérebro, num editor, são dela: o app as aceita.
   const stopWatching = loaded.readOnly ? undefined : brain.watch?.((outside) => update(brainFromOutside(snapshot, outside, context())));
   // O que estava na fila do Automático quando o app fechou continua; o que foi interrompido é dito como tal.
@@ -997,12 +994,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     cardMessageAction: autopilot.cardMessageAction,
     useBranchResolution: autopilot.useBranchResolution,
     sendReviewReplies: autopilot.sendReviewReplies,
-    checkDrift: drift.checkDrift,
     refreshTeam: team.refreshTeam,
     refreshPipelineRuns: pipelineHistory.refreshPipelineRuns,
     createHomologNotice: team.createHomologNotice,
     endHomologNotice: team.endHomologNotice,
-    bringBackDrift: drift.bringBackDrift,
     stopAgentWork: agents.stopAgentWork,
     runAgentFlow: flows.runAgentFlow,
     whoTakesCard: decisions.whoTakesCard,

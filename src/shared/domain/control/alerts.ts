@@ -138,7 +138,6 @@ const GROUP_OF: Record<AttentionItem['kind'], AlertGroup> = {
   'mixed-changes': 'branches',
   'review-outdated': 'branches',
   'branch-behind': 'branches',
-  'environment-drift': 'branches',
 };
 
 /**
@@ -148,7 +147,6 @@ const GROUP_OF: Record<AttentionItem['kind'], AlertGroup> = {
  */
 function attentionKey(item: AttentionItem, snapshot: Snapshot): string {
   if (item.kind === 'pipeline-failed') return `pipeline-failed:${item.runId}`;
-  if (item.kind === 'environment-drift') return `environment-drift:${item.repositoryId}:${item.count}`;
   const task = snapshot.tasks.find((candidate) => candidate.id === item.taskId);
   const base = `${item.kind}:${item.taskId}`;
   switch (item.kind) {
@@ -184,7 +182,6 @@ function attentionKey(item: AttentionItem, snapshot: Snapshot): string {
 
 function attentionTarget(item: AttentionItem): AlertTarget {
   if (item.kind === 'pipeline-failed') return { kind: 'run', pipelineId: item.pipelineId, runId: item.runId };
-  if (item.kind === 'environment-drift') return { kind: 'screen', screen: 'environments' };
   return { kind: 'task', taskId: item.taskId };
 }
 
@@ -240,7 +237,7 @@ export function roomAlerts(snapshot: Snapshot, now: Date): AlertDraft[] {
 }
 
 /** As partes do retrato de onde saem os alertas da Sala: sem mudança nelas, não há o que conferir. */
-const WATCHED = ['tasks', 'runs', 'pipelines', 'reviewRequests', 'drift', 'releases', 'features', 'spendLog', 'variables'] as const satisfies ReadonlyArray<keyof Snapshot>;
+const WATCHED = ['tasks', 'runs', 'pipelines', 'reviewRequests', 'releases', 'features', 'spendLog', 'variables'] as const satisfies ReadonlyArray<keyof Snapshot>;
 
 /**
  * O retrato depois de uma mudança, com os alertas da Sala que apareceram nela

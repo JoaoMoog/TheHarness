@@ -5,7 +5,6 @@ import { autoModeOf, autopilotCanSpend, needsTestPlan, needsTestPlanAttached, ne
 import { resumedByAutomatic } from '../../domain/ai/resume';
 import { readCardMessagesAnswer, readCommitMessageAnswer, readStoppedNoteAnswer } from '../../domain/ai/assist';
 import { prevalidationBlocker } from '../../domain/tasks/auto';
-import { needsBringBack } from '../../domain/delivery/drift';
 import { escapeHtml, projectOfCard } from '../../domain/tasks/cards';
 import { aiTarget, modelFor } from '../../domain/ai/ai-provider';
 import { withTaskSpend } from '../../domain/tasks/cost';
@@ -23,7 +22,6 @@ import { allowedOf, checkSecrets, secretAlert, withSecretScan } from '../review/
 import { addAlerts } from '../../domain/control/alerts';
 import { aiOf } from './ai';
 import type { AgentActions } from './agents';
-import type { DriftActions } from '../delivery/drift';
 import type { FreshnessActions } from '../tasks/freshness';
 import { PrevalidationError } from '../ports';
 import type { AiService, AssistInput, FixInput, Services } from '../ports';
@@ -54,7 +52,6 @@ export interface AutopilotHost {
   context(): ChangeContext;
   services: Services;
   agents: Pick<AgentActions, 'beginReproduction' | 'beginFix' | 'beginTestPlan' | 'attachTestPlan'>;
-  drift?: Pick<DriftActions, 'bringBackDrift'>;
   freshness?: Pick<FreshnessActions, 'updateTaskBranch'>;
   /** O que espera para ir aos cards ("onde parei") vai agora. */
   sendToCards?(): void;
@@ -307,20 +304,6 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
         }),
         launched,
       );
-    }
-  }
-
-  /* ----------------------------------------------- levar para a dev */
-
-  async function driftStep(): Promise<void> {
-    if (modeOf('driftBack') !== 'fazer' || !host.drift) return;
-    for (const drift of read().drift ?? []) {
-      for (const commit of drift.commits) {
-        const key = `drift:${drift.repositoryId}:${commit.sha}`;
-        if (!needsBringBack(commit) || drift.bringBack?.[commit.sha] || tried.has(key)) continue;
-        tried.add(key);
-        await host.drift.bringBackDrift({ repositoryId: drift.repositoryId, sha: commit.sha }).catch(() => undefined);
-      }
     }
   }
 
@@ -810,7 +793,6 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
 
   async function tickOnce(launched: Array<Promise<unknown>>): Promise<void> {
     if (disposed) return;
-    await driftStep().catch(() => undefined);
     await cardStep().catch(() => undefined);
     // Os trabalhos longos ocupam as vagas na ordem do que mais segura o dev; o resto espera na fila.
     waiting = [];

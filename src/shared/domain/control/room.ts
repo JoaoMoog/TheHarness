@@ -37,7 +37,6 @@ export type RoomTarget =
   | { kind: 'release'; releaseId: string }
   | { kind: 'inbox'; inboxId: string }
   | { kind: 'review'; reviewId: string; url: string }
-  | { kind: 'drift'; repositoryId: string; sha: string }
   | { kind: 'team-branch'; branchId: string }
   | { kind: 'notice'; noticeId: string };
 
@@ -320,7 +319,6 @@ export type FeedEvent =
   | { kind: 'review'; at: string; title: string; author: string; repository: string; pullRequestId: number; target: RoomTarget }
   | { kind: 'agent'; at: string; summary: string; outcome: 'ok' | 'attention'; target?: RoomTarget }
   | { kind: 'release'; at: string; release: Release; target: RoomTarget }
-  | { kind: 'drift'; at: string; repository: string; subject: string; author: string; foundIn: EnvironmentId; canBringBack: boolean; target: RoomTarget }
   | { kind: 'card'; at: string; task: Task; target: RoomTarget };
 
 const FEED_HOURS = 36;
@@ -357,23 +355,6 @@ export function liveFeed(snapshot: Snapshot, now: Date, systemId: string | null,
     const at = release.updatedAt ?? release.createdAt;
     if (!recent(at)) continue;
     events.push({ kind: 'release', at, release, target: { kind: 'release', releaseId: release.id } });
-  }
-  for (const drift of snapshot.drift ?? []) {
-    const repository = snapshot.repositories.find((each) => each.id === drift.repositoryId);
-    if (!repository || !reposOf(snapshot, systemId).some((each) => each.id === repository.id)) continue;
-    for (const commit of drift.commits.slice(0, 2)) {
-      if (!recent(commit.at)) continue;
-      events.push({
-        kind: 'drift',
-        at: commit.at,
-        repository: repository.name,
-        subject: commit.subject,
-        author: commit.author,
-        foundIn: commit.foundIn[0] ?? 'prod',
-        canBringBack: commit.missingIn.includes('dev'),
-        target: { kind: 'drift', repositoryId: repository.id, sha: commit.sha },
-      });
-    }
   }
   for (const task of snapshot.tasks) {
     if (task.card?.arrivedAt && recent(task.card.arrivedAt) && shown(task.systemId)) events.push({ kind: 'card', at: task.card.arrivedAt, task, target: { kind: 'task', taskId: task.id } });
@@ -438,8 +419,6 @@ export function approvalKeyOf(item: Approval): string {
       return `security-fix:${item.task.id}:${item.alertId}`;
     case 'branch-resolution':
       return `branch-resolution:${item.task.id}:${item.repositoryId}`;
-    case 'drift-back':
-      return `drift-back:${item.repositoryId}:${item.sha}`;
     case 'hotfix-back':
       return `hotfix-back:${item.releaseId}`;
     case 'pr-env-off':
@@ -543,7 +522,7 @@ export function forApproval(snapshot: Snapshot, now: Date, systemId: string | nu
 
 /* ------------------------------------------------------ saúde por ambiente */
 
-export type CellState = 'ok' | 'running' | 'failed' | 'flaky' | 'diverged' | 'release' | 'unknown';
+export type CellState = 'ok' | 'running' | 'failed' | 'flaky' | 'release' | 'unknown';
 
 export interface HealthCell {
   environment: EnvironmentId;
@@ -555,9 +534,6 @@ export interface HealthCell {
   moving: number;
   /** Tarefas no ar aqui. */
   live: number;
-  /** Commits que estão aqui e faltam num ambiente de antes. */
-  diverged: number;
-  canBringBack?: { sha: string };
   /** Uma Subida marcada que leva este repositório para produção. */
   release?: { releaseId: string; at: string; tasks: number };
 }
@@ -581,14 +557,11 @@ export function healthGrid(snapshot: Snapshot, now: Date, systemId: string | nul
     const system = snapshot.systems.find((each) => each.repositoryIds.includes(repository.id));
     const pipelines = snapshot.pipelines.filter((pipeline) => pipeline.repositoryId === repository.id).map((pipeline) => pipeline.id);
     const tasks = snapshot.tasks.filter((task) => task.repositories.some((entry) => entry.repositoryId === repository.id));
-    const drift = (snapshot.drift ?? []).find((each) => each.repositoryId === repository.id);
     const cells = ENVIRONMENT_ORDER.map((environment): HealthCell => {
       const branch = repository.environmentBranches[environment] ?? '';
       const run = snapshot.runs
         .filter((each) => pipelines.includes(each.pipelineId) && branch && each.branch === branch)
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
-      const here = (drift?.commits ?? []).filter((commit) => commit.foundIn.includes(environment) && commit.missingIn.length > 0 && environment !== 'dev');
-      const back = here.find((commit) => commit.missingIn.includes('dev'));
       const moving = tasks.filter((task) => ['scheduled', 'reviewing', 'pr-open', 'waiting-pipeline', 'pipeline-running'].includes(task.promotions[environment].status)).length;
       const live = tasks.filter((task) => task.promotions[environment].status === 'live').length;
       const release = environment === 'prod' ? upcoming.find((each) => each.taskIds.some((id) => tasks.some((task) => task.id === id))) : undefined;
@@ -597,15 +570,13 @@ export function healthGrid(snapshot: Snapshot, now: Date, systemId: string | nul
           ? run.failure?.cause === 'flaky'
             ? 'flaky'
             : 'failed'
-          : here.length > 0
-            ? 'diverged'
-            : run?.status === 'running'
-              ? 'running'
-              : release
-                ? 'release'
-                : run?.status === 'succeeded' || live > 0
-                  ? 'ok'
-                  : 'unknown';
+          : run?.status === 'running'
+            ? 'running'
+            : release
+              ? 'release'
+              : run?.status === 'succeeded' || live > 0
+                ? 'ok'
+                : 'unknown';
       return {
         environment,
         state,
@@ -613,8 +584,6 @@ export function healthGrid(snapshot: Snapshot, now: Date, systemId: string | nul
         ...(run ? { run } : {}),
         moving,
         live,
-        diverged: here.length,
-        ...(back ? { canBringBack: { sha: back.sha } } : {}),
         ...(release?.scheduledFor ? { release: { releaseId: release.id, at: release.scheduledFor, tasks: release.taskIds.filter((id) => tasks.some((task) => task.id === id)).length } } : {}),
       };
     });
@@ -622,13 +591,13 @@ export function healthGrid(snapshot: Snapshot, now: Date, systemId: string | nul
   }).sort((a, b) => worstOf(b) - worstOf(a));
 }
 
-/** O que mais pede atenção vem primeiro: quebrado, instável, divergente, rodando, Subida marcada. */
-const CELL_WEIGHT: Record<CellState, number> = { failed: 6, flaky: 5, diverged: 4, running: 3, release: 2, ok: 1, unknown: 0 };
+/** O que mais pede atenção vem primeiro: quebrado, instável, rodando, Subida marcada. */
+const CELL_WEIGHT: Record<CellState, number> = { failed: 5, flaky: 4, running: 3, release: 2, ok: 1, unknown: 0 };
 const worstOf = (row: HealthRow): number => Math.max(...row.cells.map((cell) => CELL_WEIGHT[cell.state]));
 
-/** Se a linha tem algo que pede atenção (quebrado, instável ou divergente). */
+/** Se a linha tem algo que pede atenção (quebrado ou instável). */
 export function needsAttention(row: HealthRow): boolean {
-  return worstOf(row) >= CELL_WEIGHT.diverged;
+  return worstOf(row) >= CELL_WEIGHT.flaky;
 }
 
 /** Os repositórios cujo nome (ou o do sistema) tem o texto procurado. */

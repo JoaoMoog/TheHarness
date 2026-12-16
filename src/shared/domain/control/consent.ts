@@ -30,7 +30,6 @@ export type AloneKind =
   | 'cardMessages'
   | 'branchSync'
   | 'testPlan'
-  | 'driftBack'
   | 'hotfixBack'
   | 'homologPost'
   | 'teamsCard'
@@ -52,12 +51,11 @@ export const ALONE_KINDS: readonly AloneKind[] = [
   'homologPost',
   'prEnvOff',
   'hotfixBack',
-  'driftBack',
   'incidentCard',
 ];
 
 /** Os agentes automáticos que escrevem fora do app (ou mexem na branch da pessoa): o "fazer" deles é a liberação. */
-export const GATED_AGENTS: ReadonlySet<AutoAgentId> = new Set<AutoAgentId>(['bug', 'flaky', 'prReplies', 'cardMessages', 'branchSync', 'testPlan', 'driftBack']);
+export const GATED_AGENTS: ReadonlySet<AutoAgentId> = new Set<AutoAgentId>(['bug', 'flaky', 'prReplies', 'cardMessages', 'branchSync', 'testPlan']);
 
 /** As variáveis com "fazer" que agem fora do app sozinhas, e o tipo de cada uma. */
 export const GATED_VARIABLES: Readonly<Record<string, AloneKind>> = {

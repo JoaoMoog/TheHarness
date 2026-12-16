@@ -34,9 +34,7 @@ export type AutoAgentId =
   /** "Onde parei" escrito pela IA quando a pessoa troca de tarefa. */
   | 'stoppedNote'
   /** "Enviar alterações" grava o que estava sem commit, com a mensagem escrita pela IA. */
-  | 'commitMessage'
-  /** Um hotfix que não voltou para a dev ganha o pull request de volta sozinho. */
-  | 'driftBack';
+  | 'commitMessage';
 
 export type AutoMode = 'fazer' | 'propor' | 'desligado';
 
@@ -52,7 +50,6 @@ export const AUTO_AGENTS: Readonly<Record<AutoAgentId, { modes: readonly AutoMod
   releasePlan: { modes: ['propor', 'desligado'], default: 'propor' },
   stoppedNote: { modes: ['fazer', 'desligado'], default: 'fazer' },
   commitMessage: { modes: ['fazer', 'desligado'], default: 'fazer' },
-  driftBack: { modes: ['fazer', 'propor'], default: 'propor' },
 };
 
 /** A ordem em que a tela mostra os agentes: a do caminho de uma tarefa. */
@@ -66,7 +63,6 @@ export const AUTO_AGENT_ORDER: readonly AutoAgentId[] = [
   'flaky',
   'testPlan',
   'releasePlan',
-  'driftBack',
 ];
 
 /** Os modos escolhidos na tela Agentes. Ausente: vale o padrão de cada um. */

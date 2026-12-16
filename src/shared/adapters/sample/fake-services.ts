@@ -27,7 +27,6 @@ import { SMALL_WORDS, plainWords } from '../../domain/tasks/naming';
 import { suggestTitle } from '../../domain/tasks/request';
 import { movesFrom, sortChildren } from '../../domain/tasks/cards';
 import { sampleMeetings } from './meetings';
-import { sampleDrift } from './drift';
 import { sampleBuilds, sampleFoundBranches, sampleNotices, samplePullRequests } from './team';
 import type { HomologNotice } from '../../domain/delivery/homolog-notice';
 import type { RepoFacts } from '../../domain/brain/study';
@@ -1170,15 +1169,6 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async updateDependencies(input) {
         return pretendUpdate(input, delay);
-      },
-      // No exemplo, só o portal-api tem um hotfix em produção que não voltou; os outros estão em ordem.
-      async environmentDrift({ path, signal }) {
-        await abortable(delay * 0.4, signal);
-        return /portal-api$/.test(path) ? sampleDrift(new Date()).flatMap((drift) => drift.commits) : [];
-      },
-      async prepareBringBack({ signal }) {
-        await abortable(delay * 0.6, signal);
-        if (options.fail?.fix === 'push-failed') throw new FixError('push-failed', 'pretend failure');
       },
       async releaseChanges({ signal }) {
         await abortable(delay * 0.5, signal);

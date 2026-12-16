@@ -5,7 +5,6 @@ import { agentActions } from '@shared/application/ai/agents';
 import { autopilotActions } from '@shared/application/ai/autopilot';
 import { cloudCheckActions } from '@shared/application/cloudformation/cloud-check';
 import { resumeActions } from '@shared/application/ai/resume';
-import { driftActions } from '@shared/application/delivery/drift';
 import { freshnessActions } from '@shared/application/tasks/freshness';
 import { migrate, toPersisted, toSnapshot } from '@shared/application/persisted';
 import { AUTO_AGENT_ORDER, needsTestPlan, nextBugStep } from '@shared/domain/ai/autopilot';
@@ -224,7 +223,7 @@ describe('o Automático retoma sozinho', () => {
       services: createFakeServices({ delayMs: 0, projects: () => buildSampleSnapshot(NOW).azureProjects }),
     };
     const agents = agentActions({ ...base, progressEveryMs: 0 });
-    const autopilot = autopilotActions({ ...base, agents, drift: driftActions(base), freshness: freshnessActions(base), sendToCards: () => undefined, cardEveryMs: 0, prEveryMs: 0 });
+    const autopilot = autopilotActions({ ...base, agents, freshness: freshnessActions(base), sendToCards: () => undefined, cardEveryMs: 0, prEveryMs: 0 });
     // Antes de rodar, o Agora não mostra: é o Automático que vai pegar.
     expect(interruptedWork(snapshot).some((each) => each.taskId === 't-5133')).toBe(false);
     await autopilot.tick();

@@ -6,7 +6,6 @@ import { reviewRequestActions } from '../../application/review/review-requests';
 import { explainActions } from '../../application/review/explain';
 import { newsActions } from '../../application/tasks/news';
 import { freshnessActions } from '../../application/tasks/freshness';
-import { driftActions } from '../../application/delivery/drift';
 import { teamActions } from '../../application/delivery/team';
 import { pipelineHistoryActions } from '../../application/delivery/pipeline-history';
 import { resolveLogLeak } from '../../domain/delivery/log-secrets';
@@ -370,7 +369,6 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const explanations = explainActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const news = newsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const freshness = freshnessActions({ read: () => snapshot, write: (next) => update(next), context, services });
-  const drift = driftActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const team = teamActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const pipelineHistory = pipelineHistoryActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const risk = riskActions({ read: () => snapshot, services });
@@ -395,7 +393,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const release = releaseActions({ read: () => snapshot, write: (next) => update(next), context, services, refreshRun });
   // Os agentes automáticos: os botões deles ("Usar a resolução da IA", "Responder no card") rodam o código do app.
   const inbox = inboxActions({ read: () => snapshot, write: (next) => update(next), context, services, undoTask: (taskId) => automatic.undoTask(taskId), sendToCards });
-  const autopilot = autopilotActions({ read: () => snapshot, write: (next) => update(next), context, services, agents, drift, freshness, sendToCards });
+  const autopilot = autopilotActions({ read: () => snapshot, write: (next) => update(next), context, services, agents, freshness, sendToCards });
   // Erro em produção vira card, a estimativa pelo histórico e o agente de dependências: o mesmo código do app.
   const incidents = incidentActions({
     read: () => snapshot,
@@ -956,12 +954,10 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     seenNews: news.seenNews,
     seenCardChange: news.seenCardChange,
     updateTaskBranch: freshness.updateTaskBranch,
-    checkDrift: drift.checkDrift,
     refreshTeam: team.refreshTeam,
     refreshPipelineRuns: pipelineHistory.refreshPipelineRuns,
     createHomologNotice: team.createHomologNotice,
     endHomologNotice: team.endHomologNotice,
-    bringBackDrift: drift.bringBackDrift,
     assessRisk: risk.assessRisk,
     releaseContents: contents.releaseContents,
     async sendTaskChanges(taskId) {

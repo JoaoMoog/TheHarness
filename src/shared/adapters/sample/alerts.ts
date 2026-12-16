@@ -109,8 +109,8 @@ export function sampleDone(snapshot: Snapshot, now: Date): DoneEntry[] {
     {
       id: 'fez-4',
       at: ago(now, 60 * 50),
-      kind: 'drift-pr',
-      text: t.done.did.driftPr(322, 'portal-web', 'Corrige o cálculo da taxa no boleto'),
+      kind: 'fix-pr',
+      text: t.done.did.fixPr(322, 'portal-web', false),
       url: pr('portal-web', 322),
       undo: { kind: 'abandon-pr', project: 'Pagamentos', repository: 'portal-web', pullRequestId: 322 },
       undoProblem: 'o PR já foi juntado na develop',

@@ -401,8 +401,6 @@ export const t = {
       aiReview: (environment: string, blocking: boolean) =>
         blocking ? `A revisão da IA segurou a subida para ${environment}` : `A revisão da IA pediu atenção na subida para ${environment}`,
       homologationReady: 'No ar em Desenvolvimento, build verde: pronta para subir para Homologação',
-      drift: (count: number, missing: string) =>
-        `${plural(count, '1 commit', `${count} commits`)} adiante sem voltar para ${missing}: a próxima subida pode desfazer`,
       branchBehind: (repository: string, base: string, behind: number, conflicts: number) =>
         conflicts > 0
           ? `${repository}: juntar com a ${base} vai dar conflito em ${plural(conflicts, '1 arquivo', `${conflicts} arquivos`)}`
@@ -464,47 +462,6 @@ export const t = {
   },
 
   /** Reverter uma Subida que piorou produção. */
-  /** A divergência entre os ambientes: o que está adiante e falta antes. */
-  drift: {
-    title: 'Divergência entre ambientes',
-    intro: 'Commits que estão em Homologação ou em Produção e cuja mudança falta num ambiente de antes, como um hotfix que foi direto para produção. Sem voltar, a próxima subida pode desfazer a correção.',
-    check: 'Conferir agora',
-    checking: 'Conferindo…',
-    checked: (when: string) => `Conferido ${when}`,
-    never: 'Ainda não conferido',
-    clean: 'Dev, homologação e produção em ordem: nada adiante faltando antes.',
-    notReady: 'Para conferir, os repositórios precisam estar clonados neste computador e ter as branches de dev, homologação e produção definidas em Conexões.',
-    count: (count: number) => plural(count, '1 commit fora do lugar', `${count} commits fora do lugar`),
-    foundIn: (environments: string) => `Está em ${environments}`,
-    missingIn: (environments: string) => `falta em ${environments}`,
-    onTheWay: 'Já está na dev: chega em homologação na próxima subida.',
-    by: (author: string, when: string) => `${author}, ${when}`,
-    bringBack: 'Levar para a dev',
-    bringBackTitle: 'Levar este commit para a dev?',
-    bringBackConfirm: (subject: string, dev: string) =>
-      `Abro um pull request para a ${dev} com o cherry-pick de “${subject}”. Nada entra na ${dev} até alguém revisar e juntar.`,
-    bringBackButton: 'Abrir pull request',
-    status: {
-      preparing: 'Preparando o pull request…',
-      'pr-open': 'Pull request aberto para a dev',
-      failed: 'O pull request não foi aberto',
-    },
-    openPr: 'Ver pull request',
-    problem: (what: string) => `A última conferida não deu certo: ${what}`,
-    prTitle: (subject: string) => `Traz para a dev: ${subject}`,
-    commit: (subject: string, from: string) => `${subject} (trazido de ${from} pelo Maestro)`,
-    description: (input: { sha: string; subject: string; author: string; from: string; missing: string[] }) =>
-      [
-        `Este commit está em ${input.from} e a mudança dele não está em ${input.missing.join(' nem em ')}.`,
-        '',
-        `- Commit: \`${input.sha.slice(0, 10)}\` ${input.subject}`,
-        `- Autor: ${input.author}`,
-        '',
-        'Sem voltar para a dev, a próxima subida pode desfazer essa mudança.',
-        '',
-        '_Aberto pelo Maestro a pedido de quem viu a divergência._',
-      ].join('\n'),
-  },
 
   rollback: {
     action: 'Reverter a Subida',
@@ -1297,29 +1254,16 @@ export const t = {
     clientRejected: 'Cliente reprovou',
   },
 
-  /** O painel de ambientes e o histórico das subidas. */
+  /** A tela de Ambientes: bibliotecas e falhas, ambientes de teste por PR e o histórico das subidas. */
   environments: {
     title: 'Ambientes',
-    intro: 'O que está em cada ambiente, lado a lado, e quem subiu o quê, quando e com qual aprovação.',
-    side: 'Lado a lado',
-    noSystem: 'Sem sistema',
-    empty: 'Nenhum sistema configurado ainda. Configure os sistemas em Conexões para ver os ambientes aqui.',
-    lastLanding: (when: string) => `Última subida ${when}`,
-    neverLanded: 'Nada subiu ainda',
-    branch: 'Branch',
-    noBranch: 'sem branch definida',
-    live: (count: number) => plural(count, '1 tarefa no ar', `${count} tarefas no ar`),
-    nothingLive: 'Nenhuma tarefa no ar aqui.',
-    moving: 'Subindo agora',
-    waiting: (count: number, from: string) => plural(count, `1 tarefa no ar em ${from} esperando`, `${count} tarefas no ar em ${from} esperando`),
-    more: (count: number) => plural(count, 'e mais 1', `e mais ${count}`),
-    run: { running: 'Pipeline rodando', succeeded: 'Última pipeline ok', failed: 'Última pipeline falhou' } as const,
-    since: (when: string) => `desde ${when}`,
+    intro: 'Bibliotecas e falhas de segurança de cada projeto, os ambientes de teste por PR e quem subiu o quê, quando e com qual aprovação.',
   },
 
   /** O histórico e a auditoria das subidas. */
   audit: {
     title: 'Histórico e auditoria',
+    last: (when: string) => `Último registro ${when}`,
     intro: 'Cada passo de uma subida fica registrado aqui e não muda depois: o pull request, a pipeline, o de acordo e a aprovação do cliente.',
     empty: 'Nada foi registrado ainda.',
     emptyFiltered: 'Nada no histórico com esses filtros.',
@@ -2157,7 +2101,7 @@ export const t = {
       inUse: (used: number, total: number) =>
         total === used ? plural(total, 'Usando o único repositório', `Usando todos os ${total} repositórios`) : `Usando ${used} de ${total} repositórios`,
       choose: 'Escolher repositórios',
-      hint: 'Os que ficarem desmarcados somem de tudo: saúde, Cérebro, time, pipelines, subidas e divergência. Dá para mudar quando quiser.',
+      hint: 'Os que ficarem desmarcados somem de tudo: saúde, Cérebro, time, pipelines, subidas e bibliotecas. Dá para mudar quando quiser.',
       all: 'Marcar todos',
       none: 'Desmarcar todos',
       filter: 'Filtrar repositórios',

@@ -104,7 +104,7 @@ export const METHOD_FEATURES: Readonly<Record<ServiceKey, Readonly<Record<string
     ...each('azure-scheduler', ['ensureScheduler', 'queueScheduler', 'cancelRun']),
     ...each('azure-approval-notice', ['createHomologNotice', 'endHomologNotice']),
   },
-  repos: each('git-push', ['prepareRevert', 'publishFix', 'pushBranch', 'updateDependencies', 'buildRelease', 'prepareBringBack']),
+  repos: each('git-push', ['prepareRevert', 'publishFix', 'pushBranch', 'updateDependencies', 'buildRelease']),
   teams: {
     ...each('teams-read', ['messagesSince', 'groupChats']),
     ...each('teams-approval-read', ['reactionsOf', 'readSheet']),
