@@ -21,12 +21,10 @@ describe('Sala por papel', () => {
     }
   });
 
-  it('o QA não vê custos nem projetos; o líder vê custos e o time; o PO vê projetos', () => {
-    expect(roleBlocks('qa')).not.toContain('awsCost');
-    expect(roleBlocks('qa')).toContain('health');
+  it('só há dois perfis: Analista (vê tudo) e Líder (vê o time, projetos e custos)', () => {
+    expect(ROOM_ROLES).toEqual(['dev', 'lead']);
     expect(roleBlocks('lead')).toEqual(expect.arrayContaining(['team', 'awsCost', 'forecasts']));
-    expect(roleBlocks('po')).toContain('forecasts');
-    expect(roleBlocks('po')).not.toContain('feed');
+    expect(layoutForRole('dev').mode).toBe('complete');
   });
 
   it('blocos que não existem nesta versão são pulados', () => {
@@ -34,12 +32,14 @@ describe('Sala por papel', () => {
   });
 
   it('o papel é guardado e lido de volta, e mexer num bloco diz "ajustada"', () => {
-    const layout = normalizeLayout(JSON.parse(JSON.stringify(layoutForRole('qa'))));
-    expect(layout.role).toBe('qa');
+    const layout = normalizeLayout(JSON.parse(JSON.stringify(layoutForRole('lead'))));
+    expect(layout.role).toBe('lead');
     expect(matchesRole(layout)).toBe(true);
-    const changed = toggleBlock(layout, 'health', false);
-    expect(changed.role).toBe('qa');
+    const changed = toggleBlock(layout, 'team', false);
+    expect(changed.role).toBe('lead');
     expect(matchesRole(changed)).toBe(false);
     expect(normalizeLayout({ mode: 'custom', order: [], hidden: [], role: 'chefe' }).role).toBeUndefined();
+    // QA e PO saíram: a Sala guardada fica, só sem o nome do perfil.
+    expect(normalizeLayout({ mode: 'custom', order: [], hidden: [], role: 'qa' }).role).toBeUndefined();
   });
 });

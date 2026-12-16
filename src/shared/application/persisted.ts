@@ -126,6 +126,7 @@ import type { ChatRequest } from '../domain/chat/model';
 import { readDidLog, readRecipes } from '../domain/habits/recipes';
 import type { DidMark } from '../domain/habits/recipes';
 import { readPins } from '../domain/habits/pins';
+import { readRoster } from '../domain/delivery/team-view';
 import { readRetroState } from '../domain/rituals/retro';
 import type { RetroState } from '../domain/rituals/retro';
 
@@ -1249,6 +1250,7 @@ export function readSettings(value: unknown): Settings {
     ...habitSettings(value),
     ...(value['oneThing'] === false ? { oneThing: false as const } : {}),
     ...(readNoticeTimes(value['noticeTimes']) ? { noticeTimes: readNoticeTimes(value['noticeTimes'])! } : {}),
+    ...(readRoster(value['teamRoster']) ? { teamRoster: readRoster(value['teamRoster'])! } : {}),
   };
 }
 

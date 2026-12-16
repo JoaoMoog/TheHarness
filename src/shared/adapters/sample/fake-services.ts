@@ -29,7 +29,7 @@ import { SMALL_WORDS, plainWords, taskBranchName } from '../../domain/tasks/nami
 import { suggestTitle } from '../../domain/tasks/request';
 import { movesFrom, sortChildren } from '../../domain/tasks/cards';
 import { sampleMeetings } from './meetings';
-import { sampleBuilds, sampleFoundBranches, sampleNotices, samplePullRequests } from './team';
+import { sampleBuilds, sampleFoundBranches, sampleNotices, samplePullRequests, sampleTeamCards } from './team';
 import type { HomologNotice } from '../../domain/delivery/homolog-notice';
 import type { RepoFacts } from '../../domain/brain/study';
 import { volumeDatadogMonitors } from './volume';
@@ -895,6 +895,9 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async teamBranches(_org, _project, repository, { signal }) {
         await abortable(delay / 4, signal);
         return sampleFoundBranches(new Date(), repository);
+      },
+      async teamWorkCards() {
+        return sampleTeamCards(new Date());
       },
       async teamPullRequests(_org, project) {
         return samplePullRequests(new Date(), project);

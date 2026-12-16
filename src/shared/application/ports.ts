@@ -7,7 +7,7 @@ import type { AgentsMdFacts } from '../domain/brain/agents-md';
 import type { ForecastData } from '../domain/tasks/forecast';
 import type { FileHeat } from '../domain/delivery/hotspots';
 import type { TaskCommit } from '../domain/tasks/task-board';
-import type { FoundBranch, TeamBuild, TeamPullRequest } from '../domain/delivery/team';
+import type { FoundBranch, TeamBuild, TeamCard, TeamPullRequest } from '../domain/delivery/team';
 import type { HomologNotice } from '../domain/delivery/homolog-notice';
 import type { PairVerdict } from '../domain/brain/brain-ai';
 import type { CommitChanges } from '../domain/delivery/diagnosis';
@@ -469,6 +469,12 @@ export interface AzureService {
     repository: string,
     input: { base: string; since: string; known: Record<string, { commit: string; files: string[]; filesCut?: boolean }>; signal?: AbortSignal },
   ): Promise<FoundBranch[]>;
+  /**
+   * Os cards em que o time está: os em andamento com alguém, mexidos desde
+   * `since`, e os de `ids` (os que as branches citam), com a árvore até a
+   * Feature. Só leitura.
+   */
+  teamWorkCards?(org: string, projects: string[], input: { since: string; ids: number[]; signal?: AbortSignal }): Promise<TeamCard[]>;
   /** Os pull requests recentes de um projeto: os abertos e os juntados nos últimos dias, de todo mundo. */
   teamPullRequests?(org: string, project: string, since: string, signal?: AbortSignal): Promise<TeamPullRequest[]>;
   /** As execuções de pipeline de um projeto desde `since`, de todo mundo. */

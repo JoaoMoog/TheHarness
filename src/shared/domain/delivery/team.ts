@@ -1,4 +1,4 @@
-import type { EnvironmentId, RepositoryDef } from '../model';
+import type { CardAncestor, CardCategory, EnvironmentId, RepositoryDef } from '../model';
 
 /**
  * O que o time está fazendo: as branches com commits recentes de cada pessoa,
@@ -58,6 +58,56 @@ export interface TeamActivity {
   branches: TeamBranch[];
   /** Os repositórios que não deu para ler, com o motivo. */
   problems: Array<{ repository: string; problem: string }>;
+  /**
+   * Os cards em que o time está (os em andamento com alguém, mexidos nos
+   * últimos dias, e os que as branches citam), com a árvore até a Feature.
+   * Ausente quando o Azure não foi lido para isso.
+   */
+  cards?: TeamCard[];
+}
+
+/** Quantos cards do time são lidos, no máximo, de todos os projetos juntos. */
+export const TEAM_CARDS_MAX = 150;
+
+/** Um card em que alguém do time está trabalhando, lido do Azure DevOps. */
+export interface TeamCard {
+  id: number;
+  project: string;
+  type: string;
+  title: string;
+  state: string;
+  category: CardCategory;
+  url: string;
+  /** ISO: a última mudança no card. */
+  changedAt: string;
+  /** Com quem o card está, como o Azure mostra o nome. */
+  assignedTo?: string;
+  /** O e-mail (ou login) de quem tem o card: é por ele que o card encontra os commits da pessoa. */
+  assignedToEmail?: string;
+  /** Da raiz até o pai (Épico, Feature...). */
+  path: CardAncestor[];
+}
+
+/**
+ * Os números de card que um texto cita: "#4533", "AB#4533", "card 4533" ou um
+ * número no nome da branch ("feature/4533-juros", "4533_juros"). Números
+ * curtos demais (versões, anos pequenos) ficam de fora.
+ */
+export function cardRefs(...texts: ReadonlyArray<string | undefined>): number[] {
+  const found = new Set<number>();
+  for (const text of texts) {
+    if (!text) continue;
+    for (const match of text.matchAll(/(?:AB)?#(\d{2,7})\b|\bcard\s+(\d{2,7})\b|(?:^|[\/_-])(\d{3,7})(?=[\/_-]|$)/gi)) {
+      const value = Number(match[1] ?? match[2] ?? match[3]);
+      if (Number.isInteger(value) && value > 0) found.add(value);
+    }
+  }
+  return [...found];
+}
+
+/** Os cards que as branches do time citam (no nome, no último commit ou no pull request). */
+export function referencedCards(branches: readonly TeamBranch[]): number[] {
+  return [...new Set(branches.flatMap((branch) => cardRefs(branch.branch, branch.lastCommit, branch.pullRequest?.title)))];
 }
 
 /** Uma branch como o Azure DevOps a diz, antes de saber do pull request e da pipeline. */

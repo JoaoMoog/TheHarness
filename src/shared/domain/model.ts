@@ -1,3 +1,4 @@
+import type { TeamRoster } from './delivery/team-view';
 import type { ReorgMemory } from './tasks/reorganize';
 import type { SessionDecision } from './vscode/sessions';
 import type { Recipe } from './habits/recipes';
@@ -201,6 +202,8 @@ export interface Settings {
   oneThing?: false;
   /** Os horários em que os avisos que não são urgentes chegam juntos, "HH:mm". Ausente: 11:00 e 15:00. */
   noticeTimes?: string[];
+  /** Quem é e quem não é do time, escolhido pelo líder (`domain/delivery/team-view`). Ausente: todo mundo que aparece. */
+  teamRoster?: TeamRoster;
 }
 
 /** O congelamento de produção, nos dias de Brasília. */

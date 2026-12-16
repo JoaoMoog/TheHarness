@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.83.0</title>
+<title>Guia do Maestro 0.84.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -153,7 +153,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <tbody>
 <tr><td>Novidades</td><td>O que mudou desde o seu último &quot;Visto&quot;: build quebrado, card que mudou no Azure, PR esperando você, Subida que entrou no ar. Com a IA ligada, ela diz por onde começar.</td><td>Siga a ordem do &quot;Comece por&quot; e clique em &quot;Visto&quot; quando terminar de ler.</td></tr>
 <tr><td>Minhas tarefas</td><td>Em cima, a tarefa em que você está e onde parou. Embaixo, as outras em árvore: iniciativa, épico, feature.</td><td>Na tela Tarefas (no menu lateral, ou &quot;Ver todas&quot;) você filtra por estado e tipo do card, procura por número ou branch e vê o card, os commits e os PRs de cada uma.</td></tr>
-<tr><td>O time agora</td><td>Em que branch cada colega está mexendo, lido do Azure DevOps.</td><td>Antes de testar em homologação, avise o time daqui, para ninguém subir por cima do seu teste.</td></tr>
+<tr><td>O time agora</td><td>Em que Features e cards cada pessoa do time está, até onde cada um chegou (PR, homologação, pipeline) e quando mexeu por último. Lido do Azure DevOps a cada minuto, com o bloco aberto. As sessões do VS Code dos colegas ficam no computador deles e não aparecem aqui.</td><td>Clique numa pessoa para ver tudo dela, ou num card para abrir o card. Em &quot;Quem é do time&quot;, tire quem não é do time.</td></tr>
 <tr><td>Parado e prazos</td><td>As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado.</td><td>Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência.</td></tr>
 <tr><td>Meu dia</td><td>A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app.</td><td>Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo.</td></tr>
 <tr><td>Erros em produção</td><td>Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um.</td><td>Crie o card de bug com um clique, ou deixe o Maestro criar e começar a investigação sozinho (Ajustes).</td></tr>
@@ -203,6 +203,12 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.84.0</h3>
+<ul class="news">
+<li><b>A visão do líder: quem está em quê.</b> &quot;O time agora&quot; deixou de ser uma lista de branches. Cada pessoa aparece com as Features e os cards em que está, até onde cada card chegou (PR, dev, homologação, pipeline) e quando mexeu por último. Dá para ver também por Feature: quem está em cada uma. Com o bloco aberto, o Maestro lê o time a cada minuto.</li>
+<li><b>Quem é e quem não é do time.</b> Em &quot;Quem é do time&quot;, o líder tira quem não é do time (ou fica só com quem marcar). Quem sai some da visão do time e da daily, mas continua no aviso de &quot;mexe nos mesmos arquivos&quot;.</li>
+<li><b>Dois perfis: Analista e Líder.</b> A Sala pronta por perfil agora tem só Analista (vê tudo) e Líder (vê o time, os projetos e os custos). QA e PO saíram.</li>
+</ul>
 <h3>0.83.0</h3>
 <ul class="news">
 <li><b>Tempo real nas tarefas.</b> O Maestro calcula quanto você trabalhou em cada tarefa pelas sessões do VS Code, os commits e as pipelines, só no seu horário. A aba Detalhes mostra a linha do dia. No fim do dia, as horas vão para &quot;Para aprovar&quot;: somam no card, baixam o que falta e comentam o resumo. Nada vai sem o seu ok.</li>
@@ -219,13 +225,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <ul class="news">
 <li><b>O card da sessão já nasce no lugar certo.</b> Em &quot;Criar card&quot; de uma sessão do VS Code, o Maestro escolhe o sistema pelo repositório onde você trabalhou, e o card vai para o board dele. A IA calcula o andamento pelo que já foi feito (commits, testes, PR) e estima as horas da tarefa toda: a estimativa e o que falta vão para o card.</li>
 <li><b>&quot;Fica dentro de&quot; com os cards que servem.</b> A lista mostra só os cards de cima do board no nível certo (um Bug ou uma História fica numa Feature; uma Feature num Épico), os mais parecidos primeiro, já com a escolha da IA. Se nenhum serve, a IA sugere criar uma Feature nova, marcada como &quot;Novo&quot;, e o card fica dentro dela. Nada é criado antes do seu &quot;Criar&quot;.</li>
-</ul>
-<h3>0.79.0</h3>
-<ul class="news">
-<li><b>Uma coisa por vez.</b> A Sala mostra a tarefa em que você está, o próximo passo pequeno (o Copilot sugere um de até 15 minutos) e as de hoje. O resto fica a um clique, em &quot;Ver a Sala inteira&quot;. Dá para desligar em Ajustes.</li>
-<li><b>Trocar de tarefa sem perder o fio.</b> Antes de trocar, um modal guarda onde você parou e o próximo passo. Se a troca foi por urgência ou por um pedido, a tarefa deixada fica guardada e o Maestro oferece voltar a ela. Ao voltar depois de 20 minutos longe, ele mostra onde você estava.</li>
-<li><b>As de hoje, e a ordem só muda se você aceitar.</b> De manhã, escolha até três tarefas para o dia, com uma para um dia difícil. Quando algo urgente aparece, o Maestro pergunta antes de mudar a ordem. &quot;Anotar para depois&quot; guarda uma ideia sem você sair da tarefa.</li>
-<li><b>Menos interrupção.</b> Os avisos que não são urgentes chegam juntos (11:00 e 15:00, você muda em Ajustes); produção, Subidas e pedidos urgentes chegam na hora. A Sala mostra quanto falta até a próxima reunião, pergunta depois de 1 h 30 min na mesma tarefa e, 10 minutos antes de uma reunião, oferece guardar onde você parou. O &quot;Feito hoje&quot; se monta sozinho.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -340,7 +339,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.83.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.84.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

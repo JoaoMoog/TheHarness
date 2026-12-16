@@ -25,10 +25,16 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.83.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.84.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.84.0
+
+- **A visão do líder: quem está em quê.** "O time agora" deixou de ser uma lista de branches. Cada pessoa aparece com as Features e os cards em que está, até onde cada card chegou (PR, dev, homologação, pipeline) e quando mexeu por último. Dá para ver também por Feature: quem está em cada uma. Com o bloco aberto, o Maestro lê o time a cada minuto.
+- **Quem é e quem não é do time.** Em "Quem é do time", o líder tira quem não é do time (ou fica só com quem marcar). Quem sai some da visão do time e da daily, mas continua no aviso de "mexe nos mesmos arquivos".
+- **Dois perfis: Analista e Líder.** A Sala pronta por perfil agora tem só Analista (vê tudo) e Líder (vê o time, os projetos e os custos). QA e PO saíram.
 
 ### 0.83.0
 
@@ -453,7 +459,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 | --- | --- | --- |
 | Novidades | O que mudou desde o seu último "Visto": build quebrado, card que mudou no Azure, PR esperando você, Subida que entrou no ar. Com a IA ligada, ela diz por onde começar. | Siga a ordem do "Comece por" e clique em "Visto" quando terminar de ler. |
 | Minhas tarefas | Em cima, a tarefa em que você está e onde parou. Embaixo, as outras em árvore: iniciativa, épico, feature. | Na tela Tarefas (no menu lateral, ou "Ver todas") você filtra por estado e tipo do card, procura por número ou branch e vê o card, os commits e os PRs de cada uma. |
-| O time agora | Em que branch cada colega está mexendo, lido do Azure DevOps. | Antes de testar em homologação, avise o time daqui, para ninguém subir por cima do seu teste. |
+| O time agora | Em que Features e cards cada pessoa do time está, até onde cada um chegou (PR, homologação, pipeline) e quando mexeu por último. Lido do Azure DevOps a cada minuto, com o bloco aberto. As sessões do VS Code dos colegas ficam no computador deles e não aparecem aqui. | Clique numa pessoa para ver tudo dela, ou num card para abrir o card. Em "Quem é do time", tire quem não é do time. |
 | Parado e prazos | As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado. | Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência. |
 | Meu dia | A daily pronta, as horas de hoje em cada tarefa e a sua semana em números, tudo a partir do que você fez no app. | Copie a daily, lance as horas no card do Azure ou passe uma tarefa para um colega com o resumo. |
 | Erros em produção | Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um. | Crie o card de bug com um clique, ou deixe o Maestro criar e começar a investigação sozinho (Ajustes). |

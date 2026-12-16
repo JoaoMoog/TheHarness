@@ -22,7 +22,7 @@ export const whatISeeTexts = {
           .filter(Boolean)
           .join(' e ') + '.',
   lockedBy: (screen: string) => `Vem junto com ${screen}: ligue ${screen} em Telas, logo abaixo.`,
-  resetRole: 'Voltar à Sala do meu papel',
+  resetRole: 'Voltar à Sala do meu perfil',
   reset: 'Voltar ao padrão',
   done: 'Pronto',
   /** O botão no alto da Sala, com o que está valendo. */
@@ -30,7 +30,7 @@ export const whatISeeTexts = {
   barHidden: (count: number) => plural(count, '1 bloco desligado', `${count} blocos desligados`),
   /** A pergunta da primeira vez, no alto da Sala. */
   ask: {
-    title: 'Qual é o seu papel?',
+    title: 'Qual é o seu perfil: Analista ou Líder?',
     body: 'A Sala se monta para você: calma, mostrando só o que tem algo a dizer, e mudando com a hora do dia. Dá para mudar depois em "O que eu vejo".',
     later: 'Agora não',
     laterHint: 'A Sala fica com tudo. A pergunta volta a qualquer hora em "O que eu vejo".',

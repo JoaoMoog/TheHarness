@@ -170,16 +170,16 @@ test.describe('O que eu vejo (0.36.0)', () => {
     await expect(page.getByRole('heading', { name: 'Projetos', exact: true })).toBeVisible();
   });
 
-  test('na primeira vez, "Qual é o seu papel?" monta a Sala; "Agora não" deixa tudo', async ({ page }) => {
+  test('na primeira vez, "Qual é o seu perfil?" monta a Sala; "Agora não" deixa tudo', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('maestro-lembrar:perguntar-papel', '1'));
     await page.goto('/#sala');
-    const ask = page.getByRole('region', { name: 'Qual é o seu papel?' });
+    const ask = page.getByRole('region', { name: 'Qual é o seu perfil: Analista ou Líder?' });
     await expect(ask).toBeVisible();
-    await ask.getByRole('button', { name: /^PO/ }).click();
-    await expect(page.getByRole('status').first()).toContainText('a Sala agora é a do PO');
+    await ask.getByRole('button', { name: /^Líder/ }).click();
+    await expect(page.getByRole('status').first()).toContainText('a Sala agora é a do líder');
     await expect(ask).toHaveCount(0);
-    await expect(page.getByText('Sala do PO')).toBeVisible();
+    await expect(page.getByText('Sala do líder')).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('region', { name: 'Qual é o seu papel?' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Qual é o seu perfil: Analista ou Líder?' })).toHaveCount(0);
   });
 });

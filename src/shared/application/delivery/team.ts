@@ -1,6 +1,6 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { RepositoryDef } from '../../domain/model';
-import { TEAM_DAYS, assembleBranches, productionBranch } from '../../domain/delivery/team';
+import { TEAM_DAYS, assembleBranches, productionBranch, referencedCards } from '../../domain/delivery/team';
 import type { TeamActivity, TeamBranch, TeamBuild, TeamPullRequest } from '../../domain/delivery/team';
 import { noticeProjects } from '../../domain/delivery/homolog-notice';
 import type { HomologNotice } from '../../domain/delivery/homolog-notice';
@@ -87,7 +87,15 @@ export function teamActions(host: TeamHost): TeamActions {
         branches.push(...before.filter((branch) => branch.repositoryId === repository.id));
       }
     }
-    write({ ...read(), team: { checkedAt: host.context().now, days: TEAM_DAYS, branches: branches.sort((a, b) => b.lastCommitAt.localeCompare(a.lastCommitAt)), problems } });
+    branches.sort((a, b) => b.lastCommitAt.localeCompare(a.lastCommitAt));
+    // Os cards em que cada um está (e os que as branches citam): é o que vira o resumo por pessoa.
+    // Sem resposta do Azure, ficam os que se sabia.
+    let cards = snapshot.team?.cards;
+    if (azure.teamWorkCards && snapshot.features.cards) {
+      const cardProjects = [...new Set([...projects, ...(snapshot.settings.cardsProject ? [snapshot.settings.cardsProject] : [])])];
+      cards = await azure.teamWorkCards(org, cardProjects, { since, ids: referencedCards(branches) }).catch(() => cards);
+    }
+    write({ ...read(), team: { checkedAt: host.context().now, days: TEAM_DAYS, branches, problems, ...(cards ? { cards } : {}) } });
   }
 
   async function readNotices(org: string): Promise<void> {

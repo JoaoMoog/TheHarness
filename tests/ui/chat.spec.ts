@@ -118,8 +118,8 @@ test.describe('a conversa com o Maestro', () => {
     await page.locator('[data-tour="help"]').click();
     await page.getByRole('button', { name: 'Refazer as perguntas do começo' }).click();
     const log = chat(page);
-    await expect(log).toContainText('O que você mais faz?');
-    await log.getByRole('button', { name: 'Testo' }).click();
+    await expect(log).toContainText('Qual é o seu perfil?');
+    await log.getByRole('button', { name: 'Lidero o time' }).click();
     await expect(log).toContainText('Quais sistemas são seus?');
     await log.locator('[data-first-day="systems"]').getByRole('button', { name: 'Seguir' }).click();
     await expect(log).toContainText('O que vocês usam?');
@@ -127,13 +127,13 @@ test.describe('a conversa com o Maestro', () => {
     await expect(log).toContainText('A que horas seu dia termina?');
     await log.getByRole('button', { name: '18:00' }).click();
     await expect(log).toContainText('Seu dia termina às 18:00.');
-    await expect(log).toContainText('Pronto! Arrumei a Sala para o seu papel.');
+    await expect(log).toContainText('Pronto! Arrumei a Sala para o seu perfil.');
   });
 
   test('na primeira vez de verdade, as perguntas do começo abrem no lugar do passeio', async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
     await page.goto('/');
-    await expect(chat(page)).toContainText('O que você mais faz?');
+    await expect(chat(page)).toContainText('Qual é o seu perfil?');
     await expect(page.locator('[data-tour-overlay]')).toHaveCount(0);
     await chat(page).getByRole('button', { name: 'Pular e arrumar depois' }).click();
     await expect(chat(page)).toContainText('O passeio pela tela continua no "?" do alto');

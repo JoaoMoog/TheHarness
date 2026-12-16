@@ -39,6 +39,10 @@ export type Overlay =
   | { kind: 'pick-pipeline' }
   /** "Avisar homologação": a janela em que ninguém do time sobe nada para homologação. */
   | { kind: 'homolog-notice' }
+  /** A visão do líder: tudo de uma pessoa do time (Features, cards, branches). */
+  | { kind: 'team-person'; personKey: string }
+  /** A visão do líder: quem é e quem não é do time. */
+  | { kind: 'team-roster' }
   /** O detalhe de algo da Sala de controle, por cima da tela. */
   | { kind: 'peek'; target: RoomTarget }
   /** A lista por trás de um número da Sala de controle. */

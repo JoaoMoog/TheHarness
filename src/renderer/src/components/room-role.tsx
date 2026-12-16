@@ -70,7 +70,7 @@ export function RolePicker({ name = 'room-role', quietTitle = false }: { name?: 
  */
 export function TeamKitPanel(): ReactNode {
   const { api, now, notify } = useApp();
-  const [role, setRole] = useState<RoomRole>('qa');
+  const [role, setRole] = useState<RoomRole>('dev');
   const [busy, setBusy] = useState(false);
   const titleId = 'team-kit-title';
 

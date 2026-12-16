@@ -5,7 +5,7 @@ import { LISTED_FUNCTIONS, blockOnlyFunction, screenFunctionOfBlock } from '@sha
 describe('"O que eu vejo" e a pergunta do papel (ideia 10)', () => {
   it('pergunta o papel uma vez, a uma pessoa (o robô dos testes só quando pede)', () => {
     expect(shouldAskRole({ role: undefined, dismissed: false, automated: false })).toBe(true);
-    expect(shouldAskRole({ role: 'qa', dismissed: false, automated: false })).toBe(false);
+    expect(shouldAskRole({ role: 'lead', dismissed: false, automated: false })).toBe(false);
     expect(shouldAskRole({ role: undefined, dismissed: true, automated: false })).toBe(false);
     expect(shouldAskRole({ role: undefined, dismissed: false, automated: true })).toBe(false);
     expect(shouldAskRole({ role: undefined, dismissed: false, automated: true, forced: true })).toBe(true);

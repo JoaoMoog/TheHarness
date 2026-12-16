@@ -5,9 +5,8 @@ export { ROOM_ROLES, isRoomRole };
 export type { RoomRole };
 
 /**
- * Sala por papel: Salas prontas para quem não é dev. O QA vê homologação,
- * Subidas e a saúde; o PO vê projetos, prazos e o que espera aprovação; o
- * líder vê o time, os projetos e os custos. Escolher um papel só monta a
+ * Sala por perfil: Analista (tudo) ou Líder (o time, os projetos e os
+ * custos). Escolher um papel só monta a
  * "Sala do meu jeito" com os blocos certos, na ordem certa: dá para mexer
  * depois, como sempre.
  *
@@ -17,10 +16,8 @@ export type { RoomRole };
 
 /** O que cada papel vê, na ordem (dentro de cada lugar da Sala). O que não está na lista fica escondido. */
 const ROLE_BLOCKS: Readonly<Record<RoomRole, readonly string[]>> = {
-  // O dev vê tudo: é a Sala Completa.
+  // O analista vê tudo: é a Sala Completa.
   dev: ROOM_BLOCKS,
-  qa: ['incidents', 'needsMe', 'news', 'tasks', 'team', 'followUps', 'approvals', 'health', 'myDay'],
-  po: ['incidents', 'needsMe', 'news', 'followUps', 'tasks', 'team', 'forecasts', 'approvals', 'myDay'],
   lead: ['incidents', 'needsMe', 'news', 'team', 'followUps', 'tasks', 'forecasts', 'awsCost', 'services', 'health', 'approvals', 'myDay'],
 };
 

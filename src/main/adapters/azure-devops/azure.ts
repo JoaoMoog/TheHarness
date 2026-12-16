@@ -14,8 +14,8 @@ import { advsecBase, readAzureAlert } from '@shared/domain/quality/security-aler
 import { MAX_DEPTH, movesFrom, pathsOf, sortChildren } from '@shared/domain/tasks/cards';
 import { BOARD_SAMPLE_MAX, boardPatternOf } from '@shared/domain/tasks/board-pattern';
 import type { BoardContainer, BoardIteration, BoardPattern, BoardSample } from '@shared/domain/tasks/board-pattern';
-import { TEAM_BRANCHES_PER_REPOSITORY, TEAM_FILES_PER_BRANCH } from '@shared/domain/delivery/team';
-import type { FoundBranch, TeamBuild, TeamPullRequest } from '@shared/domain/delivery/team';
+import { TEAM_BRANCHES_PER_REPOSITORY, TEAM_CARDS_MAX as TEAM_WORK_CARDS_MAX, TEAM_FILES_PER_BRANCH } from '@shared/domain/delivery/team';
+import type { FoundBranch, TeamBuild, TeamCard, TeamPullRequest } from '@shared/domain/delivery/team';
 import { NOTICE_TAG, noticeCardType, noticeDescription, noticeTitle, readNoticeText } from '@shared/domain/delivery/homolog-notice';
 import type { HomologNotice } from '@shared/domain/delivery/homolog-notice';
 import { NeedsLoginError } from './az';
@@ -154,6 +154,22 @@ const TEAM_CARDS_MAX = 80;
 
 const TEAM_CARDS =
   "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND ([System.WorkItemType] IN GROUP 'Microsoft.RequirementCategory' OR [System.WorkItemType] IN GROUP 'Microsoft.BugCategory') AND [System.State] NOT IN ('Closed', 'Done', 'Removed', 'Resolved') AND [System.ChangedDate] >= @Today - 60 ORDER BY [Microsoft.VSTS.Common.Priority] ASC, [System.ChangedDate] DESC";
+
+/**
+ * O que o time está fazendo num projeto (a visão do líder): os cards com
+ * alguém, que não estão nem novos nem fechados, mexidos nos últimos dias. O
+ * estado exato de "em andamento" muda de processo para processo, então a
+ * categoria é conferida depois.
+ */
+const teamWorkQuery = (days: number): string =>
+  `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AssignedTo] <> '' AND [System.State] NOT IN ('New', 'Novo', 'Proposed', 'To Do', 'Closed', 'Done', 'Removed', 'Resolved', 'Completed', 'Cut', 'Inactive') AND [System.ChangedDate] >= @Today - ${days} ORDER BY [System.ChangedDate] DESC`;
+
+/** O e-mail (ou login) de um campo de pessoa do Azure. */
+const personMail = (value: unknown): string => {
+  if (typeof value === 'string') return /<([^>]+)>\s*$/.exec(value)?.[1]?.trim().toLowerCase() ?? '';
+  if (value && typeof value === 'object' && 'uniqueName' in value && typeof value.uniqueName === 'string') return value.uniqueName.trim().toLowerCase();
+  return '';
+};
 
 /** Os cards da pessoa fechados no último ano num projeto: o histórico da estimativa. */
 const FINISHED_CARDS =
@@ -1851,6 +1867,55 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         });
       }
       return found;
+    },
+
+    async teamWorkCards(org, projects, { since, ids: wanted, signal }) {
+      const at = base(org);
+      const authorization = await auth(signal);
+      const days = Math.max(1, Math.ceil((Date.now() - new Date(since).getTime()) / 86_400_000));
+      const ids: number[] = [];
+      for (const project of projects) {
+        const found = await idsOf(at, project, teamWorkQuery(days), authorization, signal).catch((error: unknown) => {
+          if (signal?.aborted) throw error;
+          return [] as number[];
+        });
+        for (const id of found) if (!ids.includes(id)) ids.push(id);
+      }
+      // Os que as branches citam vêm junto, até o limite.
+      for (const id of wanted) if (!ids.includes(id)) ids.push(id);
+      const chosen = ids.slice(0, TEAM_WORK_CARDS_MAX);
+      const cards: Array<AzureCard & { assignedToEmail?: string }> = [];
+      for (let start = 0; start < chosen.length; start += CARDS_PER_READ) {
+        const batch = chosen.slice(start, start + CARDS_PER_READ);
+        const { data } = await http.json<{ value?: Array<WorkItemEntry | null> }>(
+          `${at}/_apis/wit/workitems?ids=${batch.join(',')}&fields=${CARD_FIELDS.join(',')}&errorPolicy=omit&${API}`,
+          { auth: authorization, signal },
+        );
+        for (const entry of data.value ?? []) {
+          if (!entry?.fields) continue;
+          const card = await cardOf(at, entry, authorization, signal);
+          const mail = personMail(entry.fields['System.AssignedTo']);
+          cards.push({ ...card, ...(mail ? { assignedToEmail: mail } : {}) });
+        }
+      }
+      // Novo e fechado saem pela categoria (cada processo tem os seus nomes); um card citado por uma branch fica, se não foi fechado.
+      const kept = cards.filter((card) => card.category === 'in-progress' || card.category === 'resolved' || (wanted.includes(card.id) && card.category === 'proposed'));
+      const paths = pathsOf(kept, await ancestorsOf(at, kept, authorization, signal));
+      return kept.map(
+        (card): TeamCard => ({
+          id: card.id,
+          project: card.project,
+          type: card.type,
+          title: card.title,
+          state: card.state,
+          category: card.category,
+          url: card.url,
+          changedAt: card.changedAt,
+          ...(card.assignedTo ? { assignedTo: card.assignedTo } : {}),
+          ...(card.assignedToEmail ? { assignedToEmail: card.assignedToEmail } : {}),
+          path: paths.get(card.id) ?? [],
+        }),
+      );
     },
 
     async teamPullRequests(org, project, since, signal) {

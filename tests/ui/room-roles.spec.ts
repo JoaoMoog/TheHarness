@@ -1,24 +1,23 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
-/** Sala por papel e o kit para o time. */
+/** Sala por perfil (Analista ou Líder) e o kit para o time. */
 
-test('escolher o papel de QA em "O que eu vejo" monta a Sala do QA, sem custos e com a saúde', async ({ page }) => {
+test('só há os perfis Analista e Líder; escolher Líder monta a Sala do líder, com o time', async ({ page }) => {
   await page.goto('/#ajustes-funcoes');
-  const panel = page.getByRole('group', { name: 'Sala pronta por papel' });
-  await panel.getByRole('radio', { name: 'QA' }).check();
-  await expect(page.getByText('Sala do QA').first()).toBeVisible();
+  const panel = page.getByRole('group', { name: 'Sala pronta por perfil' });
+  await expect(panel.getByRole('radio')).toHaveCount(2);
+  await expect(panel.getByRole('radio', { name: 'Analista' })).toBeVisible();
+  await panel.getByRole('radio', { name: 'Líder' }).check();
+  await expect(page.getByText('Sala do líder').first()).toBeVisible();
 
+  // Mexer num bloco deixa a Sala "ajustada", sem perder o perfil.
   await page.goto('/#sala');
-  await expect(page.getByRole('region', { name: /Saúde por/ }).first()).toBeVisible();
-  await expect(page.getByRole('region', { name: /Custo da AWS/ })).toHaveCount(0);
-
-  // Mexer num bloco deixa a Sala "ajustada", sem perder o papel.
   await page.getByRole('button', { name: 'O que eu vejo' }).click();
   const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
-  await expect(dialog.getByRole('radio', { name: 'QA' })).toBeChecked();
+  await expect(dialog.getByRole('radio', { name: 'Líder' })).toBeChecked();
   await dialog.getByRole('switch', { name: 'Saúde por repositório' }).click();
-  await expect(dialog.getByText('Sala do QA, ajustada por você')).toBeVisible();
+  await expect(dialog.getByText('Sala do líder, ajustada por você')).toBeVisible();
 });
 
 test('o kit para o time baixa um arquivo com a Sala do papel escolhido e sem segredos', async ({ page }) => {
@@ -26,7 +25,7 @@ test('o kit para o time baixa um arquivo com a Sala do papel escolhido e sem seg
   const panel = page.getByRole('region', { name: 'Kit para o time' });
   await panel.getByText('Líder', { exact: true }).click();
   await expect(panel.getByRole('radio', { name: 'Líder' })).toBeChecked();
-  await expect(panel.getByText(/O time agora, projetos/)).toBeVisible();
+  await expect(panel.getByText(/Quem do time está em cada Feature/)).toBeVisible();
   const download = page.waitForEvent('download');
   await panel.getByRole('button', { name: 'Baixar o kit' }).click();
   const file = await download;

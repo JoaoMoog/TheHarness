@@ -49,8 +49,8 @@ export const helpTexts = {
     },
     team: {
       title: 'O time agora',
-      what: 'Em que branch cada colega está mexendo, lido do Azure DevOps.',
-      todo: 'Antes de testar em homologação, avise o time daqui, para ninguém subir por cima do seu teste.',
+      what: 'Em que Features e cards cada pessoa do time está, até onde cada um chegou (PR, homologação, pipeline) e quando mexeu por último. Lido do Azure DevOps a cada minuto, com o bloco aberto. As sessões do VS Code dos colegas ficam no computador deles e não aparecem aqui.',
+      todo: 'Clique numa pessoa para ver tudo dela, ou num card para abrir o card. Em "Quem é do time", tire quem não é do time.',
     },
     followUps: {
       title: 'Parado e prazos',
@@ -321,7 +321,7 @@ export const helpTexts = {
       health: 'Com ele, cada repositório aparece aqui em desenvolvimento, homologação e produção.',
       approvals: 'Com ela, os agentes deixam aqui correções, respostas a revisões e cards prontos para o seu ok.',
       forecasts: 'Com ele, cada projeto aparece aqui com quanto falta e se está no prazo.',
-      team: 'Com ele, você vê aqui em que branch cada colega está mexendo.',
+      team: 'Com ele, você vê aqui em que Feature e em que card cada pessoa do time está.',
     },
     /** Quando está tudo conectado e só não há nada: o que vai aparecer e como fazer aparecer. */
     quiet: {

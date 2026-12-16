@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { openMoreActions, openSideTab } from './tabs';
 
-/** O time: o que cada colega está fazendo, quem mexe no mesmo que a subida e os avisos de homologação. */
+/** O time: em que Features e cards cada pessoa está (a visão do líder), quem é do time, quem mexe no mesmo que a subida e os avisos de homologação. */
 
 /** "2026-12-11T14:30" no relógio de Brasília, o do navegador dos testes (não o do processo que roda o teste). */
 const local = (date: Date): string => {
@@ -14,18 +14,50 @@ const local = (date: Date): string => {
 };
 
 test.describe('o time na Sala de controle', () => {
-  test('mostra cada colega com as branches, e quem mexe nos mesmos arquivos que você', async ({ page }) => {
+  test('mostra cada pessoa com as Features e os cards, e quem mexe nos mesmos arquivos que você', async ({ page }) => {
     await page.goto('/');
     await openSideTab(page, 'O time');
     const panel = page.getByRole('region', { name: 'O time agora' });
-    for (const name of ['Ana Ribeiro', 'Rafael Nunes', 'Carla Mendes', 'Bruno Teixeira']) await expect(panel.getByText(name, { exact: true })).toBeVisible();
+    for (const name of ['Ana Ribeiro', 'Rafael Nunes', 'Carla Mendes', 'Bruno Teixeira', 'Marina Duarte']) await expect(panel.getByRole('button', { name: `Ver o que ${name} está fazendo` })).toBeVisible();
+    // Nada de nome de branch no resumo: as Features e os cards.
+    await expect(panel.getByText('feature/4533-juros-boleto-atrasado')).toHaveCount(0);
+    await expect(panel.getByText('PIX no portal').first()).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Card 4533: Juros proporcionais no boleto atrasado' })).toBeVisible();
     await expect(panel.getByText('Em homologação').first()).toBeVisible();
     await expect(panel.getByText('Mexe em 1 arquivo seu')).toBeVisible();
+    await expect(panel.getByText(/^Ao vivo · lido/)).toBeVisible();
 
-    await panel.getByRole('button', { name: /feature\/4533-juros-boleto-atrasado/ }).click();
+    // Por Feature: quem está em cada uma.
+    await panel.getByText('Por Feature', { exact: true }).click();
+    const pix = panel.getByRole('listitem').filter({ hasText: 'PIX no portal' }).first();
+    await expect(pix.getByText('3 pessoas')).toBeVisible();
+
+    // A pessoa, num modal: os cards e as branches de cada um.
+    await panel.getByText('Por pessoa', { exact: true }).click();
+    await panel.getByRole('button', { name: 'Ver o que Ana Ribeiro está fazendo' }).click();
+    const person = page.getByRole('dialog', { name: 'Ana Ribeiro' });
+    await expect(person.getByText(/portal-api · feature\/4533-juros-boleto-atrasado/)).toBeVisible();
+    await expect(person.getByText(/As sessões do Copilot no VS Code ficam no computador de cada pessoa/)).toBeVisible();
+    await person.getByText(/portal-api · feature\/4533-juros-boleto-atrasado/).click();
     const dialog = page.getByRole('dialog', { name: 'O time agora' });
     await expect(dialog.getByText('Arquivos que você também está mudando')).toBeVisible();
     await expect(dialog.getByText('src/Boletos/Juros.cs').first()).toBeVisible();
+  });
+
+  test('o líder tira alguém do time e põe de volta em "Quem é do time"', async ({ page }) => {
+    await page.goto('/');
+    await openSideTab(page, 'O time');
+    const panel = page.getByRole('region', { name: 'O time agora' });
+    await panel.getByRole('button', { name: 'Ver o que Bruno Teixeira está fazendo' }).click();
+    await page.getByRole('dialog', { name: 'Bruno Teixeira' }).getByRole('button', { name: 'Tirar do time' }).click();
+    await expect(panel.getByRole('button', { name: 'Ver o que Bruno Teixeira está fazendo' })).toHaveCount(0);
+    await panel.getByRole('button', { name: '1 pessoa fora do time' }).click();
+    const roster = page.getByRole('dialog', { name: 'Quem é do time' });
+    const bruno = roster.getByRole('checkbox', { name: /Bruno Teixeira/ });
+    await expect(bruno).not.toBeChecked();
+    await bruno.check();
+    await roster.getByRole('button', { name: 'Pronto' }).click();
+    await expect(panel.getByRole('button', { name: 'Ver o que Bruno Teixeira está fazendo' })).toBeVisible();
   });
 
   test('o aviso de homologação aparece no alto e um novo é marcado para o time', async ({ page }) => {

@@ -18,6 +18,24 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.84.0',
+    items: [
+      {
+        title: 'A visão do líder: quem está em quê',
+        text: '"O time agora" deixou de ser uma lista de branches. Cada pessoa aparece com as Features e os cards em que está, até onde cada card chegou (PR, dev, homologação, pipeline) e quando mexeu por último. Dá para ver também por Feature: quem está em cada uma. Com o bloco aberto, o Maestro lê o time a cada minuto.',
+        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Quem é e quem não é do time',
+        text: 'Em "Quem é do time", o líder tira quem não é do time (ou fica só com quem marcar). Quem sai some da visão do time e da daily, mas continua no aviso de "mexe nos mesmos arquivos".',
+      },
+      {
+        title: 'Dois perfis: Analista e Líder',
+        text: 'A Sala pronta por perfil agora tem só Analista (vê tudo) e Líder (vê o time, os projetos e os custos). QA e PO saíram.',
+      },
+    ],
+  },
+  {
     version: '0.83.0',
     items: [
       {

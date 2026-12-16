@@ -1,4 +1,4 @@
-import type { FoundBranch, TeamActivity, TeamBuild, TeamPullRequest } from '../../domain/delivery/team';
+import type { FoundBranch, TeamActivity, TeamBuild, TeamCard, TeamPullRequest } from '../../domain/delivery/team';
 import { TEAM_DAYS, assembleBranches } from '../../domain/delivery/team';
 import type { HomologNotice } from '../../domain/delivery/homolog-notice';
 import { taskBranchName } from '../../domain/tasks/naming';
@@ -51,7 +51,7 @@ function seeds(now: Date): Seed[] {
       commit: 'c71d0e9a33',
       ahead: 4,
       files: ['src/Comprovante/QrCode.tsx', 'src/Comprovante/Compartilhar.tsx', 'src/Pedidos/Resumo.cs'],
-      pullRequest: { id: 9821, target: 'develop', status: 'active', title: 'Tela de comprovante com QR code' },
+      pullRequest: { id: 9821, target: 'develop', status: 'active', title: 'Tela de comprovante com QR code AB#4529' },
       pipeline: { name: 'portal-web-ci', status: 'running', minutesAgo: 6 },
     },
     {
@@ -76,7 +76,7 @@ function seeds(now: Date): Seed[] {
       author: 'Bruno Teixeira',
       authorEmail: 'bruno.teixeira@empresa.com.br',
       lastCommitAt: ago(now, 26 * 60),
-      lastCommit: 'Concilia o PIX recebido com o extrato do banco',
+      lastCommit: 'Concilia o PIX recebido com o extrato do banco #4537',
       commit: '5b3c8d1f90',
       ahead: 9,
       files: ['src/Conciliacao/Pix.cs', 'src/Conciliacao/Extrato.cs', 'db/migrations/2026_12_conciliacao_pix.sql'],
@@ -153,6 +153,41 @@ export function sampleBuilds(now: Date, project: string): TeamBuild[] {
     .map((seed) => ({ repository: seed.repository, branch: seed.branch, name: seed.pipeline!.name, status: seed.pipeline!.status, at: ago(now, seed.pipeline!.minutesAgo), url: `${ORG}/${encodeURIComponent(seed.project)}/_build/results?buildId=7${seed.commit.length}${seed.pipeline!.minutesAgo}` }));
 }
 
+const CARDS_AT = `${ORG}/Gest%C3%A3o%20de%20Demandas/_workitems/edit`;
+const feature = (id: number, title: string) => ({ id, type: 'Feature', title, url: `${CARDS_AT}/${id}` });
+const epic = (id: number, title: string) => ({ id, type: 'Epic', title, url: `${CARDS_AT}/${id}` });
+
+/**
+ * Os cards em que o time do exemplo está: Ana e Bruno na Feature "PIX no
+ * portal", Rafael também (o pull request dele cita o card), Carla na
+ * aprovação de pedidos, e Marina só com um card (ainda sem commit).
+ */
+export function sampleTeamCards(now: Date): TeamCard[] {
+  const pix = [epic(4400, 'Pagamentos instantâneos'), feature(4501, 'PIX no portal')];
+  const boletos = [epic(4400, 'Pagamentos instantâneos'), feature(4502, 'Boletos com juros diários')];
+  const approval = [epic(4300, 'Aprovador 2.0'), feature(4310, 'Aprovação de pedidos')];
+  const card = (id: number, type: string, title: string, state: string, who: string, email: string, minutes: number, path: TeamCard['path']): TeamCard => ({
+    id,
+    project: 'Gestão de Demandas',
+    type,
+    title,
+    state,
+    category: 'in-progress',
+    url: `${CARDS_AT}/${id}`,
+    changedAt: ago(now, minutes),
+    assignedTo: who,
+    assignedToEmail: email,
+    path,
+  });
+  return [
+    card(4533, 'User Story', 'Juros proporcionais no boleto atrasado', 'Active', 'Ana Ribeiro', 'ana.ribeiro@empresa.com.br', 60, boletos),
+    card(4529, 'User Story', 'Comprovante do PIX com QR code', 'Active', 'Rafael Nunes', 'rafael.nunes@empresa.com.br', 30, pix),
+    card(4537, 'User Story', 'Conciliação do PIX com o extrato', 'Active', 'Bruno Teixeira', 'bruno.teixeira@empresa.com.br', 26 * 60, pix),
+    card(4540, 'Bug', 'Aprovação duplicada do mesmo pedido', 'Active', 'Carla Mendes', 'carla.mendes@empresa.com.br', 170, approval),
+    card(4544, 'User Story', 'Limite do PIX por faixa de horário', 'Active', 'Marina Duarte', 'marina.duarte@empresa.com.br', 40, pix),
+  ];
+}
+
 /** O time já montado, como o app o deixa no retrato. */
 export function sampleTeam(now: Date, repositories: ReadonlyArray<{ id: string; name: string; azureProject: string; baseBranch: string; environmentBranches: Record<'dev' | 'hml' | 'prod', string> }>): TeamActivity {
   const projects = [...new Set(repositories.map((repository) => repository.azureProject))];
@@ -163,6 +198,7 @@ export function sampleTeam(now: Date, repositories: ReadonlyArray<{ id: string; 
     days: TEAM_DAYS,
     branches: repositories.flatMap((repository) => assembleBranches(repository, sampleFoundBranches(now, repository.name), pullRequests, builds)).sort((a, b) => b.lastCommitAt.localeCompare(a.lastCommitAt)),
     problems: [],
+    cards: sampleTeamCards(now),
   };
 }
 

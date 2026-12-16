@@ -1,5 +1,6 @@
 import type { Snapshot } from '../snapshot';
 import { teamPeople } from '../delivery/team';
+import { inTeam, personKey } from '../delivery/team-view';
 import type { TeamBranch } from '../delivery/team';
 import { t } from '../../presentation/textos';
 
@@ -43,12 +44,15 @@ export function lastWorkdayStart(now: Date): Date {
 const branchLine = (branch: TeamBranch): string => (branch.pullRequest ? `${branch.pullRequest.title}` : branch.lastCommit || branch.branch);
 
 /** As pessoas do time, cada uma com o que fez, o que tem e onde travou; a própria pessoa por último. */
-export function teamDaily(snapshot: Pick<Snapshot, 'team' | 'tasks' | 'flowLog'>, now: Date, me: string): DailyPerson[] {
+export function teamDaily(snapshot: Pick<Snapshot, 'team' | 'tasks' | 'flowLog'> & { settings?: Pick<Snapshot['settings'], 'teamRoster'> }, now: Date, me: string): DailyPerson[] {
   const d = t.rituals.daily;
   const since = lastWorkdayStart(now).getTime();
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
-  const people = teamPeople(snapshot.team).map((person): DailyPerson => {
+  // Quem o líder tirou do time não entra na daily.
+  const roster = snapshot.settings?.teamRoster;
+  const team = snapshot.team && roster ? { ...snapshot.team, branches: snapshot.team.branches.filter((branch) => branch.mine || inTeam(roster, personKey(branch.author, branch.authorEmail))) } : snapshot.team;
+  const people = teamPeople(team).map((person): DailyPerson => {
     const yesterday = person.branches.filter((branch) => {
       const at = Date.parse(branch.lastCommitAt);
       return at >= since && at < today.getTime() + DAY;

@@ -13,8 +13,13 @@
  */
 
 /** Os papéis com uma Sala pronta (`domain/control/roles`): dev, QA, PO e líder. */
-export type RoomRole = 'dev' | 'qa' | 'po' | 'lead';
-export const ROOM_ROLES: readonly RoomRole[] = ['dev', 'qa', 'po', 'lead'];
+/**
+ * Os perfis do Maestro (16/12, pedido do João): Analista (o `dev` de antes,
+ * que vê tudo) e Líder. QA e PO saíram; uma Sala guardada com um deles fica
+ * como estava, só sem o nome do papel.
+ */
+export type RoomRole = 'dev' | 'lead';
+export const ROOM_ROLES: readonly RoomRole[] = ['dev', 'lead'];
 export const isRoomRole = (value: unknown): value is RoomRole => typeof value === 'string' && (ROOM_ROLES as readonly string[]).includes(value);
 
 /** Os blocos que nunca recolhem: o "Agora", os números e os erros em produção, que precisam ser vistos. */

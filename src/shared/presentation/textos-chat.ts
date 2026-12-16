@@ -347,8 +347,8 @@ export const chatTexts = {
     skip: 'Pular e arrumar depois',
     question: (n: number) => `Pergunta ${n} de 4`,
     role: {
-      ask: 'O que você mais faz?',
-      options: { dev: 'Programo', po: 'Cuido do produto (PO)', lead: 'Lidero o time', qa: 'Testo' },
+      ask: 'Qual é o seu perfil?',
+      options: { dev: 'Sou analista', lead: 'Lidero o time' },
     },
     systems: {
       ask: 'Quais sistemas são seus?',
@@ -366,7 +366,7 @@ export const chatTexts = {
       options: ['17:00', '18:00', '19:00'],
       keep: 'Deixar como está',
     },
-    done: 'Pronto! Arrumei a Sala para o seu papel.',
+    done: 'Pronto! Arrumei a Sala para o seu perfil.',
     missing: (names: readonly string[]) => `Falta conectar: ${names.join(', ')}. É só abrir Conexões.`,
     nothingMissing: 'Tudo o que você usa já está conectado.',
     endOfDaySet: (end: string) => `Seu dia termina às ${end}.`,

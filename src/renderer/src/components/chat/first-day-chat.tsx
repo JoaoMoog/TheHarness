@@ -78,7 +78,7 @@ export function startFirstDayIfFirstTime(): boolean {
   return true;
 }
 
-const ROLES: readonly RoomRole[] = ['dev', 'po', 'lead', 'qa'];
+const ROLES: readonly RoomRole[] = ['dev', 'lead'];
 const HAS: ReadonlyArray<{ id: 'azure' | 'teams' | 'datadog' | 'aws'; connection: ConnectionId }> = [
   { id: 'azure', connection: 'azure' },
   { id: 'teams', connection: 'teams' },
