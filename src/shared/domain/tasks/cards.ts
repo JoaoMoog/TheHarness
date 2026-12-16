@@ -158,6 +158,7 @@ export function cardInfoOf(card: AzureCard, arrivedAt?: string, keptPath?: CardA
     ...(arrivedAt ? { arrivedAt } : {}),
     ...(path && path.length > 0 ? { path } : {}),
     ...(openChildren ? { openChildren } : {}),
+    ...(card.estimate ? { estimate: card.estimate } : {}),
   };
 }
 
@@ -309,6 +310,8 @@ export interface AzureCard {
   priority?: number;
   /** "2026-11-27", quando o card tem data. */
   dueOn?: string;
+  /** A estimativa original, em horas, quando o card tem. */
+  estimate?: number;
   /** A página do card no Azure DevOps. */
   url: string;
   changedAt: string;

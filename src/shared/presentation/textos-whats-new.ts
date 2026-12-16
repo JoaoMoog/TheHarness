@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.83.0',
+    items: [
+      {
+        title: 'Tempo real nas tarefas',
+        text: 'O Maestro calcula quanto você trabalhou em cada tarefa pelas sessões do VS Code, os commits e as pipelines, só no seu horário. A aba Detalhes mostra a linha do dia. No fim do dia, as horas vão para "Para aprovar": somam no card, baixam o que falta e comentam o resumo. Nada vai sem o seu ok.',
+        go: { label: 'Ver as sessões', to: { modal: 'code-sessions' } },
+      },
+    ],
+  },
+  {
     version: '0.82.0',
     items: [
       {

@@ -1,9 +1,10 @@
-import { Bot, Check, FileCode2, GitBranch, GitCommitHorizontal, Link2, MessageSquare, MessageSquarePlus, RefreshCw, SquareKanban, Terminal, Undo2, X } from 'lucide-react';
+import { Bot, Check, Clock, FileCode2, GitBranch, GitCommitHorizontal, Link2, MessageSquare, MessageSquarePlus, RefreshCw, SquareKanban, Terminal, Undo2, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { LinkedCodeSession } from '@shared/domain/vscode/sessions';
 import { bigWithoutCard, fileName } from '@shared/domain/vscode/sessions';
-import { calendarDaysBetween } from '@shared/kernel/time';
+import { calendarDaysBetween, toLocalDateString } from '@shared/kernel/time';
+import { halfHours, realDayFrom } from '@shared/domain/vscode/real-time';
 import { pageOf } from '@shared/kernel/page';
 import { taskRoute } from '@shared/contracts/routes';
 import { sessionCard, sessionComment } from '@shared/presentation/textos-sessoes';
@@ -24,6 +25,7 @@ import { t } from '@/textos';
  */
 
 const s = t.sessions;
+const r = t.realTime;
 const PAGE = 8;
 
 type Filter = 'all' | 'big' | 'loose' | 'linked';
@@ -126,6 +128,7 @@ export function CodeSessionsDialog({ only }: { only?: 'big' }): ReactNode {
                 </Button>
               </span>
             </div>
+            {reading ? <RealTimeSummary /> : null}
             {!reading ? (
               <p className="rounded-lg border border-dashed border-border-strong px-4 py-5 text-center text-sm text-muted-foreground">{s.reading}</p>
             ) : sessions.length === 0 ? (
@@ -391,5 +394,40 @@ function CloseButton(): ReactNode {
     <Button variant="ghost" onClick={() => dismiss()}>
       {t.common.close}
     </Button>
+  );
+}
+
+/** O tempo real de hoje, em uma linha: quanto em quantas tarefas, quanto em sessões sem tarefa, e o botão do lote. */
+function RealTimeSummary(): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const [busy, setBusy] = useState(false);
+  const now = new Date();
+  const real = realDayFrom(snapshot, toLocalDateString(now), now);
+  const minutes = real.tasks.reduce((sum, entry) => sum + entry.minutes, 0);
+  if (minutes === 0 && real.loose.minutes === 0) return null;
+
+  async function propose(): Promise<void> {
+    setBusy(true);
+    try {
+      const { count } = await api.proposeRealTime();
+      notify(count > 0 ? r.proposed(count) : r.nothing);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/60 px-4 py-3 text-sm" data-testid="real-time-summary">
+      <p className="flex flex-wrap items-center gap-x-2">
+        <Clock aria-hidden className="size-4 text-kind-agent" />
+        <span className="font-medium">{r.summary(halfHours(minutes), real.tasks.length)}</span>
+        {real.loose.minutes >= 15 ? <span className="text-caption text-muted-foreground">· {r.loose(halfHours(real.loose.minutes))}</span> : null}
+      </p>
+      {real.tasks.length > 0 ? (
+        <Button size="sm" variant="ghost" busy={busy} onClick={() => void propose()}>
+          {busy ? r.proposing : r.propose}
+        </Button>
+      ) : null}
+    </div>
   );
 }

@@ -247,6 +247,8 @@ export interface HoursEntry {
   /** O dia local, "2026-11-25". */
   day: string;
   hours: number;
+  /** A estimativa do card: com ela, o trabalho restante baixa para o que sobra. */
+  estimate?: number;
 }
 
 /** O que aconteceu com as horas de uma tarefa: somadas no card (com o total que ele ficou), ou recusadas, nas palavras do Azure. */
@@ -573,6 +575,11 @@ export interface MaestroApi {
     results: Array<{ changeId: string; requestId: string; status: 'waiting' | 'done' | 'failed'; problem?: string }>;
   }>;
   /** Lê de novo as sessões do Copilot no VS Code e no Copilot CLI (só leitura do disco) e liga cada uma. */
+  /**
+   * "Tempo real": monta o lote das horas de um dia (padrão: hoje) em "Para aprovar": as horas de cada tarefa pelas
+   * sessões, commits e pipelines, e o estado do card quando o dia sugere. Nada vai ao Azure sem a aprovação.
+   */
+  proposeRealTime(input?: { day?: string }): Promise<{ count: number; batchId?: string }>;
   refreshCodeSessions(): Promise<void>;
   /**
    * O que a pessoa decidiu sobre uma sessão: ligar a uma tarefa (ou a um card recém-criado), "não precisa de card",

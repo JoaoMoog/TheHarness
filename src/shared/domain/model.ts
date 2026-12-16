@@ -183,6 +183,10 @@ export interface Settings {
   codeSessions?: boolean;
   /** O que a pessoa decidiu sobre cada sessão do VS Code (ligada a uma tarefa, ou "não precisa de card"), só neste computador. */
   codeSessionLinks?: SessionDecision[];
+  /** Tempo real: contar as conversas do Teams do pedido de cada tarefa. Ausente: desligado. */
+  realTimeTeams?: boolean;
+  /** Tempo real: os dias ("2026-12-16") cujo lote de horas já foi para "Para aprovar", os últimos 30. */
+  realTimeDays?: string[];
   /** A lupa: o atalho que vale no sistema todo e mostra o que o Maestro sabe sobre o texto copiado. Ausente: Ctrl + Alt + M. */
   magnifierShortcut?: string;
   /** As receitas que a pessoa guardou (`domain/habits/recipes`): rodar junta os pedidos em "Para aprovar". */

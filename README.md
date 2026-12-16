@@ -25,10 +25,18 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.81.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.83.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.83.0
+
+- **Tempo real nas tarefas.** O Maestro calcula quanto você trabalhou em cada tarefa pelas sessões do VS Code, os commits e as pipelines, só no seu horário. A aba Detalhes mostra a linha do dia. No fim do dia, as horas vão para "Para aprovar": somam no card, baixam o que falta e comentam o resumo. Nada vai sem o seu ok.
+
+### 0.82.0
+
+- **As de hoje escolhidas pelo Copilot.** Ao escolher as de hoje, o Copilot olha o que você está fazendo: as sessões do VS Code, os commits e os cards. Ele já marca até três tarefas, diz o que entregar em cada uma e o dia numa frase. Você confere e começa; nada vai para o Azure.
 
 ### 0.81.0
 
@@ -578,6 +586,23 @@ Código: `domain/tasks/board-pattern.ts`, `application/tasks/spoken-cards.ts`, o
 - **Regra das horas (0.81.0):** todo card montado leva horas, sempre em número par (8, 10, 12,
   16, 24...), estimadas como uma pessoa faria sem IA, com folga (`snapHours` sobe para o par de
   cima). Sem a IA, 8 h. O card de cima proposto (Feature nova) não leva horas.
+
+## Tempo real nas tarefas (0.83.0)
+
+- **Sinais (só o que o Maestro já lê neste PC):** os horários dos pedidos ao Copilot nas sessões
+  do VS Code e do CLI (`turnsAt`), os commits, as pipelines da tarefa, a tarefa atual (desempata) e,
+  se ligado em Ajustes › Avançado, as conversas do Teams do pedido (15 min cada).
+- **Blocos:** pedidos e commits a até 30 min um do outro formam um bloco (5 min antes, 15 depois),
+  só dentro do horário e dos dias de trabalho, cada minuto para uma tarefa só. Bloco até 2 h depois
+  de uma pipeline falhar é "corrigindo o build". Pipeline rodando, espera e sessão sem tarefa não
+  contam. Teclado, tela e o texto dos pedidos ficam de fora.
+- **Lote:** "Lançar as horas de hoje" (aba Detalhes e modal das sessões) e, no app, sozinho no fim
+  do dia (o dia anterior também), vira o lote "Horas de dd/mm" em "Para aprovar": `card-hours`
+  soma no `CompletedWork`, baixa o `RemainingWork` pela estimativa e comenta o resumo; quando o dia
+  sugere, `card-state` para "em andamento" (começou) ou "resolvido" (foi para homologação).
+
+Código: `domain/vscode/real-time.ts`, `application/ai/code-sessions.ts` (`propose`),
+`components/task-sessions.tsx` (`TaskRealTime`).
 
 
 

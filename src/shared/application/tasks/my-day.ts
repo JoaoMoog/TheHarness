@@ -62,7 +62,7 @@ export function myDayActions(host: MyDayHost): MyDayActions {
     return { org, project, cardId: task.cardId };
   }
 
-  async function sendOne(taskId: string, day: string, hours: number): Promise<HoursResult> {
+  async function sendOne(taskId: string, day: string, hours: number, estimate?: number): Promise<HoursResult> {
     const task = taskOf(taskId);
     if (!task) return { taskId, ok: false, said: t.myDay.gone };
     const card = cardOf(task);
@@ -75,7 +75,16 @@ export function myDayActions(host: MyDayHost): MyDayActions {
         const now = azure.completedWork ? await azure.completedWork(card.org, card.cardId) : { ...(await azure.cardNow(card.org, card.cardId)), completed: undefined };
         const total = round((now.completed ?? 0) + hours);
         try {
-          await azure.changeCard(card.org, card.cardId, [{ op: 'add', path: '/fields/Microsoft.VSTS.Scheduling.CompletedWork', value: total }], now.rev);
+          await azure.changeCard(
+            card.org,
+            card.cardId,
+            [
+              { op: 'add', path: '/fields/Microsoft.VSTS.Scheduling.CompletedWork', value: total },
+              // Com a estimativa: o que sobra dela vai no trabalho restante.
+              ...(estimate ? [{ op: 'add' as const, path: '/fields/Microsoft.VSTS.Scheduling.RemainingWork', value: round(Math.max(0, estimate - total)) }] : []),
+            ],
+            now.rev,
+          );
           changeTask(taskId, (latest) => {
             const { problem: _problem, ...kept } = withHoursSent(latest, day, hours, at).hours ?? { sent: [] };
             return { ...withHoursSent(latest, day, hours, at), hours: kept, history: [{ at, text: t.myDay.hours.history(hours, total) }, ...latest.history] };
@@ -131,7 +140,7 @@ export function myDayActions(host: MyDayHost): MyDayActions {
           results.push({ taskId: entry.taskId, ok: false, said: t.myDay.hours.invalid });
           continue;
         }
-        results.push(await sendOne(entry.taskId, entry.day, hours));
+        results.push(await sendOne(entry.taskId, entry.day, hours, entry.estimate));
       }
       return results;
     },

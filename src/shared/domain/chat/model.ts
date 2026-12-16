@@ -121,10 +121,15 @@ export type ChatRequestDraft =
   /** "Reorganizar o board": a descrição e os critérios novos de um card da pessoa. */
   | { kind: 'card-detail'; cardId: number; title: string; summary: string; acceptance: string[] }
   /** "Reorganizar o board": um card que faltava. */
-  | { kind: 'card-new'; title: string; type: string; summary: string; acceptance: string[]; parentId?: number; parentTitle?: string; systemId?: string };
+  | { kind: 'card-new'; title: string; type: string; summary: string; acceptance: string[]; parentId?: number; parentTitle?: string; systemId?: string }
+  /**
+   * "Tempo real" (0.82.0): as horas do dia de uma tarefa, somadas no Completed Work do card; com a estimativa,
+   * o Remaining Work baixa para o que sobra. `facts` é o resumo do dia (sessões, commits, pipeline).
+   */
+  | { kind: 'card-hours'; taskId: string; cardId: number; title: string; day: string; hours: number; estimate?: number; facts: string };
 
 /** De onde veio o pedido: a conversa, uma receita, o modo daily, a retrospectiva, as notas ou o cartão de entrega. */
-export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain' | 'reorganize' | 'vscode-session';
+export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain' | 'reorganize' | 'vscode-session' | 'real-time';
 
 /** Os pedidos que nasceram juntos (uma receita rodada): a caixa "Para aprovar" mostra como um lote. */
 export interface RequestBatch {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.81.0</title>
+<title>Guia do Maestro 0.83.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -203,6 +203,14 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.83.0</h3>
+<ul class="news">
+<li><b>Tempo real nas tarefas.</b> O Maestro calcula quanto você trabalhou em cada tarefa pelas sessões do VS Code, os commits e as pipelines, só no seu horário. A aba Detalhes mostra a linha do dia. No fim do dia, as horas vão para &quot;Para aprovar&quot;: somam no card, baixam o que falta e comentam o resumo. Nada vai sem o seu ok.</li>
+</ul>
+<h3>0.82.0</h3>
+<ul class="news">
+<li><b>As de hoje escolhidas pelo Copilot.</b> Ao escolher as de hoje, o Copilot olha o que você está fazendo: as sessões do VS Code, os commits e os cards. Ele já marca até três tarefas, diz o que entregar em cada uma e o dia numa frase. Você confere e começa; nada vai para o Azure.</li>
+</ul>
 <h3>0.81.0</h3>
 <ul class="news">
 <li><b>Todo card nasce com horas.</b> Todo card que o Maestro monta vem com o tempo estimado em horas, num número par (8, 10, 12, 16, 24...), como uma pessoa faria a tarefa sem IA, com folga. A estimativa vai para o card e o que falta, pelo andamento, também. Você muda no &quot;Confira antes de criar&quot;.</li>
@@ -218,15 +226,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>Trocar de tarefa sem perder o fio.</b> Antes de trocar, um modal guarda onde você parou e o próximo passo. Se a troca foi por urgência ou por um pedido, a tarefa deixada fica guardada e o Maestro oferece voltar a ela. Ao voltar depois de 20 minutos longe, ele mostra onde você estava.</li>
 <li><b>As de hoje, e a ordem só muda se você aceitar.</b> De manhã, escolha até três tarefas para o dia, com uma para um dia difícil. Quando algo urgente aparece, o Maestro pergunta antes de mudar a ordem. &quot;Anotar para depois&quot; guarda uma ideia sem você sair da tarefa.</li>
 <li><b>Menos interrupção.</b> Os avisos que não são urgentes chegam juntos (11:00 e 15:00, você muda em Ajustes); produção, Subidas e pedidos urgentes chegam na hora. A Sala mostra quanto falta até a próxima reunião, pergunta depois de 1 h 30 min na mesma tarefa e, 10 minutos antes de uma reunião, oferece guardar onde você parou. O &quot;Feito hoje&quot; se monta sozinho.</li>
-</ul>
-<h3>0.78.0</h3>
-<ul class="news">
-<li><b>O card sai completo, escrito pela IA.</b> Todo card que o Maestro cria passa pelo seu Copilot: de uma fala, de um pedido, de uma tarefa ou de uma sessão do VS Code. O título sai limpo (sem barra, ponto solto nem caminho de arquivo) e a descrição segue um padrão: um resumo, o que foi pedido, o que foi feito e como está, com o andamento em porcentagem. Os critérios de aceite vêm junto.</li>
-<li><b>No padrão do board.</b> Antes de escrever, o Maestro lê os cards mais novos do board escolhido e as sprints do time (só leitura). O card ganha as tags que o time usa, a sprint em que encaixa, início e fim, o esforço no campo do time (Story Points, Effort...) e os campos que todo card do time tem igual, como &quot;Sistema&quot; ou &quot;Value Area&quot;. Você confere e muda tudo no &quot;Confira antes de criar&quot;; só o &quot;Criar&quot; manda para o Azure.</li>
-</ul>
-<h3>0.77.0</h3>
-<ul class="news">
-<li><b>Tarefas tem tela própria.</b> No menu lateral, &quot;Tarefas&quot; mostra tudo o que você está fazendo: por estado (a fazer, fazendo, homologação, prontas, concluídas), por tipo do card e as que precisam de atenção, com busca por título, número, branch ou Iniciativa, em árvore ou em lista, com páginas. Escolha uma e veja ao lado o card no Azure, onde parou, a branch, os commits e os PRs. A Sala continua com o resumo; o &quot;Ver todas&quot; leva para cá.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -341,7 +340,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.81.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.83.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

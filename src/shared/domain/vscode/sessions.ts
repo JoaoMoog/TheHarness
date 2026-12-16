@@ -47,6 +47,8 @@ export interface CodeSession {
   files: string[];
   /** A branch, quando a sessão diz (o Copilot CLI guarda). */
   branch?: string;
+  /** Quando foi cada pedido ao Copilot (os últimos `TURNS_AT_KEPT`): os blocos do tempo real. */
+  turnsAt?: string[];
 }
 
 /** Um commit feito no repositório enquanto a sessão durou. */
@@ -103,6 +105,9 @@ export interface CodeSessionsReading {
   /** Onde o Maestro procurou e quantas achou em cada lugar ("VS Code", "Copilot CLI"). */
   places: Array<{ app: string; found: number }>;
 }
+
+/** Quantas horas de pedido são guardadas por sessão. */
+export const TURNS_AT_KEPT = 400;
 
 /** Quantos dias para trás o Maestro olha. */
 export const SESSION_DAYS = 14;
@@ -324,6 +329,7 @@ export function readChatSession(
     startedAt,
     lastAt,
     turns: requests.length,
+    ...(times.length > 0 ? { turnsAt: [...times].sort().slice(-TURNS_AT_KEPT) } : {}),
     ...(mode ? { mode } : {}),
     ...(models.at(-1) ? { model: models.at(-1)!.replace(/^copilot\//, '') } : {}),
     prompts: shortPrompts,
@@ -370,6 +376,7 @@ export function readCliSession(
   const files: string[] = [];
   const times: string[] = [];
   let turns = 0;
+  const asked: string[] = [];
   let folder = workspace['cwd'] || workspace['git_root'] || '';
   let branch = workspace['branch'] || '';
   let model = '';
@@ -392,6 +399,7 @@ export function readCliSession(
       model = deep(data, ['selectedModel', 'model']) || model;
     } else if (type === 'user.message') {
       turns += 1;
+      if (at) asked.push(at);
       const said = deep(data, ['content', 'text', 'message', 'prompt'], 1);
       if (said.trim() && prompts.length < PROMPTS_KEPT) prompts.push(shortPrompt(said));
     } else if (type === 'session.title_changed' || type === 'session.renamed') {
@@ -418,6 +426,7 @@ export function readCliSession(
     startedAt,
     lastAt,
     turns,
+    ...(asked.length > 0 ? { turnsAt: asked.sort().slice(-TURNS_AT_KEPT) } : {}),
     mode: 'agent',
     ...(model ? { model } : {}),
     prompts,

@@ -81,6 +81,7 @@ import { pensarTexts } from './textos-pensar';
 import { spokenTexts } from './textos-spoken';
 import { reorganizeTexts } from './textos-reorganizar';
 import { sessionsTexts } from './textos-sessoes';
+import { realTimeTexts } from './textos-tempo-real';
 import { tasksScreenTexts } from './textos-tarefas';
 import { cardRequiredTexts, deleteTaskTexts } from './textos-card-required';
 import { roteiroTexts } from './textos-roteiro';
@@ -161,6 +162,7 @@ export const t = {
   reorganize: reorganizeTexts,
   /** "Sessões do VS Code": as sessões do Copilot ligadas a commit, branch, pedido e card (`textos-sessoes.ts`). */
   sessions: sessionsTexts,
+  realTime: realTimeTexts,
   /** A tela "Tarefas": a lista inteira, com filtros, páginas e o detalhe da escolhida (`textos-tarefas.ts`, 0.77.0). */
   tasksScreen: tasksScreenTexts,
   /** Tarefa sempre no Azure e excluir tarefa (`textos-card-required.ts`). */

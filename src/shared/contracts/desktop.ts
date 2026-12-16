@@ -101,6 +101,7 @@ const LISTED_METHODS = [
   'judgeBugOrigin',
   'understandSpokenCards',
   'createSpokenCards',
+  'proposeRealTime',
   'refreshCodeSessions',
   'decideCodeSession',
   'commentCodeSession',

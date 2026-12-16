@@ -1,4 +1,5 @@
-import type { MaestroApi, Snapshot } from '../../contracts/api';
+import type { HoursEntry, HoursResult, MaestroApi, Snapshot } from '../../contracts/api';
+import { t } from '../../presentation/textos';
 import { withOutsideSpend } from '../../domain/costs/spend-log';
 import { monthAllowance } from '../../domain/costs/budget';
 import { basicModel } from '../../domain/tasks/teams';
@@ -27,6 +28,8 @@ export interface ChatHost {
   services: Services;
   /** As ações que já existem e que um pedido aprovado chama. */
   commentOnCard(taskId: string, text: string): Promise<unknown>;
+  /** Lança as horas de um dia no card (o Completed Work, e o Remaining Work com a estimativa). */
+  sendHours?(entries: HoursEntry[]): Promise<HoursResult[]>;
   makeIncidentCard(incidentId: string): Promise<void>;
   /** Conclui a tarefa e muda o card para concluído no Azure (o mesmo "Concluir" da tarefa). */
   concludeTask(taskId: string): Promise<void>;
@@ -131,6 +134,12 @@ export function chatActions(host: ChatHost): ChatActions {
           else if (request.kind === 'card-parent') await writers.applyCardParent(request.cardId, request.parentId);
           else if (request.kind === 'card-detail') await writers.applyCardDetail(request.cardId, request.summary, request.acceptance);
           else await writers.applyCardNew(request);
+        } else if (request.kind === 'card-hours') {
+          if (!host.sendHours) throw new Error('O Maestro não consegue lançar horas por aqui.');
+          const [result] = await host.sendHours([{ taskId: request.taskId, day: request.day, hours: request.hours, ...(request.estimate ? { estimate: request.estimate } : {}) }]);
+          if (!result?.ok) throw new Error(result && !result.ok ? result.said : 'Não deu para lançar as horas.');
+          // O resumo do dia vai junto, como comentário: o andamento fica no card.
+          if (request.facts) await host.commentOnCard(request.taskId, t.realTime.comment(request.day, request.facts));
         } else if (request.kind === 'agents-md') {
           if (!host.publishAgentsMd) throw new Error('O Maestro não consegue abrir o PR por aqui.');
           await host.publishAgentsMd(request.repositoryId, request.text);

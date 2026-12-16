@@ -428,7 +428,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     createSpokenCards: (draft: Parameters<typeof spokenCards.createSpokenCards>[0]) => spokenCards.createSpokenCards(draft),
     refreshCards: () => cards.refreshCards(),
   };
-  const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost) });
+  const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries) });
   const reorganize = reorganizeActions({ ...reorganizeHost, approve: (requestId) => chat.approveChatRequest(requestId) });
   // As sessões do Copilot no VS Code: as de mentira do exemplo, ligadas com o mesmo código do app.
   const codeSessions = codeSessionsActions({ read: () => snapshot, write: (next) => update(next), context, services, approve: (requestId) => chat.approveChatRequest(requestId) });
@@ -1014,6 +1014,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     refreshCodeSessions: codeSessions.refreshCodeSessions,
     decideCodeSession: codeSessions.decideCodeSession,
     commentCodeSession: codeSessions.commentCodeSession,
+    proposeRealTime: codeSessions.proposeRealTime,
     stopAgentFlow: flows.stopAgentFlow,
     continueAgentFlow: flows.continueAgentFlow,
     cardMessageAction: autopilot.cardMessageAction,

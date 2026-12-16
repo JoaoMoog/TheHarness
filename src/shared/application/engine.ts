@@ -744,7 +744,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     createSpokenCards: (draft: Parameters<typeof spokenCards.createSpokenCards>[0]) => spokenCards.createSpokenCards(draft),
     refreshCards: () => cards.refreshCards(),
   };
-  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost) });
+  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries) });
   const reorganize = reorganizeActions({ ...reorganizeHost, approve: (requestId) => chat.approveChatRequest(requestId) });
   const habits = habitsActions({ read: () => snapshot, write: update, context, services });
   // IA que pensa antes (a especificação, o pré-mortem) e ver o tempo (arquivos quentes, a previsão).
@@ -762,7 +762,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // Os agentes do VS Code: liga ao host deste computador, se a pessoa guardou o endereço.
   vscode.start();
   // As sessões do Copilot no VS Code: lidas do disco (só leitura) e ligadas a commit, branch, pedido e card.
-  const codeSessions = codeSessionsActions({ read: () => snapshot, write: update, context, services, approve: (requestId) => chat.approveChatRequest(requestId) });
+  const codeSessions = codeSessionsActions({ read: () => snapshot, write: update, context, services, approve: (requestId) => chat.approveChatRequest(requestId), autoPropose: true });
   const codeSessionsFirst = loaded.readOnly ? undefined : setTimeout(() => void codeSessions.tick(), 15_000);
   const codeSessionsTimer = loaded.readOnly ? undefined : setInterval(() => void codeSessions.tick(), CODE_SESSIONS_EVERY_MS);
   // A caixa de avisos e o "Desfazer" do que os agentes fizeram sozinhos.
@@ -1053,6 +1053,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     refreshCodeSessions: codeSessions.refreshCodeSessions,
     decideCodeSession: codeSessions.decideCodeSession,
     commentCodeSession: codeSessions.commentCodeSession,
+    proposeRealTime: codeSessions.proposeRealTime,
     makeIncidentCard: incidents.makeIncidentCard,
     ignoreIncident: incidents.ignoreIncident,
     openWarRoom: warRoom.openWarRoom,

@@ -12,7 +12,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const text = (value: unknown, max: number): string | undefined => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined);
 
 const STATUSES: readonly ChatRequest['status'][] = ['waiting', 'done', 'refused', 'failed'];
-const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain', 'reorganize', 'vscode-session'];
+const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain', 'reorganize', 'vscode-session', 'real-time'];
 
 function batchOf(value: unknown): RequestBatch | undefined {
   if (!isRecord(value)) return undefined;
@@ -76,6 +76,16 @@ function draftOf(value: Record<string, unknown>): ChatRequestDraft | null {
       const title = text(value['title'], 300) ?? '';
       const summary = text(value['summary'], 4000);
       return cardId !== undefined && summary ? { kind: 'card-detail', cardId, title, summary, acceptance: linesOf(value['acceptance']) } : null;
+    }
+    case 'card-hours': {
+      const taskId = text(value['taskId'], 200);
+      const cardId = cardNumber(value['cardId']);
+      const day = typeof value['day'] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value['day']) ? value['day'] : undefined;
+      const hours = typeof value['hours'] === 'number' && value['hours'] > 0 && value['hours'] <= 24 ? value['hours'] : undefined;
+      const estimate = typeof value['estimate'] === 'number' && value['estimate'] > 0 ? value['estimate'] : undefined;
+      return taskId && cardId !== undefined && day && hours !== undefined
+        ? { kind: 'card-hours', taskId, cardId, title: text(value['title'], 300) ?? '', day, hours, ...(estimate ? { estimate } : {}), facts: text(value['facts'], 600) ?? '' }
+        : null;
     }
     case 'card-new': {
       const title = text(value['title'], 160);

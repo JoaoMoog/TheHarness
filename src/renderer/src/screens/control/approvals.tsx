@@ -257,6 +257,8 @@ export function chatRequestTitle(request: ChatRequest, snapshot: Pick<Snapshot, 
       return t.reorganize.request.detail(`#${request.cardId} ${request.title}`.trim());
     case 'card-new':
       return t.reorganize.request.new(request.title);
+    case 'card-hours':
+      return t.realTime.request(`#${request.cardId} ${request.title}`.trim(), request.hours, request.day);
   }
 }
 
@@ -281,12 +283,14 @@ export function chatRequestEffect(request: ChatRequest): string {
     case 'card-detail':
     case 'card-new':
       return t.reorganize.request.effect[request.kind === 'card-state' ? 'state' : request.kind === 'card-parent' ? 'parent' : request.kind === 'card-detail' ? 'detail' : 'new'];
+    case 'card-hours':
+      return t.realTime.effect;
   }
 }
 
 /** O texto que vai, quando há um. */
 export const chatRequestDetail = (request: ChatRequest): string =>
-  request.kind === 'card-state' || request.kind === 'card-parent'
+  request.kind === 'card-state' || request.kind === 'card-parent' || request.kind === 'card-hours'
     ? request.asked
     : request.kind === 'card-detail' || request.kind === 'card-new'
       ? `"${request.summary.length > 280 ? `${request.summary.slice(0, 279)}…` : request.summary}"`

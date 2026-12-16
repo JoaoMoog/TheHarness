@@ -2464,6 +2464,8 @@ function pretendCodeSessions(clock: () => Date): NonNullable<Services['codeSessi
     async scan() {
       const now = clock().getTime();
       const at = (hoursAgo: number): string => new Date(now - hoursAgo * 3600_000).toISOString();
+      // A hora de cada pedido ao Copilot, espalhados entre o começo e o fim da sessão.
+      const asked = (from: number, to: number, count: number): string[] => Array.from({ length: count }, (_, index) => at(from - ((from - to) * index) / Math.max(1, count - 1)));
       const api = 'D:\\projetos\\portal\\portal-api';
       const conciliacao = 'D:\\projetos\\portal\\portal-conciliacao';
       const approver = 'D:\\projetos\\approver\\approver-api';
@@ -2477,6 +2479,7 @@ function pretendCodeSessions(clock: () => Date): NonNullable<Services['codeSessi
           startedAt: at(3.2),
           lastAt: at(1.1),
           turns: 11,
+          turnsAt: asked(3.2, 1.1, 11),
           mode: 'agent',
           model: 'claude-sonnet-5.5',
           prompts: ['No #4521, o limite das 20h às 6h tem que valer por CPF, não por conta.', 'Escreve os testes do limite da noite, com o caso da virada da meia-noite.', 'Roda os testes e corrige o que falhar.'],
@@ -2491,6 +2494,7 @@ function pretendCodeSessions(clock: () => Date): NonNullable<Services['codeSessi
           startedAt: at(26),
           lastAt: at(25.2),
           turns: 6,
+          turnsAt: asked(26, 25.2, 6),
           mode: 'agent',
           prompts: ['Por que a segunda via sai com o vencimento original e não com a data nova?', 'Ajusta o cálculo do vencimento e o teste que cobre isso.'],
           files: [`${api}\\src\\Boletos\\SegundaVia.cs`],
@@ -2505,6 +2509,7 @@ function pretendCodeSessions(clock: () => Date): NonNullable<Services['codeSessi
           startedAt: at(6.5),
           lastAt: at(4.3),
           turns: 14,
+          turnsAt: asked(6.5, 4.3, 14),
           mode: 'agent',
           model: 'gpt-5.5',
           prompts: ['O relatório mensal de pagamentos não mostra os estornos. Acha onde eles somem.', 'Inclui os estornos no relatório, cada um numa linha, e desconta do total.', 'Cria os testes do relatório com estorno parcial e total.'],
@@ -2519,6 +2524,7 @@ function pretendCodeSessions(clock: () => Date): NonNullable<Services['codeSessi
           startedAt: at(74),
           lastAt: at(71.5),
           turns: 9,
+          turnsAt: asked(74, 71.5, 9),
           mode: 'agent',
           prompts: ['Troca o HttpClient criado na mão pelo IHttpClientFactory no aprovador.', 'Põe retry com backoff nas chamadas para o serviço de assinatura.'],
           files: ['AssinaturaClient.cs', 'Program.cs', 'AprovacaoService.cs', 'RetryPolicy.cs', 'AssinaturaClientTests.cs', 'appsettings.json', 'ServiceCollectionExtensions.cs'].map((name) => `${approver}\\src\\${name}`),
@@ -2531,6 +2537,7 @@ function pretendCodeSessions(clock: () => Date): NonNullable<Services['codeSessi
           startedAt: at(28),
           lastAt: at(27.9),
           turns: 2,
+          turnsAt: asked(28, 27.9, 2),
           mode: 'ask',
           prompts: ['Qual a diferença entre First e FirstOrDefault no LINQ?'],
           files: [],

@@ -126,6 +126,7 @@ const CARD_FIELDS = [
   'System.State',
   'Microsoft.VSTS.Common.Priority',
   'Microsoft.VSTS.Scheduling.TargetDate',
+  'Microsoft.VSTS.Scheduling.OriginalEstimate',
   'System.ChangedDate',
   'System.Parent',
   'System.AssignedTo',
@@ -312,6 +313,7 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
     const state = text(fields['System.State']);
     const priority = Number(fields['Microsoft.VSTS.Common.Priority']);
     const due = text(fields['Microsoft.VSTS.Scheduling.TargetDate']).slice(0, 10);
+    const estimate = Number(fields['Microsoft.VSTS.Scheduling.OriginalEstimate']);
     return {
       id: entry.id,
       rev: entry.rev,
@@ -325,6 +327,7 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       category: await categoryOf(at, project, type, state, authorization, signal),
       ...(Number.isFinite(priority) && priority > 0 ? { priority } : {}),
       ...(/^\d{4}-\d{2}-\d{2}$/.test(due) ? { dueOn: due } : {}),
+      ...(Number.isFinite(estimate) && estimate > 0 ? { estimate } : {}),
       url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${entry.id}`,
       changedAt: text(fields['System.ChangedDate']),
       ...parentOf(fields),

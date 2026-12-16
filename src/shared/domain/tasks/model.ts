@@ -751,6 +751,8 @@ export interface CardInfo {
    * pessoa: enquanto houver algum, ele não fecha. Ausente quando não foi lido.
    */
   openChildren?: number;
+  /** A estimativa original do card, em horas, quando ele tem. */
+  estimate?: number;
 }
 
 /** Um card acima de outro na árvore do Azure (o pai, o pai do pai...): só o que o app mostra dele. */

@@ -1239,6 +1239,10 @@ export function readSettings(value: unknown): Settings {
     ...(readReorgMemory(value['reorgMemory']).length > 0 ? { reorgMemory: readReorgMemory(value['reorgMemory']) } : {}),
     ...(value['codeSessions'] === false ? { codeSessions: false } : {}),
     ...(readSessionDecisions(value['codeSessionLinks']).length > 0 ? { codeSessionLinks: readSessionDecisions(value['codeSessionLinks']) } : {}),
+    ...(value['realTimeTeams'] === true ? { realTimeTeams: true } : {}),
+    ...(Array.isArray(value['realTimeDays'])
+      ? { realTimeDays: value['realTimeDays'].filter((day): day is string => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)).slice(-30) }
+      : {}),
     ...optionalAgentSettings(value),
     ...appSettings(value),
     ...optionalQualitySettings(value),
