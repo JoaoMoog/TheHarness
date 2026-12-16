@@ -42,6 +42,9 @@ const API = 'api-version=7.1';
 const SECURITY_ALERTS_TOP = 200;
 /** Os comentários em cards ainda estão em preview na interface do Azure DevOps. */
 const COMMENTS_API = 'api-version=7.1-preview.4';
+/** As filas de agentes de um projeto e os pedidos de job de um pool ainda estão em preview na API. */
+const QUEUES_API = 'api-version=7.1-preview.1';
+const JOB_REQUESTS_API = 'api-version=7.1-preview.1';
 /** O diretório zero é o que responde uma organização de contas pessoais da Microsoft: o Azure CLI não consegue entrar nele. */
 const NO_TENANT = '00000000-0000-0000-0000-000000000000';
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -1134,20 +1137,54 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       return [...counted.values()].sort((a, b) => b.count - a.count).map(({ id, name }) => ({ id, name }));
     },
 
-    async agentPools(org) {
-      // Os pools da organização; os da Microsoft (hospedados) sempre têm agente, então ficam de fora.
-      const { data } = await http.json<{ value?: Array<{ id?: number; name?: string; isHosted?: boolean; poolType?: string }> }>(`${base(org)}/_apis/distributedtask/pools?${API}`, { auth: await auth() });
-      const own = (data.value ?? []).filter((pool) => typeof pool.id === 'number' && pool.name && !pool.isHosted && pool.poolType !== 'deployment').slice(0, 20);
+    async agentPools(org, projects) {
+      // Só os pools que os projetos escolhidos usam (as filas de cada projeto), nunca os da organização inteira:
+      // a organização tem pools de outros times, e um agente desligado lá não é problema de quem usa o Maestro (0.72.0).
+      // Os da Microsoft (hospedados) sempre têm agente, e os de deployment não rodam pipeline: ficam de fora.
+      const authorization = await auth();
+      type Queue = { projectId?: string; pool?: { id?: number; name?: string; isHosted?: boolean } };
+      const queues = (
+        await Promise.all(
+          [...new Set(projects)].map((project) =>
+            http
+              .json<{ value?: Queue[] }>(`${base(org)}/${encodeURIComponent(project)}/_apis/distributedtask/queues?${QUEUES_API}`, { auth: authorization })
+              .then(({ data }) => data.value ?? []),
+          ),
+        )
+      ).flat();
+      const used = new Map<number, string>();
+      const projectIds = new Set<string>();
+      for (const queue of queues) {
+        if (queue.projectId) projectIds.add(queue.projectId);
+        if (typeof queue.pool?.id === 'number' && queue.pool.name && !queue.pool.isHosted) used.set(queue.pool.id, queue.pool.name);
+      }
+      if (used.size === 0) return [];
+      const { data } = await http.json<{ value?: Array<{ id?: number; name?: string; isHosted?: boolean; poolType?: string }> }>(`${base(org)}/_apis/distributedtask/pools?${API}`, { auth: authorization });
+      const own = (data.value ?? []).filter((pool) => typeof pool.id === 'number' && used.has(pool.id) && !pool.isHosted && pool.poolType !== 'deployment').slice(0, 20);
       const pools = await Promise.all(
         own.map(async (pool) => {
           const agents = await http
-            .json<{ value?: Array<{ status?: string; enabled?: boolean }> }>(`${base(org)}/_apis/distributedtask/pools/${pool.id}/agents?${API}`, { auth: await auth() })
+            .json<{ value?: Array<{ status?: string; enabled?: boolean }> }>(`${base(org)}/_apis/distributedtask/pools/${pool.id}/agents?${API}`, { auth: authorization })
             .then(({ data: listed }) => listed.value ?? [])
             .catch(() => null);
           if (!agents) return null;
           // Um agente desabilitado de propósito não conta: só os habilitados, ligados ou não.
           const enabled = agents.filter((agent) => agent.enabled !== false);
-          return { name: pool.name!, online: enabled.filter((agent) => agent.status === 'online').length, offline: enabled.filter((agent) => agent.status !== 'online').length };
+          const online = enabled.filter((agent) => agent.status === 'online').length;
+          const offline = enabled.length - online;
+          // Com agente desligado, vale saber se alguma pipeline dos projetos escolhidos espera na fila deste pool:
+          // sem ninguém esperando, o pool desligado não atrasa nada. Sem conseguir ler, fica sem o número (e avisa como antes).
+          const waiting =
+            offline > 0
+              ? await http
+                  .json<{ value?: Array<{ scopeId?: string; assignTime?: string; finishTime?: string; result?: string }> }>(
+                    `${base(org)}/_apis/distributedtask/pools/${pool.id}/jobrequests?$top=200&${JOB_REQUESTS_API}`,
+                    { auth: authorization },
+                  )
+                  .then(({ data: listed }) => (listed.value ?? []).filter((request) => !request.assignTime && !request.finishTime && !request.result && (!request.scopeId || projectIds.size === 0 || projectIds.has(request.scopeId))).length)
+                  .catch(() => undefined)
+              : 0;
+          return { name: pool.name!, online, offline, ...(waiting === undefined ? {} : { waiting }) };
         }),
       );
       return pools.filter((pool): pool is NonNullable<typeof pool> => pool !== null && pool.online + pool.offline > 0);

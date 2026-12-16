@@ -18,6 +18,20 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.72.0',
+    items: [
+      {
+        title: 'Só os pools de agentes dos seus projetos',
+        text: 'O aviso de agentes da pipeline desligados olhava os pools da organização inteira, inclusive os de outros times. Agora só entram os pools que os projetos escolhidos usam; o projeto que só guarda cards fica fora.',
+        go: { label: 'Ver em Conexões', to: { screen: 'connections' } },
+      },
+      {
+        title: 'Aviso só quando há pipeline esperando',
+        text: 'Um pool com agentes desligados só vira aviso quando alguma pipeline dos seus projetos está na fila dele. Sem ninguém esperando, aparece como informação em Conexões, sem tocar o sino.',
+      },
+    ],
+  },
+  {
     version: '0.71.0',
     items: [
       {

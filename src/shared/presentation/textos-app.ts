@@ -181,6 +181,11 @@ export const appTexts = {
       partialBody: 'As pipelines rodam, mas a fila pode demorar. Avise quem cuida dos agentes.',
       okTitle: (pool: string, online: number) => `Pool "${pool}": ${online} ${plural(online, 'agente ligado', 'agentes ligados')}`,
       okBody: 'Os agentes da pipeline deste pool estão ligados.',
+      waiting: (count: number) => `${count} ${plural(count, 'job espera', 'jobs esperam')} na fila agora. `,
+      partialIdleBody: 'Nenhuma pipeline dos seus projetos espera na fila agora, então nada atrasa.',
+      idleTitle: (pools: string, count: number) => (count > 1 ? `${count} pools com agentes desligados, sem fila` : `Pool "${pools}": agentes desligados, sem fila`),
+      idleBody: (pools: string, total: number, count: number) =>
+        `${count > 1 ? `${pools}: ` : ''}${total} ${plural(total, 'agente desligado', 'agentes desligados')}, mas nenhuma pipeline dos seus projetos espera ${count > 1 ? 'nesses pools' : 'neste pool'}. Só vira aviso se alguma entrar na fila.`,
     },
   },
 };

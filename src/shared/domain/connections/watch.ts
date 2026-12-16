@@ -1,5 +1,5 @@
 import type { Connection, ConnectionId } from './model';
-import type { Settings } from '../model';
+import type { Settings, SystemDef } from '../model';
 
 /**
  * Aviso antes de a conexão cair: um lugar que diz, com antecedência, o que
@@ -22,6 +22,18 @@ export interface AgentPoolState {
   name: string;
   online: number;
   offline: number;
+  /** Quantos jobs dos projetos escolhidos esperam na fila do pool. Sem o número, não deu para ler (0.72.0). */
+  waiting?: number;
+}
+
+/**
+ * Os projetos do Azure cujos pools de agentes o app vigia: os do código e das pipelines dos sistemas escolhidos.
+ * O projeto que só guarda cards fica fora: ele não roda pipeline de ninguém (0.72.0).
+ */
+export function poolProjects(snapshot: { systems: readonly Pick<SystemDef, 'code' | 'pipelines'>[]; settings: Pick<Settings, 'cardsProject'> }): string[] {
+  const cardsProject = snapshot.settings.cardsProject?.trim();
+  const names = snapshot.systems.flatMap((system) => [system.pipelines.azureProject, system.code.azureProject]).filter((name) => name && name !== cardsProject);
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
 }
 
 export type WatchLevel = 'down' | 'soon' | 'ok';
@@ -35,7 +47,7 @@ export interface WatchItem {
   /** O que é: a conexão, o token ou o pool. */
   subject: string;
   /** O que acontece: os textos ficam na tela, aqui só o tipo e os números. */
-  kind: 'attention' | 'aws-session' | 'token-expiry' | 'copilot-quota' | 'pool-offline' | 'pool-partial' | 'pool-ok';
+  kind: 'attention' | 'aws-session' | 'token-expiry' | 'copilot-quota' | 'pool-offline' | 'pool-partial' | 'pool-ok' | 'pool-idle';
   /** Até quando (o login, o token) ou quando renova (a cota). */
   due?: string;
   /** Quanto resta: a porcentagem da cota, os agentes ligados. */
@@ -43,6 +55,8 @@ export interface WatchItem {
   total?: number;
   /** Quantos pools o aviso junta: vários pools desligados viram um aviso só (0.65.0). */
   pools?: number;
+  /** Quantos jobs esperam na fila dos pools (só quando deu para ler). */
+  waiting?: number;
   connectionId?: ConnectionId;
   /** O token, pela variável dele (AZURE_DEVOPS_PAT, DATADOG_TOKEN...). */
   variable?: string;
@@ -136,10 +150,13 @@ export function connectionWatch(input: WatchInput, now: Date): WatchItem[] {
     });
   }
 
-  // Os agentes da pipeline (pools próprios): todos desligados para tudo; alguns desligados deixam a fila lenta.
+  // Os agentes da pipeline (pools próprios dos projetos escolhidos): todos desligados para tudo; alguns desligados deixam a fila lenta.
   // Vários pools todos desligados viram um aviso só: é o mesmo problema, e quatro linhas iguais enchiam o "Agora" (0.65.0).
+  // Agente desligado sem nenhuma pipeline esperando não é problema: fica só como informação em Conexões, sem aviso (0.72.0).
+  // Sem saber se há fila (a leitura falhou), avisa como antes: melhor um aviso a mais do que uma pipeline parada sem ninguém saber.
   if (connected('azure')) {
-    const offline: Array<{ name: string; total: number }> = [];
+    const offline: Array<{ name: string; total: number; waiting?: number }> = [];
+    const idle: Array<{ name: string; total: number }> = [];
     for (const pool of input.connectionWatch?.pools ?? []) {
       const total = pool.online + pool.offline;
       if (total === 0) continue;
@@ -148,19 +165,44 @@ export function connectionWatch(input: WatchInput, now: Date): WatchItem[] {
         items.push({ key: `pool:${pool.name}:ok`, source: 'pipeline-agents', level: 'ok', subject: pool.name, kind: 'pool-ok', amount: pool.online, total });
         continue;
       }
+      const nobodyWaiting = pool.waiting === 0;
       if (kind === 'pool-offline') {
-        offline.push({ name: pool.name, total });
+        if (nobodyWaiting) idle.push({ name: pool.name, total });
+        else offline.push({ name: pool.name, total, ...(pool.waiting === undefined ? {} : { waiting: pool.waiting }) });
         continue;
       }
-      items.push({ key: `pool:${pool.name}:${kind}:${pool.online}`, source: 'pipeline-agents', level: 'soon', subject: pool.name, kind, amount: pool.online, total });
+      items.push({
+        key: `pool:${pool.name}:${kind}:${pool.online}${nobodyWaiting ? ':idle' : ''}`,
+        source: 'pipeline-agents',
+        level: nobodyWaiting ? 'ok' : 'soon',
+        subject: pool.name,
+        kind,
+        amount: pool.online,
+        total,
+        ...(pool.waiting === undefined ? {} : { waiting: pool.waiting }),
+      });
     }
-    if (offline.length === 1) {
-      const [pool] = offline;
-      items.push({ key: `pool:${pool!.name}:pool-offline:0`, source: 'pipeline-agents', level: 'down', subject: pool!.name, kind: 'pool-offline', amount: 0, total: pool!.total });
-    } else if (offline.length > 1) {
-      const names = offline.map((each) => each.name).sort((a, b) => a.localeCompare(b));
-      const total = offline.reduce((sum, each) => sum + each.total, 0);
-      items.push({ key: `pools:${names.join('|')}:pool-offline`, source: 'pipeline-agents', level: 'down', subject: names.join(', '), kind: 'pool-offline', amount: 0, total, pools: names.length });
+    const sumOf = (list: ReadonlyArray<{ total: number }>): number => list.reduce((sum, each) => sum + each.total, 0);
+    const namesOf = (list: ReadonlyArray<{ name: string }>): string[] => list.map((each) => each.name).sort((a, b) => a.localeCompare(b));
+    if (offline.length > 0) {
+      const names = namesOf(offline);
+      const known = offline.filter((each) => each.waiting !== undefined);
+      const waiting = known.length > 0 ? known.reduce((sum, each) => sum + each.waiting!, 0) : undefined;
+      items.push({
+        key: offline.length === 1 ? `pool:${names[0]}:pool-offline:0` : `pools:${names.join('|')}:pool-offline`,
+        source: 'pipeline-agents',
+        level: 'down',
+        subject: names.join(', '),
+        kind: 'pool-offline',
+        amount: 0,
+        total: sumOf(offline),
+        ...(offline.length > 1 ? { pools: names.length } : {}),
+        ...(waiting ? { waiting } : {}),
+      });
+    }
+    if (idle.length > 0) {
+      const names = namesOf(idle);
+      items.push({ key: `pools:${names.join('|')}:pool-idle`, source: 'pipeline-agents', level: 'ok', subject: names.join(', '), kind: 'pool-idle', amount: 0, total: sumOf(idle), pools: names.length });
     }
   }
 

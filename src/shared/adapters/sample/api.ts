@@ -207,11 +207,13 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     awsWay: () => snapshot.variables.find((each) => each.name === 'AWS_ENTRADA')?.value,
     // As conversas do Teams de mentira: as mesmas mensagens, fixas desde a primeira vez que alguém pergunta.
     teamsMessages: () => (teamsSample ??= sampleTeamsMessages(new Date(stamp()))),
-    // Os avisos de conexão do exemplo: a cota do Copilot perto do fim e um pool com agente desligado.
+    // Os avisos de conexão do exemplo: a cota do Copilot perto do fim, um pool com agente desligado e fila,
+    // e um pool todo desligado sem ninguém esperando (só informação, sem aviso).
     copilotQuota: { remainingPercent: 14, resetAt: firstOfNextMonth(now()), unlimited: false, overageAllowed: false },
     agentPools: [
-      { name: 'agentes-windows', online: 1, offline: 2 },
+      { name: 'agentes-windows', online: 1, offline: 2, waiting: 3 },
       { name: 'linux-docker', online: 2, offline: 0 },
+      { name: 'build-legado', online: 0, offline: 2, waiting: 0 },
     ],
     ...(options.appVersion ? { newerVersion: nextMinor(options.appVersion) } : {}),
     // Os agentes do VS Code do exemplo: o Copilot esperando um ok no card 4521.

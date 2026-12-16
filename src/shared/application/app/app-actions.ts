@@ -4,7 +4,7 @@ import type { AlertDraft } from '../../domain/control/alerts';
 import { changeTask } from '../../domain/connections/connected-state';
 import * as connected from '../../domain/connections/connected-state';
 import { variableValue } from '../../domain/connections/variables';
-import { connectionWatch, watchWarnings } from '../../domain/connections/watch';
+import { connectionWatch, poolProjects, watchWarnings } from '../../domain/connections/watch';
 import type { WatchItem } from '../../domain/connections/watch';
 import { UPDATE_EVERY_MS, updateFeedOf } from '../../domain/app/update';
 import type { AppUpdateState } from '../../domain/app/update';
@@ -84,9 +84,11 @@ export function appActions(host: AppHost): AppActions {
     const snapshot = read();
     const isOn = (id: string): boolean => snapshot.connections.some((connection) => connection.id === id && connection.status === 'connected');
     const org = variableValue(snapshot.variables, 'AZURE_DEVOPS_ORG');
+    // Só os pools dos projetos escolhidos: os outros pools da organização são de outros times.
+    const projects = poolProjects(snapshot);
     const [quota, pools] = await Promise.all([
       isOn('copilot') && services.ai?.quota ? services.ai.quota().catch(() => undefined) : Promise.resolve(undefined),
-      isOn('azure') && org && services.azure?.agentPools ? services.azure.agentPools(org).catch(() => undefined) : Promise.resolve(undefined),
+      isOn('azure') && org && services.azure?.agentPools ? (projects.length > 0 ? services.azure.agentPools(org, projects).catch(() => undefined) : Promise.resolve([])) : Promise.resolve(undefined),
     ]);
     const before = read().connectionWatch;
     write({

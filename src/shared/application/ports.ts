@@ -246,8 +246,11 @@ export interface CreatedCard {
 }
 
 export interface AzureService {
-  /** Os pools de agentes próprios (self-hosted) da organização e quantos agentes de cada estão ligados. Os da Microsoft ficam de fora. */
-  agentPools?(org: string): Promise<AgentPoolState[]>;
+  /**
+   * Os pools de agentes próprios (self-hosted) que os projetos dados usam (pelas filas de cada projeto), quantos agentes de
+   * cada estão ligados e, quando há agente desligado, quantos jobs desses projetos esperam na fila. Os da Microsoft ficam de fora.
+   */
+  agentPools?(org: string, projects: readonly string[]): Promise<AgentPoolState[]>;
   /** Entra do jeito que as variáveis dizem: o login da Microsoft da pessoa (com `deviceCode`, por um código), o Azure CLI ou o token pessoal. */
   signIn(input: { org: string; tenantId?: string; step: StepReporter; signal: AbortSignal; deviceCode?: boolean }): Promise<AzureSignIn>;
   /** Os projetos, quadros, repositórios e pipelines que a pessoa vê. */

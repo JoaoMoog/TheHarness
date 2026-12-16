@@ -25,10 +25,15 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.71.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.72.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.72.0
+
+- **Só os pools de agentes dos seus projetos.** O aviso de agentes da pipeline desligados olhava os pools da organização inteira, inclusive os de outros times. Agora só entram os pools que os projetos escolhidos usam; o projeto que só guarda cards fica fora.
+- **Aviso só quando há pipeline esperando.** Um pool com agentes desligados só vira aviso quando alguma pipeline dos seus projetos está na fila dele. Sem ninguém esperando, aparece como informação em Conexões, sem tocar o sino.
 
 ### 0.71.0
 

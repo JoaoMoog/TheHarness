@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.71.0</title>
+<title>Guia do Maestro 0.72.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -203,6 +203,11 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.72.0</h3>
+<ul class="news">
+<li><b>Só os pools de agentes dos seus projetos.</b> O aviso de agentes da pipeline desligados olhava os pools da organização inteira, inclusive os de outros times. Agora só entram os pools que os projetos escolhidos usam; o projeto que só guarda cards fica fora.</li>
+<li><b>Aviso só quando há pipeline esperando.</b> Um pool com agentes desligados só vira aviso quando alguma pipeline dos seus projetos está na fila dele. Sem ninguém esperando, aparece como informação em Conexões, sem tocar o sino.</li>
+</ul>
 <h3>0.71.0</h3>
 <ul class="news">
 <li><b>Reorganizar o board, conversando.</b> Em Minhas tarefas, &quot;Reorganizar&quot; abre uma conversa com o Maestro no papel de PO. Ele lê os seus cards no Azure e pergunta o que está desatualizado: o que já está em produção e segue aberto, o que está parado, o que começou e o card não andou, o que está solto na árvore. Responda com os botões, escrevendo ou falando.</li>
@@ -224,12 +229,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>Avançado enxuto.</b> A aba Avançado dos Ajustes ficou só com o que a TI costuma passar: proxy, atualizações, motor do Copilot, filtros de produção e do Datadog e a IA local. O que o login e os cartões de Conexões já preenchem saiu dela; os valores que você já tinha continuam valendo.</li>
 <li><b>Token só se o login não der.</b> Se o login da Microsoft ou do GitHub não funcionar no seu computador, o token pessoal agora fica em &quot;Outras formas de entrar&quot;, no próprio cartão do Azure DevOps ou do GitHub Copilot.</li>
 <li><b>Qualidade em duas perguntas.</b> Em Geral, a qualidade antes da homologação ficou com duas perguntas: se a lista de &quot;pronto&quot; segura a subida e se os critérios de aceite viram testes. O resto segue no padrão.</li>
-</ul>
-<h3>0.67.0</h3>
-<ul class="news">
-<li><b>Toda tarefa nasce como card no Azure.</b> Com o Azure DevOps conectado, &quot;Criar card no Azure&quot; (no pedido solto, no aviso e no Anotar pedido) abre o rascunho do card: você confere tipo, título e lugar na árvore, e só o &quot;Criar&quot; manda. A tarefa vem ligada ao card. Sem o Azure, as tarefas continuam no Maestro.</li>
-<li><b>Tarefas antigas sem card.</b> Tarefas que só existem no Maestro aparecem com &quot;Só no Maestro&quot; e um aviso em Minhas tarefas, com &quot;Criar card no Azure&quot; ou &quot;Excluir&quot;. Nada é criado sem o seu clique.</li>
-<li><b>Excluir tarefa.</b> No ícone de lixeira da tarefa (ou em &quot;Excluir tarefa&quot; na tela dela). Se ela tem card, você escolhe: só tirar do Maestro, ou excluir também no Azure (o card vai para a Lixeira do projeto e pode ser restaurado).</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -344,7 +343,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.71.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.72.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

@@ -12,8 +12,10 @@ import {
 } from "../../src/shared/domain/app/update";
 import {
   connectionWatch,
+  poolProjects,
   watchWarnings,
 } from "../../src/shared/domain/connections/watch";
+import { watchText } from "../../src/shared/presentation/format/watch";
 import type { Connection } from "../../src/shared/domain/connections/model";
 
 const NOW = new Date("2026-12-12T12:00:00Z");
@@ -188,6 +190,42 @@ describe("avisos antes de a conexão cair", () => {
     expect(offline).toHaveLength(1);
     expect(offline[0]).toMatchObject({ subject: "Default, Liquidacao", total: 4, pools: 2, level: "down" });
     expect(watchWarnings(items).some((item) => item.kind === "pool-partial")).toBe(true);
+  });
+
+  it("pool desligado sem pipeline esperando não vira aviso (0.72.0)", () => {
+    const items = connectionWatch(
+      {
+        connections: [connection({ id: "azure" })],
+        variables: [],
+        settings: {},
+        connectionWatch: {
+          checkedAt: NOW.toISOString(),
+          pools: [
+            { name: "Liquidacao", online: 0, offline: 3, waiting: 0 },
+            { name: "Default", online: 0, offline: 1, waiting: 0 },
+            { name: "Pagamentos", online: 0, offline: 2, waiting: 2 },
+            { name: "linux", online: 1, offline: 1, waiting: 0 },
+          ],
+        },
+      } as Parameters<typeof connectionWatch>[0],
+      NOW,
+    );
+    const warnings = watchWarnings(items);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatchObject({ kind: "pool-offline", subject: "Pagamentos", waiting: 2, level: "down" });
+    expect(items.find((item) => item.kind === "pool-idle")).toMatchObject({ subject: "Default, Liquidacao", total: 4, pools: 2, level: "ok" });
+    expect(items.find((item) => item.kind === "pool-partial")).toMatchObject({ level: "ok" });
+    expect(watchText(warnings[0]!, NOW).body).toContain("2 jobs esperam na fila");
+  });
+
+  it("vigia só os pools dos projetos escolhidos, sem o projeto dos cards (0.72.0)", () => {
+    const system = (code: string, pipelines: string) => ({ code: { azureProject: code }, pipelines: { azureProject: pipelines } });
+    expect(
+      poolProjects({
+        systems: [system("Pagamentos", "Pagamentos"), system("Liquidacao", "Infra"), system("Gestão de Demandas", "Gestão de Demandas")],
+        settings: { cardsProject: "Gestão de Demandas" },
+      }),
+    ).toEqual(["Infra", "Liquidacao", "Pagamentos"]);
   });
 });
 

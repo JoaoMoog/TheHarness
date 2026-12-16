@@ -25,11 +25,18 @@ export function watchText(item: WatchItem, now: Date): { title: string; body: st
       if (item.level === 'down') return { title: w.quota.downTitle, body: w.quota.downBody(reset) };
       return { title: w.quota.title(item.amount ?? 0), body: w.quota.body(reset) };
     }
-    case 'pool-offline':
-      if ((item.pools ?? 1) > 1) return { title: w.pool.offlineManyTitle(item.pools!), body: w.pool.offlineManyBody(item.subject, item.total ?? 0) };
-      return { title: w.pool.offlineTitle(item.subject), body: w.pool.offlineBody(item.total ?? 0) };
+    case 'pool-offline': {
+      const waiting = item.waiting ? w.pool.waiting(item.waiting) : '';
+      if ((item.pools ?? 1) > 1) return { title: w.pool.offlineManyTitle(item.pools!), body: waiting + w.pool.offlineManyBody(item.subject, item.total ?? 0) };
+      return { title: w.pool.offlineTitle(item.subject), body: waiting + w.pool.offlineBody(item.total ?? 0) };
+    }
     case 'pool-partial':
-      return { title: w.pool.partialTitle(item.subject, item.amount ?? 0, item.total ?? 0), body: w.pool.partialBody };
+      return {
+        title: w.pool.partialTitle(item.subject, item.amount ?? 0, item.total ?? 0),
+        body: item.level === 'ok' ? w.pool.partialIdleBody : (item.waiting ? w.pool.waiting(item.waiting) : '') + w.pool.partialBody,
+      };
+    case 'pool-idle':
+      return { title: w.pool.idleTitle(item.subject, item.pools ?? 1), body: w.pool.idleBody(item.subject, item.total ?? 0, item.pools ?? 1) };
     case 'pool-ok':
       return { title: w.pool.okTitle(item.subject, item.amount ?? 0), body: w.pool.okBody };
   }
