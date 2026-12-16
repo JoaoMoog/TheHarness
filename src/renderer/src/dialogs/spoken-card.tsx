@@ -1,7 +1,7 @@
 import { ArrowUpRight, Mic, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { MAX_SPOKEN_CARDS, cleanSpokenCards } from '@shared/domain/tasks/spoken-cards';
+import { HOURS_MIN, MAX_SPOKEN_CARDS, cleanSpokenCards, snapHours } from '@shared/domain/tasks/spoken-cards';
 import type { SpokenCard, SpokenCreated, SpokenDraft, SpokenParent } from '@shared/domain/tasks/spoken-cards';
 import { parentsThatFit } from '@shared/domain/tasks/board-pattern';
 import type { BoardPattern, CardStory } from '@shared/domain/tasks/board-pattern';
@@ -631,21 +631,21 @@ function PlanningEditor({ card, board, onChange }: { card: SpokenCard; board: Bo
           <TextInput
             id={`${id}-hours`}
             type="number"
-            min={0}
-            step={0.5}
-            inputMode="decimal"
-            aria-describedby={card.hours ? `${id}-hours-left` : undefined}
+            min={HOURS_MIN}
+            step={2}
+            inputMode="numeric"
+            aria-describedby={`${id}-hours-hint`}
             value={card.hours ?? ''}
             onChange={(event) => {
               const value = Number(event.target.value);
               onChange(event.target.value && value > 0 ? { ...card, hours: value } : without('hours'));
             }}
+            // Ao sair do campo, um ímpar sobe para o par de cima: a regra do time.
+            onBlur={() => (card.hours ? onChange({ ...card, hours: snapHours(card.hours) }) : undefined)}
           />
-          {card.hours ? (
-            <span id={`${id}-hours-left`} className="text-caption text-muted-foreground">
-              {s.hoursLeft(Math.round(card.hours * (1 - (card.story?.progress ?? 0) / 100) * 10) / 10)}
-            </span>
-          ) : null}
+          <span id={`${id}-hours-hint`} className="text-caption text-muted-foreground">
+            {[s.hoursRule, card.hours ? s.hoursLeft(Math.round(card.hours * (1 - (card.story?.progress ?? 0) / 100) * 10) / 10) : ''].filter(Boolean).join(' ')}
+          </span>
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
           <label htmlFor={`${id}-start`} className="text-sm font-medium">

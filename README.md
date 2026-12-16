@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.80.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.81.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.81.0
+
+- **Todo card nasce com horas.** Todo card que o Maestro monta vem com o tempo estimado em horas, num número par (8, 10, 12, 16, 24...), como uma pessoa faria a tarefa sem IA, com folga. A estimativa vai para o card e o que falta, pelo andamento, também. Você muda no "Confira antes de criar".
 
 ### 0.80.0
 
@@ -571,6 +575,9 @@ Código: `domain/tasks/board-pattern.ts`, `application/tasks/spoken-cards.ts`, o
 - **Andamento e horas:** a IA recebe quantos commits a sessão teve e se mexeu em testes, e usa uma
   régua (commit sem teste 50–70%, com teste 75–85%, PR 90%). Estima as horas da tarefa toda:
   vão em `OriginalEstimate`, e o que falta pelo andamento em `RemainingWork`, quando o tipo tem.
+- **Regra das horas (0.81.0):** todo card montado leva horas, sempre em número par (8, 10, 12,
+  16, 24...), estimadas como uma pessoa faria sem IA, com folga (`snapHours` sobe para o par de
+  cima). Sem a IA, 8 h. O card de cima proposto (Feature nova) não leva horas.
 
 
 

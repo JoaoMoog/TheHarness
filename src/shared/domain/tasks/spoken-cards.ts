@@ -99,6 +99,17 @@ export interface SpokenCreated {
   inboxId?: string;
 }
 
+/**
+ * A estimativa de um card (regra do João, 16/12): sempre em horas, em número
+ * par (8, 10, 12, 16, 24...), como uma pessoa faria sem IA, com folga. Um
+ * valor ímpar ou quebrado sobe para o par de cima.
+ */
+export const HOURS_MIN = 2;
+export const HOURS_MAX = 400;
+/** Sem a IA (ou quando ela não estimou): um dia, que a pessoa muda no rascunho. */
+export const HOURS_DEFAULT = 8;
+export const snapHours = (hours: number): number => Math.min(HOURS_MAX, Math.max(HOURS_MIN, Math.ceil(hours / 2 - 1e-9) * 2));
+
 /** Quantos cards uma fala vira, no máximo: mais que isso é planejamento, não um registro rápido. */
 export const MAX_SPOKEN_CARDS = 6;
 /** Quantos cards de cima a IA e a lista mostram. */
@@ -201,7 +212,7 @@ export function plainSpokenCards(said: string, types: readonly string[]): Spoken
   const title = titleFromSpeech(said);
   if (!title) return [];
   const words = plain(said);
-  return [{ id: 'c1', title, summary: said.trim(), acceptance: [], type: typeSaid(words, types) }];
+  return [{ id: 'c1', title, summary: said.trim(), acceptance: [], type: typeSaid(words, types), hours: HOURS_DEFAULT }];
 }
 
 /* ----------------------------------------------------- a resposta da IA */
@@ -249,11 +260,14 @@ export function readSpokenAnswer(value: unknown, types: readonly string[], paren
       acceptance,
       type: typeName,
       ...(parent ? { parent } : {}),
-      ...extrasOf(entry, board),
+      ...withHours(extrasOf(entry, board)),
     });
   }
   return cards.length > 0 ? { cards } : null;
 }
+
+/** Todo card que não é um card de cima proposto leva horas: sem a estimativa da IA, o padrão. */
+const withHours = (extras: Partial<SpokenCard>): Partial<SpokenCard> => (extras.proposed || extras.hours !== undefined ? extras : { ...extras, hours: HOURS_DEFAULT });
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const longText = (value: unknown, max: number): string => (typeof value === 'string' ? value.trim().slice(0, max) : '');
@@ -287,7 +301,8 @@ function extrasOf(entry: Record<string, unknown>, board: BoardPattern | undefine
   if (start) out.start = start;
   if (target && (!start || target >= start)) out.target = target;
   const hours = entry['hours'];
-  if (typeof hours === 'number' && Number.isFinite(hours) && hours > 0 && hours <= 2000) out.hours = Math.round(hours * 2) / 2;
+  // Regra do João (16/12): sempre em horas, em número par (8, 10, 12, 16, 24...), como uma pessoa faria sem IA, com folga.
+  if (typeof hours === 'number' && Number.isFinite(hours) && hours > 0) out.hours = snapHours(hours);
   if (entry['proposed'] === true) out.proposed = true;
   const effort = entry['effort'];
   if (typeof effort === 'number' && Number.isFinite(effort) && effort > 0 && effort <= 1000) out.effort = Math.round(effort * 10) / 10;
@@ -309,6 +324,7 @@ export function cleanSpokenCards(cards: readonly SpokenCard[]): SpokenCard[] {
       summary: card.summary.trim(),
       acceptance: card.acceptance.map((line) => line.trim()).filter(Boolean),
       ...(card.tags ? { tags: [...new Set(card.tags.map((tag) => tag.replace(/;/g, ' ').trim()).filter(Boolean))] } : {}),
+      ...(card.hours !== undefined ? { hours: snapHours(card.hours) } : {}),
     }))
     .filter((card) => card.title)
     .slice(0, MAX_SPOKEN_CARDS);

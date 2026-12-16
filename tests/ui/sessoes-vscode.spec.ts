@@ -53,7 +53,7 @@ test.describe('sessões do VS Code', () => {
     await expect(draft.getByLabel('Sistema')).toHaveValue('portal');
     await expect(draft.getByLabel('Fica dentro de')).toHaveValue('c:7120');
     await expect(draft.getByLabel('Fica dentro de').locator('optgroup').first()).toHaveAttribute('label', /Que servem para/);
-    await expect(draft.getByLabel('Tempo estimado (horas)')).toHaveValue('8');
+    await expect(draft.getByLabel('Tempo estimado (horas)')).toHaveValue('14');
     await expect(draft.getByText(/Faltam cerca de/)).toBeVisible();
   });
 

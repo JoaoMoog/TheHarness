@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.80.0</title>
+<title>Guia do Maestro 0.81.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -203,6 +203,10 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.81.0</h3>
+<ul class="news">
+<li><b>Todo card nasce com horas.</b> Todo card que o Maestro monta vem com o tempo estimado em horas, num número par (8, 10, 12, 16, 24...), como uma pessoa faria a tarefa sem IA, com folga. A estimativa vai para o card e o que falta, pelo andamento, também. Você muda no &quot;Confira antes de criar&quot;.</li>
+</ul>
 <h3>0.80.0</h3>
 <ul class="news">
 <li><b>O card da sessão já nasce no lugar certo.</b> Em &quot;Criar card&quot; de uma sessão do VS Code, o Maestro escolhe o sistema pelo repositório onde você trabalhou, e o card vai para o board dele. A IA calcula o andamento pelo que já foi feito (commits, testes, PR) e estima as horas da tarefa toda: a estimativa e o que falta vão para o card.</li>
@@ -223,11 +227,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <h3>0.77.0</h3>
 <ul class="news">
 <li><b>Tarefas tem tela própria.</b> No menu lateral, &quot;Tarefas&quot; mostra tudo o que você está fazendo: por estado (a fazer, fazendo, homologação, prontas, concluídas), por tipo do card e as que precisam de atenção, com busca por título, número, branch ou Iniciativa, em árvore ou em lista, com páginas. Escolha uma e veja ao lado o card no Azure, onde parou, a branch, os commits e os PRs. A Sala continua com o resumo; o &quot;Ver todas&quot; leva para cá.</li>
-</ul>
-<h3>0.76.0</h3>
-<ul class="news">
-<li><b>Sessões do VS Code ligadas aos cards.</b> O Maestro acompanha as sessões do Copilot no VS Code (o chat, o modo agente e a janela de agentes) e do Copilot CLI, e liga cada uma ao repositório, à branch, aos commits que você fez enquanto ela durou, ao card e ao pedido do Teams. Ele só lê o que o VS Code guarda neste computador: nada muda lá.</li>
-<li><b>Trabalho grande sem card? O Maestro pergunta.</b> Uma sessão longa (muitos pedidos, horas, muitos arquivos ou commits) sem card aparece numa faixa em Minhas tarefas. Você cria o card (o rascunho de sempre, com o que pediu ao Copilot), liga a uma tarefa que já existe, ou diz que não precisa. &quot;Registrar no card&quot; põe os pedidos, a branch e os commits como comentário no Azure, e espera a sua aprovação.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -342,7 +341,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.80.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.81.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

@@ -76,6 +76,7 @@ export const spokenTexts = {
   proposed: 'Novo',
   proposedHint: 'Nenhum card de cima do board serve para este trabalho, então a IA sugere criar este. Ele só é criado no “Criar”; tire se não quiser.',
   hours: 'Tempo estimado (horas)',
+  hoursRule: 'Em número par (8, 10, 12, 16, 24 h...), como alguém faria sem IA, com folga.',
   hoursLeft: (left: number) => `Faltam cerca de ${left.toLocaleString('pt-BR')} h, pelo andamento.`,
   remove: 'Tirar este card',
   add: 'Mais um card',

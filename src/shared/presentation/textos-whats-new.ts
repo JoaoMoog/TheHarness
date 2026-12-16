@@ -18,6 +18,15 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.81.0',
+    items: [
+      {
+        title: 'Todo card nasce com horas',
+        text: 'Todo card que o Maestro monta vem com o tempo estimado em horas, num número par (8, 10, 12, 16, 24...), como uma pessoa faria a tarefa sem IA, com folga. A estimativa vai para o card e o que falta, pelo andamento, também. Você muda no "Confira antes de criar".',
+      },
+    ],
+  },
+  {
     version: '0.80.0',
     items: [
       {

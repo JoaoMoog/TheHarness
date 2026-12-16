@@ -5,7 +5,7 @@ import { basicModel } from '../../domain/tasks/teams';
 import { cardFieldsOf } from '../../domain/tasks/cards';
 import { boardFieldsOf, storyHtml } from '../../domain/tasks/board-pattern';
 import type { BoardPattern } from '../../domain/tasks/board-pattern';
-import { cleanSpokenCards, inboxTextOf, parentOptions, plainSpokenCards, readSpokenAnswer, withBoardParents } from '../../domain/tasks/spoken-cards';
+import { HOURS_DEFAULT, cleanSpokenCards, inboxTextOf, parentOptions, plainSpokenCards, readSpokenAnswer, withBoardParents } from '../../domain/tasks/spoken-cards';
 import type { SpokenCreated, SpokenDraft } from '../../domain/tasks/spoken-cards';
 import { variableValue } from '../../domain/connections/variables';
 import * as connected from '../../domain/connections/connected-state';
@@ -105,7 +105,7 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
       // Já escrito e sem a IA: vai como está. O tipo só fica quando o projeto o tem; senão, o padrão do time.
       const kept = (): SpokenDraft => {
         const type = known?.type && types.includes(known.type) ? known.type : '';
-        return { ...base, cards: [{ id: 'c1', title: known!.title.trim(), summary: known!.summary.trim(), acceptance: known!.acceptance.filter((line) => line.trim()), type }], by: 'kept' };
+        return { ...base, cards: [{ id: 'c1', title: known!.title.trim(), summary: known!.summary.trim(), acceptance: known!.acceptance.filter((line) => line.trim()), type, hours: HOURS_DEFAULT }], by: 'kept' };
       };
       if (!said && !known) return { ...base, cards: [], by: 'rules' };
       if (!ai?.service.assist || month?.over) return known ? kept() : rules(month?.over && ai?.service.assist ? 'budget' : 'no-ai');

@@ -1478,7 +1478,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
                 proposed: true,
               });
             }
-            const hours = known ? Math.max(4, commits * 2 + (tested ? 2 : 4)) : broken ? 4 : 8;
+            // Como alguém faria sem IA, com folga, em número par.
+            const hours = known ? 8 + commits * 2 + (tested ? 0 : 4) : broken ? 8 : 12;
             cards.push({
               title,
               summary: broken ? `Corrigir ${title.toLowerCase()}, que hoje atrapalha quem usa.` : `Entregar ${title.toLowerCase()} para quem usa o sistema.`,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '@shared/contracts/api';
 import type { Services } from '@shared/application/ports';
 import { spokenCardsActions } from '@shared/application/tasks/spoken-cards';
-import { cleanSpokenCards, parentOptions, plainSpokenCards, readSpokenAnswer, titleFromSpeech } from '@shared/domain/tasks/spoken-cards';
+import { cleanSpokenCards, parentOptions, plainSpokenCards, readSpokenAnswer, snapHours, titleFromSpeech } from '@shared/domain/tasks/spoken-cards';
 import type { SpokenCard } from '@shared/domain/tasks/spoken-cards';
 import { parseCommand } from '@shared/domain/control/command';
 import { createFakeServices } from '@shared/adapters/sample/fake-services';
@@ -191,7 +191,7 @@ describe('criar os cards', () => {
 
     const noAi = await host(fakes(), (snapshot) => ({ ...snapshot, features: { ...snapshot.features, ai: false } })).actions.understandSpokenCards({ text: 'qualquer', ready });
     expect(noAi.by).toBe('kept');
-    expect(noAi.cards).toEqual([{ id: 'c1', title: 'Trocar o botão', summary: 'Diz Enviar.', acceptance: ['Diz Pagar.'], type: 'Bug' }]);
+    expect(noAi.cards).toEqual([{ id: 'c1', title: 'Trocar o botão', summary: 'Diz Enviar.', acceptance: ['Diz Pagar.'], type: 'Bug', hours: 8 }]);
   });
 
   it('o card sai completo, no padrão do board: descrição em partes, tags, sprint, datas, esforço e campos de sempre', async () => {
@@ -231,13 +231,19 @@ describe('criar os cards', () => {
     const draft = await actions.understandSpokenCards({ text: 'x', ready });
     expect(draft.parents.slice(0, 3).map((parent) => parent.id)).toEqual([7100, 7110, 7111]);
     expect(draft.cards).toHaveLength(1);
-    expect(draft.cards[0]).toMatchObject({ parent: { kind: 'card', id: 7120 }, hours: 10, story: { progress: 60 } });
+    expect(draft.cards[0]).toMatchObject({ parent: { kind: 'card', id: 7120 }, hours: 18, story: { progress: 60 } });
 
     await actions.createSpokenCards(draft);
     const fields = new Map(created[0]!.fields.map((field) => [field.path, field.value]));
-    expect(fields.get('/fields/Microsoft.VSTS.Scheduling.OriginalEstimate')).toBe(10);
-    expect(fields.get('/fields/Microsoft.VSTS.Scheduling.RemainingWork')).toBe(4);
+    expect(fields.get('/fields/Microsoft.VSTS.Scheduling.OriginalEstimate')).toBe(18);
+    expect(fields.get('/fields/Microsoft.VSTS.Scheduling.RemainingWork')).toBe(7.2);
     expect(created[0]!.links).toEqual([{ kind: 'parent', id: 7120 }]);
+  });
+
+  it('as horas vêm sempre em número par, subindo para o par de cima', () => {
+    expect([0.4, 1, 3, 8, 9, 10.5, 24, 1000].map(snapHours)).toEqual([2, 2, 4, 8, 10, 12, 24, 400]);
+    const answer = readSpokenAnswer({ cards: [{ title: 'A', hours: 11 }, { title: 'B' }, { title: 'C', proposed: true }] }, [], []);
+    expect(answer?.cards.map((card) => card.hours)).toEqual([12, 8, undefined]);
   });
 
   it('a Feature nova proposta é criada antes, e o card fica dentro dela', async () => {
