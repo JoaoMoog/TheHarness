@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.78.0</title>
+<title>Guia do Maestro 0.80.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -203,6 +203,18 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.80.0</h3>
+<ul class="news">
+<li><b>O card da sessão já nasce no lugar certo.</b> Em &quot;Criar card&quot; de uma sessão do VS Code, o Maestro escolhe o sistema pelo repositório onde você trabalhou, e o card vai para o board dele. A IA calcula o andamento pelo que já foi feito (commits, testes, PR) e estima as horas da tarefa toda: a estimativa e o que falta vão para o card.</li>
+<li><b>&quot;Fica dentro de&quot; com os cards que servem.</b> A lista mostra só os cards de cima do board no nível certo (um Bug ou uma História fica numa Feature; uma Feature num Épico), os mais parecidos primeiro, já com a escolha da IA. Se nenhum serve, a IA sugere criar uma Feature nova, marcada como &quot;Novo&quot;, e o card fica dentro dela. Nada é criado antes do seu &quot;Criar&quot;.</li>
+</ul>
+<h3>0.79.0</h3>
+<ul class="news">
+<li><b>Uma coisa por vez.</b> A Sala mostra a tarefa em que você está, o próximo passo pequeno (o Copilot sugere um de até 15 minutos) e as de hoje. O resto fica a um clique, em &quot;Ver a Sala inteira&quot;. Dá para desligar em Ajustes.</li>
+<li><b>Trocar de tarefa sem perder o fio.</b> Antes de trocar, um modal guarda onde você parou e o próximo passo. Se a troca foi por urgência ou por um pedido, a tarefa deixada fica guardada e o Maestro oferece voltar a ela. Ao voltar depois de 20 minutos longe, ele mostra onde você estava.</li>
+<li><b>As de hoje, e a ordem só muda se você aceitar.</b> De manhã, escolha até três tarefas para o dia, com uma para um dia difícil. Quando algo urgente aparece, o Maestro pergunta antes de mudar a ordem. &quot;Anotar para depois&quot; guarda uma ideia sem você sair da tarefa.</li>
+<li><b>Menos interrupção.</b> Os avisos que não são urgentes chegam juntos (11:00 e 15:00, você muda em Ajustes); produção, Subidas e pedidos urgentes chegam na hora. A Sala mostra quanto falta até a próxima reunião, pergunta depois de 1 h 30 min na mesma tarefa e, 10 minutos antes de uma reunião, oferece guardar onde você parou. O &quot;Feito hoje&quot; se monta sozinho.</li>
+</ul>
 <h3>0.78.0</h3>
 <ul class="news">
 <li><b>O card sai completo, escrito pela IA.</b> Todo card que o Maestro cria passa pelo seu Copilot: de uma fala, de um pedido, de uma tarefa ou de uma sessão do VS Code. O título sai limpo (sem barra, ponto solto nem caminho de arquivo) e a descrição segue um padrão: um resumo, o que foi pedido, o que foi feito e como está, com o andamento em porcentagem. Os critérios de aceite vêm junto.</li>
@@ -216,16 +228,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <ul class="news">
 <li><b>Sessões do VS Code ligadas aos cards.</b> O Maestro acompanha as sessões do Copilot no VS Code (o chat, o modo agente e a janela de agentes) e do Copilot CLI, e liga cada uma ao repositório, à branch, aos commits que você fez enquanto ela durou, ao card e ao pedido do Teams. Ele só lê o que o VS Code guarda neste computador: nada muda lá.</li>
 <li><b>Trabalho grande sem card? O Maestro pergunta.</b> Uma sessão longa (muitos pedidos, horas, muitos arquivos ou commits) sem card aparece numa faixa em Minhas tarefas. Você cria o card (o rascunho de sempre, com o que pediu ao Copilot), liga a uma tarefa que já existe, ou diz que não precisa. &quot;Registrar no card&quot; põe os pedidos, a branch e os commits como comentário no Azure, e espera a sua aprovação.</li>
-</ul>
-<h3>0.75.0</h3>
-<ul class="news">
-<li><b>Reorganizar traz o board inteiro de uma vez.</b> Ao abrir, o Reorganizar lê agora do Azure todos os seus cards abertos, inclusive os esquecidos há meses, e pergunta de todos de uma vez, em vez de mostrar alguns e trazer outros a cada vez que você abre.</li>
-</ul>
-<h3>0.74.0</h3>
-<ul class="news">
-<li><b>Falar funciona de primeira.</b> O microfone não diz mais &quot;falta o arquivo&quot;. Na primeira vez, o Maestro baixa a voz sozinho (uns 260 MB, de uma cópia conferida no GitHub) e depois ela funciona sem internet. O que você falou enquanto isso não se perde: vira texto assim que a voz chega.</li>
-<li><b>IA local com &quot;Baixar&quot;.</b> Em Ajustes › IA local, cada modelo que falta tem um botão &quot;Baixar&quot;, com o andamento na tela. Trazer os arquivos à mão ficou recolhido, para quem está sem internet.</li>
-<li><b>Ajustes revisados.</b> &quot;Microfone&quot; e &quot;Teste de voz&quot; viraram um cartão só, &quot;Microfone e voz&quot;. Saíram dos textos o que já não existe (o check-in, o &quot;pegar mensagem&quot;, a divergência entre ambientes e a voz pela AWS).</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -340,7 +342,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.78.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.80.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

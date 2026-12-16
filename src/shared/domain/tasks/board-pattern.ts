@@ -54,6 +54,66 @@ export interface BoardPattern {
   habits: BoardHabit[];
   /** Títulos de cards do time: para a IA escrever no mesmo jeito. */
   titles: string[];
+  /**
+   * Os cards de cima abertos no board (Iniciativas, Épicos, Features), com o
+   * pai de cada um: onde um card novo pode ficar. Ausente quando não foi lido.
+   */
+  containers?: BoardContainer[];
+}
+
+/** Um card de cima do board: onde outro card pode ficar. */
+export interface BoardContainer {
+  id: number;
+  type: string;
+  title: string;
+  parentId?: number;
+}
+
+/* ------------------------------------------------- os níveis da árvore */
+
+/**
+ * Em que nível da árvore um tipo de card fica: Iniciativa (4) › Épico (3) ›
+ * Feature (2) › História, Bug, Quick Win, PBI (1) › Task (0). Um tipo que a
+ * empresa inventou fica no nível das histórias.
+ */
+export function cardLevel(type: string): number {
+  const name = type
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+  if (/initiative|iniciativa|theme|tema/.test(name)) return 4;
+  if (/\bepic|\bepico/.test(name)) return 3;
+  if (/feature|funcionalidade/.test(name)) return 2;
+  if (/^(task|tarefa)$/.test(name)) return 0;
+  return 1;
+}
+
+/**
+ * Os cards de cima que servem para um card deste tipo: os do nível logo
+ * acima (um Bug fica numa Feature), e só sem nenhum desses os de mais acima.
+ * Os mais parecidos com o título vêm antes.
+ */
+export function parentsThatFit<T extends { type: string; title: string }>(type: string, title: string, options: readonly T[]): T[] {
+  const level = cardLevel(type || 'User Story');
+  const above = options.filter((option) => cardLevel(option.type) > level);
+  const next = above.filter((option) => cardLevel(option.type) === level + 1);
+  const pool = next.length > 0 ? next : above;
+  const words = wordsOf(title);
+  const score = (option: T): number => wordsOf(option.title).filter((word) => words.includes(word)).length;
+  return pool
+    .map((option, index) => ({ option, index, score: score(option) }))
+    .sort((a, b) => b.score - a.score || cardLevel(a.option.type) - cardLevel(b.option.type) || a.index - b.index)
+    .map((entry) => entry.option);
+}
+
+const STOP = new Set(['para', 'com', 'dos', 'das', 'uma', 'que', 'por', 'nos', 'nas', 'sem', 'mais', 'card', 'novo', 'nova']);
+function wordsOf(text: string): string[] {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length >= 3 && !STOP.has(word));
 }
 
 export const START_FIELD = 'Microsoft.VSTS.Scheduling.StartDate';
@@ -215,7 +275,14 @@ export interface CardExtras {
   start?: string;
   target?: string;
   effort?: number;
+  /** Horas estimadas para a tarefa toda. */
+  hours?: number;
+  /** Andamento de 0 a 100: o que falta das horas vai no trabalho restante. */
+  progress?: number;
 }
+
+export const ORIGINAL_ESTIMATE = 'Microsoft.VSTS.Scheduling.OriginalEstimate';
+export const REMAINING_WORK = 'Microsoft.VSTS.Scheduling.RemainingWork';
 
 /** "2026-12-16" para o Azure: meia-noite em UTC. */
 const dateValue = (day: string): string | undefined => (/^\d{4}-\d{2}-\d{2}$/.test(day) ? `${day}T00:00:00Z` : undefined);
@@ -250,6 +317,10 @@ export function boardFieldsOf(extras: CardExtras, pattern: BoardPattern | undefi
   put(ITERATION_FIELD, extras.iteration ?? currentIteration(pattern)?.path);
   put(START_FIELD, extras.start ? dateValue(extras.start) : undefined);
   put(TARGET_FIELD, extras.target ? dateValue(extras.target) : undefined);
+  if (extras.hours !== undefined && extras.hours > 0) {
+    put(ORIGINAL_ESTIMATE, extras.hours);
+    put(REMAINING_WORK, Math.round(extras.hours * (1 - Math.max(0, Math.min(100, extras.progress ?? 0)) / 100) * 10) / 10);
+  }
   if (extras.effort !== undefined && extras.effort > 0) put(pattern?.effort?.field ?? EFFORT_FIELDS[0]!.field, extras.effort);
   for (const habit of pattern?.habits ?? []) put(habit.field, habit.value);
   return out;

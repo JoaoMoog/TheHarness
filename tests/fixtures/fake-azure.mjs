@@ -433,6 +433,12 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
         return;
       }
       // O padrão do board: os cards mais novos da área do time.
+      // Os cards de cima do board (Épicos, Features): os ancestrais conhecidos.
+      if (query.includes('[System.AreaPath] UNDER') && query.includes("NOT IN GROUP 'Microsoft.RequirementCategory'")) {
+        const ids = project === 'Pagamentos' ? ANCESTORS.map((card) => card.id) : [];
+        json(200, { queryType: 'flat', workItems: ids.map((id) => ({ id })) });
+        return;
+      }
       if (query.includes('[System.AreaPath] UNDER') && query.includes('[System.CreatedDate]')) {
         const ids = project === 'Pagamentos' ? [101, 102, 103] : [];
         json(200, { queryType: 'flat', workItems: ids.map((id) => ({ id })) });

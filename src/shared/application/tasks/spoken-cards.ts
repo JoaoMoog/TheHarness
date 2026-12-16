@@ -5,7 +5,7 @@ import { basicModel } from '../../domain/tasks/teams';
 import { cardFieldsOf } from '../../domain/tasks/cards';
 import { boardFieldsOf, storyHtml } from '../../domain/tasks/board-pattern';
 import type { BoardPattern } from '../../domain/tasks/board-pattern';
-import { cleanSpokenCards, inboxTextOf, parentOptions, plainSpokenCards, readSpokenAnswer } from '../../domain/tasks/spoken-cards';
+import { cleanSpokenCards, inboxTextOf, parentOptions, plainSpokenCards, readSpokenAnswer, withBoardParents } from '../../domain/tasks/spoken-cards';
 import type { SpokenCreated, SpokenDraft } from '../../domain/tasks/spoken-cards';
 import { variableValue } from '../../domain/connections/variables';
 import * as connected from '../../domain/connections/connected-state';
@@ -84,16 +84,17 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
       const system = snapshot.systems.find((each) => each.id === systemId) ?? (systemId ? undefined : snapshot.systems.length === 1 ? snapshot.systems[0] : undefined);
       const where = whereOf(system?.id);
       const types = where ? (await cardTypesIn(snapshot, services, where.project)).map((type) => type.name) : [];
-      const parents = parentOptions(snapshot.tasks, system?.id);
-      const chosen = system?.id ?? where?.systemId;
       const board = where ? await patternOf(where) : undefined;
+      // Os cards de cima do board escolhido vêm antes: é lá que o card novo mora.
+      const parents = withBoardParents(parentOptions(snapshot.tasks, system?.id), board?.containers);
+      const chosen = system?.id ?? where?.systemId;
       const base = {
         said,
         ...(chosen ? { systemId: chosen } : {}),
         goes: where ? ('azure' as const) : ('inbox' as const),
         types,
         parents,
-        ...(board ? { board } : {}),
+        ...(board ? { board, ...(where ? { boardOf: where.systemId } : {}) } : {}),
         ...(ready?.title.trim() ? { known: true as const } : {}),
       };
 
@@ -116,7 +117,7 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
             today: now().slice(0, 10),
             ...(system ? { system: system.name } : {}),
             types,
-            parents: parents.map((parent) => ({ id: parent.id, type: parent.type, title: redactSecrets(parent.title) })),
+            parents: parents.map((parent) => ({ id: parent.id, type: parent.type, title: redactSecrets(parent.title), ...(parent.parentId !== undefined ? { parentId: parent.parentId } : {}) })),
             ...(known
               ? {
                   known: {
@@ -180,7 +181,8 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
       const snapshot = read();
       const target = await azure.cardTarget(where.org, where.project, where.board);
       const known = await cardTypesIn(snapshot, services, where.project);
-      const board = draft.board ?? (await patternOf(where));
+      // O padrão lido é do board do sistema de quando o rascunho foi montado; trocado o sistema, é lido de novo.
+      const board = draft.board && draft.boardOf === where.systemId ? draft.board : await patternOf(where);
       const account = connected.connectionOf(snapshot, 'azure')?.account;
       let problem: string | undefined;
       for (const card of cards) {
@@ -193,7 +195,7 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
           type.fields,
         );
         // O padrão do board: tags, sprint, datas, esforço e os campos que o time sempre preenche.
-        const fields = [...base, ...boardFieldsOf(card, board, type.fields, base)];
+        const fields = [...base, ...boardFieldsOf({ ...card, ...(card.story ? { progress: card.story.progress } : {}) }, board, type.fields, base)];
         const parentId =
           card.parent?.kind === 'card' ? card.parent.id : card.parent?.kind === 'draft' ? created.find((made) => made.draftId === card.parent?.id)?.cardId : undefined;
         try {

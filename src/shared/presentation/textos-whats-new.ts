@@ -18,6 +18,20 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.80.0',
+    items: [
+      {
+        title: 'O card da sessão já nasce no lugar certo',
+        text: 'Em "Criar card" de uma sessão do VS Code, o Maestro escolhe o sistema pelo repositório onde você trabalhou, e o card vai para o board dele. A IA calcula o andamento pelo que já foi feito (commits, testes, PR) e estima as horas da tarefa toda: a estimativa e o que falta vão para o card.',
+        go: { label: 'Ver as sessões', to: { modal: 'code-sessions' } },
+      },
+      {
+        title: '"Fica dentro de" com os cards que servem',
+        text: 'A lista mostra só os cards de cima do board no nível certo (um Bug ou uma História fica numa Feature; uma Feature num Épico), os mais parecidos primeiro, já com a escolha da IA. Se nenhum serve, a IA sugere criar uma Feature nova, marcada como "Novo", e o card fica dentro dela. Nada é criado antes do seu "Criar".',
+      },
+    ],
+  },
+  {
     version: '0.79.0',
     items: [
       {

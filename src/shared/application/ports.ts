@@ -1080,7 +1080,7 @@ export type AssistInput =
       today: string;
       system?: string;
       types: string[];
-      parents: Array<{ id: number; type: string; title: string }>;
+      parents: Array<{ id: number; type: string; title: string; parentId?: number }>;
       /** O card já escrito de onde a IA parte (uma tarefa, um pedido, uma sessão do VS Code), com os fatos que se sabem. */
       known?: { title: string; summary: string; acceptance: string[]; type?: string; facts: string[] };
       /** Como o time preenche os cards do board: tags, sprints, se usa datas, o esforço e títulos de exemplo. */

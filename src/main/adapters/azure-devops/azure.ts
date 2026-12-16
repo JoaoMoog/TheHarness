@@ -13,7 +13,7 @@ import { findSecretsInLog } from '@shared/domain/delivery/log-secrets';
 import { advsecBase, readAzureAlert } from '@shared/domain/quality/security-alerts';
 import { MAX_DEPTH, movesFrom, pathsOf, sortChildren } from '@shared/domain/tasks/cards';
 import { BOARD_SAMPLE_MAX, boardPatternOf } from '@shared/domain/tasks/board-pattern';
-import type { BoardIteration, BoardPattern, BoardSample } from '@shared/domain/tasks/board-pattern';
+import type { BoardContainer, BoardIteration, BoardPattern, BoardSample } from '@shared/domain/tasks/board-pattern';
 import { TEAM_BRANCHES_PER_REPOSITORY, TEAM_FILES_PER_BRANCH } from '@shared/domain/delivery/team';
 import type { FoundBranch, TeamBuild, TeamPullRequest } from '@shared/domain/delivery/team';
 import { NOTICE_TAG, noticeCardType, noticeDescription, noticeTitle, readNoticeText } from '@shared/domain/delivery/homolog-notice';
@@ -42,6 +42,8 @@ import type { Http } from '../http';
 const API = 'api-version=7.1';
 /** Por quanto tempo o padrão do board lido vale: o time não muda de jeito a cada minuto. */
 const PATTERN_MS = 10 * 60_000;
+/** Quantos cards de cima (Iniciativas, Épicos, Features) do board são lidos. */
+const CONTAINERS_MAX = 60;
 /** Quantos alertas de segurança por repositório: os mais graves primeiro; o resto fica no Azure. */
 const SECURITY_ALERTS_TOP = 200;
 /** Os comentários em cards ainda estão em preview na interface do Azure DevOps. */
@@ -785,7 +787,25 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
             return [{ path: each.path, name: each.name ?? each.path, when, ...(start ? { start } : {}), ...(finish ? { finish } : {}) }];
           });
         }
-        return boardPatternOf(samples, iterations);
+        // Os cards de cima abertos do board: onde um card novo pode ficar (Iniciativa › Épico › Feature).
+        const containersQuery = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AreaPath] UNDER '${area}' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.RequirementCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.BugCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.TaskCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.HiddenCategory' AND [System.State] NOT IN ('Closed', 'Done', 'Removed', 'Resolved', 'Completed', 'Cut') ORDER BY [System.ChangedDate] DESC`;
+        const containerIds = (await idsOf(at, project, containersQuery, authorization, signal).catch(() => [] as number[])).slice(0, CONTAINERS_MAX);
+        const containers: BoardContainer[] = [];
+        if (containerIds.length > 0) {
+          const { data } = await http
+            .json<{ value?: Array<WorkItemEntry | null> }>(
+              `${at}/_apis/wit/workitems?ids=${containerIds.join(',')}&fields=System.Id,System.WorkItemType,System.Title,System.Parent&errorPolicy=omit&${API}`,
+              { auth: authorization, signal },
+            )
+            .catch(() => ({ data: { value: [] as Array<WorkItemEntry | null> } }));
+          for (const entry of data.value ?? []) {
+            const fields = entry?.fields;
+            if (!entry || !fields) continue;
+            const parent = fields['System.Parent'];
+            containers.push({ id: entry.id, type: String(fields['System.WorkItemType'] ?? ''), title: String(fields['System.Title'] ?? ''), ...(typeof parent === 'number' ? { parentId: parent } : {}) });
+          }
+        }
+        return { ...boardPatternOf(samples, iterations), containers };
       })();
       pattern.catch(() => patterns.delete(key));
       patterns.set(key, { at: Date.now(), pattern });

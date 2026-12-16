@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { boardFieldsOf, boardPatternOf, fieldLabel, storyHtml, storyText, tagsValue } from '@shared/domain/tasks/board-pattern';
+import { boardFieldsOf, boardPatternOf, cardLevel, fieldLabel, parentsThatFit, storyHtml, storyText, tagsValue } from '@shared/domain/tasks/board-pattern';
 import type { BoardSample } from '@shared/domain/tasks/board-pattern';
 import { createAzureService } from '../../src/main/adapters/azure-devops/azure';
 import { createHttp } from '../../src/main/adapters/http';
@@ -57,6 +57,29 @@ describe('o padrão do board', () => {
     expect(boardFieldsOf({ iteration: '' }, pattern, []).map((field) => field.path)).toEqual([]);
   });
 
+  it('"fica dentro de": só o nível logo acima, os mais parecidos primeiro', () => {
+    expect(['Iniciativa', 'Epic', 'Épico', 'Feature', 'Bug', 'User Story', 'Task', 'Quick Win'].map(cardLevel)).toEqual([4, 3, 3, 2, 1, 1, 0, 1]);
+    const options = [
+      { id: 1, type: 'Initiative', title: 'Pagamentos 2027' },
+      { id: 2, type: 'Epic', title: 'Relatórios' },
+      { id: 3, type: 'Feature', title: 'Limites do Pix' },
+      { id: 4, type: 'Feature', title: 'Relatório mensal de pagamentos' },
+    ];
+    expect(parentsThatFit('Bug', 'Estorno some do relatório mensal', options).map((each) => each.id)).toEqual([4, 3]);
+    expect(parentsThatFit('Feature', 'x', options).map((each) => each.id)).toEqual([2]);
+    // Sem nenhum do nível logo acima, os de mais acima.
+    expect(parentsThatFit('Bug', 'x', options.slice(0, 2)).map((each) => each.id)).toEqual([2, 1]);
+  });
+
+  it('horas: a estimativa e o que falta pelo andamento, só se o tipo tem os campos', () => {
+    const fields = ['Microsoft.VSTS.Scheduling.OriginalEstimate', 'Microsoft.VSTS.Scheduling.RemainingWork'];
+    expect(boardFieldsOf({ hours: 10, progress: 60 }, undefined, fields).map((field) => [field.path, field.value])).toEqual([
+      ['/fields/Microsoft.VSTS.Scheduling.OriginalEstimate', 10],
+      ['/fields/Microsoft.VSTS.Scheduling.RemainingWork', 4],
+    ]);
+    expect(boardFieldsOf({ hours: 10 }, undefined, [])).toEqual([]);
+  });
+
   it('a descrição padrão: resumo, o que foi pedido, o que foi feito e como está', () => {
     const story = { asked: 'O João pediu o <limite> noturno.', done: '', next: 'Falta o teste', progress: 42 };
     const html = storyHtml('Limite do Pix à noite.', story);
@@ -93,6 +116,11 @@ describe('o padrão do board no Azure', () => {
     ]);
     const read = fake.calls.find((call) => call.path.endsWith('/_apis/wit/workitems') && call.query.includes('ids=101'));
     expect(read?.query).not.toContain('fields=');
+    expect(pattern.containers?.map((each) => [each.id, each.type, each.parentId])).toEqual([
+      [20, 'Feature', 10],
+      [10, 'Epic', 1],
+      [1, 'Initiative', undefined],
+    ]);
     await azure.boardPattern!(fake.org, 'Pagamentos', 'Squad Boletos');
     expect(fake.calls.filter((call) => call.path.endsWith('/teamsettings/iterations'))).toHaveLength(1);
   });

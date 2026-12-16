@@ -183,8 +183,11 @@ describe('criar os cards', () => {
     const ready = { title: ' Trocar o botão ', summary: 'Diz Enviar.', acceptance: ['Diz Pagar.', ''], type: 'Bug' };
     const withAi = await host(fakes()).actions.understandSpokenCards({ text: 'qualquer', ready });
     expect(withAi).toMatchObject({ by: 'ai', known: true });
-    expect(withAi.cards).toHaveLength(1);
-    expect(withAi.cards[0]?.story?.asked).toBeTruthy();
+    // Nenhuma Feature do board fala de botão: a IA propõe uma Feature nova antes, e o card fica dentro dela.
+    expect(withAi.cards).toHaveLength(2);
+    expect(withAi.cards[0]).toMatchObject({ proposed: true, type: 'Feature', parent: { kind: 'card', id: 7110 } });
+    expect(withAi.cards[1]).toMatchObject({ parent: { kind: 'draft', id: 'c1' } });
+    expect(withAi.cards[1]?.story?.asked).toBeTruthy();
 
     const noAi = await host(fakes(), (snapshot) => ({ ...snapshot, features: { ...snapshot.features, ai: false } })).actions.understandSpokenCards({ text: 'qualquer', ready });
     expect(noAi.by).toBe('kept');
@@ -215,6 +218,36 @@ describe('criar os cards', () => {
     expect(description).toContain('<h3>O que foi pedido</h3>');
     expect(description).toContain('<h3>Como está</h3>');
     expect(description).toContain('Andamento: 0%');
+  });
+
+  it('o card de uma sessão fica na Feature do board que combina, com andamento e horas pelo que já foi feito', async () => {
+    const { actions, created } = host(fakes());
+    const ready = {
+      title: 'Estornos no relatório mensal',
+      summary: 'Inclui os estornos no relatório.',
+      acceptance: [],
+      facts: ['Commits feitos durante a sessão: 3', 'Testes mexidos: não'],
+    };
+    const draft = await actions.understandSpokenCards({ text: 'x', ready });
+    expect(draft.parents.slice(0, 3).map((parent) => parent.id)).toEqual([7100, 7110, 7111]);
+    expect(draft.cards).toHaveLength(1);
+    expect(draft.cards[0]).toMatchObject({ parent: { kind: 'card', id: 7120 }, hours: 10, story: { progress: 60 } });
+
+    await actions.createSpokenCards(draft);
+    const fields = new Map(created[0]!.fields.map((field) => [field.path, field.value]));
+    expect(fields.get('/fields/Microsoft.VSTS.Scheduling.OriginalEstimate')).toBe(10);
+    expect(fields.get('/fields/Microsoft.VSTS.Scheduling.RemainingWork')).toBe(4);
+    expect(created[0]!.links).toEqual([{ kind: 'parent', id: 7120 }]);
+  });
+
+  it('a Feature nova proposta é criada antes, e o card fica dentro dela', async () => {
+    const { actions, created } = host(fakes());
+    const draft = await actions.understandSpokenCards({ text: 'x', ready: { title: 'Trocar o cliente HTTP do aprovador', summary: '', acceptance: [] } });
+    await actions.createSpokenCards(draft);
+    expect(created.map((card) => [card.type, card.links])).toEqual([
+      ['Feature', [{ kind: 'parent', id: 7110 }]],
+      ['User Story', [{ kind: 'parent', id: expect.any(Number) }]],
+    ]);
   });
 
   it('nada vai para o Azure só por entender a fala', async () => {

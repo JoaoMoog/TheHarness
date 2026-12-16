@@ -120,6 +120,9 @@ export function sessionComment(session: LinkedCodeSession, repositories: readonl
   return lines.join('\n');
 }
 
+/** Um arquivo de teste: pela pasta ou pelo nome (Tests, .test., .spec., _test). */
+const TEST_FILE = /(^|[\\/])(tests?|__tests__|specs?)[\\/]|[._-](test|tests|spec)\.[a-z0-9]+$|Tests?\.cs$/i;
+
 /** Um texto de sessão sem o que atrapalha num card: barras, caminhos, pontos soltos e espaços. */
 export function tidySessionText(text: string): string {
   return text
@@ -148,7 +151,9 @@ export function sessionCard(session: LinkedCodeSession): { title: string; summar
     `Onde: ${session.app}${session.repositoryName ? `, repositório ${session.repositoryName}` : ''}${session.branchSeen ? `, branch ${session.branchSeen}` : ''}`,
     `Quando: de ${session.startedAt.slice(0, 16).replace('T', ' ')} a ${session.lastAt.slice(0, 16).replace('T', ' ')} (${duration(minutesOf(session))}), ${plural(session.turns, 'pedido', 'pedidos')} ao Copilot`,
     ...session.commits.slice(0, 10).map((commit) => `Commit ${commit.sha.slice(0, 7)} em ${commit.at.slice(0, 10)}: ${tidySessionText(commit.subject)}`),
-    ...(session.files.length > 0 ? [`Arquivos mexidos: ${[...new Set(session.files.map(fileName))].slice(0, 12).join(', ')}`] : []),
+    `Commits feitos durante a sessão: ${session.commits.length}`,
+    ...(session.files.length > 0 ? [`Arquivos mexidos (${session.files.length}): ${[...new Set(session.files.map(fileName))].slice(0, 12).join(', ')}`] : []),
+    `Testes mexidos: ${session.files.some((file) => TEST_FILE.test(file)) || session.commits.some((commit) => /\btest|\bteste|\bspec\b/i.test(commit.subject)) ? 'sim' : 'não'}`,
     ...(session.request ? [`Pedido de ${session.request.from ?? 'alguém'}${session.request.chat ? ` (${session.request.chat})` : ''}`] : []),
     ...(session.maybeRequest ? [`Pedido parecido de ${session.maybeRequest.from ?? 'alguém'}: ${tidySessionText(session.maybeRequest.text).slice(0, 200)}`] : []),
   ];

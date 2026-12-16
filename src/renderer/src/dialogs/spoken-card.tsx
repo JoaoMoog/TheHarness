@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { MAX_SPOKEN_CARDS, cleanSpokenCards } from '@shared/domain/tasks/spoken-cards';
 import type { SpokenCard, SpokenCreated, SpokenDraft, SpokenParent } from '@shared/domain/tasks/spoken-cards';
+import { parentsThatFit } from '@shared/domain/tasks/board-pattern';
 import type { BoardPattern, CardStory } from '@shared/domain/tasks/board-pattern';
 import { Button, CancelButton, Field, Modal, Select, TextArea, TextInput, ToneIcon, cx, useDismiss } from '@/components/kit';
 import { Spinner } from '@/components/ui/spinner';
@@ -20,6 +21,8 @@ import { t } from '@/textos';
  */
 
 const s = t.spoken;
+/** Quantos cards de cima o "Fica dentro de" mostra antes de "Mostrar todos". */
+const PARENTS_SHOWN = 8;
 
 type Stage =
   | { kind: 'say' }
@@ -381,6 +384,12 @@ function CardEditor({
   const id = useId();
   const before = all.slice(0, index);
   const typeIsKnown = !card.type || draft.types.includes(card.type);
+  // "Fica dentro de": só os cards de cima do nível certo para o tipo, os mais parecidos primeiro (e o escolhido, sempre).
+  const [allParents, setAllParents] = useState(false);
+  const fitting = parentsThatFit(card.type || 'User Story', card.title, draft.parents).slice(0, PARENTS_SHOWN);
+  const chosenParent = card.parent?.kind === 'card' ? draft.parents.find((parent) => parent.id === (card.parent as { id: number }).id) : undefined;
+  const shownParents = allParents ? draft.parents : chosenParent && !fitting.includes(chosenParent) ? [chosenParent, ...fitting] : fitting;
+  const titleOf = new Map(draft.parents.map((parent) => [parent.id, parent.title]));
   const withParent = (value: string): SpokenCard => {
     const { parent: _old, ...rest } = card;
     const parent = parentOf(value);
@@ -389,9 +398,17 @@ function CardEditor({
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4" data-spoken-card={card.id}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">{single ? s.theCard : s.card(index + 1)}</h3>
+        <h3 className="inline-flex items-center gap-2 text-sm font-semibold">
+          {single ? s.theCard : s.card(index + 1)}
+          {card.proposed ? (
+            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-caption font-medium text-foreground" data-testid="spoken-proposed">
+              {s.proposed}
+            </span>
+          ) : null}
+        </h3>
         {single ? null : <Button size="sm" variant="ghost" aria-label={`${s.remove}: ${s.card(index + 1)}`} onClick={onRemove} icon={<Trash2 aria-hidden className="size-4" />} />}
       </div>
+      {card.proposed ? <p className="text-caption text-muted-foreground">{s.proposedHint}</p> : null}
       <div className={cx('grid gap-3', draft.types.length > 0 && 'sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]')}>
         {draft.types.length > 0 ? (
           <div className="flex min-w-0 flex-col gap-1.5">
@@ -421,7 +438,7 @@ function CardEditor({
         </label>
         <TextArea grow id={`${id}-summary`} className="min-h-12" value={card.summary} onChange={(event) => onChange({ ...card, summary: event.target.value })} />
       </div>
-      <StoryEditor card={card} onChange={onChange} />
+      {card.proposed && !card.story ? null : <StoryEditor card={card} onChange={onChange} />}
       {draft.goes === 'azure' ? <PlanningEditor card={card} board={draft.board} onChange={onChange} /> : null}
       <details className="group">
         <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground">
@@ -456,16 +473,25 @@ function CardEditor({
                 ))}
               </optgroup>
             ) : null}
-            {draft.parents.length > 0 ? (
-              <optgroup label={s.parentCardGroup}>
-                {draft.parents.map((parent) => (
+            {shownParents.length > 0 ? (
+              <optgroup label={allParents ? s.parentCardGroup : s.parentFitGroup(card.type)}>
+                {shownParents.map((parent) => (
                   <option key={parent.id} value={`c:${parent.id}`}>
-                    {s.parentCard(parent.id, parent.type, parent.title)}
+                    {s.parentCard(parent.id, parent.type, parent.title, parent.parentId !== undefined ? titleOf.get(parent.parentId) : undefined)}
                   </option>
                 ))}
               </optgroup>
             ) : null}
           </Select>
+          {draft.parents.length > fitting.length || allParents ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-caption text-muted-foreground">{allParents ? null : s.parentHint(shownParents.length, draft.parents.length)}</span>
+              <label className="inline-flex items-center gap-2 text-caption">
+                <input type="checkbox" checked={allParents} onChange={(event) => setAllParents(event.target.checked)} className="size-4 accent-primary" />
+                {s.parentShowAll}
+              </label>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </li>
@@ -528,7 +554,7 @@ function PlanningEditor({ card, board, onChange }: { card: SpokenCard; board: Bo
   const current = board?.iterations.find((each) => each.when === 'current');
   const sprint = card.iteration ?? current?.path ?? '';
   const habits = (board?.habits ?? []).map((habit) => `${habit.label}: ${habit.value}`).join(' · ');
-  const without = (key: 'start' | 'target' | 'effort'): SpokenCard => {
+  const without = (key: 'start' | 'target' | 'effort' | 'hours'): SpokenCard => {
     const { [key]: _gone, ...rest } = card;
     return rest;
   };
@@ -597,6 +623,29 @@ function PlanningEditor({ card, board, onChange }: { card: SpokenCard; board: Bo
               onChange(event.target.value && value > 0 ? { ...card, effort: value } : without('effort'));
             }}
           />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <label htmlFor={`${id}-hours`} className="text-sm font-medium">
+            {s.hours}
+          </label>
+          <TextInput
+            id={`${id}-hours`}
+            type="number"
+            min={0}
+            step={0.5}
+            inputMode="decimal"
+            aria-describedby={card.hours ? `${id}-hours-left` : undefined}
+            value={card.hours ?? ''}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              onChange(event.target.value && value > 0 ? { ...card, hours: value } : without('hours'));
+            }}
+          />
+          {card.hours ? (
+            <span id={`${id}-hours-left`} className="text-caption text-muted-foreground">
+              {s.hoursLeft(Math.round(card.hours * (1 - (card.story?.progress ?? 0) / 100) * 10) / 10)}
+            </span>
+          ) : null}
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
           <label htmlFor={`${id}-start`} className="text-sm font-medium">

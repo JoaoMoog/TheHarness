@@ -25,10 +25,22 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.78.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.80.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.80.0
+
+- **O card da sessão já nasce no lugar certo.** Em "Criar card" de uma sessão do VS Code, o Maestro escolhe o sistema pelo repositório onde você trabalhou, e o card vai para o board dele. A IA calcula o andamento pelo que já foi feito (commits, testes, PR) e estima as horas da tarefa toda: a estimativa e o que falta vão para o card.
+- **"Fica dentro de" com os cards que servem.** A lista mostra só os cards de cima do board no nível certo (um Bug ou uma História fica numa Feature; uma Feature num Épico), os mais parecidos primeiro, já com a escolha da IA. Se nenhum serve, a IA sugere criar uma Feature nova, marcada como "Novo", e o card fica dentro dela. Nada é criado antes do seu "Criar".
+
+### 0.79.0
+
+- **Uma coisa por vez.** A Sala mostra a tarefa em que você está, o próximo passo pequeno (o Copilot sugere um de até 15 minutos) e as de hoje. O resto fica a um clique, em "Ver a Sala inteira". Dá para desligar em Ajustes.
+- **Trocar de tarefa sem perder o fio.** Antes de trocar, um modal guarda onde você parou e o próximo passo. Se a troca foi por urgência ou por um pedido, a tarefa deixada fica guardada e o Maestro oferece voltar a ela. Ao voltar depois de 20 minutos longe, ele mostra onde você estava.
+- **As de hoje, e a ordem só muda se você aceitar.** De manhã, escolha até três tarefas para o dia, com uma para um dia difícil. Quando algo urgente aparece, o Maestro pergunta antes de mudar a ordem. "Anotar para depois" guarda uma ideia sem você sair da tarefa.
+- **Menos interrupção.** Os avisos que não são urgentes chegam juntos (11:00 e 15:00, você muda em Ajustes); produção, Subidas e pedidos urgentes chegam na hora. A Sala mostra quanto falta até a próxima reunião, pergunta depois de 1 h 30 min na mesma tarefa e, 10 minutos antes de uma reunião, oferece guardar onde você parou. O "Feito hoje" se monta sozinho.
 
 ### 0.78.0
 
@@ -546,7 +558,21 @@ vira material, e a IA (modelo básico) escreve o card limpo. Sem a IA, vai como 
 Código: `domain/tasks/board-pattern.ts`, `application/tasks/spoken-cards.ts`, o prompt
 `spoken-cards` em `main/adapters/ai/prompts.ts` e `dialogs/spoken-card.tsx`.
 
-## Rodadas até a 0.18.0
+## Card da sessão no lugar certo (0.80.0)
+
+- **Sistema:** "Criar card" numa sessão do VS Code escolhe o sistema cujo `repositoryIds` tem o
+  repositório da sessão (ou o da tarefa ligada), e o card vai para o board dele.
+- **Onde fica na árvore:** `boardPattern` também lê os cards de cima abertos da área do time
+  (tudo que não é história, bug, task nem escondido: Iniciativas, Épicos, Features), até 60, com o
+  pai de cada um. Eles vêm antes na lista de pais. A IA escolhe o do nível logo acima
+  (Iniciativa › Épico › Feature › História/Bug › Task); sem nenhum que combine, propõe uma Feature
+  nova (`proposed`) dentro do Épico certo, e o card fica dentro dela. O "Fica dentro de" mostra só
+  os do nível certo (`parentsThatFit`), os mais parecidos primeiro, com "Mostrar todos".
+- **Andamento e horas:** a IA recebe quantos commits a sessão teve e se mexeu em testes, e usa uma
+  régua (commit sem teste 50–70%, com teste 75–85%, PR 90%). Estima as horas da tarefa toda:
+  vão em `OriginalEstimate`, e o que falta pelo andamento em `RemainingWork`, quando o tipo tem.
+
+
 
 O app está sendo feito em rodadas pequenas, cada uma para você testar.
 

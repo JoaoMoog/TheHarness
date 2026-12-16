@@ -38,6 +38,10 @@ export interface SpokenCard {
   target?: string;
   /** O esforço no campo que o time usa (Story Points, Effort...). */
   effort?: number;
+  /** Horas estimadas para a tarefa toda (vai na estimativa original; o que falta, no trabalho restante). */
+  hours?: number;
+  /** Um card de cima que a IA propõe criar porque nenhum dos que existem serve (uma Feature nova). */
+  proposed?: true;
 }
 
 /** Um card que já existe e pode ser o pai: uma Feature, um Épico, uma história... */
@@ -45,6 +49,8 @@ export interface ParentOption {
   id: number;
   type: string;
   title: string;
+  /** O card de cima dele, quando se sabe: para mostrar a trilha. */
+  parentId?: number;
 }
 
 /** O rascunho dos cards, para conferir antes de criar. */
@@ -67,6 +73,8 @@ export interface SpokenDraft {
   parents: ParentOption[];
   /** Como o time preenche os cards do board escolhido (tags, sprints, datas, esforço e campos de sempre). */
   board?: BoardPattern;
+  /** O sistema de cujo board o padrão foi lido. */
+  boardOf?: string;
   credits?: number;
   model?: string;
   /**
@@ -109,8 +117,12 @@ export function parentOptions(tasks: readonly Task[], systemId?: string): Parent
   const found = new Map<number, ParentOption>();
   const open = tasks.filter((task) => task.stage !== 'done' && !task.archivedAt && (!systemId || !task.systemId || task.systemId === systemId));
   for (const task of open) {
-    for (const ancestor of [...(task.card?.path ?? [])].reverse())
-      if (!found.has(ancestor.id)) found.set(ancestor.id, { id: ancestor.id, type: ancestor.type, title: ancestor.title });
+    const path = task.card?.path ?? [];
+    for (let index = path.length - 1; index >= 0; index--) {
+      const ancestor = path[index]!;
+      const above = path[index - 1]?.id;
+      if (!found.has(ancestor.id)) found.set(ancestor.id, { id: ancestor.id, type: ancestor.type, title: ancestor.title, ...(above !== undefined ? { parentId: above } : {}) });
+    }
   }
   for (const task of open) {
     const type = task.card?.type ?? task.cardType ?? '';
@@ -119,6 +131,21 @@ export function parentOptions(tasks: readonly Task[], systemId?: string): Parent
   }
   return [...found.values()].slice(0, MAX_PARENT_OPTIONS);
 }
+
+/**
+ * Os pais possíveis com os cards de cima do board escolhido (Iniciativas,
+ * Épicos e Features abertos na área do time) na frente: é lá que o card vai
+ * morar. Os que vêm das tarefas da pessoa completam a lista.
+ */
+export function withBoardParents(parents: readonly ParentOption[], containers: readonly ParentOption[] | undefined): ParentOption[] {
+  const found = new Map<number, ParentOption>();
+  for (const container of containers ?? []) found.set(container.id, container);
+  for (const parent of parents) if (!found.has(parent.id)) found.set(parent.id, parent);
+  return [...found.values()].slice(0, MAX_BOARD_PARENTS);
+}
+
+/** Quantos cards de cima vão para a IA escolher, somando o board e as tarefas. */
+export const MAX_BOARD_PARENTS = 80;
 
 /* ---------------------------------------------------------- pelas regras */
 
@@ -259,6 +286,9 @@ function extrasOf(entry: Record<string, unknown>, board: BoardPattern | undefine
   const target = typeof entry['target'] === 'string' && DAY.test(entry['target']) ? entry['target'] : undefined;
   if (start) out.start = start;
   if (target && (!start || target >= start)) out.target = target;
+  const hours = entry['hours'];
+  if (typeof hours === 'number' && Number.isFinite(hours) && hours > 0 && hours <= 2000) out.hours = Math.round(hours * 2) / 2;
+  if (entry['proposed'] === true) out.proposed = true;
   const effort = entry['effort'];
   if (typeof effort === 'number' && Number.isFinite(effort) && effort > 0 && effort <= 1000) out.effort = Math.round(effort * 10) / 10;
   return out;

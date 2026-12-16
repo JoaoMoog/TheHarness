@@ -760,8 +760,10 @@ export const SPOKEN_CARDS_SCHEMA = {
           start: { type: ['string', 'null'] },
           target: { type: ['string', 'null'] },
           effort: { type: ['number', 'null'] },
+          hours: { type: ['number', 'null'] },
+          proposed: { type: 'boolean' },
         },
-        required: ['title', 'summary', 'acceptance', 'type', 'parent', 'parentCard', 'asked', 'done', 'next', 'progress', 'tags', 'iteration', 'start', 'target', 'effort'],
+        required: ['title', 'summary', 'acceptance', 'type', 'parent', 'parentCard', 'asked', 'done', 'next', 'progress', 'tags', 'iteration', 'start', 'target', 'effort', 'hours', 'proposed'],
         additionalProperties: false,
       },
     },
@@ -1231,15 +1233,18 @@ export function assistPrompt(input: AssistInput): string {
         ? 'Uma pessoa quer registrar no board do Azure DevOps um trabalho que o Maestro já conhece (uma tarefa, um pedido ou uma sessão do GitHub Copilot no VS Code). O material abaixo é bruto: pode ter barras, pontos soltos, pedaços de prompt, nomes de arquivo e commits. Escreva um card decente, completo e pronto para o time ler, em português do Brasil:'
         : 'Uma pessoa clicou no microfone e pediu, falando, para registrar trabalho no board do Azure DevOps. A fala virou texto e pode ter erros de transcrição e palavras de quem fala com alguém ("registra aí para mim", "tipo", "né"). Transforme o pedido em cards completos, em português do Brasil:',
       known
-        ? '- "cards": um só.'
+        ? '- "cards": o card do trabalho. Só quando nenhum card de cima abaixo serve para ele, ponha ANTES um card de cima novo (normalmente uma Feature) com "proposed": true, e o card do trabalho com "parent": 1.'
         : '- "cards": normalmente um só. Mais de um só quando a pessoa pediu claramente vários ("três histórias", "um card para X e outro para Y") ou um card com outros dentro; no máximo 6.',
       '- "title": curto e claro, como um título de card (sem "registra", "criar card de", "para mim", sem barra, ponto final nem caminho de arquivo), começando pelo que entrega. Siga o jeito dos títulos do time, quando houver exemplos. Ex.: "registra uma atividade para mim de criação de aprovação" vira "Criação de aprovação".',
       '- "summary": uma ou duas frases dizendo o que é e para quê (vai no topo da descrição).',
-      '- A descrição segue um padrão em três partes: "asked" (o que foi pedido e por quem, se souber: uma a três frases limpas, sem copiar prompt), "done" (o que já foi feito, pelos commits, arquivos e o que o material mostra; vazio se ainda não começou) e "next" (o que falta ou o próximo passo, uma frase). "progress": o andamento de 0 a 100, estimado pelo que já foi feito (0 se não começou; 100 só se está pronto).',
+      '- A descrição segue um padrão em três partes: "asked" (o que foi pedido e por quem, se souber: uma a três frases limpas, sem copiar prompt), "done" (o que já foi feito, pelos commits, arquivos e o que o material mostra; vazio se ainda não começou) e "next" (o que falta: testes, revisão, PR, homologação; uma frase).',
+      '- "progress": o andamento de 0 a 100, calculado pelo que já foi feito e o que falta, nesta régua: 0 nada feito; 20–40 começou (pedidos ao Copilot, sem commit); 50–70 a mudança está nos commits mas faltam testes; 75–85 mudança e testes feitos, falta PR/revisão; 90 PR aberto ou em homologação; 100 só se está em produção.',
+      '- "hours": quantas horas a tarefa toda leva (o já feito mais o que falta), para ir na estimativa do card. Use o tempo da sessão, o número de commits e arquivos como base, e some o que falta (testes, revisão, homologação). Arredonde para meia hora.',
       '- "acceptance": três a seis critérios de aceite curtos e verificáveis (num Bug, o que prova que foi corrigido). Não invente regra de negócio.',
       `- "type": exatamente um destes tipos do projeto, ou null para o padrão do time: ${JSON.stringify(input.types)}. Algo quebrado é Bug (ou o tipo de defeito da lista); funcionalidade para quem usa é User Story (ou Product Backlog Item, Requirement); algo grande com várias histórias é Feature; acima disso, Epic.`,
       '- "parent": quando um card fica dentro de outro card desta mesma resposta, o número dele (contando de 1, sempre um card de antes); senão null.',
-      '- "parentCard": quando o pedido diz (ou deixa bem claro) que o card fica dentro de um dos cards que já existem abaixo, o "id" dele; senão null. Nunca invente id.',
+      '- "parentCard": onde o card fica na árvore, entre os cards que já existem abaixo ("id"). A ordem é Iniciativa › Épico › Feature › História/Bug › Task: escolha um card do nível logo acima (um Bug ou uma História fica numa Feature; uma Feature num Épico; um Épico numa Iniciativa) cujo assunto combina com o card (sistema, tela, regra). Na dúvida entre dois, o mais específico. null se nenhum combina. Nunca invente id.',
+      '- "proposed": true só no card de cima novo que você propõe criar porque nenhum existente serve; esse card fica no Épico (ou Iniciativa) que combina, por "parentCard". Nos outros, false.',
       board?.tags.length
         ? '- "tags": uma a três tags, de preferência exatamente como o time já escreve (lista em <tags_do_time>); uma nova só se nenhuma serve.'
         : '- "tags": uma ou duas tags curtas do assunto (o sistema, a área), ou vazio.',
@@ -1264,7 +1269,7 @@ export function assistPrompt(input: AssistInput): string {
           ]
         : []),
       '<cards-que-ja-existem>',
-      ...input.parents.map((parent) => `- id ${parent.id} (${asData(parent.type)}): ${asData(parent.title)}`),
+      ...input.parents.map((parent) => `- id ${parent.id} (${asData(parent.type)}${parent.parentId !== undefined ? `, dentro do ${parent.parentId}` : ''}): ${asData(parent.title)}`),
       '</cards-que-ja-existem>',
       ...(known
         ? [

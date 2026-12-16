@@ -183,8 +183,14 @@ function SessionRow({ session, notify }: { session: LinkedCodeSession; notify: (
   function createCard(): void {
     const card = sessionCard(session);
     const request = session.maybeRequest;
+    // O sistema sai do repositório da sessão (ou da tarefa ligada): o card vai para o board dele.
+    const systemId =
+      snapshot.systems.find((system) => session.repositoryId && system.repositoryIds.includes(session.repositoryId))?.id ??
+      snapshot.tasks.find((task) => task.id === session.taskId)?.systemId ??
+      undefined;
     open({
       kind: 'spoken-card',
+      ...(systemId ? { systemId } : {}),
       // O material vai para a IA escrever o card completo no padrão do board; sem a IA, vai como está.
       text: [card.title, card.summary].join('\n'),
       ready: card,

@@ -2,7 +2,7 @@ import { agentsMdByRules } from '../../domain/brain/agents-md';
 import { sampleBuildSummaries } from './pipelines';
 import type { DecisionAnswer, DecisionInput } from '../../domain/ai/decisions';
 import { titleFromSpeech } from '../../domain/tasks/spoken-cards';
-import { boardPatternOf } from '../../domain/tasks/board-pattern';
+import { boardPatternOf, cardLevel, parentsThatFit } from '../../domain/tasks/board-pattern';
 import type { BoardPattern } from '../../domain/tasks/board-pattern';
 import type { AzureCard } from '../../domain/tasks/cards';
 import type { ForecastItem } from '../../domain/tasks/forecast';
@@ -504,7 +504,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async cardTypes() {
         await abortable(delay * 0.2);
-        const planning = ['Microsoft.VSTS.Scheduling.StoryPoints', 'Microsoft.VSTS.Scheduling.StartDate', 'Microsoft.VSTS.Scheduling.TargetDate', 'Microsoft.VSTS.Common.ValueArea', 'Custom.Sistema'];
+        const planning = ['Microsoft.VSTS.Scheduling.StoryPoints', 'Microsoft.VSTS.Scheduling.OriginalEstimate', 'Microsoft.VSTS.Scheduling.RemainingWork', 'Microsoft.VSTS.Scheduling.StartDate', 'Microsoft.VSTS.Scheduling.TargetDate', 'Microsoft.VSTS.Common.ValueArea', 'Custom.Sistema'];
         const fields = ['System.Title', 'System.Description', 'Microsoft.VSTS.Common.Priority', 'Microsoft.VSTS.Common.AcceptanceCriteria', ...planning];
         return [
           { name: 'Initiative', fields },
@@ -1434,36 +1434,73 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           const parts = known ? [known.title] : input.said.split(/\s+e\s+(?:outr[oa]|mais um[a]?)\s+(?:(?:card|atividade|tarefa)\s+)?(?:de|para|pra)?\s*/i).filter(Boolean);
           const story = input.types.find((type) => /user story|product backlog item|requirement/i.test(type)) ?? null;
           const bug = input.types.find((type) => /^bug$/i.test(type)) ?? null;
-          const front = input.parents.find((parent) => /feature/i.test(parent.type));
           const sprint = input.board?.iterations.find((each) => each.when === 'current');
-          const started = Boolean(known?.facts.some((fact) => /^commit/i.test(fact)));
+          const facts = known?.facts ?? [];
+          const commits = Number(/Commits feitos durante a sessão: (\d+)/.exec(facts.join('\n'))?.[1] ?? 0);
+          const tested = facts.includes('Testes mexidos: sim');
+          // A régua do andamento: commits sem teste ~60%, com teste ~80%.
+          const progress = commits > 0 ? (tested ? 80 : 60) : known ? 30 : 0;
           const addDays = (days: number): string => new Date(Date.parse(`${input.today}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+          // Onde fica: o card de cima do nível certo que divide palavras com o título; sem nenhum, uma Feature nova num Épico.
+          const words = (text: string): string[] => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4);
+          const fitFor = (type: string | null, title: string) => {
+            const best = parentsThatFit(type ?? 'User Story', title, input.parents)[0];
+            return best && words(best.title).some((word) => words(title).includes(word)) ? best : undefined;
+          };
+          const cards: Array<Record<string, unknown>> = [];
+          for (const part of parts.slice(0, 6)) {
+            // A IA de mentira limpa o título: sem barra, ponto e caminho de arquivo.
+            const title = titleFromSpeech(part.replace(/[\\/]+/g, ' ').replace(/\s*[.:;]+\s*$/, ''));
+            const broken = /erro|bug|quebr|n[aã]o funciona/i.test(part);
+            const type = broken ? bug : story;
+            const tag = input.board?.tags.find((each) => part.toLowerCase().includes(each.toLowerCase())) ?? input.board?.tags[0];
+            const fit = fitFor(type, title) ?? (!known ? input.parents.find((parent) => /feature/i.test(parent.type) && /aprova/i.test(part)) : undefined);
+            const epic = known && !fit ? input.parents.find((parent) => cardLevel(parent.type) === 3) : undefined;
+            const feature = input.types.find((each) => /^feature$/i.test(each)) ?? null;
+            if (epic && feature) {
+              cards.push({
+                title: `${title.split(' ').slice(0, 3).join(' ')}: melhorias`,
+                summary: `Agrupa o trabalho de ${title.toLowerCase()}.`,
+                acceptance: [],
+                type: feature,
+                parent: null,
+                parentCard: epic.id,
+                asked: '',
+                done: '',
+                next: '',
+                progress: 0,
+                tags: tag ? [tag] : [],
+                iteration: null,
+                start: null,
+                target: null,
+                effort: null,
+                hours: null,
+                proposed: true,
+              });
+            }
+            const hours = known ? Math.max(4, commits * 2 + (tested ? 2 : 4)) : broken ? 4 : 8;
+            cards.push({
+              title,
+              summary: broken ? `Corrigir ${title.toLowerCase()}, que hoje atrapalha quem usa.` : `Entregar ${title.toLowerCase()} para quem usa o sistema.`,
+              acceptance: broken ? ['O problema não acontece mais', 'Um teste cobre o caso', 'Quem pediu confirma que resolveu'] : [`${title} funcionando de ponta a ponta`, 'Testes do que mudou passando', 'Quem pediu confere em homologação'],
+              type,
+              parent: epic && feature ? cards.length : null,
+              parentCard: fit?.id ?? null,
+              asked: known ? `Pedido feito no VS Code: ${title.toLowerCase()}.` : `Pedido por voz: ${title.toLowerCase()}.`,
+              done: commits > 0 ? `A mudança está no código, em ${commits} commits na branch${tested ? ', com testes' : ''}.` : '',
+              next: commits > 0 ? (tested ? 'Falta abrir o PR e a revisão.' : 'Faltam os testes e o PR.') : 'Começar pelo entendimento do que muda.',
+              progress,
+              tags: tag ? [tag] : [],
+              iteration: sprint?.path ?? null,
+              start: input.today,
+              target: sprint?.finish ?? addDays(5),
+              effort: input.board?.effort ? (broken ? 2 : input.board.effort.typical) : null,
+              hours,
+              proposed: false,
+            });
+          }
           return {
-            answer: JSON.stringify({
-              cards: parts.slice(0, 6).map((part) => {
-                // A IA de mentira limpa o título: sem barra, ponto e caminho de arquivo.
-                const title = titleFromSpeech(part.replace(/[\\/]+/g, ' ').replace(/\s*[.:;]+\s*$/, ''));
-                const broken = /erro|bug|quebr|n[aã]o funciona/i.test(part);
-                const tag = input.board?.tags.find((each) => part.toLowerCase().includes(each.toLowerCase())) ?? input.board?.tags[0];
-                return {
-                  title,
-                  summary: broken ? `Corrigir ${title.toLowerCase()}, que hoje atrapalha quem usa.` : `Entregar ${title.toLowerCase()} para quem usa o sistema.`,
-                  acceptance: broken ? ['O problema não acontece mais', 'Um teste cobre o caso', 'Quem pediu confirma que resolveu'] : [`${title} funcionando de ponta a ponta`, 'Testes do que mudou passando', 'Quem pediu confere em homologação'],
-                  type: broken ? bug : story,
-                  parent: null,
-                  parentCard: front && /aprova/i.test(part) ? front.id : null,
-                  asked: known ? `Pedido feito no VS Code: ${title.toLowerCase()}.` : `Pedido por voz: ${title.toLowerCase()}.`,
-                  done: started ? 'A primeira parte já está no código, com commits na branch.' : '',
-                  next: started ? 'Falta terminar os testes e abrir o PR.' : 'Começar pelo entendimento do que muda.',
-                  progress: started ? 60 : 0,
-                  tags: tag ? [tag] : [],
-                  iteration: sprint?.path ?? null,
-                  start: input.today,
-                  target: sprint?.finish ?? addDays(5),
-                  effort: input.board?.effort ? (broken ? 2 : input.board.effort.typical) : null,
-                };
-              }),
-            }),
+            answer: JSON.stringify({ cards }),
             credits: 0.2,
             model: input.model,
           };
@@ -2390,10 +2427,22 @@ function pretendBoardPattern(project: string, team: string, today: Date): BoardP
       'Custom.Sistema': 'Pagamentos',
     },
   }));
-  return boardPatternOf(samples, [
+  const containers = [
+    { id: 7100, type: 'Initiative', title: 'Pagamentos instantâneos 2027' },
+    { id: 7110, type: 'Epic', title: 'Conciliação e relatórios', parentId: 7100 },
+    { id: 7111, type: 'Epic', title: 'Pix e limites', parentId: 7100 },
+    { id: 7120, type: 'Feature', title: 'Relatório mensal de pagamentos', parentId: 7110 },
+    { id: 7121, type: 'Feature', title: 'Conciliação diária', parentId: 7110 },
+    { id: 7122, type: 'Feature', title: 'Limites do Pix por horário', parentId: 7111 },
+    { id: 7123, type: 'Feature', title: 'Chaves Pix', parentId: 7111 },
+  ];
+  return { ...pattern(), containers };
+  function pattern(): BoardPattern {
+    return boardPatternOf(samples, [
     { path: `${project}\\Sprint 42`, name: 'Sprint 42', start: day(monday), finish: day(monday + 11), when: 'current' },
     { path: `${project}\\Sprint 43`, name: 'Sprint 43', start: day(monday + 14), finish: day(monday + 25), when: 'future' },
-  ]);
+    ]);
+  }
 }
 
 function pretendCodeSessions(clock: () => Date): NonNullable<Services['codeSessions']> {

@@ -42,13 +42,31 @@ test.describe('sessões do VS Code', () => {
     // A IA escreve o card completo, no padrão do board (0.78.0): descrição em partes, andamento, tags, sprint, datas e esforço.
     await expect(draft.getByLabel('O que foi pedido')).not.toHaveValue('');
     await expect(draft.getByLabel('O que foi feito')).toHaveValue(/commits/);
-    await expect(draft.getByLabel(/^Andamento/)).toHaveValue('60');
+    await expect(draft.getByLabel(/^Andamento/)).toHaveValue('80');
     await expect(draft.getByLabel('Tags')).toHaveValue('Pagamentos');
     await expect(draft.getByLabel('Sprint')).toHaveValue(/Sprint 42$/);
     await expect(draft.getByLabel('Story Points')).toHaveValue('3');
     await expect(draft.getByLabel('Início')).not.toHaveValue('');
     await expect(draft.getByTestId('spoken-pattern')).toContainText('Value Area: Business');
     await expect(draft.getByTestId('spoken-pattern')).toContainText('Sistema: Pagamentos');
+    // O lugar certo (0.80.0): o sistema do repositório da sessão, a Feature do board que combina, andamento e horas pelo que foi feito.
+    await expect(draft.getByLabel('Sistema')).toHaveValue('portal');
+    await expect(draft.getByLabel('Fica dentro de')).toHaveValue('c:7120');
+    await expect(draft.getByLabel('Fica dentro de').locator('optgroup').first()).toHaveAttribute('label', /Que servem para/);
+    await expect(draft.getByLabel('Tempo estimado (horas)')).toHaveValue('8');
+    await expect(draft.getByText(/Faltam cerca de/)).toBeVisible();
+  });
+
+  test('sem uma Feature que sirva, a IA propõe uma nova, e o card fica dentro dela', async ({ page }) => {
+    await page.goto('/#sala');
+    await page.getByTestId('sessions-notice').first().getByRole('button', { name: 'Ver sessões' }).click();
+    await page.getByRole('dialog', { name: 'Sessões do VS Code' }).locator('[data-session="sessao-cliente-http"]').getByRole('button', { name: 'Criar card' }).click();
+    const draft = page.getByRole('dialog', { name: 'Confira antes de criar' });
+    await expect(draft.getByTestId('spoken-proposed')).toBeVisible();
+    const cards = draft.locator('[data-spoken-card]');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0).getByLabel('Tipo')).toHaveValue('Feature');
+    await expect(cards.nth(1).getByLabel('Fica dentro de')).toHaveValue('d:c1');
   });
 
   test('todas as sessões: ligadas pelo card e pela branch, e registrar no card com aprovação', async ({ page }) => {
