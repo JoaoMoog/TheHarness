@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.75.0</title>
+<title>Guia do Maestro 0.76.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -203,6 +203,11 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.76.0</h3>
+<ul class="news">
+<li><b>Sessões do VS Code ligadas aos cards.</b> O Maestro acompanha as sessões do Copilot no VS Code (o chat, o modo agente e a janela de agentes) e do Copilot CLI, e liga cada uma ao repositório, à branch, aos commits que você fez enquanto ela durou, ao card e ao pedido do Teams. Ele só lê o que o VS Code guarda neste computador: nada muda lá.</li>
+<li><b>Trabalho grande sem card? O Maestro pergunta.</b> Uma sessão longa (muitos pedidos, horas, muitos arquivos ou commits) sem card aparece numa faixa em Minhas tarefas. Você cria o card (o rascunho de sempre, com o que pediu ao Copilot), liga a uma tarefa que já existe, ou diz que não precisa. &quot;Registrar no card&quot; põe os pedidos, a branch e os commits como comentário no Azure, e espera a sua aprovação.</li>
+</ul>
 <h3>0.75.0</h3>
 <ul class="news">
 <li><b>Reorganizar traz o board inteiro de uma vez.</b> Ao abrir, o Reorganizar lê agora do Azure todos os seus cards abertos, inclusive os esquecidos há meses, e pergunta de todos de uma vez, em vez de mostrar alguns e trazer outros a cada vez que você abre.</li>
@@ -221,12 +226,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <ul class="news">
 <li><b>Só os pools de agentes dos seus projetos.</b> O aviso de agentes da pipeline desligados olhava os pools da organização inteira, inclusive os de outros times. Agora só entram os pools que os projetos escolhidos usam; o projeto que só guarda cards fica fora.</li>
 <li><b>Aviso só quando há pipeline esperando.</b> Um pool com agentes desligados só vira aviso quando alguma pipeline dos seus projetos está na fila dele. Sem ninguém esperando, aparece como informação em Conexões, sem tocar o sino.</li>
-</ul>
-<h3>0.71.0</h3>
-<ul class="news">
-<li><b>Reorganizar o board, conversando.</b> Em Minhas tarefas, &quot;Reorganizar&quot; abre uma conversa com o Maestro no papel de PO. Ele lê os seus cards no Azure e pergunta o que está desatualizado: o que já está em produção e segue aberto, o que está parado, o que começou e o card não andou, o que está solto na árvore. Responda com os botões, escrevendo ou falando.</li>
-<li><b>Descrição melhor e cards que faltam.</b> Nos seus cards com pouca descrição, o Copilot escreve uma descrição e critérios de aceite a partir do que o card já diz (os cards de cima, de outras pessoas, servem só de contexto). No fim, conte o que ainda não tem card e ele propõe o card no lugar certo da árvore.</li>
-<li><b>Nada muda sem o seu ok.</b> Tudo vira uma lista de mudanças: desmarque o que não quiser e aprove ali, ou deixe para depois. O que ficar vai como um lote só em &quot;Para aprovar&quot;, no sino.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -341,7 +340,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.75.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.76.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

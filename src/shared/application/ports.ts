@@ -53,6 +53,7 @@ import type { AppUpdateState, UpdateFeed } from '../domain/app/update';
 import type { AgentPoolState, ConnectionWatchReading } from '../domain/connections/watch';
 import type { UsageEvent } from '../domain/connections/usage';
 import type { VsCodeAgentsReading } from '../domain/vscode/agents';
+import type { CodeSession, SessionCommit } from '../domain/vscode/sessions';
 
 /**
  * O que o motor pede ao mundo de fora: o Azure DevOps, os repositórios deste
@@ -550,6 +551,12 @@ export interface ReposService {
   startBranch?(input: { path: string; branch: string; base: string; signal?: AbortSignal }): Promise<{ result: StartBranchResult }>;
   /** Abre as pastas no editor: o VS Code, se houver; senão, a pasta. */
   openEditor?(paths: string[]): Promise<'vscode' | 'folder'>;
+  /**
+   * Os commits da pessoa (pelo e-mail do Git deste clone) feitos entre `since` e
+   * `until`, em qualquer branch deste computador: para ligar uma sessão do VS
+   * Code ao que ela produziu. Só lê; nada é buscado do servidor.
+   */
+  sessionCommits?(input: { path: string; since: string; until: string; signal?: AbortSignal }): Promise<SessionCommit[]>;
   reviewCheckout?(input: { path: string; source: string; target: string; signal?: AbortSignal; local?: boolean }): Promise<ReviewCheckout>;
   /**
    * "Explica pra mim": o que um commit muda (`commit`), ou o que um pull
@@ -1631,6 +1638,16 @@ export interface VsCodeAgentsService {
   stop(): Promise<void>;
 }
 
+/**
+ * As sessões do GitHub Copilot que a pessoa abriu no VS Code (chat, modo agente,
+ * janela de agentes) e no Copilot CLI, lidas dos arquivos que o VS Code guarda
+ * neste computador (`domain/vscode/sessions`). Só leitura.
+ */
+export interface CodeSessionsService {
+  /** As sessões usadas desde `since`, as mais novas primeiro, e onde o Maestro procurou. */
+  scan(input: { since: string; max: number }): Promise<{ sessions: CodeSession[]; places: Array<{ app: string; found: number }> }>;
+}
+
 export interface Services {
   /** Leituras extras de "Pôr à prova" (só o app de computador). */
   probes?: ExtraProbes;
@@ -1653,6 +1670,8 @@ export interface Services {
   datadog?: DatadogService;
   /** Os agentes do VS Code deste computador (Agent Host Protocol). */
   vscodeAgents?: VsCodeAgentsService;
+  /** As sessões do Copilot no VS Code e no Copilot CLI, lidas do disco (só leitura). */
+  codeSessions?: CodeSessionsService;
   localAi?: LocalAiService;
   voice?: VoiceService;
   /** A atualização do próprio app. */

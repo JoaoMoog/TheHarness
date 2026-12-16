@@ -1,4 +1,5 @@
 import type { ReorgMemory } from './tasks/reorganize';
+import type { SessionDecision } from './vscode/sessions';
 import type { Recipe } from './habits/recipes';
 import type { Pin } from './habits/pins';
 import type { PrEnvSettings } from './delivery/pr-environments';
@@ -178,6 +179,10 @@ export interface Settings {
   agentMemory?: boolean;
   /** O Copilot do VS Code pode consultar o Maestro (cards, Subidas, Cérebro), só lendo, por um endereço deste computador. Ausente: desligado. */
   mcpServer?: boolean;
+  /** Acompanhar as sessões do Copilot no VS Code (lendo os arquivos dele, só leitura). Ausente: ligado. */
+  codeSessions?: boolean;
+  /** O que a pessoa decidiu sobre cada sessão do VS Code (ligada a uma tarefa, ou "não precisa de card"), só neste computador. */
+  codeSessionLinks?: SessionDecision[];
   /** A lupa: o atalho que vale no sistema todo e mostra o que o Maestro sabe sobre o texto copiado. Ausente: Ctrl + Alt + M. */
   magnifierShortcut?: string;
   /** As receitas que a pessoa guardou (`domain/habits/recipes`): rodar junta os pedidos em "Para aprovar". */

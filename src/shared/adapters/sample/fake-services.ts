@@ -23,7 +23,7 @@ import type {
 } from '../../application/ports';
 import { CardChangedError, CardRefusedError, CloneError, ConnectError, FixError, VoteRefusedError } from '../../application/ports';
 import { stemsOf } from '../../domain/brain/brain';
-import { SMALL_WORDS, plainWords } from '../../domain/tasks/naming';
+import { SMALL_WORDS, plainWords, taskBranchName } from '../../domain/tasks/naming';
 import { suggestTitle } from '../../domain/tasks/request';
 import { movesFrom, sortChildren } from '../../domain/tasks/cards';
 import { sampleMeetings } from './meetings';
@@ -39,6 +39,7 @@ import { pretendAnalysis, pretendDatabaseService } from './databases';
 import { pretendCloudCheck } from './cloudformation';
 import { t } from '../../presentation/textos';
 import type { VsCodeAgentsReading } from '../../domain/vscode/agents';
+import type { CodeSession, SessionCommit } from '../../domain/vscode/sessions';
 
 /**
  * O Azure DevOps, os repositórios do computador e a IA, de mentira. Eles se
@@ -63,6 +64,8 @@ export interface FakeServicesOptions {
   noDecisions?: boolean;
   /** O host de agentes do VS Code de mentira: duas sessões, uma esperando a pessoa. */
   vscodeAgents?: boolean;
+  /** As sessões do Copilot no VS Code de mentira (o relógio do exemplo): uma por card, uma pela branch, duas grandes sem card. */
+  codeSessions?: () => Date;
   /** "?cenario=volume": muitos monitores no Datadog, como num time grande. */
   volume?: boolean;
   /** O que dá errado, para ensaiar. */
@@ -914,6 +917,11 @@ export function createFakeServices(options: FakeServicesOptions): Services {
     },
 
     repos: {
+      // Os commits da pessoa enquanto uma sessão de mentira durou (só as do exemplo têm).
+      async sessionCommits({ path, since, until }) {
+        await abortable(delay * 0.1);
+        return pretendSessionCommits(path, since, until);
+      },
       async pathExists(_root, path) {
         return !/sumiu|apagado/i.test(path);
       },
@@ -1981,6 +1989,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async signOut() {},
     },
     ...(options.vscodeAgents ? { vscodeAgents: pretendVsCodeAgents() } : {}),
+    ...(options.codeSessions ? { codeSessions: pretendCodeSessions(options.codeSessions) } : {}),
     // O Datadog de mentira: o token é só conferido; os monitores e os erros são os do exemplo.
     datadog: {
       async signIn({ signal, step, login }) {
@@ -2302,4 +2311,109 @@ function pretendVsCodeAgents(): NonNullable<Services['vscodeAgents']> {
     },
     async stop() {},
   };
+}
+
+/** As sessões do Copilot do exemplo, pelo relógio dele: hoje, ontem e dias atrás. */
+function pretendCodeSessions(clock: () => Date): NonNullable<Services['codeSessions']> {
+  return {
+    async scan() {
+      const now = clock().getTime();
+      const at = (hoursAgo: number): string => new Date(now - hoursAgo * 3600_000).toISOString();
+      const api = 'D:\\projetos\\portal\\portal-api';
+      const conciliacao = 'D:\\projetos\\portal\\portal-conciliacao';
+      const approver = 'D:\\projetos\\approver\\approver-api';
+      const sessions: CodeSession[] = [
+        {
+          id: 'sessao-limite-noite',
+          source: 'chat',
+          app: 'VS Code',
+          title: 'Limite da noite no PIX (#4521)',
+          folder: api,
+          startedAt: at(3.2),
+          lastAt: at(1.1),
+          turns: 11,
+          mode: 'agent',
+          model: 'claude-sonnet-5.5',
+          prompts: ['No #4521, o limite das 20h às 6h tem que valer por CPF, não por conta.', 'Escreve os testes do limite da noite, com o caso da virada da meia-noite.', 'Roda os testes e corrige o que falhar.'],
+          files: [`${api}\\src\\Pix\\LimitePorHorario.cs`, `${api}\\src\\Pix\\LimiteService.cs`, `${api}\\tests\\Pix\\LimitePorHorarioTests.cs`],
+        },
+        {
+          id: 'sessao-segunda-via',
+          source: 'cli',
+          app: 'Copilot CLI',
+          title: 'Vencimento da segunda via de boleto',
+          folder: api,
+          startedAt: at(26),
+          lastAt: at(25.2),
+          turns: 6,
+          mode: 'agent',
+          prompts: ['Por que a segunda via sai com o vencimento original e não com a data nova?', 'Ajusta o cálculo do vencimento e o teste que cobre isso.'],
+          files: [`${api}\\src\\Boletos\\SegundaVia.cs`],
+          branch: taskBranchName(4498, 'Erro ao gerar segunda via de boleto'),
+        },
+        {
+          id: 'sessao-estornos',
+          source: 'chat',
+          app: 'VS Code',
+          title: 'Estornos no relatório mensal de pagamentos',
+          folder: conciliacao,
+          startedAt: at(6.5),
+          lastAt: at(4.3),
+          turns: 14,
+          mode: 'agent',
+          model: 'gpt-5.5',
+          prompts: ['O relatório mensal de pagamentos não mostra os estornos. Acha onde eles somem.', 'Inclui os estornos no relatório, cada um numa linha, e desconta do total.', 'Cria os testes do relatório com estorno parcial e total.'],
+          files: ['RelatorioMensal.cs', 'RelatorioMensalQuery.sql', 'EstornoRepository.cs', 'RelatorioMensalTests.cs', 'Totais.cs', 'relatorio-mensal.html', 'Estorno.cs', 'RelatorioMensalController.cs'].map((name) => `${conciliacao}\\src\\${name}`),
+        },
+        {
+          id: 'sessao-cliente-http',
+          source: 'chat',
+          app: 'VS Code',
+          title: 'Refatorar o cliente HTTP do aprovador',
+          folder: approver,
+          startedAt: at(74),
+          lastAt: at(71.5),
+          turns: 9,
+          mode: 'agent',
+          prompts: ['Troca o HttpClient criado na mão pelo IHttpClientFactory no aprovador.', 'Põe retry com backoff nas chamadas para o serviço de assinatura.'],
+          files: ['AssinaturaClient.cs', 'Program.cs', 'AprovacaoService.cs', 'RetryPolicy.cs', 'AssinaturaClientTests.cs', 'appsettings.json', 'ServiceCollectionExtensions.cs'].map((name) => `${approver}\\src\\${name}`),
+        },
+        {
+          id: 'sessao-pergunta-linq',
+          source: 'chat',
+          app: 'VS Code',
+          title: 'Diferença entre First e FirstOrDefault',
+          startedAt: at(28),
+          lastAt: at(27.9),
+          turns: 2,
+          mode: 'ask',
+          prompts: ['Qual a diferença entre First e FirstOrDefault no LINQ?'],
+          files: [],
+        },
+      ];
+      return { sessions, places: [{ app: 'VS Code', found: 4 }, { app: 'Copilot CLI', found: 1 }] };
+    },
+  };
+}
+
+/** Os commits de mentira das sessões do exemplo: a de estornos fez três, a do limite da noite dois. */
+function pretendSessionCommits(path: string, since: string, until: string): SessionCommit[] {
+  const start = Date.parse(since);
+  const end = Date.parse(until);
+  const at = (fraction: number): string => new Date(start + (end - start) * fraction).toISOString();
+  const span = (end - start) / 3600_000;
+  if (/portal-conciliacao$/.test(path) && span < 5) {
+    return [
+      { sha: 'a41c9e07d2b54f1e8a3c6d90b7e2f415c8d3a6e1', subject: 'Relatório mensal: inclui estornos e desconta do total', at: at(0.7), branch: 'feature/estornos-relatorio' },
+      { sha: '7d02b1f3c4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b9', subject: 'Testes do relatório com estorno parcial e total', at: at(0.5), branch: 'feature/estornos-relatorio' },
+      { sha: '3e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f', subject: 'Query do relatório lê a tabela de estornos', at: at(0.3), branch: 'feature/estornos-relatorio' },
+    ];
+  }
+  if (/portal-api$/.test(path) && span > 3 && span < 4) {
+    return [
+      { sha: 'c5b4a3928170f6e5d4c3b2a1908f7e6d5c4b3a29', subject: '#4521 limite da noite por CPF', at: at(0.6), branch: taskBranchName(4521, 'Limite do PIX por horário') },
+      { sha: '91a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0', subject: '#4521 testes da virada da meia-noite', at: at(0.4), branch: taskBranchName(4521, 'Limite do PIX por horário') },
+    ];
+  }
+  return [];
 }

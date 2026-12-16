@@ -42,6 +42,7 @@ import { decisionActions } from '../../application/ai/decisions';
 import { compareActions } from '../../application/ai/compare';
 import { agentsMdActions } from '../../application/brain/agents-md';
 import { vscodeAgentsActions } from '../../application/ai/vscode-agents';
+import { codeSessionsActions } from '../../application/ai/code-sessions';
 import { premortemActions } from '../../application/delivery/premortem';
 import { runbookActions } from '../../application/delivery/runbook';
 import { dbPackageActions } from '../../application/delivery/db-package';
@@ -218,6 +219,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     ...(options.appVersion ? { newerVersion: nextMinor(options.appVersion) } : {}),
     // Os agentes do VS Code do exemplo: o Copilot esperando um ok no card 4521.
     vscodeAgents: true,
+    // As sessões do Copilot no VS Code do exemplo, pelo relógio do exemplo.
+    codeSessions: () => now(),
     volume: options.scenario === 'volume',
   });
   // A AWS de mentira só tem o Cost Explorer: os alarmes do exemplo já vêm prontos (sampleIncidents).
@@ -422,6 +425,9 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   };
   const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost) });
   const reorganize = reorganizeActions({ ...reorganizeHost, approve: (requestId) => chat.approveChatRequest(requestId) });
+  // As sessões do Copilot no VS Code: as de mentira do exemplo, ligadas com o mesmo código do app.
+  const codeSessions = codeSessionsActions({ read: () => snapshot, write: (next) => update(next), context, services, approve: (requestId) => chat.approveChatRequest(requestId) });
+  void codeSessions.tick();
   const habits = habitsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // A sala de guerra, o hotfix, a volta do banco e o custo da AWS: o mesmo código do app, com a AWS e o Azure de mentira.
   const warRoom = warRoomActions({ read: () => snapshot, write: (next) => update(next), context, services, createCard: (taskId) => cards.createCard(taskId) });
@@ -918,6 +924,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
 
     async saveSettings(patch) {
       update(change.saveSettings(snapshot, patch));
+      // Ligou ou desligou o acompanhamento das sessões do VS Code: lê (ou some) já.
+      if ('codeSessions' in patch) void codeSessions.tick();
     },
 
     async setCardsProject(project) {
@@ -996,6 +1004,9 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     proposeAgentsMd: agentsMd.proposeAgentsMd,
     sendAgentsMd: agentsMd.sendAgentsMd,
     answerVsCodeAgent: vscode.answerVsCodeAgent,
+    refreshCodeSessions: codeSessions.refreshCodeSessions,
+    decideCodeSession: codeSessions.decideCodeSession,
+    commentCodeSession: codeSessions.commentCodeSession,
     stopAgentFlow: flows.stopAgentFlow,
     continueAgentFlow: flows.continueAgentFlow,
     cardMessageAction: autopilot.cardMessageAction,

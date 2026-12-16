@@ -25,10 +25,15 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.75.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.76.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.76.0
+
+- **Sessões do VS Code ligadas aos cards.** O Maestro acompanha as sessões do Copilot no VS Code (o chat, o modo agente e a janela de agentes) e do Copilot CLI, e liga cada uma ao repositório, à branch, aos commits que você fez enquanto ela durou, ao card e ao pedido do Teams. Ele só lê o que o VS Code guarda neste computador: nada muda lá.
+- **Trabalho grande sem card? O Maestro pergunta.** Uma sessão longa (muitos pedidos, horas, muitos arquivos ou commits) sem card aparece numa faixa em Minhas tarefas. Você cria o card (o rascunho de sempre, com o que pediu ao Copilot), liga a uma tarefa que já existe, ou diz que não precisa. "Registrar no card" põe os pedidos, a branch e os commits como comentário no Azure, e espera a sua aprovação.
 
 ### 0.75.0
 
@@ -474,6 +479,40 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 - **Automático**: O modo em que os agentes trabalham sozinhos e deixam tudo pronto em "Para aprovar". Nada é enviado sem você.
 - **Cérebro**: O que a IA sabe dos seus projetos: notas que ela monta lendo os repositórios e o que você ensina. Os agentes leem daqui.
 <!-- /gerado:ajuda -->
+
+## Sessões do VS Code (0.76.0)
+
+O Maestro acompanha as sessões do GitHub Copilot que você abre no VS Code (o chat,
+o modo agente e a janela de agentes) e no Copilot CLI, e liga cada uma ao que ele
+já conhece: o repositório (pela pasta aberta ou pelos arquivos que o Copilot mexeu),
+os seus commits feitos enquanto a sessão durou (em qualquer branch do clone, pelo
+e-mail do Git), a branch, a tarefa e o card (pelo número citado, como `#4521` ou
+`AB#4521`, pela branch da tarefa, ou porque você ligou) e o pedido do Teams de onde a
+tarefa veio. Uma sessão grande sem card (8 pedidos ou mais, 1 h 30 com 4 pedidos,
+6 arquivos ou 3 commits) aparece numa faixa em Minhas tarefas.
+
+Onde fica: **Mais ações › Sessões do VS Code**, o botão em Minhas tarefas › Ver maior,
+a faixa das grandes sem card e, na tarefa, a aba Detalhes. Liga e desliga em
+Ajustes › Avançado › Como os agentes trabalham.
+
+O que ele lê (só leitura, a cada 5 minutos, os últimos 14 dias, até 60 sessões):
+
+| De onde | Arquivos |
+| --- | --- |
+| Chat do VS Code (e Insiders) | `%APPDATA%\Code\User\workspaceStorage\<hash>\chatSessions\*.jsonl` (e o `.json` antigo), com a pasta no `workspace.json` ao lado; as de janela sem pasta em `globalStorage\emptyWindowChatSessions` |
+| Copilot CLI e janela de agentes | `%USERPROFILE%\.copilot\session-state\<id>\events.jsonl` e `workspace.yaml` (`COPILOT_HOME` muda a raiz) |
+
+O `state.vscdb` do VS Code nunca é aberto. Do que você escreveu ao Copilot, o Maestro
+guarda só o começo dos 3 primeiros pedidos, sem o que parece segredo, e só na
+memória. As suas decisões (ligar a uma tarefa, "não precisa de card") ficam em
+`Settings.codeSessionLinks`, neste computador. Criar o card abre o rascunho de sempre
+(só o "Criar" manda para o Azure) e, se a sessão parece um pedido do Teams ainda solto,
+o card nasce dele. "Registrar no card" é um comentário no Azure e espera a aprovação.
+
+Código: `domain/vscode/sessions.ts` (ler e ligar), `main/adapters/vscode/chat-history.ts`
+(o disco), `ReposService.sessionCommits` (o `git log`), `application/ai/code-sessions.ts`,
+`dialogs/code-sessions.tsx`. O formato dos arquivos do VS Code não é documentado: o
+leitor tolera campos que mudam e pula o que não entende.
 
 ## Rodadas até a 0.18.0
 

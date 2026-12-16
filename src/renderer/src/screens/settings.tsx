@@ -476,7 +476,7 @@ function WorkdaysRow(): ReactNode {
  */
 function AgentSupportPanel(): ReactNode {
   const { api, snapshot, features, notify } = useApp();
-  const ids = { helper: useId(), memory: useId(), skills: useId(), mcp: useId() };
+  const ids = { helper: useId(), memory: useId(), skills: useId(), mcp: useId(), sessions: useId() };
   const [url, setUrl] = useState<string | null>(null);
   const on = snapshot.settings.mcpServer === true;
   useEffect(() => {
@@ -536,6 +536,9 @@ function AgentSupportPanel(): ReactNode {
         </div>
         {on && url ? <p className="basis-full text-caption text-muted-foreground">{a.mcpWhere(url)}</p> : null}
         {on ? <p className="basis-full text-caption text-muted-foreground">{t.dezembro.mcpApps.hint}</p> : null}
+      </Row>
+      <Row title={t.sessions.setting} hint={t.sessions.settingHint} titleId={ids.sessions}>
+        <Switch checked={settings.codeSessions !== false} onChange={(codeSessions) => save({ codeSessions })} labelledBy={ids.sessions} />
       </Row>
       <VsCodeHostRow />
     </Panel>

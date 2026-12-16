@@ -28,6 +28,7 @@ import { createCopilotService } from './ai/copilot';
 import { createAgentSupport } from './ai/agent-support';
 import { createDatadogService } from './datadog/datadog';
 import { createVsCodeAgents } from './vscode/agent-host';
+import { createChatHistory } from './vscode/chat-history';
 import type { VsCodeAgentsService } from '@shared/application/ports';
 import { createDatadogOAuth } from './datadog/oauth';
 import { parseDatadogUrl } from '@shared/domain/delivery/datadog';
@@ -516,6 +517,12 @@ export function createServices(secrets: Secrets | null): Services {
     datadog,
     // Os agentes do VS Code: só o host deste computador, pelo endereço guardado em VSCODE_AGENT_HOST.
     vscodeAgents: (vscodeAgents = createVsCodeAgents({ address: () => secrets?.get('VSCODE_AGENT_HOST'), note: (what, detail) => note(what, detail) })),
+    // As sessões do Copilot no VS Code e no Copilot CLI, lidas do disco (só leitura). Nos testes do app, de uma pasta de mentira.
+    codeSessions: createChatHistory(
+      process.env['HARNESS_TEST'] === '1'
+        ? { home: process.env['MAESTRO_SESSIONS_HOME'] || join(dataDir(), 'sem-sessoes'), env: {}, platform: 'linux' }
+        : {},
+    ),
     databases,
     // As bibliotecas de cada clone: a versão mais nova (npm, NuGet, PyPI, Go) e as falhas conhecidas (OSV). Só nomes e versões saem do computador.
     dependencies: createDependencyService({ fetch: fetchHere as typeof fetch, note: (what, detail) => note(what, detail) }),

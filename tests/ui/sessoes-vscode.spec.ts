@@ -1,0 +1,80 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+/**
+ * "Sessões do VS Code" (0.76.0): o Maestro lê as sessões do Copilot (chat,
+ * modo agente, Copilot CLI) e liga cada uma a repositório, branch, commits,
+ * card e pedido do Teams. Uma sessão grande sem card aparece numa faixa em
+ * Minhas tarefas; criar o card abre o rascunho de sempre, e registrar no card
+ * pede aprovação. O exemplo tem cinco sessões de mentira.
+ */
+
+test.describe('sessões do VS Code', () => {
+  test('a faixa abre nas grandes sem card; "não precisa" tira da lista; criar card abre o rascunho', async ({ page }) => {
+    await page.goto('/#sala');
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+    const notice = page.getByTestId('sessions-notice').first();
+    await expect(notice).toContainText('2 sessões grandes do VS Code sem card');
+    await notice.getByRole('button', { name: 'Ver sessões' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Sessões do VS Code' });
+    await expect(dialog.locator('[data-session]')).toHaveCount(2);
+    const estornos = dialog.locator('[data-session="sessao-estornos"]');
+    await expect(estornos).toContainText('Trabalho grande');
+    await expect(estornos).toContainText('portal-conciliacao');
+    await expect(estornos).toContainText('3 commits');
+    await expect(estornos).toContainText('Parece o pedido de Marina Duarte');
+
+    // "Não precisa de card": a do aprovador sai das grandes.
+    await dialog.locator('[data-session="sessao-cliente-http"]').getByRole('button', { name: 'Não precisa de card' }).click();
+    await expect(dialog.locator('[data-session]')).toHaveCount(1);
+
+    // Os detalhes: o que foi pedido e os commits.
+    await estornos.getByText('Ver o que foi pedido').click();
+    await expect(estornos).toContainText('Inclui os estornos no relatório');
+    await expect(estornos).toContainText('a41c9e0');
+
+    // Criar card: o rascunho de sempre, com o título da sessão.
+    await estornos.getByRole('button', { name: 'Criar card' }).click();
+    const draft = page.getByRole('dialog').filter({ hasText: 'Estornos no relatório mensal de pagamentos' }).last();
+    await expect(draft).toBeVisible();
+  });
+
+  test('todas as sessões: ligadas pelo card e pela branch, e registrar no card com aprovação', async ({ page }) => {
+    await page.goto('/#sala');
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+    await page.getByTestId('sessions-notice').first().getByRole('button', { name: 'Ver sessões' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Sessões do VS Code' });
+    await dialog.locator('label', { has: page.getByRole('radio', { name: 'Com card' }) }).click();
+    const limite = dialog.locator('[data-session="sessao-limite-noite"]');
+    await expect(limite).toContainText('#4521');
+    await expect(limite).toContainText('citou o número do card');
+    await expect(dialog.locator('[data-session="sessao-segunda-via"]')).toContainText('pela branch');
+
+    await limite.getByRole('button', { name: 'Registrar no card' }).click();
+    await expect(limite).toContainText('Sessão do GitHub Copilot no VS Code');
+    await limite.getByRole('button', { name: 'Deixar para aprovar' }).click();
+    await expect(page.getByText('O comentário espera a sua aprovação')).toBeVisible();
+  });
+
+  test('na tarefa: as sessões ligadas a ela', async ({ page }) => {
+    await page.goto('/#tarefa-4521');
+    await page.getByRole('tab', { name: /Detalhes/ }).click();
+    const panel = page.getByTestId('task-sessions');
+    await expect(panel).toContainText('Limite da noite no PIX');
+    await expect(panel).toContainText('2 commits');
+  });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`acessível no tema ${theme === 'light' ? 'claro' : 'escuro'}: o modal aberto, com os detalhes`, async ({ page }) => {
+      await page.addInitScript((choice) => localStorage.setItem('harness-theme', choice), theme);
+      await page.goto('/#sala');
+      await page.getByTestId('sessions-notice').first().getByRole('button', { name: 'Ver sessões' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Sessões do VS Code' });
+      await dialog.locator('[data-session="sessao-estornos"]').getByText('Ver o que foi pedido').click();
+      await page.waitForTimeout(400);
+      const result = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+      expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).slice(0, 3).join(', ')}`)).toEqual([]);
+    });
+  }
+});

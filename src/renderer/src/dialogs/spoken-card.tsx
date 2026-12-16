@@ -34,6 +34,7 @@ export function SpokenCardDialog({
   taskId,
   systemId: forSystem,
   ready,
+  codeSessionId,
 }: {
   listen?: boolean;
   text?: string;
@@ -44,6 +45,8 @@ export function SpokenCardDialog({
   systemId?: string;
   /** O card já escrito: vai como está para conferir. */
   ready?: ReadyCard;
+  /** A sessão do VS Code de onde o card nasce: criado, o primeiro card fica ligado a ela. */
+  codeSessionId?: string | undefined;
 }): ReactNode {
   const { api, close, systemId: chosenOnTop } = useApp();
   const systemId = forSystem ?? chosenOnTop;
@@ -114,6 +117,9 @@ export function SpokenCardDialog({
         setProblem(result.problem ?? s.nothing);
         return;
       }
+      const linkable = result.created.find((made) => made.cardId !== undefined);
+      if (codeSessionId && linkable?.cardId !== undefined) await api.decideCodeSession({ sessionId: codeSessionId, link: { cardId: linkable.cardId } }).catch(() => undefined);
+      if (!mounted.current) return;
       setStage({ kind: 'done', draft, created: result.created, ...(result.problem ? { problem: result.problem } : {}) });
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));

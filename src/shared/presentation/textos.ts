@@ -79,6 +79,7 @@ import { habitsTexts, ritualsTexts } from './textos-habitos';
 import { pensarTexts } from './textos-pensar';
 import { spokenTexts } from './textos-spoken';
 import { reorganizeTexts } from './textos-reorganizar';
+import { sessionsTexts } from './textos-sessoes';
 import { cardRequiredTexts, deleteTaskTexts } from './textos-card-required';
 import { roteiroTexts } from './textos-roteiro';
 import { doraTexts, dossierTexts, logSecretTexts, screenTestTexts, securityTexts } from './textos-dezembro';
@@ -154,6 +155,8 @@ export const t = {
   spoken: spokenTexts,
   /** "Reorganizar o board": o Maestro como PO, com as mudanças para aprovar (`textos-reorganizar.ts`). */
   reorganize: reorganizeTexts,
+  /** "Sessões do VS Code": as sessões do Copilot ligadas a commit, branch, pedido e card (`textos-sessoes.ts`). */
+  sessions: sessionsTexts,
   /** Tarefa sempre no Azure e excluir tarefa (`textos-card-required.ts`). */
   cardRequired: cardRequiredTexts,
   deleteTask: deleteTaskTexts,

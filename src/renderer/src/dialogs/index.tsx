@@ -2,6 +2,7 @@ import { AgentsMdDialog } from '@/components/agents-md';
 import { CompareModelsDialog } from '@/components/compare-models';
 import { SpokenCardDialog } from './spoken-card';
 import { ReorganizeDialog } from './reorganize';
+import { CodeSessionsDialog } from './code-sessions';
 import { DeleteTaskDialog } from './delete-task';
 import { SlicesDialog } from '@/components/card-slicing';
 import { PrEnvSettingsDialog } from '@/components/pr-environments';
@@ -138,9 +139,11 @@ export function Overlays(): ReactNode {
     case 'compare-models':
       return <CompareModelsDialog agent={overlay.agent} taskId={overlay.taskId} />;
     case 'spoken-card':
-      return <SpokenCardDialog listen={overlay.listen} text={overlay.text} inboxId={overlay.inboxId} taskId={overlay.taskId} systemId={overlay.systemId} ready={overlay.ready} />;
+      return <SpokenCardDialog listen={overlay.listen} text={overlay.text} inboxId={overlay.inboxId} taskId={overlay.taskId} systemId={overlay.systemId} ready={overlay.ready} codeSessionId={overlay.codeSessionId} />;
     case 'reorganize':
       return <ReorganizeDialog />;
+    case 'code-sessions':
+      return <CodeSessionsDialog {...(overlay.only ? { only: overlay.only } : {})} />;
     case 'delete-task':
       return <DeleteTaskDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'work-map':

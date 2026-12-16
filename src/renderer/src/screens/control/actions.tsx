@@ -1,4 +1,4 @@
-import { ArrowUpFromLine, Bot, CalendarClock, CalendarRange, Flame, GitPullRequest, History, ListChecks, Lock, NotebookPen, PartyPopper, Play, Presentation, Rewind, Rocket, Ellipsis, Keyboard } from 'lucide-react';
+import { ArrowUpFromLine, Bot, CalendarClock, Code2, CalendarRange, Flame, GitPullRequest, History, ListChecks, Lock, NotebookPen, PartyPopper, Play, Presentation, Rewind, Rocket, Ellipsis, Keyboard } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { dayAndTime, longDate } from '@shared/presentation/format/dates';
@@ -172,6 +172,14 @@ function MoreActions(): ReactNode {
                   {c.stats.agents}
                 </button>
               </li>
+              {snapshot.codeSessions ? (
+                <li>
+                  <button type="button" className={item} data-code-sessions-open onClick={pick(() => open({ kind: 'code-sessions' }))}>
+                    <Code2 aria-hidden className="size-4 text-kind-agent" />
+                    {t.sessions.open}
+                  </button>
+                </li>
+              ) : null}
               <li>
                 <button type="button" className={item} onClick={pick(() => open({ kind: 'time-machine' }))} data-time-machine-open>
                   <Rewind aria-hidden className="size-4 text-muted-foreground" />

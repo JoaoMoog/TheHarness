@@ -55,6 +55,7 @@ import type { DidMark } from './habits/recipes';
 import type { RetroState } from './rituals/retro';
 import type { RepoHeat } from './delivery/hotspots';
 import type { VsCodeAgentsReading } from './vscode/agents';
+import type { CodeSessionsReading } from './vscode/sessions';
 
 /** Tudo o que as telas leem, como um retrato coerente. */
 export interface Snapshot {
@@ -133,6 +134,8 @@ export interface Snapshot {
   datadog?: DatadogReading;
   /** Os agentes abertos no VS Code deste computador, pelo Agent Host Protocol (`domain/vscode/agents`). Só na memória. */
   vscodeAgents?: VsCodeAgentsReading;
+  /** As sessões do Copilot no VS Code e no Copilot CLI, cada uma ligada a repositório, commits, branch, tarefa e pedido (`domain/vscode/sessions`). Só na memória. */
+  codeSessions?: CodeSessionsReading;
   /** O último plano de quem faz o quê na semana (`domain/delivery/week-plan`). */
   weekPlan?: WeekPlan;
   /** O último guia do primeiro dia de quem chega (`domain/brain/first-day`). */

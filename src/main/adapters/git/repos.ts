@@ -6,6 +6,7 @@ import { basename, isAbsolute, join, resolve, sep } from 'node:path';
 import { CloneError, FixError } from '@shared/application/ports';
 import type { FoundRepository, ReleaseBuildResult, ReposService } from '@shared/application/ports';
 import type { CommitRef } from '@shared/domain/model';
+import type { SessionCommit } from '@shared/domain/vscode/sessions';
 import { sameRepository } from '@shared/domain/connections/azure-urls';
 import { authHeader, runGit } from './git';
 import { branchOf, gitDirOf, originOf } from '@shared/domain/delivery/git-files';
@@ -637,6 +638,28 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       return { files, bugFixes };
     },
 
+    async sessionCommits({ path, since, until, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) return [];
+      const inRepo = async (args: string[]) => runGit(git, args, { cwd: path, signal, timeoutMs: 30_000 });
+      // Só os commits da pessoa: o e-mail que o Git deste clone usa.
+      const email = (await inRepo(['config', 'user.email'])).stdout.trim();
+      const log = await inRepo([
+        'log',
+        '--branches',
+        '--no-merges',
+        '--source',
+        `--since=${since}`,
+        `--until=${until}`,
+        '-n',
+        '60',
+        ...(email ? [`--author=${email}`] : []),
+        '--format=%x1e%H%x1f%aI%x1f%S%x1f%s',
+      ]);
+      if (log.code !== 0) return [];
+      return parseSessionLog(log.stdout);
+    },
+
     async fileHeat({ path, branch, days, signal }) {
       const git = options.git?.() ?? null;
       if (!git) throw new FixError('git-missing');
@@ -1194,4 +1217,19 @@ async function headOf(root: string, git: string | null, signal?: AbortSignal): P
   const packed = await readFile(join(gitDir, 'packed-refs'), 'utf8').catch(() => '');
   const line = packed.split(/\r?\n/).find((entry) => entry.endsWith(` refs/heads/${branch}`));
   return line?.split(' ')[0] ?? head;
+}
+
+/** Os commits de `git log --source --format=%x1e%H%x1f%aI%x1f%S%x1f%s`: o mais novo primeiro, a branch sem `refs/heads/`. */
+export function parseSessionLog(stdout: string): SessionCommit[] {
+  return stdout
+    .split('\x1e')
+    .map((record) => record.trim())
+    .filter(Boolean)
+    .map((record) => {
+      const [sha = '', at = '', source = '', ...subject] = record.split('\x1f');
+      const branch = source.replace(/^refs\/heads\//, '').trim();
+      const when = Date.parse(at.trim());
+      return { sha: sha.trim(), at: Number.isNaN(when) ? '' : new Date(when).toISOString(), subject: subject.join('\x1f').trim(), ...(branch && !branch.startsWith('refs/') ? { branch } : {}) };
+    })
+    .filter((commit) => /^[0-9a-f]{7,64}$/i.test(commit.sha) && commit.at !== '');
 }

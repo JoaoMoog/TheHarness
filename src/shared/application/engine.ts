@@ -92,6 +92,7 @@ import { specActions } from './ai/spec';
 import { decisionActions } from './ai/decisions';
 import { compareActions } from './ai/compare';
 import { vscodeAgentsActions } from './ai/vscode-agents';
+import { CODE_SESSIONS_EVERY_MS, codeSessionsActions } from './ai/code-sessions';
 import { agentsMdActions } from './brain/agents-md';
 import { premortemActions } from './delivery/premortem';
 import { runbookActions } from './delivery/runbook';
@@ -755,6 +756,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const vscode = vscodeAgentsActions({ read: () => snapshot, write: update, services });
   // Os agentes do VS Code: liga ao host deste computador, se a pessoa guardou o endereço.
   vscode.start();
+  // As sessões do Copilot no VS Code: lidas do disco (só leitura) e ligadas a commit, branch, pedido e card.
+  const codeSessions = codeSessionsActions({ read: () => snapshot, write: update, context, services, approve: (requestId) => chat.approveChatRequest(requestId) });
+  const codeSessionsFirst = loaded.readOnly ? undefined : setTimeout(() => void codeSessions.tick(), 15_000);
+  const codeSessionsTimer = loaded.readOnly ? undefined : setInterval(() => void codeSessions.tick(), CODE_SESSIONS_EVERY_MS);
   // A caixa de avisos e o "Desfazer" do que os agentes fizeram sozinhos.
   const inbox = inboxActions({ read: () => snapshot, write: update, context, services, undoTask: (taskId) => automatic.undoTask(taskId), sendToCards });
   // "Meu dia": as horas no card e a passagem de bastão.
@@ -956,6 +961,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     repositoryBranches: (repositoryIds) => repositoryBranches(snapshot, services, repositoryIds),
     async saveSettings(patch) {
       update(change.saveSettings(snapshot, patch));
+      // Ligou ou desligou o acompanhamento das sessões do VS Code: lê (ou some) já.
+      if ('codeSessions' in patch) void codeSessions.tick();
     },
 
     async setCardsProject(project) {
@@ -1037,6 +1044,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     proposeAgentsMd: agentsMd.proposeAgentsMd,
     sendAgentsMd: agentsMd.sendAgentsMd,
     answerVsCodeAgent: vscode.answerVsCodeAgent,
+    refreshCodeSessions: codeSessions.refreshCodeSessions,
+    decideCodeSession: codeSessions.decideCodeSession,
+    commentCodeSession: codeSessions.commentCodeSession,
     makeIncidentCard: incidents.makeIncidentCard,
     ignoreIncident: incidents.ignoreIncident,
     openWarRoom: warRoom.openWarRoom,
@@ -1076,6 +1086,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     setTokenExpiry: appTools.setTokenExpiry,
     dispose() {
       clearInterval(appTimer);
+      clearTimeout(codeSessionsFirst);
+      clearInterval(codeSessionsTimer);
       if (timelineTimer) clearInterval(timelineTimer);
       if (firstFrame) clearTimeout(firstFrame);
       clearInterval(usageTimer);

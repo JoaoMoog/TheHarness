@@ -1,4 +1,5 @@
 import { readReorgMemory } from '../domain/tasks/reorganize';
+import { readSessionDecisions } from '../domain/vscode/sessions';
 import { MAGNIFIER_SHORTCUT } from '../domain/settings/outside';
 import { readRunbook } from '../domain/delivery/runbook';
 import { readPremortem } from '../domain/delivery/premortem';
@@ -1232,6 +1233,8 @@ export function readSettings(value: unknown): Settings {
       ? { removedCards: value['removedCards'].filter((id): id is number => Number.isInteger(id) && (id as number) > 0).slice(0, 500) }
       : {}),
     ...(readReorgMemory(value['reorgMemory']).length > 0 ? { reorgMemory: readReorgMemory(value['reorgMemory']) } : {}),
+    ...(value['codeSessions'] === false ? { codeSessions: false } : {}),
+    ...(readSessionDecisions(value['codeSessionLinks']).length > 0 ? { codeSessionLinks: readSessionDecisions(value['codeSessionLinks']) } : {}),
     ...optionalAgentSettings(value),
     ...appSettings(value),
     ...optionalQualitySettings(value),

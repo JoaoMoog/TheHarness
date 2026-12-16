@@ -13,10 +13,24 @@ export interface NewsItem {
   title: string;
   text: string;
   /** Onde ver: uma tela do app, o glossário ou um modal (o Plano da semana e o Primeiro dia não têm tela). */
-  go?: { label: string; to: Route | 'glossary' | 'chat' | { modal: 'week-plan' | 'first-day' } };
+  go?: { label: string; to: Route | 'glossary' | 'chat' | { modal: 'week-plan' | 'first-day' | 'code-sessions' } };
 }
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
+  {
+    version: '0.76.0',
+    items: [
+      {
+        title: 'Sessões do VS Code ligadas aos cards',
+        text: 'O Maestro acompanha as sessões do Copilot no VS Code (o chat, o modo agente e a janela de agentes) e do Copilot CLI, e liga cada uma ao repositório, à branch, aos commits que você fez enquanto ela durou, ao card e ao pedido do Teams. Ele só lê o que o VS Code guarda neste computador: nada muda lá.',
+        go: { label: 'Ver as sessões', to: { modal: 'code-sessions' } },
+      },
+      {
+        title: 'Trabalho grande sem card? O Maestro pergunta',
+        text: 'Uma sessão longa (muitos pedidos, horas, muitos arquivos ou commits) sem card aparece numa faixa em Minhas tarefas. Você cria o card (o rascunho de sempre, com o que pediu ao Copilot), liga a uma tarefa que já existe, ou diz que não precisa. "Registrar no card" põe os pedidos, a branch e os commits como comentário no Azure, e espera a sua aprovação.',
+      },
+    ],
+  },
   {
     version: '0.75.0',
     items: [

@@ -43,6 +43,7 @@ import type { Retro, RetroMetric } from '../domain/rituals/retro';
 import type { CommandReading } from '../domain/control/command';
 import type { CardSlice } from '../domain/tasks/slicing';
 import type { SpokenCreated, SpokenDraft } from '../domain/tasks/spoken-cards';
+import type { SessionDecision } from '../domain/vscode/sessions';
 import type { ReorgAnswer, ReorgChange, ReorgMemory, ReorgQuestion, ReorgRemember, ReorgSession } from '../domain/tasks/reorganize';
 import type { DeleteTaskHow } from '../domain/tasks/card-required';
 import type { BranchFrom } from '../domain/tasks/naming';
@@ -536,6 +537,18 @@ export interface MaestroApi {
     batchId?: string;
     results: Array<{ changeId: string; requestId: string; status: 'waiting' | 'done' | 'failed'; problem?: string }>;
   }>;
+  /** Lê de novo as sessões do Copilot no VS Code e no Copilot CLI (só leitura do disco) e liga cada uma. */
+  refreshCodeSessions(): Promise<void>;
+  /**
+   * O que a pessoa decidiu sobre uma sessão: ligar a uma tarefa (ou a um card recém-criado), "não precisa de card",
+   * ou `null` para esquecer. Só neste computador: nada vai para o Azure.
+   */
+  decideCodeSession(input: { sessionId: string; link: Pick<SessionDecision, 'taskId' | 'cardId' | 'noCard'> | null }): Promise<void>;
+  /**
+   * "Registrar no card": um comentário no card da tarefa com o resumo da sessão (pedidos, branch, commits). Vira um
+   * pedido "Para aprovar"; com `apply`, a pessoa aprovou ali mesmo e ele vai na hora.
+   */
+  commentCodeSession(input: { sessionId: string; apply: boolean }): Promise<{ status: 'no-card' | 'waiting' | 'done' | 'failed'; requestId?: string; problem?: string }>;
   /** "Fatiar o card grande": a IA (ou as regras) propõe as partes. Nada vai para o Azure. */
   proposeSlices(taskId: string): Promise<void>;
   /** Guarda as partes como a pessoa deixou (título, critérios, ordem). */

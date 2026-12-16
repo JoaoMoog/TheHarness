@@ -54,6 +54,7 @@ import { TestCommandFix } from '@/components/test-command';
 import { HotFilesNotice } from '@/components/hotspots';
 import { SpecLine } from '@/components/spec';
 import { t } from '@/textos';
+import { TaskCodeSessions } from '@/components/task-sessions';
 import { ScreenTabPanel, ScreenTabs, TabDot } from '@/components/screen-tabs';
 import { ArchivedNotice } from '@/components/archived-task';
 import { useRemembered } from '@/lib/remembered';
@@ -826,6 +827,8 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
             <Pending task={task} />
             <Request task={task} />
             <Origin task={task} />
+            {/* As sessões do Copilot no VS Code ligadas a esta tarefa, com os commits de cada uma. */}
+            <TaskCodeSessions task={task} />
           </div>
           <div className="flex min-w-0 flex-col gap-6">
             {features.branches ? <Repositories task={task} /> : null}

@@ -25,6 +25,7 @@ import { CardTypeBadge } from '@/components/card-tree';
 import { useApp, useStartTask } from '@/lib/app';
 import { useCardFirst } from '@/lib/card-first';
 import { tasksWithoutCard, withoutCard } from '@shared/domain/tasks/card-required';
+import { bigWithoutCard } from '@shared/domain/vscode/sessions';
 import { useCollapsed } from '@/lib/collapsed';
 import type { Collapsed } from '@/lib/collapsed';
 import { GuessedDue, WaitingChip, WaitingPanel } from '@/components/follow-ups';
@@ -669,6 +670,39 @@ function NoCardNotice({ className }: { className?: string }): ReactNode {
   );
 }
 
+/**
+ * As sessões grandes do Copilot no VS Code sem card: uma faixa calma que abre
+ * as "Sessões do VS Code" já nas que pedem resposta. Some quando cada uma foi
+ * ligada, virou card ou a pessoa disse que não precisa.
+ */
+function SessionsNotice({ className }: { className?: string }): ReactNode {
+  const { snapshot, open } = useApp();
+  const count = bigWithoutCard(snapshot.codeSessions).length;
+  if (count === 0) return null;
+  return (
+    <div role="note" className={cx('flex flex-wrap items-center gap-x-2 gap-y-1 bg-muted/60 px-4 py-2.5 text-sm', className)} data-testid="sessions-notice">
+      <Code2 aria-hidden className="size-4 shrink-0 text-kind-agent" />
+      <p className="min-w-0 flex-1">
+        <span className="font-medium">{t.sessions.notice(count)}.</span> <span className="text-muted-foreground">{t.sessions.noticeHint}</span>
+      </p>
+      <Button size="sm" variant="ghost" onClick={() => open({ kind: 'code-sessions', only: 'big' })}>
+        {t.sessions.noticeOpen}
+      </Button>
+    </div>
+  );
+}
+
+/** Abre as "Sessões do VS Code" (só quando o Maestro as lê). */
+function CodeSessionsButton(): ReactNode {
+  const { snapshot, open } = useApp();
+  if (!snapshot.codeSessions) return null;
+  return (
+    <Button size="sm" variant="ghost" data-testid="code-sessions-open" icon={<Code2 aria-hidden className="size-3.5" />} title={t.sessions.openHint} onClick={() => open({ kind: 'code-sessions' })}>
+      {t.sessions.open}
+    </Button>
+  );
+}
+
 /** Quantos pedidos soltos cabem no painel; os outros estão em "Ver maior". */
 const LOOSE_SHOWN = 4;
 
@@ -727,6 +761,7 @@ export function MyTasks(): ReactNode {
           </div>
           <div className="min-w-0 border-t border-border @4xl:border-t-0 @4xl:border-l">
             <NoCardNotice className="border-b border-border" />
+            <SessionsNotice className="border-b border-border" />
             <TaskTreeList rows={rows} loose={loose.slice(0, LOOSE_SHOWN)} collapsed={collapsed} className="max-h-[26rem] overflow-y-auto @4xl:max-h-[32rem]" />
             {loose.length > LOOSE_SHOWN ? (
               <button type="button" onClick={() => open({ kind: 'my-tasks' })} className="w-full cursor-pointer border-t border-border px-4 py-2 text-left text-caption font-medium text-primary hover:underline">
@@ -787,11 +822,13 @@ export function MyTasksDialog(): ReactNode {
           <EffortFilterButtons value={effort} onChange={setEffort} />
           <span className="flex flex-wrap items-center gap-1">
             <ReorganizeButton />
+            <CodeSessionsButton />
             {features.cards ? <RefreshCards size="sm" /> : null}
             <ExpandAllButton rows={rows} collapsed={collapsed} />
           </span>
         </div>
         <NoCardNotice className="-mx-6" />
+        <SessionsNotice className="-mx-6" />
         <TaskTreeList rows={rows} loose={loose} collapsed={collapsed} className="-mx-6 border-y border-border" />
       </div>
     </Modal>
