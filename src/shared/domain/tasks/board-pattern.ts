@@ -113,7 +113,9 @@ function wordsOf(text: string): string[] {
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter((word) => word.length >= 3 && !STOP.has(word));
+    .filter((word) => word.length >= 3 && !STOP.has(word))
+    // Plural e singular contam como a mesma palavra ("extrato" e "Extratos").
+    .map((word) => (word.length > 4 ? word.replace(/s$/, '') : word));
 }
 
 export const START_FIELD = 'Microsoft.VSTS.Scheduling.StartDate';

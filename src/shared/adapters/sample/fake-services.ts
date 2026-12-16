@@ -1450,7 +1450,9 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           const words = (text: string): string[] => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4);
           const fitFor = (type: string | null, title: string) => {
             const best = parentsThatFit(type ?? 'User Story', title, input.parents)[0];
-            return best && words(best.title).some((word) => words(title).includes(word)) ? best : undefined;
+            // Plural e singular contam como a mesma palavra ("extrato" e "Extratos").
+            const same = (a: string, b: string): boolean => a === b || a.replace(/s$/, '') === b.replace(/s$/, '');
+            return best && words(best.title).some((word) => words(title).some((other) => same(word, other))) ? best : undefined;
           };
           const cards: Array<Record<string, unknown>> = [];
           for (const part of parts.slice(0, 6)) {
