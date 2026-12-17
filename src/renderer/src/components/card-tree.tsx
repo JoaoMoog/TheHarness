@@ -27,7 +27,7 @@ export const levelName = (type: string): string => {
   return level === 'other' ? type || t.cardTree.level.other : t.cardTree.level[level];
 };
 
-function LevelDot({ type, className }: { type: string; className?: string }): ReactNode {
+export function LevelDot({ type, className }: { type: string; className?: string }): ReactNode {
   return <span aria-hidden className={cx('inline-block size-2 shrink-0 rounded-[2px]', LEVEL_DOT[levelOf(type)], className)} />;
 }
 

@@ -18,6 +18,19 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.94.0',
+    items: [
+      {
+        title: '"Onde fica este card?" com o lugar já sugerido',
+        text: 'No Criar card, o tamanho do trabalho fica em quatro botões (Iniciativa, Épico, Feature, História) e o melhor lugar aparece com a trilha inteira: um clique em "Fica aqui". Abaixo, dois parecidos e o card de cima novo, quando falta.',
+      },
+      {
+        title: 'Procurar outro lugar em colunas',
+        text: 'Quando a sugestão não serve, "Procurar outro lugar" abre Iniciativas, Épicos e Features lado a lado: clique para descer. A busca pelo número ou nome também procura no Azure.',
+      },
+    ],
+  },
+  {
     version: '0.93.0',
     items: [
       {

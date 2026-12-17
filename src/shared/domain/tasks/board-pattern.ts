@@ -177,6 +177,21 @@ export function parentMatches(option: { id: number; title: string; type: string 
   return words.every((word) => hay.includes(word));
 }
 
+/** As palavras que o título do card e o do card de cima têm em comum: o porquê da sugestão, em poucas palavras. */
+export function sharedWords(a: string, b: string, max = 3): string[] {
+  const mine = wordsOf(a);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of b.split(/\s+/)) {
+    const [word] = wordsOf(raw);
+    if (!word || seen.has(word) || !mine.includes(word)) continue;
+    seen.add(word);
+    out.push(raw.replace(/[^\p{L}\p{N}-]/gu, '').toLowerCase());
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
 const STOP = new Set(['para', 'com', 'dos', 'das', 'uma', 'que', 'por', 'nos', 'nas', 'sem', 'mais', 'card', 'novo', 'nova']);
 function wordsOf(text: string): string[] {
   return text

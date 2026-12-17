@@ -165,7 +165,7 @@ test.describe('pedidos', () => {
     await expect(draft).toContainText('Vai para o board', { timeout: 10_000 });
     await expect(draft.getByTestId('spoken-from')).toContainText('Este pedido vira card no seu board do Azure');
     await expect(draft.getByLabel('Tipo')).toBeVisible();
-    await expect(draft.getByLabel('Fica dentro de')).toBeVisible();
+    await expect(draft.getByTestId('spoken-parent')).toBeVisible();
     await draft.getByRole('button', { name: 'Criar o card no Azure' }).click();
 
     const done = page.getByRole('dialog', { name: 'Card criado' });

@@ -28,7 +28,7 @@ test.describe('cards que se preenchem', () => {
     await expect(panel.getByTestId('agent-similar')).toContainText('#5140');
     // "Fica dentro dele": o parecido aberto vira o pai do card.
     await panel.getByRole('button', { name: 'Fica dentro dele: #5140' }).click();
-    await expect(review.locator('[data-spoken-card]').first().getByRole('combobox', { name: 'Fica dentro de' })).toHaveValue('c:5140');
+    await expect(review.locator('[data-spoken-card]').first().getByTestId('spoken-parent')).toHaveAttribute('data-parent', 'c:5140');
   });
 
   test('o rascunho vem com prioridade, tarefas de dentro e pergunta; criar leva as tarefas como filhas', async ({ page }) => {

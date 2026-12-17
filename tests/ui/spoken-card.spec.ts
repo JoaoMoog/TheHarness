@@ -47,7 +47,8 @@ test.describe('criar card falando', () => {
     await expect(cards).toHaveCount(2);
     await expect(cards.first().getByRole('textbox', { name: 'Título' })).toHaveValue('Criação de aprovação');
     await expect(cards.nth(1).getByRole('combobox', { name: 'Tipo' })).toHaveValue('User Story');
-    await cards.nth(1).getByRole('combobox', { name: 'Fica dentro de' }).selectOption({ label: 'Card 1: Criação de aprovação' });
+    await cards.nth(1).getByRole('button', { name: 'Card 1: Criação de aprovação' }).click();
+    await expect(cards.nth(1).getByTestId('spoken-parent')).toHaveAttribute('data-parent', 'd:c1');
     await review.getByRole('button', { name: 'Criar 2 cards no Azure' }).click();
 
     // Cada card leva as tarefas de dentro (Task): criar leva mais um pouco.

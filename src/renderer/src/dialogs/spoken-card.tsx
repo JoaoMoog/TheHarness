@@ -1,9 +1,8 @@
-import { ArrowUpRight, ChevronRight, GitBranch, ListChecks, Mic, Paperclip, Plus, RefreshCw, Search, Sparkles, SquareKanban, Trash2, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, GitBranch, ListChecks, Mic, Paperclip, Plus, RefreshCw, Sparkles, SquareKanban, Trash2, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { HOURS_MIN, MAX_SPOKEN_CARDS, cleanSpokenCards, snapHours } from '@shared/domain/tasks/spoken-cards';
-import type { ParentOption, SpokenCard, SpokenCreated, SpokenDraft, SpokenParent } from '@shared/domain/tasks/spoken-cards';
-import { parentMatches, parentScopes, parentsThatFit, parentsUnder } from '@shared/domain/tasks/board-pattern';
+import type { SpokenCard, SpokenCreated, SpokenDraft } from '@shared/domain/tasks/spoken-cards';
 import type { BoardPattern, CardStory } from '@shared/domain/tasks/board-pattern';
 import { Button, CancelButton, Field, Modal, Select, TextArea, TextInput, ToneIcon, cx, useDismiss } from '@/components/kit';
 import { Spinner } from '@/components/ui/spinner';
@@ -16,6 +15,7 @@ import { t } from '@/textos';
 import { foundByDefault, foundLines } from '@shared/domain/tasks/card-research';
 import type { CardResearch, RepeatedRequest, SimilarCard } from '@shared/domain/tasks/card-research';
 import { AgentResearch, PeopleEditor, QuestionsEditor, TasksEditor } from './spoken-card-agent';
+import { LevelPicker, ParentPicker } from './spoken-card-parent';
 
 /**
  * "Criar card falando": um modal por cima de onde a pessoa está. Ela clica no
@@ -26,10 +26,6 @@ import { AgentResearch, PeopleEditor, QuestionsEditor, TasksEditor } from './spo
  */
 
 const s = t.spoken;
-/** Quantos cards de cima o "Fica dentro de" mostra antes de "Mostrar todos". */
-const PARENTS_SHOWN = 8;
-/** Com filtro, até quantos aparecem. */
-const PARENTS_FILTERED = 60;
 
 type Stage =
   | { kind: 'say' }
@@ -464,21 +460,6 @@ function DismissButton(): ReactNode {
 
 /* ------------------------------------------------------------- o rascunho */
 
-/** Os cards de cima lidos com o rascunho e os achados pela busca no Azure, sem repetir. */
-function mergeParents(first: readonly ParentOption[], more: readonly ParentOption[]): ParentOption[] {
-  if (more.length === 0) return [...first];
-  const known = new Set(first.map((each) => each.id));
-  return [...first, ...more.filter((each) => !known.has(each.id))];
-}
-
-/** Para o `<select>`: "d:c1" é um card do rascunho, "c:4521" um card que já existe. */
-const parentValue = (parent: SpokenParent | undefined): string => (!parent ? '' : parent.kind === 'draft' ? `d:${parent.id}` : `c:${parent.id}`);
-function parentOf(value: string): SpokenParent | undefined {
-  if (value.startsWith('d:')) return { kind: 'draft', id: value.slice(2) };
-  if (value.startsWith('c:')) return { kind: 'card', id: Number(value.slice(2)) };
-  return undefined;
-}
-
 function Review({
   draft: first,
   cards,
@@ -521,6 +502,14 @@ function Review({
   };
   const remove = (index: number): void => setCards((current) => renumber(current.filter((_, position) => position !== index)));
   const add = (): void => setCards((current) => [...current, { id: `c${current.length + 1}`, title: s.newTitle, summary: '', acceptance: [], type: '' }]);
+  // "Feature nova aqui": um card de cima proposto entra antes deste, dentro do card escolhido, e este passa a ficar dentro dele.
+  const propose = (index: number, type: string, parentId: number | undefined): void =>
+    setCards((current) => {
+      const target = current[index];
+      if (!target || current.length >= MAX_SPOKEN_CARDS) return current;
+      const fresh: SpokenCard = { id: 'novo', title: s.newParentTitle(type, target.title), summary: '', acceptance: [], type, proposed: true, ...(parentId !== undefined ? { parent: { kind: 'card', id: parentId } } : {}) };
+      return renumber([...current.slice(0, index), fresh, { ...target, parent: { kind: 'draft', id: 'novo' } }, ...current.slice(index + 1)]);
+    });
 
   const azure = first.goes === 'azure';
   return (
@@ -585,6 +574,7 @@ function Review({
             single={cards.length === 1}
             onChange={(next) => change(index, next)}
             onRemove={() => remove(index)}
+            onPropose={cards.length < MAX_SPOKEN_CARDS ? (type, parentId) => propose(index, type, parentId) : undefined}
           />
         ))}
       </ol>
@@ -632,6 +622,7 @@ function CardEditor({
   single,
   onChange,
   onRemove,
+  onPropose,
 }: {
   card: SpokenCard;
   index: number;
@@ -640,62 +631,12 @@ function CardEditor({
   single: boolean;
   onChange: (next: SpokenCard) => void;
   onRemove: () => void;
+  /** Um card de cima novo, proposto, antes deste: e este fica dentro dele. */
+  onPropose?: ((type: string, parentId: number | undefined) => void) | undefined;
 }): ReactNode {
   const id = useId();
   const before = all.slice(0, index);
   const typeIsKnown = !card.type || draft.types.includes(card.type);
-  // "Fica dentro de": só os cards de cima do nível certo para o tipo, os mais parecidos primeiro (e o escolhido, sempre).
-  const [allParents, setAllParents] = useState(false);
-  // Filtros do "Fica dentro de": por Iniciativa/Épico (o que está debaixo dele) e por busca (número ou palavras).
-  const [scope, setScope] = useState<number | null>(null);
-  const [query, setQuery] = useState('');
-  // A busca vai também ao Azure (17/12): o card de cima que não veio na lista lida (de outra área, antigo) aparece pelo número ou nome.
-  const { api } = useApp();
-  const [remote, setRemote] = useState<ParentOption[]>([]);
-  const [searching, setSearching] = useState(false);
-  useEffect(() => {
-    const text = query.trim();
-    if (draft.goes !== 'azure' || text.replace(/#/g, '').length < 2) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      setSearching(true);
-      api
-        .searchSpokenParents({ ...(draft.systemId ? { systemId: draft.systemId } : {}), text })
-        .then((found) => {
-          if (!live) return;
-          setRemote((current) => {
-            const known = new Set(current.map((each) => each.id));
-            return [...current, ...found.filter((each) => !known.has(each.id))];
-          });
-        })
-        .catch(() => undefined)
-        .finally(() => live && setSearching(false));
-    }, 400);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [api, draft.goes, draft.systemId, query]);
-  const everyParent = mergeParents(draft.parents, remote);
-  // Um pai fechado só serve para a trilha e o filtro.
-  const choosable = everyParent.filter((parent) => !parent.closed);
-  const ranked = parentsThatFit(card.type || 'User Story', card.title, choosable);
-  const pool = allParents ? choosable : ranked;
-  const scopes = parentScopes(everyParent, pool.length > 0 ? pool : choosable);
-  const filtering = scope !== null || query.trim() !== '';
-  // Com filtro, a busca olha todos os cards de cima (os do nível certo primeiro).
-  const searched = filtering && !allParents ? [...ranked, ...choosable.filter((parent) => !ranked.includes(parent))] : pool;
-  const filtered = searched.filter((parent) => (scope === null || parentsUnder(everyParent, scope).includes(parent)) && (!query.trim() || parentMatches(parent, query)));
-  const fitting = filtering ? filtered.slice(0, PARENTS_FILTERED) : allParents ? filtered : filtered.slice(0, PARENTS_SHOWN);
-  const chosenParent = card.parent?.kind === 'card' ? everyParent.find((parent) => parent.id === (card.parent as { id: number }).id) : undefined;
-  const shownParents = chosenParent && !fitting.includes(chosenParent) ? [chosenParent, ...fitting] : fitting;
-  const showFilters = choosable.length > PARENTS_SHOWN || filtering || draft.goes === 'azure';
-  const titleOf = new Map(everyParent.map((parent) => [parent.id, parent.title]));
-  const withParent = (value: string): SpokenCard => {
-    const { parent: _old, ...rest } = card;
-    const parent = parentOf(value);
-    return parent ? { ...rest, parent } : rest;
-  };
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4" data-spoken-card={card.id}>
       <div className="flex items-center justify-between gap-2">
@@ -710,6 +651,7 @@ function CardEditor({
         {single ? null : <Button size="sm" variant="ghost" aria-label={`${s.remove}: ${s.card(index + 1)}`} onClick={onRemove} icon={<Trash2 aria-hidden className="size-4" />} />}
       </div>
       {card.proposed ? <p className="text-caption text-muted-foreground">{s.proposedHint}</p> : null}
+      {draft.goes === 'azure' ? <LevelPicker card={card} types={draft.types} onChange={onChange} /> : null}
       <div className={cx('grid gap-3', draft.types.length > 0 && 'sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]')}>
         {draft.types.length > 0 ? (
           <div className="flex min-w-0 flex-col gap-1.5">
@@ -761,69 +703,7 @@ function CardEditor({
           />
         </div>
       </details>
-      {before.length > 0 || draft.parents.length > 0 ? (
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-parent`} className="text-sm font-medium">
-            {s.parent}
-          </label>
-          {showFilters ? (
-            <div className="flex flex-wrap items-center gap-2" data-testid="spoken-parent-filters">
-              {scopes.length > 0 ? (
-                <Select
-                  aria-label={s.parentScope}
-                  value={scope === null ? '' : String(scope)}
-                  onChange={(event) => setScope(event.target.value ? Number(event.target.value) : null)}
-                  wrapperClassName="w-full sm:w-auto sm:min-w-52 sm:max-w-72"
-                  className="h-8 text-caption"
-                >
-                  <option value="">{s.parentScopeAll}</option>
-                  {scopes.map((each) => (
-                    <option key={each.id} value={each.id}>
-                      {s.parentScopeOption(each.type, each.title)}
-                    </option>
-                  ))}
-                </Select>
-              ) : null}
-              <div className="relative min-w-40 flex-1">
-                <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                <TextInput type="search" aria-label={s.parentSearch} placeholder={s.parentSearch} value={query} onChange={(event) => setQuery(event.target.value)} className="h-8 pl-8 text-caption" />
-              </div>
-            </div>
-          ) : null}
-          <Select id={`${id}-parent`} value={parentValue(card.parent)} onChange={(event) => onChange(withParent(event.target.value))} wrapperClassName="w-full">
-            <option value="">{s.parentNone}</option>
-            {before.length > 0 ? (
-              <optgroup label={s.parentDraftGroup}>
-                {before.map((other, position) => (
-                  <option key={other.id} value={`d:${other.id}`}>
-                    {s.parentDraft(position + 1, other.title)}
-                  </option>
-                ))}
-              </optgroup>
-            ) : null}
-            {shownParents.length > 0 ? (
-              <optgroup label={allParents || filtering ? s.parentCardGroup : s.parentFitGroup(card.type)}>
-                {shownParents.map((parent) => (
-                  <option key={parent.id} value={`c:${parent.id}`}>
-                    {s.parentCard(parent.id, parent.type, parent.title, parent.parentId !== undefined ? titleOf.get(parent.parentId) : undefined)}
-                  </option>
-                ))}
-              </optgroup>
-            ) : null}
-          </Select>
-          {showFilters ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-caption text-muted-foreground" aria-live="polite">
-                {searching ? s.parentSearching : filtering ? s.parentFound(filtered.length) : allParents ? null : s.parentHint(fitting.length, pool.length)}
-              </span>
-              <label className="inline-flex items-center gap-2 text-caption">
-                <input type="checkbox" checked={allParents} onChange={(event) => setAllParents(event.target.checked)} className="size-4 accent-primary" />
-                {s.parentShowAll}
-              </label>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      {before.length > 0 || draft.parents.length > 0 || draft.goes === 'azure' ? <ParentPicker card={card} before={before} draft={draft} onChange={onChange} onPropose={onPropose} /> : null}
     </li>
   );
 }

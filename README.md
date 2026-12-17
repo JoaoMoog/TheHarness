@@ -25,10 +25,15 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.93.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.94.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.94.0
+
+- **"Onde fica este card?" com o lugar já sugerido.** No Criar card, o tamanho do trabalho fica em quatro botões (Iniciativa, Épico, Feature, História) e o melhor lugar aparece com a trilha inteira: um clique em "Fica aqui". Abaixo, dois parecidos e o card de cima novo, quando falta.
+- **Procurar outro lugar em colunas.** Quando a sugestão não serve, "Procurar outro lugar" abre Iniciativas, Épicos e Features lado a lado: clique para descer. A busca pelo número ou nome também procura no Azure.
 
 ### 0.93.0
 

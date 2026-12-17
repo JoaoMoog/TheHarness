@@ -57,8 +57,9 @@ test.describe('sessões do VS Code', () => {
     await expect(draft.getByTestId('spoken-pattern')).toContainText('Sistema: Pagamentos');
     // O lugar certo (0.80.0): o sistema do repositório da sessão, a Feature do board que combina, andamento e horas pelo que foi feito.
     await expect(draft.getByLabel('Sistema')).toHaveValue('portal');
-    await expect(draft.getByLabel('Fica dentro de')).toHaveValue('c:7120');
-    await expect(draft.getByLabel('Fica dentro de').locator('optgroup').first()).toHaveAttribute('label', /Que servem para/);
+    await expect(draft.getByTestId('spoken-parent')).toHaveAttribute('data-parent', 'c:7120');
+    await expect(draft.getByTestId('spoken-parent-best')).toContainText('Melhor lugar');
+    await expect(draft.getByTestId('spoken-parent-best')).toContainText('#7120 Relatório mensal de pagamentos');
     await expect(draft.getByLabel('Tempo estimado (horas)')).toHaveValue('14');
     await expect(draft.getByText(/Faltam cerca de/)).toBeVisible();
   });
@@ -79,24 +80,32 @@ test.describe('sessões do VS Code', () => {
     await expect(draft.getByTestId('spoken-system-why')).toContainText('Refeito para este sistema');
     await expect(draft.getByTestId('spoken-goes')).toContainText('Pagamentos');
 
-    // O filtro do "Fica dentro de": por Épico e por busca.
+    // "Onde fica este card?": o tamanho em botões, a busca pelo número e as colunas para descer.
     const card = draft.locator('[data-spoken-card]').last();
-    const filters = card.getByTestId('spoken-parent-filters');
-    await expect(filters).toBeVisible();
-    await filters.getByLabel('Buscar por número ou nome').fill('7120');
-    await expect(card.getByText(/1 card com esse filtro/)).toBeVisible();
-    await filters.getByLabel('Buscar por número ou nome').fill('');
-    const scope = filters.getByLabel('Filtrar por Iniciativa ou Épico');
-    const firstScope = await scope.locator('option').nth(1).getAttribute('value');
-    await scope.selectOption(firstScope!);
-    await expect(card.getByText(/cards? com esse filtro|Nenhum card com esse filtro/)).toBeVisible();
-    await scope.selectOption('');
+    await expect(card.getByTestId('spoken-level').getByRole('radio', { name: 'História' })).toHaveAttribute('aria-checked', 'true');
+    const picker = card.getByTestId('spoken-parent');
+    await picker.getByLabel('Número ou nome').fill('7123');
+    await expect(picker.getByTestId('spoken-parent-results')).toContainText('1 card de cima.');
+    await picker.locator('[data-parent-option="7123"]').click();
+    await expect(picker).toHaveAttribute('data-parent', 'c:7123');
+    await picker.getByLabel('Número ou nome').fill('');
 
-    // A busca vai também ao Azure: um Épico de fora da área do time aparece pelo nome, com a Feature dele.
-    await filters.getByLabel('Buscar por número ou nome').fill('open finance');
-    await expect(card.getByLabel('Fica dentro de').locator('option[value="c:6911"]')).toHaveCount(1);
-    await card.getByLabel('Fica dentro de').selectOption('c:6911');
-    await expect(card.getByLabel('Fica dentro de')).toHaveValue('c:6911');
+    // Procurar outro lugar: Iniciativa › Épico › Feature, clicando.
+    await picker.getByRole('button', { name: 'Procurar outro lugar' }).click();
+    const columns = picker.getByTestId('spoken-parent-columns');
+    await expect(columns.getByRole('group', { name: 'Iniciativas' })).toBeVisible();
+    await columns.locator('[data-column-option="7110"]').click();
+    await expect(columns.getByRole('group', { name: 'Features' })).toContainText('Conciliação diária');
+    await expect(columns.getByRole('group', { name: 'Features' })).not.toContainText('Chaves Pix');
+    await columns.locator('[data-column-option="7121"]').click();
+    await expect(picker).toHaveAttribute('data-parent', 'c:7121');
+    await expect(columns).toHaveCount(0);
+
+    // A busca vai também ao Azure: um card de fora da área do time aparece pelo nome, com a trilha dele.
+    await picker.getByLabel('Número ou nome').fill('open finance');
+    await picker.locator('[data-parent-option="6911"]').click();
+    await expect(picker).toHaveAttribute('data-parent', 'c:6911');
+    await expect(picker.getByTestId('spoken-parent-best')).toContainText('Plataforma de parceiros');
   });
 
   test('sem uma Feature que sirva, a IA propõe uma nova, e o card fica dentro dela', async ({ page }) => {
@@ -108,7 +117,7 @@ test.describe('sessões do VS Code', () => {
     const cards = draft.locator('[data-spoken-card]');
     await expect(cards).toHaveCount(2);
     await expect(cards.nth(0).getByLabel('Tipo')).toHaveValue('Feature');
-    await expect(cards.nth(1).getByLabel('Fica dentro de')).toHaveValue('d:c1');
+    await expect(cards.nth(1).getByTestId('spoken-parent')).toHaveAttribute('data-parent', 'd:c1');
   });
 
   test('todas as sessões: ligadas pelo card e pela branch, e registrar no card com aprovação', async ({ page }) => {

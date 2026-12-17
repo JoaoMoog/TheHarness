@@ -569,7 +569,18 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         // Cards de cima que moram fora da área do time (o portfólio): só a busca os acha.
         const plainText = (value: string): string => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
         const words = plainText(text).replace(/#/g, ' ').split(/\s+/).filter(Boolean);
-        return OUTSIDE_CONTAINERS.filter((each) => words.every((word) => plainText(`${each.id} ${each.title}`).includes(word)));
+        const hits = OUTSIDE_CONTAINERS.filter((each) => words.every((word) => plainText(`${each.id} ${each.title}`).includes(word)));
+        // Como o Azure de verdade: os pais de cada achado vêm junto, para a trilha.
+        const out = new Map(hits.map((each) => [each.id, each]));
+        for (const hit of hits) {
+          for (let up = hit.parentId; up !== undefined; ) {
+            const above = OUTSIDE_CONTAINERS.find((each) => each.id === up);
+            if (!above) break;
+            out.set(above.id, above);
+            up = above.parentId;
+          }
+        }
+        return [...out.values()];
       },
       async createCard(_org, project, type, fields, options = {}) {
         await abortable(delay);
