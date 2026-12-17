@@ -67,6 +67,8 @@ export interface BoardContainer {
   type: string;
   title: string;
   parentId?: number;
+  /** Um pai já fechado, lido só para a trilha e o filtro: não aparece para escolher. */
+  closed?: true;
 }
 
 /* ------------------------------------------------- os níveis da árvore */
@@ -95,7 +97,7 @@ export function cardLevel(type: string): number {
  */
 export function parentsThatFit<T extends { type: string; title: string }>(type: string, title: string, options: readonly T[]): T[] {
   const level = cardLevel(type || 'User Story');
-  const above = options.filter((option) => cardLevel(option.type) > level);
+  const above = options.filter((option) => cardLevel(option.type) > level && !(option as { closed?: true }).closed);
   const next = above.filter((option) => cardLevel(option.type) === level + 1);
   const pool = next.length > 0 ? next : above;
   const words = wordsOf(title);
@@ -133,6 +135,38 @@ export function parentScopes<T extends { id: number; type: string; title: string
   return options
     .filter((option) => cardLevel(option.type) > floor && cardLevel(option.type) >= 3 && candidates.some((each) => parentsUnder([...options], option.id).includes(each)))
     .sort((a, b) => cardLevel(b.type) - cardLevel(a.type) || a.title.localeCompare(b.title, 'pt-BR'));
+}
+
+/** Quantos cards de cima vão para a IA escolher: o resto fica na lista para a pessoa. */
+export const PARENTS_FOR_AI = 80;
+
+/**
+ * Os cards de cima que vão para a IA: só os abertos, primeiro os que dividem
+ * palavras com o pedido, depois as Iniciativas e os Épicos (para ela poder
+ * encaixar um card grande), e o resto pela ordem do board. Os pais de cada
+ * escolhido vão junto, para a IA ver a trilha.
+ */
+export function parentsForAi<T extends { id: number; type: string; title: string; parentId?: number; closed?: true }>(options: readonly T[], said: string, max = PARENTS_FOR_AI): T[] {
+  const open = options.filter((option) => !option.closed);
+  if (open.length <= max) return open;
+  const words = wordsOf(said);
+  const scored = open.map((option, index) => ({ option, index, score: wordsOf(option.title).filter((word) => words.includes(word)).length }));
+  const byScore = scored.filter((each) => each.score > 0).sort((a, b) => b.score - a.score || a.index - b.index);
+  const high = scored.filter((each) => each.score === 0 && cardLevel(each.option.type) >= 3);
+  const rest = scored.filter((each) => each.score === 0 && cardLevel(each.option.type) < 3);
+  const chosen = new Map<number, T>();
+  for (const each of [...byScore.slice(0, Math.ceil(max * 0.6)), ...high, ...byScore, ...rest]) {
+    if (chosen.size >= max) break;
+    chosen.set(each.option.id, each.option);
+  }
+  const byId = new Map(open.map((option) => [option.id, option]));
+  for (const option of [...chosen.values()]) {
+    for (let up = option.parentId, guard = 0; up !== undefined && guard < 6; up = byId.get(up)?.parentId, guard++) {
+      const above = byId.get(up);
+      if (above && !chosen.has(above.id)) chosen.set(above.id, above);
+    }
+  }
+  return [...chosen.values()];
 }
 
 /** Busca no "Fica dentro de": pelo número do card ou por palavras do título, sem acento. */

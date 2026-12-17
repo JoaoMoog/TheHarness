@@ -88,6 +88,8 @@ const ANCESTORS = [
   { id: 20, rev: 1, fields: { 'System.Id': 20, 'System.TeamProject': 'Pagamentos', 'System.WorkItemType': 'Feature', 'System.Title': 'Juros e multas', 'System.Parent': 10 } },
   { id: 10, rev: 1, fields: { 'System.Id': 10, 'System.TeamProject': 'Pagamentos', 'System.WorkItemType': 'Epic', 'System.Title': 'Cobrança', 'System.Parent': 1 } },
   { id: 1, rev: 1, fields: { 'System.Id': 1, 'System.TeamProject': 'Portfólio', 'System.WorkItemType': 'Initiative', 'System.Title': 'Receitas 2027' } },
+  // Um Épico do portfólio, numa área acima da do time: só a leitura do projeto todo (ou a busca) o acha.
+  { id: 11, rev: 1, fields: { 'System.Id': 11, 'System.TeamProject': 'Pagamentos', 'System.WorkItemType': 'Epic', 'System.Title': 'Open Finance', 'System.State': 'Active', 'System.Parent': 1 } },
 ];
 
 /** Os filhos do 101, de outras pessoas: um ainda aberto, um já fechado. */
@@ -434,8 +436,22 @@ export function startFakeAzure({ port = 0, page = 2, busyOnce = [], acceptedToke
       }
       // O padrão do board: os cards mais novos da área do time.
       // Os cards de cima do board (Épicos, Features): os ancestrais conhecidos.
+      // Na área do time só a Feature; o Épico e a Iniciativa dela vêm subindo pelos pais.
       if (query.includes('[System.AreaPath] UNDER') && query.includes("NOT IN GROUP 'Microsoft.RequirementCategory'")) {
-        const ids = project === 'Pagamentos' ? ANCESTORS.map((card) => card.id) : [];
+        const ids = project === 'Pagamentos' ? [20] : [];
+        json(200, { queryType: 'flat', workItems: ids.map((id) => ({ id })) });
+        return;
+      }
+      // A busca do "Fica dentro de": os cards de cima com as palavras no título, no projeto todo.
+      if (query.includes("NOT IN GROUP 'Microsoft.RequirementCategory'") && query.includes('[System.Title] CONTAINS')) {
+        const words = [...query.matchAll(/\[System\.Title\] CONTAINS '((?:[^']|'')*)'/g)].map((match) => match[1].toLowerCase());
+        const ids = ANCESTORS.filter((card) => words.every((word) => String(card.fields['System.Title']).toLowerCase().includes(word))).map((card) => card.id);
+        json(200, { queryType: 'flat', workItems: ids.map((id) => ({ id })) });
+        return;
+      }
+      // As Iniciativas e os Épicos abertos do projeto todo (o portfólio mora fora da área do time).
+      if (query.includes("NOT IN GROUP 'Microsoft.FeatureCategory'")) {
+        const ids = project === 'Pagamentos' ? [11] : [];
         json(200, { queryType: 'flat', workItems: ids.map((id) => ({ id })) });
         return;
       }

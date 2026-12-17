@@ -25,10 +25,15 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.90.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.91.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.91.0
+
+- **O "Fica dentro de" acha todos os cards de cima.** Antes vinham só os 60 mexidos por último da área do time. Agora vêm as Iniciativas e os Épicos do projeto todo, os pais de cada um e até 500 cards da área; e a busca, pelo número ou nome, procura também no Azure.
+- **A IA escolhe o nível pelo tamanho do trabalho.** Projeto grande demais vira Iniciativa, projeto grande vira Épico, um pouco menor Feature, e o resto User Story ou Bug. Quando falta um card de cima, ela propõe os que faltam (marcados "Novo"), e nada vai para o Azure antes do "Criar".
 
 ### 0.90.0
 

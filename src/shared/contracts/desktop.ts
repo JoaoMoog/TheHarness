@@ -100,6 +100,7 @@ const LISTED_METHODS = [
   'dropLesson',
   'judgeBugOrigin',
   'understandSpokenCards',
+  'searchSpokenParents',
   'createSpokenCards',
   'proposeRealTime',
   'decideTrailLink',

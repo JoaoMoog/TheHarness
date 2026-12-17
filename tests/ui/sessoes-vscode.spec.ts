@@ -90,6 +90,13 @@ test.describe('sessões do VS Code', () => {
     const firstScope = await scope.locator('option').nth(1).getAttribute('value');
     await scope.selectOption(firstScope!);
     await expect(card.getByText(/cards? com esse filtro|Nenhum card com esse filtro/)).toBeVisible();
+    await scope.selectOption('');
+
+    // A busca vai também ao Azure: um Épico de fora da área do time aparece pelo nome, com a Feature dele.
+    await filters.getByLabel('Buscar por número ou nome').fill('open finance');
+    await expect(card.getByLabel('Fica dentro de').locator('option[value="c:6911"]')).toHaveCount(1);
+    await card.getByLabel('Fica dentro de').selectOption('c:6911');
+    await expect(card.getByLabel('Fica dentro de')).toHaveValue('c:6911');
   });
 
   test('sem uma Feature que sirva, a IA propõe uma nova, e o card fica dentro dela', async ({ page }) => {

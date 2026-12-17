@@ -3,7 +3,7 @@ import { sampleBuildSummaries } from './pipelines';
 import type { DecisionAnswer, DecisionInput } from '../../domain/ai/decisions';
 import { titleFromSpeech } from '../../domain/tasks/spoken-cards';
 import { boardPatternOf, cardLevel, parentsThatFit } from '../../domain/tasks/board-pattern';
-import type { BoardPattern } from '../../domain/tasks/board-pattern';
+import type { BoardContainer, BoardPattern } from '../../domain/tasks/board-pattern';
 import type { AzureCard, CardAbout } from '../../domain/tasks/cards';
 import type { ForecastItem } from '../../domain/tasks/forecast';
 import type { TeamsMessage } from '../../domain/tasks/teams';
@@ -562,6 +562,13 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async boardPattern(_org, project, team) {
         await abortable(delay * 0.5);
         return pretendBoardPattern(project, team, new Date());
+      },
+      async searchParents(_org, _project, text) {
+        await abortable(delay * 0.5);
+        // Cards de cima que moram fora da área do time (o portfólio): só a busca os acha.
+        const plainText = (value: string): string => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+        const words = plainText(text).replace(/#/g, ' ').split(/\s+/).filter(Boolean);
+        return OUTSIDE_CONTAINERS.filter((each) => words.every((word) => plainText(`${each.id} ${each.title}`).includes(word)));
       },
       async createCard(_org, project, type, fields, options = {}) {
         await abortable(delay);
@@ -1531,10 +1538,13 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             // A IA de mentira limpa o título: sem barra, ponto e caminho de arquivo.
             const title = titleFromSpeech(part.replace(/[\\/]+/g, ' ').replace(/\s*[.:;]+\s*$/, ''));
             const broken = /erro|bug|quebr|n[aã]o funciona/i.test(part);
-            const type = broken ? bug : story;
+            // O nível pelo tamanho (17/12): projeto grande demais é Iniciativa; projeto grande, Épico.
+            const initiative = /grande demais|iniciativa/i.test(part) ? (input.types.find((each) => /initiative|iniciativa/i.test(each)) ?? null) : null;
+            const epicType = !initiative && /projeto grande|[ée]pico/i.test(part) ? (input.types.find((each) => /^epic$/i.test(each)) ?? null) : null;
+            const type = initiative ?? epicType ?? (broken ? bug : story);
             const tag = input.board?.tags.find((each) => part.toLowerCase().includes(each.toLowerCase())) ?? input.board?.tags[0];
             const fit = fitFor(type, title) ?? (!known ? input.parents.find((parent) => /feature/i.test(parent.type) && /aprova/i.test(part)) : undefined);
-            const epic = known && !fit ? input.parents.find((parent) => cardLevel(parent.type) === 3) : undefined;
+            const epic = known && !fit && !initiative && !epicType ? input.parents.find((parent) => cardLevel(parent.type) === 3) : undefined;
             const feature = input.types.find((each) => /^feature$/i.test(each)) ?? null;
             if (epic && feature) {
               cards.push({
@@ -2535,7 +2545,7 @@ function pretendBoardPattern(project: string, team: string, today: Date): BoardP
       'Custom.Sistema': 'Pagamentos',
     },
   }));
-  const containers = [
+  const containers: BoardContainer[] = [
     { id: 7100, type: 'Initiative', title: 'Pagamentos instantâneos 2027' },
     { id: 7110, type: 'Epic', title: 'Conciliação e relatórios', parentId: 7100 },
     { id: 7111, type: 'Epic', title: 'Pix e limites', parentId: 7100 },
@@ -2668,3 +2678,10 @@ function pretendSessionCommits(path: string, since: string, until: string): Sess
   }
   return [];
 }
+
+/** Cards de cima do exemplo que moram fora da área do time: aparecem só pela busca no Azure. */
+const OUTSIDE_CONTAINERS: BoardContainer[] = [
+  { id: 6900, type: 'Initiative', title: 'Plataforma de parceiros' },
+  { id: 6910, type: 'Epic', title: 'Open Finance', parentId: 6900 },
+  { id: 6911, type: 'Feature', title: 'Consentimento do Open Finance', parentId: 6910 },
+];

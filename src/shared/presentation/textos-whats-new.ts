@@ -18,6 +18,19 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.91.0',
+    items: [
+      {
+        title: 'O "Fica dentro de" acha todos os cards de cima',
+        text: 'Antes vinham só os 60 mexidos por último da área do time. Agora vêm as Iniciativas e os Épicos do projeto todo, os pais de cada um e até 500 cards da área; e a busca, pelo número ou nome, procura também no Azure.',
+      },
+      {
+        title: 'A IA escolhe o nível pelo tamanho do trabalho',
+        text: 'Projeto grande demais vira Iniciativa, projeto grande vira Épico, um pouco menor Feature, e o resto User Story ou Bug. Quando falta um card de cima, ela propõe os que faltam (marcados "Novo"), e nada vai para o Azure antes do "Criar".',
+      },
+    ],
+  },
+  {
     version: '0.90.0',
     items: [
       {

@@ -87,6 +87,7 @@ export const spokenTexts = {
   parentScopeAll: 'Todas as Iniciativas e Épicos',
   parentScopeOption: (type: string, title: string) => `${type}: ${title}`,
   parentSearch: 'Buscar por número ou nome',
+  parentSearching: 'Buscando também no Azure…',
   parentFound: (n: number) => (n === 0 ? 'Nenhum card com esse filtro.' : n === 1 ? '1 card com esse filtro.' : `${n} cards com esse filtro.`),
   parentHint: (shown: number, total: number) => `Mostrando ${shown} de ${total}: os do nível certo, os mais parecidos primeiro.`,
   proposed: 'Novo',

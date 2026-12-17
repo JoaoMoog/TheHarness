@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '@shared/contracts/api';
 import type { Services } from '@shared/application/ports';
 import { spokenCardsActions } from '@shared/application/tasks/spoken-cards';
-import { cleanSpokenCards, parentOptions, plainSpokenCards, readSpokenAnswer, snapHours, titleFromSpeech } from '@shared/domain/tasks/spoken-cards';
+import { cleanSpokenCards, parentOptions, plainSpokenCards, readSpokenAnswer, snapHours, teamTasksFor, titleFromSpeech } from '@shared/domain/tasks/spoken-cards';
 import type { SpokenCard } from '@shared/domain/tasks/spoken-cards';
 import { parseCommand } from '@shared/domain/control/command';
 import { createFakeServices } from '@shared/adapters/sample/fake-services';
@@ -310,5 +310,18 @@ describe('criar os cards', () => {
     const result = await actions.createSpokenCards({ ...draft, cards: [card('c1'), card('c2'), card('c3')] });
     expect(result.created).toHaveLength(1);
     expect(result.problem).toContain('TF401320');
+  });
+});
+
+describe('o nível do card pelo tamanho (17/12)', () => {
+  const types = ['Initiative', 'Epic', 'Feature', 'User Story', 'Bug', 'Task'];
+  it('sem a IA, "projeto grande demais" vira Iniciativa e "projeto grande" vira Épico', () => {
+    expect(plainSpokenCards('registra um projeto grande demais de open finance com vários times', types)[0]!.type).toBe('Initiative');
+    expect(plainSpokenCards('cria um projeto grande de conciliação bancária', types)[0]!.type).toBe('Epic');
+    expect(plainSpokenCards('registra uma atividade de criação de aprovação', types)[0]!.type).toBe('');
+  });
+  it('num card de cima as tarefas técnicas ficam nas histórias de dentro', () => {
+    expect(teamTasksFor({ title: 'Migrar tabela de boletos', summary: 'alter table e script', type: 'Epic' }, 'mexe no banco de dados')).toEqual([]);
+    expect(teamTasksFor({ title: 'Migrar tabela de boletos', summary: 'alter table e script', type: 'User Story' }, 'mexe no banco de dados').map((task) => task.kind)).toEqual(['db-h', 'db-n']);
   });
 });

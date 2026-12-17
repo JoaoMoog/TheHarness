@@ -49,7 +49,7 @@ import type { OrganizeInput } from '../domain/tasks/organize';
 import type { TeamsMessage } from '../domain/tasks/teams';
 import type { PostReaction } from '../domain/delivery/homolog-group';
 import type { AzureCard, CardFieldChange, CardState, CardStatus, CardTarget, CardTypeInfo } from '../domain/tasks/cards';
-import type { BoardPattern } from '../domain/tasks/board-pattern';
+import type { BoardContainer, BoardPattern } from '../domain/tasks/board-pattern';
 import type { ReviewAnswer } from '../domain/review/pr-review';
 import type { AzureDiscovery, AzureRepository, FoundRepository } from '../domain/connections/discovery';
 import type { SentNote } from '../domain/brain/brain-search';
@@ -310,6 +310,12 @@ export interface AzureService {
    * Só lê. Um card de cima (Feature, Épico) também vem: quem chama decide.
    */
   similarCards?(org: string, project: string, words: readonly string[], signal?: AbortSignal): Promise<Array<{ id: number; title: string; type: string; state: string; closed: boolean; url?: string; assignedTo?: string }>>;
+  /**
+   * A busca do "Fica dentro de" no projeto todo (17/12): pelo número, aquele
+   * card; por palavras, os cards de cima abertos (Iniciativas, Épicos,
+   * Features) com todas elas no título. Vêm também os pais de cada um. Só lê.
+   */
+  searchParents?(org: string, project: string, text: string, signal?: AbortSignal): Promise<BoardContainer[]>;
   /** A descrição de um card, como o Azure guarda (HTML), e a revisão: para trocar só as partes do padrão (ideia 12). */
   cardDescription?(org: string, id: number): Promise<{ rev: number; html: string; field: string }>;
   /**

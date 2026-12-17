@@ -2,7 +2,7 @@ import { ArrowUpRight, ChevronRight, GitBranch, ListChecks, Mic, Plus, RefreshCw
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { HOURS_MIN, MAX_SPOKEN_CARDS, cleanSpokenCards, snapHours } from '@shared/domain/tasks/spoken-cards';
-import type { SpokenCard, SpokenCreated, SpokenDraft, SpokenParent } from '@shared/domain/tasks/spoken-cards';
+import type { ParentOption, SpokenCard, SpokenCreated, SpokenDraft, SpokenParent } from '@shared/domain/tasks/spoken-cards';
 import { parentMatches, parentScopes, parentsThatFit, parentsUnder } from '@shared/domain/tasks/board-pattern';
 import type { BoardPattern, CardStory } from '@shared/domain/tasks/board-pattern';
 import { Button, CancelButton, Field, Modal, Select, TextArea, TextInput, ToneIcon, cx, useDismiss } from '@/components/kit';
@@ -436,6 +436,13 @@ function DismissButton(): ReactNode {
 
 /* ------------------------------------------------------------- o rascunho */
 
+/** Os cards de cima lidos com o rascunho e os achados pela busca no Azure, sem repetir. */
+function mergeParents(first: readonly ParentOption[], more: readonly ParentOption[]): ParentOption[] {
+  if (more.length === 0) return [...first];
+  const known = new Set(first.map((each) => each.id));
+  return [...first, ...more.filter((each) => !known.has(each.id))];
+}
+
 /** Para o `<select>`: "d:c1" é um card do rascunho, "c:4521" um card que já existe. */
 const parentValue = (parent: SpokenParent | undefined): string => (!parent ? '' : parent.kind === 'draft' ? `d:${parent.id}` : `c:${parent.id}`);
 function parentOf(value: string): SpokenParent | undefined {
@@ -614,18 +621,48 @@ function CardEditor({
   // Filtros do "Fica dentro de": por Iniciativa/Épico (o que está debaixo dele) e por busca (número ou palavras).
   const [scope, setScope] = useState<number | null>(null);
   const [query, setQuery] = useState('');
-  const ranked = parentsThatFit(card.type || 'User Story', card.title, draft.parents);
-  const pool = allParents ? draft.parents : ranked;
-  const scopes = parentScopes(draft.parents, pool.length > 0 ? pool : draft.parents);
+  // A busca vai também ao Azure (17/12): o card de cima que não veio na lista lida (de outra área, antigo) aparece pelo número ou nome.
+  const { api } = useApp();
+  const [remote, setRemote] = useState<ParentOption[]>([]);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const text = query.trim();
+    if (draft.goes !== 'azure' || text.replace(/#/g, '').length < 2) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      setSearching(true);
+      api
+        .searchSpokenParents({ ...(draft.systemId ? { systemId: draft.systemId } : {}), text })
+        .then((found) => {
+          if (!live) return;
+          setRemote((current) => {
+            const known = new Set(current.map((each) => each.id));
+            return [...current, ...found.filter((each) => !known.has(each.id))];
+          });
+        })
+        .catch(() => undefined)
+        .finally(() => live && setSearching(false));
+    }, 400);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [api, draft.goes, draft.systemId, query]);
+  const everyParent = mergeParents(draft.parents, remote);
+  // Um pai fechado só serve para a trilha e o filtro.
+  const choosable = everyParent.filter((parent) => !parent.closed);
+  const ranked = parentsThatFit(card.type || 'User Story', card.title, choosable);
+  const pool = allParents ? choosable : ranked;
+  const scopes = parentScopes(everyParent, pool.length > 0 ? pool : choosable);
   const filtering = scope !== null || query.trim() !== '';
   // Com filtro, a busca olha todos os cards de cima (os do nível certo primeiro).
-  const searched = filtering && !allParents ? [...ranked, ...draft.parents.filter((parent) => !ranked.includes(parent))] : pool;
-  const filtered = searched.filter((parent) => (scope === null || parentsUnder(draft.parents, scope).includes(parent)) && (!query.trim() || parentMatches(parent, query)));
+  const searched = filtering && !allParents ? [...ranked, ...choosable.filter((parent) => !ranked.includes(parent))] : pool;
+  const filtered = searched.filter((parent) => (scope === null || parentsUnder(everyParent, scope).includes(parent)) && (!query.trim() || parentMatches(parent, query)));
   const fitting = filtering ? filtered.slice(0, PARENTS_FILTERED) : allParents ? filtered : filtered.slice(0, PARENTS_SHOWN);
-  const chosenParent = card.parent?.kind === 'card' ? draft.parents.find((parent) => parent.id === (card.parent as { id: number }).id) : undefined;
+  const chosenParent = card.parent?.kind === 'card' ? everyParent.find((parent) => parent.id === (card.parent as { id: number }).id) : undefined;
   const shownParents = chosenParent && !fitting.includes(chosenParent) ? [chosenParent, ...fitting] : fitting;
-  const showFilters = draft.parents.length > PARENTS_SHOWN || filtering;
-  const titleOf = new Map(draft.parents.map((parent) => [parent.id, parent.title]));
+  const showFilters = choosable.length > PARENTS_SHOWN || filtering || draft.goes === 'azure';
+  const titleOf = new Map(everyParent.map((parent) => [parent.id, parent.title]));
   const withParent = (value: string): SpokenCard => {
     const { parent: _old, ...rest } = card;
     const parent = parentOf(value);
@@ -749,7 +786,7 @@ function CardEditor({
           {showFilters ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-caption text-muted-foreground" aria-live="polite">
-                {filtering ? s.parentFound(filtered.length) : allParents ? null : s.parentHint(fitting.length, pool.length)}
+                {searching ? s.parentSearching : filtering ? s.parentFound(filtered.length) : allParents ? null : s.parentHint(fitting.length, pool.length)}
               </span>
               <label className="inline-flex items-center gap-2 text-caption">
                 <input type="checkbox" checked={allParents} onChange={(event) => setAllParents(event.target.checked)} className="size-4 accent-primary" />

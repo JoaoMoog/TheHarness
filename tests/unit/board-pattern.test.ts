@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { boardFieldsOf, boardPatternOf, cardLevel, fieldLabel, parentsThatFit, storyHtml, storyText, tagsValue } from '@shared/domain/tasks/board-pattern';
-import { parentMatches, parentScopes, parentsUnder } from '@shared/domain/tasks/board-pattern';
+import { PARENTS_FOR_AI, parentMatches, parentScopes, parentsForAi, parentsUnder } from '@shared/domain/tasks/board-pattern';
 import type { BoardSample } from '@shared/domain/tasks/board-pattern';
 import { createAzureService } from '../../src/main/adapters/azure-devops/azure';
 import { createHttp } from '../../src/main/adapters/http';
@@ -117,13 +117,47 @@ describe('o padrão do board no Azure', () => {
     ]);
     const read = fake.calls.find((call) => call.path.endsWith('/_apis/wit/workitems') && call.query.includes('ids=101'));
     expect(read?.query).not.toContain('fields=');
+    // A Feature da área, o Épico do portfólio (fora da área) e os pais que faltavam, subindo.
     expect(pattern.containers?.map((each) => [each.id, each.type, each.parentId])).toEqual([
       [20, 'Feature', 10],
+      [11, 'Epic', 1],
       [10, 'Epic', 1],
       [1, 'Initiative', undefined],
     ]);
     await azure.boardPattern!(fake.org, 'Pagamentos', 'Squad Boletos');
     expect(fake.calls.filter((call) => call.path.endsWith('/teamsettings/iterations'))).toHaveLength(1);
+  });
+});
+
+describe('busca do "Fica dentro de" no Azure', () => {
+  it('acha pelo nome no projeto todo, com os pais, e pelo número', async () => {
+    const fake = (await startFakeAzure({})) as FakeAzure;
+    running.push(fake);
+    const http = createHttp({ fetch: (url, init) => fetch(url, init), sleep: async () => undefined });
+    const azure = createAzureService({ http, az: () => null, pat: () => FAKE_PAT });
+    const byName = await azure.searchParents!(fake.org, 'Pagamentos', 'open finance');
+    expect(byName.map((each) => each.id)).toEqual([11, 1]);
+    const byNumber = await azure.searchParents!(fake.org, 'Pagamentos', '#20');
+    expect(byNumber.map((each) => each.id)).toEqual([20, 10, 1]);
+    expect(await azure.searchParents!(fake.org, 'Pagamentos', '  ')).toEqual([]);
+  });
+});
+
+describe('os cards de cima que vão para a IA', () => {
+  it('com muitos, vão os que combinam com o pedido, as Iniciativas e os Épicos, e os pais de cada um; nunca os fechados', () => {
+    const many = Array.from({ length: 300 }, (_, index) => ({ id: 1000 + index, type: 'Feature', title: `Assunto ${index}`, parentId: 10 }));
+    const options = [
+      { id: 1, type: 'Initiative', title: 'Receitas 2027' },
+      { id: 10, type: 'Epic', title: 'Cobrança', parentId: 1 },
+      { id: 2, type: 'Epic', title: 'Antigo', closed: true as const },
+      ...many,
+      { id: 9999, type: 'Feature', title: 'Juros e multas do boleto', parentId: 10 },
+    ];
+    const chosen = parentsForAi(options, 'corrigir juros do boleto atrasado');
+    expect(chosen.length).toBeLessThanOrEqual(PARENTS_FOR_AI + 2);
+    expect(chosen[0]!.id).toBe(9999);
+    expect(chosen.map((each) => each.id)).toEqual(expect.arrayContaining([1, 10]));
+    expect(chosen.some((each) => each.id === 2)).toBe(false);
   });
 });
 

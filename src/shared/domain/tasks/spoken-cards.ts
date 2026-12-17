@@ -1,6 +1,6 @@
 import type { CapturedImage, Task } from './model';
 import { plain } from '../chat/intent';
-import { storyText } from './board-pattern';
+import { cardLevel, storyText } from './board-pattern';
 import type { BoardPattern, CardStory } from './board-pattern';
 import { dueFromText, priorityFromText } from './due';
 
@@ -86,6 +86,8 @@ export interface ParentOption {
   title: string;
   /** O card de cima dele, quando se sabe: para mostrar a trilha. */
   parentId?: number;
+  /** Um card de cima já fechado: só para a trilha e o filtro, nunca para escolher. */
+  closed?: true;
 }
 
 /** O rascunho dos cards, para conferir antes de criar. */
@@ -206,8 +208,12 @@ export function withBoardParents(parents: readonly ParentOption[], containers: r
   return [...found.values()].slice(0, MAX_BOARD_PARENTS);
 }
 
-/** Quantos cards de cima vão para a IA escolher, somando o board e as tarefas. */
-export const MAX_BOARD_PARENTS = 80;
+/**
+ * Quantos cards de cima o rascunho guarda, somando o board e as tarefas: a
+ * lista do "Fica dentro de" tem paginação e busca, então cabe o board todo.
+ * Para a IA vai só um pedaço (`parentsForAi`).
+ */
+export const MAX_BOARD_PARENTS = 1500;
 
 /* ---------------------------------------------------------- pelas regras */
 
@@ -229,7 +235,9 @@ const LEAD_IN = new RegExp(
 function typeSaid(words: string, types: readonly string[]): string {
   const want = (pattern: RegExp): string => types.find((type) => pattern.test(plain(type))) ?? '';
   if (/\b(bug|erro|defeito|quebr|nao funciona|falha)/.test(words)) return want(/\b(bug|defeito|issue)\b/);
-  if (/\bepico\b|\bepic\b/.test(words)) return want(/\bepic|epico\b/);
+  // Pelo nome do nível, ou pelo tamanho que a pessoa diz (17/12): projeto grande demais é Iniciativa, projeto grande é Épico.
+  if (/\biniciativa\b|\binitiative\b|projeto (muito|enorme|gigante|grande demais)|grande demais/.test(words)) return want(/initiative|iniciativa/) || want(/\bepic|epico\b/);
+  if (/\bepico\b|\bepic\b|projeto grande/.test(words)) return want(/\bepic|epico\b/);
   if (/\bfeature\b|\bfuncionalidade\b/.test(words)) return want(/\bfeature\b/);
   if (/\bhistoria\b|\buser story\b/.test(words)) return want(/\buser story|historia|product backlog item|requirement\b/);
   if (/\btask\b/.test(words)) return want(/^task$|^tarefa$/);
@@ -280,7 +288,7 @@ export function readSpokenAnswer(value: unknown, types: readonly string[], paren
   const list = (value as { cards?: unknown }).cards;
   if (!Array.isArray(list)) return null;
   const known = new Map(types.map((type) => [type.toLowerCase(), type]));
-  const parentIds = new Set(parents.map((parent) => parent.id));
+  const parentIds = new Set(parents.filter((parent) => !parent.closed).map((parent) => parent.id));
   const cards: SpokenCard[] = [];
   for (const raw of list.slice(0, MAX_SPOKEN_CARDS)) {
     if (!raw || typeof raw !== 'object') continue;
@@ -427,7 +435,8 @@ export const touchesInfra = (text: string): boolean => INFRA_WORDS.test(plain(te
  * e coisa de infra precisa chamar um SRE. Só entram as que ainda não estão.
  */
 export function teamTasksFor(card: Pick<SpokenCard, 'title' | 'summary' | 'tasks' | 'proposed' | 'type'>, said = ''): SpokenTask[] {
-  if (card.proposed || /^(task|tarefa)$/i.test(card.type.trim())) return card.tasks ?? [];
+  // Num card de cima (Feature, Épico, Iniciativa) as tarefas técnicas ficam nas histórias de dentro, não nele.
+  if (card.proposed || /^(task|tarefa)$/i.test(card.type.trim()) || cardLevel(card.type) >= 2) return card.tasks ?? [];
   const words = `${card.title} ${card.summary} ${said}`;
   const have = card.tasks ?? [];
   const has = (kind: SpokenTaskKind): boolean => have.some((task) => task.kind === kind);

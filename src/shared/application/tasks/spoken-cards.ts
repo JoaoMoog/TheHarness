@@ -3,7 +3,7 @@ import { withOutsideSpend } from '../../domain/costs/spend-log';
 import { monthAllowance } from '../../domain/costs/budget';
 import { basicModel } from '../../domain/tasks/teams';
 import { cardFieldsOf } from '../../domain/tasks/cards';
-import { boardFieldsOf, storyHtml } from '../../domain/tasks/board-pattern';
+import { boardFieldsOf, parentsForAi, storyHtml } from '../../domain/tasks/board-pattern';
 import type { BoardPattern } from '../../domain/tasks/board-pattern';
 import { HOURS_DEFAULT, cleanSpokenCards, inboxTextOf, parentOptions, plainSpokenCards, readSpokenAnswer, rulesPeople, tasksHours, teamTasksFor, withBoardParents } from '../../domain/tasks/spoken-cards';
 import type { SpokenCard, SpokenCreated, SpokenDraft } from '../../domain/tasks/spoken-cards';
@@ -46,7 +46,7 @@ export interface SpokenCardsHost {
   history?: () => Promise<FinishedWork[]>;
 }
 
-export interface SpokenCardsActions extends Pick<MaestroApi, 'understandSpokenCards' | 'createSpokenCards'> {
+export interface SpokenCardsActions extends Pick<MaestroApi, 'understandSpokenCards' | 'createSpokenCards' | 'searchSpokenParents'> {
   /** O rascunho guardado no "Para aprovar", com os tipos, os pais e o padrão do board lidos de novo, para o modal. */
   hydrateDraft(draft: SpokenDraft): Promise<SpokenDraft>;
 }
@@ -105,6 +105,14 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
   }
 
   return {
+    async searchSpokenParents({ systemId, text }) {
+      const clean = text.replace(/\s+/g, ' ').trim().slice(0, 120);
+      const where = whereOf(systemId);
+      if (!clean || !where || !services.azure?.searchParents) return [];
+      const found = await services.azure.searchParents(where.org, where.project, clean, AbortSignal.timeout(PATTERN_TIMEOUT_MS)).catch(() => []);
+      return found.map((each) => ({ id: each.id, type: each.type, title: each.title, ...(each.parentId !== undefined ? { parentId: each.parentId } : {}), ...(each.closed ? { closed: true as const } : {}) }));
+    },
+
     async understandSpokenCards({ text, systemId, ready, inboxId, taskId }) {
       const said = text.replace(/\s+/g, ' ').trim().slice(0, 2000);
       const snapshot = read();
@@ -183,7 +191,8 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
             today: now().slice(0, 10),
             ...(system ? { system: system.name } : {}),
             types,
-            parents: parents.map((parent) => ({ id: parent.id, type: parent.type, title: redactSecrets(parent.title), ...(parent.parentId !== undefined ? { parentId: parent.parentId } : {}) })),
+            // O board todo pode ter centenas de cards de cima: vão os que combinam com o pedido, as Iniciativas e os Épicos.
+            parents: parentsForAi(parents, `${said} ${known?.title ?? ''} ${known?.summary.slice(0, 500) ?? ''}`).map((parent) => ({ id: parent.id, type: parent.type, title: redactSecrets(parent.title), ...(parent.parentId !== undefined ? { parentId: parent.parentId } : {}) })),
             ...(known
               ? {
                   known: {

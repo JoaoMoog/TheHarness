@@ -44,7 +44,7 @@ import type { Pin } from '../domain/habits/pins';
 import type { Retro, RetroMetric } from '../domain/rituals/retro';
 import type { CommandReading } from '../domain/control/command';
 import type { CardSlice } from '../domain/tasks/slicing';
-import type { SpokenCreated, SpokenDraft } from '../domain/tasks/spoken-cards';
+import type { ParentOption, SpokenCreated, SpokenDraft } from '../domain/tasks/spoken-cards';
 import type { CardResearch } from '../domain/tasks/card-research';
 import type { SessionDecision } from '../domain/vscode/sessions';
 import type { ReorgAnswer, ReorgChange, ReorgMemory, ReorgQuestion, ReorgRemember, ReorgSession } from '../domain/tasks/reorganize';
@@ -541,6 +541,12 @@ export interface MaestroApi {
   dropLesson(key: string): Promise<void>;
   /** O bug veio desta entrega (`confirmed`), não veio (`dismissed`), ou volta a ser só uma sugestão (`null`). Nada vai para o Azure. */
   judgeBugOrigin(bugTaskId: string, originTaskId: string, verdict: 'confirmed' | 'dismissed' | null): Promise<void>;
+  /**
+   * A busca do "Fica dentro de" no Azure (17/12), para quando o card de cima não
+   * está na lista lida: pelo número ou por palavras do título, no projeto de cards
+   * do sistema. Devolve também os pais de cada um (para a trilha). Só lê.
+   */
+  searchSpokenParents(input: { systemId?: string; text: string }): Promise<ParentOption[]>;
   /** "Criar card falando": o que a pessoa disse vira o rascunho de um ou mais cards (tipo, título, descrição, onde fica na árvore). Nada vai para o Azure. */
   understandSpokenCards(input: {
     text: string;

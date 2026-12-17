@@ -42,8 +42,24 @@ import type { Http } from '../http';
 const API = 'api-version=7.1';
 /** Por quanto tempo o padrão do board lido vale: o time não muda de jeito a cada minuto. */
 const PATTERN_MS = 10 * 60_000;
-/** Quantos cards de cima (Iniciativas, Épicos, Features) do board são lidos. */
-const CONTAINERS_MAX = 60;
+/**
+ * Quantos cards de cima (Iniciativas, Épicos, Features) abertos são lidos da
+ * área do time, e quantas Iniciativas e Épicos do projeto todo (esses quase
+ * sempre moram numa área acima da do time, a do portfólio).
+ */
+const CONTAINERS_MAX = 500;
+const PORTFOLIO_MAX = 300;
+/** Quantos níveis acima dos cards lidos o Maestro sobe para achar os pais que moram fora da área. */
+const ANCESTOR_ROUNDS = 3;
+/** Quantos cards de cima a busca do "Fica dentro de" devolve. */
+const PARENT_SEARCH_MAX = 40;
+/** O Azure devolve até 200 cards por pedido. */
+const ITEMS_PER_CALL = 200;
+/** Os estados de quem já terminou, nos processos em inglês e nos traduzidos. */
+const CLOSED_WIQL = "('Closed', 'Done', 'Removed', 'Resolved', 'Completed', 'Cut', 'Concluído', 'Concluido', 'Fechado', 'Removido', 'Resolvido', 'Finalizado', 'Cancelado')";
+/** Os tipos que nunca são um card de cima: histórias, bugs, tasks e os escondidos (Test Case...). */
+const NOT_CONTAINER_WIQL =
+  "[System.WorkItemType] NOT IN GROUP 'Microsoft.RequirementCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.BugCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.TaskCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.HiddenCategory'";
 /** Quantos alertas de segurança por repositório: os mais graves primeiro; o resto fica no Azure. */
 const SECURITY_ALERTS_TOP = 200;
 /** Os comentários em cards ainda estão em preview na interface do Azure DevOps. */
@@ -481,6 +497,47 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
     return (data.workItems ?? []).flatMap((item) => (typeof item.id === 'number' ? [item.id] : []));
   }
 
+  /** Os cards pelos números, em pedidos de até 200 (o limite do Azure), só com os campos pedidos. */
+  async function itemsOf(at: string, ids: readonly number[], fields: readonly string[], authorization: string, signal?: AbortSignal): Promise<WorkItemEntry[]> {
+    const out: WorkItemEntry[] = [];
+    for (let index = 0; index < ids.length; index += ITEMS_PER_CALL) {
+      const chunk = ids.slice(index, index + ITEMS_PER_CALL);
+      const { data } = await http
+        .json<{ value?: Array<WorkItemEntry | null> }>(`${at}/_apis/wit/workitems?ids=${chunk.join(',')}&fields=${fields.join(',')}&errorPolicy=omit&${API}`, { auth: authorization, signal })
+        .catch(() => ({ data: { value: [] as Array<WorkItemEntry | null> } }));
+      for (const entry of data.value ?? []) if (entry?.fields) out.push(entry);
+    }
+    return out;
+  }
+
+  /**
+   * Os cards de cima pelos números, mais os pais de cada um que não vieram
+   * (subindo até `ANCESTOR_ROUNDS` níveis): sem eles, o filtro por Iniciativa
+   * ou Épico não acha o que mora numa área de fora. Um pai fechado também
+   * vem, só para a trilha e o filtro.
+   */
+  async function containersOf(at: string, ids: readonly number[], authorization: string, signal?: AbortSignal): Promise<BoardContainer[]> {
+    const fields = ['System.Id', 'System.WorkItemType', 'System.Title', 'System.Parent', 'System.State'];
+    const found = new Map<number, BoardContainer>();
+    let next = [...ids];
+    for (let round = 0; round <= ANCESTOR_ROUNDS && next.length > 0; round++) {
+      for (const entry of await itemsOf(at, next, fields, authorization, signal)) {
+        const got = entry.fields!;
+        const parent = got['System.Parent'];
+        const closed = CLOSED_STATE.test(String(got['System.State'] ?? ''));
+        found.set(entry.id, {
+          id: entry.id,
+          type: String(got['System.WorkItemType'] ?? ''),
+          title: String(got['System.Title'] ?? ''),
+          ...(typeof parent === 'number' ? { parentId: parent } : {}),
+          ...(closed ? { closed: true as const } : {}),
+        });
+      }
+      next = [...new Set([...found.values()].flatMap((each) => (each.parentId !== undefined && !found.has(each.parentId) ? [each.parentId] : [])))];
+    }
+    return [...found.values()];
+  }
+
   /** O token do CLI enquanto dura, e o diretório para o qual ele vale. */
   let cached: { token: string; expiresAt: number; tenant?: string } | null = null;
   let tenantInUse: string | undefined;
@@ -743,6 +800,24 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       });
     },
 
+    async searchParents(org, project, text, signal) {
+      // "Fica dentro de" (17/12): a busca vai ao Azure, no projeto todo, quando a lista lida não tem o card.
+      // Pelo número, o card que for (aberto, de qualquer área); por palavras, os cards de cima abertos com todas elas no título.
+      const at = base(org);
+      const authorization = await auth(signal);
+      const number = /^#?\s*(\d{1,9})$/.exec(text.trim())?.[1];
+      let ids: number[];
+      if (number) ids = [Number(number)];
+      else {
+        const words = [...new Set(text.split(/\s+/).map((word) => word.replace(/[^\p{L}\p{N}_-]/gu, '')).filter((word) => word.length >= 2))].slice(0, 5);
+        if (words.length === 0) return [];
+        const titles = words.map((word) => `[System.Title] CONTAINS '${word.replace(/'/g, "''")}'`).join(' AND ');
+        const query = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND ${NOT_CONTAINER_WIQL} AND [System.State] NOT IN ${CLOSED_WIQL} AND ${titles} ORDER BY [System.ChangedDate] DESC`;
+        ids = (await idsOf(at, project, query, authorization, signal)).slice(0, PARENT_SEARCH_MAX);
+      }
+      return ids.length > 0 ? containersOf(at, ids, authorization, signal) : [];
+    },
+
     async cardDescription(org, id) {
       // O card em dia (17/12): a descrição de agora e a revisão, para trocar só "O que foi feito" e "Como está".
       const at = base(org);
@@ -855,23 +930,17 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
           });
         }
         // Os cards de cima abertos do board: onde um card novo pode ficar (Iniciativa › Épico › Feature).
-        const containersQuery = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AreaPath] UNDER '${area}' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.RequirementCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.BugCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.TaskCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.HiddenCategory' AND [System.State] NOT IN ('Closed', 'Done', 'Removed', 'Resolved', 'Completed', 'Cut') ORDER BY [System.ChangedDate] DESC`;
-        const containerIds = (await idsOf(at, project, containersQuery, authorization, signal).catch(() => [] as number[])).slice(0, CONTAINERS_MAX);
-        const containers: BoardContainer[] = [];
-        if (containerIds.length > 0) {
-          const { data } = await http
-            .json<{ value?: Array<WorkItemEntry | null> }>(
-              `${at}/_apis/wit/workitems?ids=${containerIds.join(',')}&fields=System.Id,System.WorkItemType,System.Title,System.Parent&errorPolicy=omit&${API}`,
-              { auth: authorization, signal },
-            )
-            .catch(() => ({ data: { value: [] as Array<WorkItemEntry | null> } }));
-          for (const entry of data.value ?? []) {
-            const fields = entry?.fields;
-            if (!entry || !fields) continue;
-            const parent = fields['System.Parent'];
-            containers.push({ id: entry.id, type: String(fields['System.WorkItemType'] ?? ''), title: String(fields['System.Title'] ?? ''), ...(typeof parent === 'number' ? { parentId: parent } : {}) });
-          }
-        }
+        // 17/12: antes só os 60 mexidos por último da área do time; Iniciativas e Épicos de uma área acima
+        // (o portfólio) e os mais antigos ficavam de fora. Agora: os da área (até 500), as Iniciativas e os
+        // Épicos abertos do projeto todo, e os pais de cada um que ainda faltarem.
+        const open = `[System.State] NOT IN ${CLOSED_WIQL}`;
+        const inArea = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AreaPath] UNDER '${area}' AND ${NOT_CONTAINER_WIQL} AND ${open} ORDER BY [System.ChangedDate] DESC`;
+        const portfolio = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND ${NOT_CONTAINER_WIQL} AND [System.WorkItemType] NOT IN GROUP 'Microsoft.FeatureCategory' AND ${open} ORDER BY [System.ChangedDate] DESC`;
+        const [areaIds, portfolioIds] = await Promise.all([
+          idsOf(at, project, inArea, authorization, signal).catch(() => [] as number[]),
+          idsOf(at, project, portfolio, authorization, signal).catch(() => [] as number[]),
+        ]);
+        const containers = await containersOf(at, [...new Set([...areaIds.slice(0, CONTAINERS_MAX), ...portfolioIds.slice(0, PORTFOLIO_MAX)])], authorization, signal);
         return { ...boardPatternOf(samples, iterations), containers };
       })();
       pattern.catch(() => patterns.delete(key));

@@ -919,6 +919,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     dropLesson: learning.dropLesson,
     judgeBugOrigin: learning.judgeBugOrigin,
     understandSpokenCards: spokenCards.understandSpokenCards,
+    searchSpokenParents: spokenCards.searchSpokenParents,
     createSpokenCards: spokenCards.createSpokenCards,
     researchCard: research.researchCard,
     commentOnExistingCard: research.commentOnExistingCard,
