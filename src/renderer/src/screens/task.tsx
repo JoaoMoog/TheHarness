@@ -62,6 +62,7 @@ import { FLOW_AGENTS, workRunning } from '@shared/domain/ai/flows';
 import { ConcludeButton, FocusStrip } from '@/components/now';
 import { withoutCard } from '@shared/domain/tasks/card-required';
 import { CardStatusView } from '@/components/card-status';
+import { TrailButton } from '@/components/trail';
 
 const REVIEW_TONE: Record<Task['review']['status'], Tone> = {
   none: 'neutral',
@@ -692,9 +693,12 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
         }
         title={task.title}
         actions={
-          <Button variant="ghost" size="sm" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => open({ kind: 'delete-task', taskId: task.id })}>
-            {t.deleteTask.action}
-          </Button>
+          <span className="flex flex-wrap items-center gap-2">
+            <TrailButton task={task} />
+            <Button variant="ghost" size="sm" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => open({ kind: 'delete-task', taskId: task.id })}>
+              {t.deleteTask.action}
+            </Button>
+          </span>
         }
         intro={
           <span className="flex flex-wrap items-center gap-2">

@@ -18,6 +18,25 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.87.0',
+    items: [
+      {
+        title: 'Caminho do card',
+        text: 'Na tarefa, "Caminho do card" mostra em ícones onde o card está: código, PR, pipeline, homologação, Subida, produção, horas e fechado. Um ponto amarelo diz o que falta ligar, com o botão que resolve. "Mostrar no Azure" liga a branch, os commits, as pipelines e os PRs na parte Desenvolvimento do card, com a sua aprovação.',
+        go: { label: 'Ver as tarefas', to: { screen: 'tasks' } },
+      },
+      {
+        title: 'Pipeline e PR de fora ligados ao card',
+        text: 'A pipeline que você roda direto no Azure aparece com o card dela (pela branch ou pelo número do card). Quando não dá para saber, a linha pergunta "De qual card?". Branch e PR seus sem card aparecem em "Isso é de qual card?", em Minhas tarefas. Em Rodar, o card já vem escolhido.',
+        go: { label: 'Ver as pipelines', to: { screen: 'pipelines' } },
+      },
+      {
+        title: 'Do pacote até produção',
+        text: 'No passo a passo da Subida, o número do pacote H/N e do chamado do SRE fica no passo e vira comentário no card. Depois da Subida, o Maestro confere produção por 24 horas e, sem erro novo, propõe o comentário no card. "Fechar o card" junta resumo, concluir, ligações e aviso a quem pediu num lote só, para aprovar.',
+      },
+    ],
+  },
+  {
     version: '0.86.0',
     items: [
       {

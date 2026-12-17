@@ -1,3 +1,4 @@
+import type { ArtifactLink } from '@shared/domain/tasks/trail';
 import { CheckCheck } from 'lucide-react';
 import { homologCode } from '@shared/domain/delivery/homolog-group';
 import { useId, useMemo, useState } from 'react';
@@ -259,6 +260,8 @@ export function chatRequestTitle(request: ChatRequest, snapshot: Pick<Snapshot, 
       return t.reorganize.request.new(request.title);
     case 'card-hours':
       return t.realTime.request(`#${request.cardId} ${request.title}`.trim(), request.hours, request.day);
+    case 'card-links':
+      return t.trail.request(`#${request.cardId} ${request.title}`.trim(), request.links.length);
   }
 }
 
@@ -285,8 +288,13 @@ export function chatRequestEffect(request: ChatRequest): string {
       return t.reorganize.request.effect[request.kind === 'card-state' ? 'state' : request.kind === 'card-parent' ? 'parent' : request.kind === 'card-detail' ? 'detail' : 'new'];
     case 'card-hours':
       return t.realTime.effect;
+    case 'card-links':
+      return t.trail.effect;
   }
 }
+
+const artifactLabel = (link: ArtifactLink): string =>
+  link.kind === 'branch' ? link.branch : link.kind === 'commit' ? link.sha.slice(0, 7) : link.kind === 'build' ? link.label : `PR ${link.id}`;
 
 /** O texto que vai, quando há um. */
 export const chatRequestDetail = (request: ChatRequest): string =>
@@ -294,7 +302,8 @@ export const chatRequestDetail = (request: ChatRequest): string =>
     ? request.asked
     : request.kind === 'card-detail' || request.kind === 'card-new'
       ? `"${request.summary.length > 280 ? `${request.summary.slice(0, 279)}…` : request.summary}"`
-      : request.kind === 'agents-md' ? t.dezembro.agentsMd.approvalDetail : 'text' in request ? `"${request.text.length > 280 ? `${request.text.slice(0, 279)}…` : request.text}"` : '';
+      : request.kind === 'agents-md' ? t.dezembro.agentsMd.approvalDetail
+      : request.kind === 'card-links' ? request.links.map(artifactLabel).join(' · ') : 'text' in request ? `"${request.text.length > 280 ? `${request.text.slice(0, 279)}…` : request.text}"` : '';
 
 /** A chave de uma linha para aprovar, estável entre leituras. */
 export const approvalRowKey = (item: Approval): string => approvalKeyOf(item);

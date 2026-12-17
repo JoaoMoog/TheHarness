@@ -15,6 +15,7 @@ import { noticeForTask } from '../../domain/delivery/homolog-notice';
 import { riskActions } from '../../application/delivery/risk';
 import { releaseContentsActions } from '../../application/delivery/release-contents';
 import { taskCommitsActions } from '../../application/tasks/task-commits';
+import { trailActions } from '../../application/tasks/trail';
 import { startActions } from '../../application/tasks/start';
 import { codeReviewActions } from '../../application/review/code-review';
 import { agentActions } from '../../application/ai/agents';
@@ -402,6 +403,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   vscode.start();
   const contents = releaseContentsActions({ read: () => snapshot, services, now: () => context().now });
   const commits = taskCommitsActions({ read: () => snapshot, services, now: () => context().now });
+  const trail = trailActions({ read: () => snapshot, write: (next) => update(next), context, services, taskCommits: (taskId) => commits.taskCommits(taskId) });
   const start = startActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // Qualidade antes da homologação: critérios em testes, quem é afetado, o tamanho do PR e a lista de pronto.
   const quality = qualityActions({ read: () => snapshot, write: (next) => update(next), context, services });
@@ -431,11 +433,13 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     createSpokenCards: (draft: Parameters<typeof spokenCards.createSpokenCards>[0]) => spokenCards.createSpokenCards(draft),
     refreshCards: () => cards.refreshCards(),
   };
-  const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries) });
+  const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries), linkArtifacts: (taskId, links) => trail.linkArtifacts(taskId, links) });
   const reorganize = reorganizeActions({ ...reorganizeHost, approve: (requestId) => chat.approveChatRequest(requestId) });
   // As sessões do Copilot no VS Code: as de mentira do exemplo, ligadas com o mesmo código do app.
   const codeSessions = codeSessionsActions({ read: () => snapshot, write: (next) => update(next), context, services, approve: (requestId) => chat.approveChatRequest(requestId) });
   void codeSessions.tick();
+  // O caminho do card: o estado sugerido e a conferência de produção, uma vez ao abrir o exemplo.
+  void trail.tick();
   const habits = habitsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // A sala de guerra, o hotfix, a volta do banco e o custo da AWS: o mesmo código do app, com a AWS e o Azure de mentira.
   const warRoom = warRoomActions({ read: () => snapshot, write: (next) => update(next), context, services, createCard: (taskId) => cards.createCard(taskId) });
@@ -1019,6 +1023,10 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     decideCodeSession: codeSessions.decideCodeSession,
     commentCodeSession: codeSessions.commentCodeSession,
     proposeRealTime: codeSessions.proposeRealTime,
+    decideTrailLink: trail.decideTrailLink,
+    proposeCardLinks: trail.proposeCardLinks,
+    proposeCloseCard: trail.proposeCloseCard,
+    setRunbookRef: trail.setRunbookRef,
     stopAgentFlow: flows.stopAgentFlow,
     continueAgentFlow: flows.continueAgentFlow,
     cardMessageAction: autopilot.cardMessageAction,

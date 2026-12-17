@@ -112,11 +112,14 @@ export function RunRow({
   pipeline,
   now,
   showName = false,
+  card,
 }: {
   run: PipelineRun;
   pipeline: Pipeline;
   now: Date;
   showName?: boolean;
+  /** O card da execução (ou a pergunta "De qual card?"), à direita. */
+  card?: ReactNode;
 }): ReactNode {
   const upTo = pipeline.stages.find((stage) => stage.id === run.upToStageId);
   return (
@@ -135,7 +138,8 @@ export function RunRow({
           {run.startedBy ? ` · ${t.pipelines.by(run.startedBy)}` : ''}
         </span>
       </div>
-      <span className="flex items-center gap-2">
+      <span className="flex flex-wrap items-center justify-end gap-2">
+        {card}
         {run.canceled ? <Pill tone="neutral">{t.pipelines.board.state.canceled}</Pill> : <RunStatusPill status={run.status} />}
         {run.url ? (
           <a href={run.url} target="_blank" rel="noreferrer" className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t.pipelines.board.openInAzure} title={t.pipelines.board.openInAzure}>

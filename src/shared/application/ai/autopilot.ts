@@ -1,3 +1,4 @@
+import { withCardRef } from '../../domain/tasks/trail';
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { BranchResolution, CardMessage, PrReplies, PrReply, RepositoryDef, Task } from '../../domain/model';
 import type { AutoAgentId, AutoMode } from '../../domain/ai/autopilot';
@@ -687,7 +688,7 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
         AbortSignal.timeout(host.timeoutMs ?? CODE_TIMEOUT_MS),
       );
       spend(task.id, 'assist', answer.credits);
-      const finished = await finish({ worktree, message: t.autopilot.branchSync.message(base) });
+      const finished = await finish({ worktree, message: withCardRef(t.autopilot.branchSync.message(base), task.cardId) });
       if (!finished.commit) {
         setResolution(task.id, repository.id, { status: 'failed', at: host.context().now, base, files: conflicts, summary: answer.summary, problem: t.autopilot.branchSync.problem.unresolved(finished.unresolved) });
         return;

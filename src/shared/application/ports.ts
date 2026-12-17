@@ -1,3 +1,4 @@
+import type { ArtifactLink } from '../domain/tasks/trail';
 import type { SecurityAlert } from '../domain/quality/security-alerts';
 import type { TodayCandidate } from '../domain/control/thread';
 import type { LogLeak } from '../domain/delivery/log-secrets';
@@ -336,6 +337,12 @@ export interface AzureService {
    * (senão, `CardChangedError`). Um não das regras do Azure é um `CardRefusedError`.
    */
   setCardParent?(org: string, id: number, parentId: number, rev: number): Promise<CardNow>;
+  /**
+   * Liga no card as branches, os commits, as execuções (builds) e os PRs, do
+   * jeito nativo do Azure (parte "Desenvolvimento" do card). O que o card já
+   * tem fica como está. Devolve quantas ligações entraram.
+   */
+  linkArtifacts?(org: string, id: number, links: ArtifactLink[]): Promise<{ added: number }>;
   /**
    * O trabalho feito no card (Microsoft.VSTS.Scheduling.CompletedWork, em horas) e
    * a revisão dele, para somar mais horas. `completed` ausente: o campo está vazio,

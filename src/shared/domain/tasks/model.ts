@@ -325,6 +325,8 @@ export interface Task {
   dossier?: TaskDossier;
   /** Os alertas de segurança do Azure que importam para a tarefa (`domain/quality/security-alerts`). */
   security?: TaskSecurity;
+  /** O que já foi ligado no próprio card do Azure, na parte "Desenvolvimento" (`domain/tasks/trail` artifactKey). */
+  trailSent?: string[];
   /** Concluída há muito tempo: o que os agentes fizeram nela foi para o arquivo (`domain/tasks/archive`). */
   archivedAt?: string;
   /** Quando a pessoa trouxe de volta do arquivo: fica inteira por um tempo. */

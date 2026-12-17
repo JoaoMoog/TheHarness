@@ -1,5 +1,6 @@
 import type { ScreenId } from '../../contracts/routes';
 import type { RoomCommand } from '../control/command';
+import type { ArtifactLink } from '../tasks/trail';
 
 /**
  * A conversa com o Maestro (0.47.0): um chat num modal lateral, em todas as
@@ -126,10 +127,12 @@ export type ChatRequestDraft =
    * "Tempo real" (0.82.0): as horas do dia de uma tarefa, somadas no Completed Work do card; com a estimativa,
    * o Remaining Work baixa para o que sobra. `facts` é o resumo do dia (sessões, commits, pipeline).
    */
-  | { kind: 'card-hours'; taskId: string; cardId: number; title: string; day: string; hours: number; estimate?: number; facts: string };
+  | { kind: 'card-hours'; taskId: string; cardId: number; title: string; day: string; hours: number; estimate?: number; facts: string }
+  /** O caminho do card (17/12): ligar no próprio card do Azure as branches, os commits, as execuções e os PRs (parte "Desenvolvimento"). */
+  | { kind: 'card-links'; taskId: string; cardId: number; title: string; links: ArtifactLink[] };
 
 /** De onde veio o pedido: a conversa, uma receita, o modo daily, a retrospectiva, as notas ou o cartão de entrega. */
-export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain' | 'reorganize' | 'vscode-session' | 'real-time' | 'agent-solve';
+export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain' | 'reorganize' | 'vscode-session' | 'real-time' | 'agent-solve' | 'card-trail';
 
 /** Os pedidos que nasceram juntos (uma receita rodada): a caixa "Para aprovar" mostra como um lote. */
 export interface RequestBatch {

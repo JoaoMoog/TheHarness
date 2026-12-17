@@ -1152,6 +1152,54 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       return { rev: changed.rev, state, category: await categoryOf(at, text(fields['System.TeamProject']), text(fields['System.WorkItemType']), state, authorization) };
     },
 
+    async linkArtifacts(org, id, links) {
+      const at = base(org);
+      const authorization = await auth();
+      // O id do projeto e do repositório (o Azure liga por eles, não pelo nome): um pedido por repositório.
+      const ids = new Map<string, { project: string; repository: string } | null>();
+      const idsOf = async (project: string, repository: string): Promise<{ project: string; repository: string } | null> => {
+        const key = `${project}\n${repository}`;
+        if (!ids.has(key)) {
+          const found = await http
+            .json<{ id?: string; project?: { id?: string } }>(`${at}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}?${API}`, { auth: authorization })
+            .then(({ data }) => (data.id && data.project?.id ? { project: data.project.id, repository: data.id } : null))
+            .catch(() => null);
+          ids.set(key, found);
+        }
+        return ids.get(key) ?? null;
+      };
+      const wanted: Array<{ url: string; name: string }> = [];
+      for (const link of links) {
+        if (link.kind === 'build') {
+          wanted.push({ url: `vstfs:///Build/Build/${link.buildId}`, name: 'Build' });
+          continue;
+        }
+        const where = await idsOf(link.project, link.repository);
+        if (!where) continue;
+        const scope = `${where.project}%2F${where.repository}`;
+        if (link.kind === 'branch') wanted.push({ url: `vstfs:///Git/Ref/${scope}%2FGB${encodeURIComponent(link.branch)}`, name: 'Branch' });
+        else if (link.kind === 'commit') wanted.push({ url: `vstfs:///Git/Commit/${scope}%2F${link.sha}`, name: 'Fixed in Commit' });
+        else wanted.push({ url: `vstfs:///Git/PullRequestId/${scope}%2F${link.id}`, name: 'Pull Request' });
+      }
+      const { data } = await http.json<{ relations?: Array<{ rel?: string; url?: string }> | null }>(`${at}/_apis/wit/workitems/${id}?$expand=relations&${API}`, { auth: authorization });
+      const has = new Set((data.relations ?? []).map((relation) => (relation.url ?? '').toLowerCase()));
+      const fresh = wanted.filter((link, index) => !has.has(link.url.toLowerCase()) && wanted.findIndex((other) => other.url === link.url) === index);
+      if (fresh.length === 0) return { added: 0 };
+      try {
+        await http.json(`${at}/_apis/wit/workitems/${id}?${API}`, {
+          auth: authorization,
+          method: 'PATCH',
+          body: fresh.map((link) => ({ op: 'add', path: '/relations/-', value: { rel: 'ArtifactLink', url: link.url, attributes: { name: link.name } } })),
+          contentType: 'application/json-patch+json',
+          repeat: 'change',
+        });
+      } catch (error) {
+        if (error instanceof ConnectError && error.kind === 'unexpected' && error.detail?.startsWith('400')) throw new CardRefusedError(said(error));
+        throw error;
+      }
+      return { added: fresh.length };
+    },
+
     async comments(org, project, id) {
       const at = base(org);
       type Comment = { id?: number; text?: string; createdBy?: { id?: string; displayName?: string }; createdDate?: string };

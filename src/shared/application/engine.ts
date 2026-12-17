@@ -81,6 +81,7 @@ import { pipelineHistoryActions } from './delivery/pipeline-history';
 import { riskActions } from './delivery/risk';
 import { releaseContentsActions } from './delivery/release-contents';
 import { taskCommitsActions } from './tasks/task-commits';
+import { trailActions } from './tasks/trail';
 import { startActions } from './tasks/start';
 import { codeReviewActions } from './review/code-review';
 import { connectedActions } from './connections/connected';
@@ -599,6 +600,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const risk = riskActions({ read: () => snapshot, services });
   const contents = releaseContentsActions({ read: () => snapshot, services, now: () => context().now });
   const commits = taskCommitsActions({ read: () => snapshot, services, now: () => context().now });
+  // O caminho do card: o que a pessoa faz fora do Maestro ligado ao card, e o que vai para o Azure (com aprovação).
+  const trail = trailActions({ read: () => snapshot, write: update, context, services, taskCommits: (taskId) => commits.taskCommits(taskId) });
   // Parado e prazos: quem a tarefa espera (e o card de outro time, vigiado), e o modo foco.
   const followUp = followUpActions({ read: () => snapshot, write: update, context, services });
   // "O fio": uma coisa por vez, trocar de tarefa sem perder onde parou, as tarefas de hoje.
@@ -656,6 +659,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await freshness.tick().catch(() => undefined);
     await team.tick().catch(() => undefined);
     await pipelineHistory.tick().catch(() => undefined);
+    // Depois do time e das execuções: o estado que o caminho do card sugere, a conferência de produção, os pacotes.
+    await trail.tick().catch(() => undefined);
     // Os cards de outros times que as tarefas esperam: cada um a cada poucos minutos.
     await followUp.refreshWaitingCards().catch(() => undefined);
     // Os agentes automáticos: não seguram a próxima conferida (um trabalho da IA pode levar minutos).
@@ -747,7 +752,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     createSpokenCards: (draft: Parameters<typeof spokenCards.createSpokenCards>[0]) => spokenCards.createSpokenCards(draft),
     refreshCards: () => cards.refreshCards(),
   };
-  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries) });
+  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries), linkArtifacts: (taskId, links) => trail.linkArtifacts(taskId, links) });
   const reorganize = reorganizeActions({ ...reorganizeHost, approve: (requestId) => chat.approveChatRequest(requestId) });
   const habits = habitsActions({ read: () => snapshot, write: update, context, services });
   // IA que pensa antes (a especificação, o pré-mortem) e ver o tempo (arquivos quentes, a previsão).
@@ -1058,6 +1063,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     decideCodeSession: codeSessions.decideCodeSession,
     commentCodeSession: codeSessions.commentCodeSession,
     proposeRealTime: codeSessions.proposeRealTime,
+    decideTrailLink: trail.decideTrailLink,
+    proposeCardLinks: trail.proposeCardLinks,
+    proposeCloseCard: trail.proposeCloseCard,
+    setRunbookRef: trail.setRunbookRef,
     makeIncidentCard: incidents.makeIncidentCard,
     ignoreIncident: incidents.ignoreIncident,
     openWarRoom: warRoom.openWarRoom,

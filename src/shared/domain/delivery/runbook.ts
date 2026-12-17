@@ -1,3 +1,4 @@
+import type { StepRef } from '../tasks/trail';
 import type { Release, ReleaseBranch, PipelineRun } from './model';
 import type { RiskFile } from './risk';
 import { sensitiveKindOf } from './risk';
@@ -56,6 +57,8 @@ export interface RunbookStep {
   withPrevious?: boolean;
   /** Feito: quando e por quem (a pessoa marca os dela; o Maestro marca os dele). */
   done?: { at: string; by: string };
+  /** O número ou o link do pacote H/N ou do chamado do SRE, colado pela pessoa (`domain/tasks/trail`). */
+  ref?: StepRef;
 }
 
 export interface ReleaseRunbook {
@@ -392,6 +395,21 @@ export function moveStep(steps: readonly RunbookStep[], index: number, by: -1 | 
   return reflow(next);
 }
 
+/** O número colado num passo, como ficou guardado. */
+function stepRefOf(value: unknown): StepRef | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const raw = value as Record<string, unknown>;
+  if (typeof raw['text'] !== 'string' || !raw['text'].trim() || typeof raw['at'] !== 'string') return undefined;
+  return {
+    text: raw['text'].slice(0, 300),
+    at: raw['at'],
+    ...(typeof raw['url'] === 'string' && /^https?:\/\//i.test(raw['url']) ? { url: raw['url'].slice(0, 600) } : {}),
+    ...(typeof raw['cardId'] === 'number' && Number.isInteger(raw['cardId']) && raw['cardId'] > 0 ? { cardId: raw['cardId'] } : {}),
+    ...(typeof raw['state'] === 'string' ? { state: raw['state'].slice(0, 120) } : {}),
+    ...(raw['closed'] === true ? { closed: true } : {}),
+  };
+}
+
 const KINDS = new Set<RunbookStepKind>(['notice', 'db', 'deploy', 'manual', 'check']);
 
 /** Um roteiro lido do disco ou da tela: o que não é um passo válido sai; nada sobra, nada volta. */
@@ -425,6 +443,7 @@ export function readRunbook(value: unknown): ReleaseRunbook | undefined {
         ...(Array.isArray(s['scripts']) ? { scripts: (s['scripts'] as unknown[]).filter((each): each is string => typeof each === 'string').slice(0, RUNBOOK_DB_MAX) } : {}),
         ...(s['withPrevious'] === true ? { withPrevious: true } : {}),
         ...(done && str(done['at']) ? { done: { at: str(done['at'])!, by: str(done['by']) ?? '' } } : {}),
+        ...(stepRefOf(s['ref']) ? { ref: stepRefOf(s['ref'])! } : {}),
       },
     ];
   });

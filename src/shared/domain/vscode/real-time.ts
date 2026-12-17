@@ -1,5 +1,6 @@
 import type { Settings, Task, WorkSpan } from '../model';
 import type { PipelineRun } from '../delivery/model';
+import { ownedRuns } from '../tasks/trail';
 import type { ChatRequestDraft } from '../chat/model';
 import { parseLocalDate } from '../../kernel/time';
 import { spansOf, workWindow } from '../tasks/work-log';
@@ -222,7 +223,7 @@ export function realDayOf(input: RealDayInput): RealDay {
  * ligadas, a tarefa atual ao longo do dia, as pipelines e, se a pessoa ligou,
  * as conversas do Teams do pedido de cada tarefa.
  */
-export function realDayFrom(snapshot: Pick<Snapshot, 'settings' | 'tasks' | 'inbox' | 'codeSessions' | 'runs' | 'workLog' | 'focus'>, day: string, now: Date): RealDay {
+export function realDayFrom(snapshot: Pick<Snapshot, 'settings' | 'tasks' | 'inbox' | 'codeSessions' | 'runs' | 'workLog' | 'focus'> & Partial<Pick<Snapshot, 'pipelineRuns' | 'pipelines' | 'repositories'>>, day: string, now: Date): RealDay {
   const teams = snapshot.settings.realTimeTeams
     ? snapshot.tasks.flatMap((task) => {
         const chat = task.origin?.request.chat?.name;
@@ -236,7 +237,8 @@ export function realDayFrom(snapshot: Pick<Snapshot, 'settings' | 'tasks' | 'inb
     sessions: snapshot.codeSessions?.sessions ?? [],
     focus: spansOf(snapshot, now),
     ...(teams ? { teams } : {}),
-    runs: snapshot.runs,
+    // As execuções do Maestro e as rodadas no Azure que são de algum card (caminho do card).
+    runs: ownedRuns({ ...snapshot, pipelineRuns: snapshot.pipelineRuns, pipelines: snapshot.pipelines ?? [], repositories: snapshot.repositories ?? [] }),
     settings: snapshot.settings,
     now,
   });

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.86.0</title>
+<title>Guia do Maestro 0.87.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -201,6 +201,12 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.87.0</h3>
+<ul class="news">
+<li><b>Caminho do card.</b> Na tarefa, &quot;Caminho do card&quot; mostra em ícones onde o card está: código, PR, pipeline, homologação, Subida, produção, horas e fechado. Um ponto amarelo diz o que falta ligar, com o botão que resolve. &quot;Mostrar no Azure&quot; liga a branch, os commits, as pipelines e os PRs na parte Desenvolvimento do card, com a sua aprovação.</li>
+<li><b>Pipeline e PR de fora ligados ao card.</b> A pipeline que você roda direto no Azure aparece com o card dela (pela branch ou pelo número do card). Quando não dá para saber, a linha pergunta &quot;De qual card?&quot;. Branch e PR seus sem card aparecem em &quot;Isso é de qual card?&quot;, em Minhas tarefas. Em Rodar, o card já vem escolhido.</li>
+<li><b>Do pacote até produção.</b> No passo a passo da Subida, o número do pacote H/N e do chamado do SRE fica no passo e vira comentário no card. Depois da Subida, o Maestro confere produção por 24 horas e, sem erro novo, propõe o comentário no card. &quot;Fechar o card&quot; junta resumo, concluir, ligações e aviso a quem pediu num lote só, para aprovar.</li>
+</ul>
 <h3>0.86.0</h3>
 <ul class="news">
 <li><b>Iniciativa, Épico e Feature abrem no Maestro.</b> Em Minhas tarefas, clicar num card de cima abre uma janela com o que ele é e faz (a descrição e o que precisa ter para terminar), com quem está, a sprint, o estado e os filhos. Um filho abre na mesma janela; nada leva mais ao Azure sem você pedir.</li>
@@ -220,10 +226,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <h3>0.83.0</h3>
 <ul class="news">
 <li><b>Tempo real nas tarefas.</b> O Maestro calcula quanto você trabalhou em cada tarefa pelas sessões do VS Code, os commits e as pipelines, só no seu horário. A aba Detalhes mostra a linha do dia. No fim do dia, as horas vão para &quot;Para aprovar&quot;: somam no card, baixam o que falta e comentam o resumo. Nada vai sem o seu ok.</li>
-</ul>
-<h3>0.82.0</h3>
-<ul class="news">
-<li><b>As de hoje escolhidas pelo Copilot.</b> Ao escolher as de hoje, o Copilot olha o que você está fazendo: as sessões do VS Code, os commits e os cards. Ele já marca até três tarefas, diz o que entregar em cada uma e o dia numa frase. Você confere e começa; nada vai para o Azure.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -338,7 +340,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.86.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.87.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

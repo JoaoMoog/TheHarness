@@ -53,6 +53,9 @@ export type Overlay =
   | { kind: 'agent-guide'; agent: AgentId | 'base' }
   /** O estado de um card no Azure e os filhos dele: um card de cima, que não é tarefa da pessoa. */
   | { kind: 'card-status'; cardId: number; title?: string }
+  | { kind: 'trail'; taskId: string }
+  | { kind: 'close-card'; taskId: string }
+  | { kind: 'loose-links' }
   /** "Sala do meu jeito": quais blocos da Sala aparecem e em que ordem. */
   | { kind: 'room-layout' }
   /** O glossário do app; aberto numa palavra, rola até ela. */
@@ -80,7 +83,7 @@ export type Overlay =
    * `inboxId`: o pedido anotado que vira card (com o Azure ligado, "Virar tarefa" abre aqui); ele sai quando o card é criado.
    * `taskId`: a tarefa que existe só no Maestro e ganha agora o seu card.
    */
-  | { kind: 'spoken-card'; listen?: boolean; text?: string; inboxId?: string; taskId?: string; systemId?: string; ready?: ReadyCard; /** A sessão do VS Code de onde o card nasce: criado, ele fica ligado a ela. */ codeSessionId?: string }
+  | { kind: 'spoken-card'; listen?: boolean; text?: string; inboxId?: string; taskId?: string; systemId?: string; ready?: ReadyCard; /** A sessão do VS Code de onde o card nasce: criado, ele fica ligado a ela. */ codeSessionId?: string; /** O elo solto (branch ou execução) que o card novo adota. */ trailKey?: string }
   /** "Sessões do VS Code": as sessões do Copilot ligadas a commit, branch, pedido e card. `only: 'big'` abre nas grandes sem card. */
   | { kind: 'code-sessions'; only?: 'big' }
   /** "Reorganizar o board": a conversa com o Maestro como PO, com as mudanças para aprovar. */

@@ -319,6 +319,8 @@ export function createFakeServices(options: FakeServicesOptions): Services {
   const updated = new Set<string>();
   /** As execuções de pipeline de mentira: o que foi pulado e quantas vezes foram conferidas. */
   const pipelineRuns = new Map<number, { skipped: string[]; checks: number }>();
+  // O que o caminho do card ligou em cada card de mentira (parte "Desenvolvimento").
+  const linked = new Map<number, Set<string>>();
   const schedulerRuns = new Set<number>();
   let schedulerQueued = 0;
   const FAKE_STAGES = [
@@ -650,6 +652,14 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           for (let n = 0; n < count; n += 1) closed.push(new Date(day.getTime() + n * 60_000).toISOString());
         }
         return { card: { id, type: known?.type ?? 'Feature', title: known?.title ?? `Card ${id}`, url: cardUrl(id) }, items: [...leaves, ...more], closed, days: 56 };
+      },
+      async linkArtifacts(_org, id, links) {
+        await abortable(delay / 3);
+        const had = linked.get(id) ?? new Set<string>();
+        const before = had.size;
+        for (const link of links) had.add(JSON.stringify(link));
+        linked.set(id, had);
+        return { added: had.size - before };
       },
       // O card de mentira aceita qualquer mudança: não há mais ninguém que possa tê-lo mudado.
       async changeCard(_org, id, changes) {

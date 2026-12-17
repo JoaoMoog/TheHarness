@@ -25,10 +25,16 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.86.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.87.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.87.0
+
+- **Caminho do card.** Na tarefa, "Caminho do card" mostra em ícones onde o card está: código, PR, pipeline, homologação, Subida, produção, horas e fechado. Um ponto amarelo diz o que falta ligar, com o botão que resolve. "Mostrar no Azure" liga a branch, os commits, as pipelines e os PRs na parte Desenvolvimento do card, com a sua aprovação.
+- **Pipeline e PR de fora ligados ao card.** A pipeline que você roda direto no Azure aparece com o card dela (pela branch ou pelo número do card). Quando não dá para saber, a linha pergunta "De qual card?". Branch e PR seus sem card aparecem em "Isso é de qual card?", em Minhas tarefas. Em Rodar, o card já vem escolhido.
+- **Do pacote até produção.** No passo a passo da Subida, o número do pacote H/N e do chamado do SRE fica no passo e vira comentário no card. Depois da Subida, o Maestro confere produção por 24 horas e, sem erro novo, propõe o comentário no card. "Fechar o card" junta resumo, concluir, ligações e aviso a quem pediu num lote só, para aprovar.
 
 ### 0.86.0
 

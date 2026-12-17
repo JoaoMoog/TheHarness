@@ -17,6 +17,7 @@ import { Button, Code, Modal, Panel, ScreenHeader, Select, Segmented, cx } from 
 import { ListSearch, Pager } from '@/components/pager';
 import { HelpTip } from '@/components/help';
 import { CardTreePath, CardTypeBadge } from '@/components/card-tree';
+import { LooseLinksNotice, TrailButton } from '@/components/trail';
 import { TaskKind } from '@/components/task-kind';
 import { NextStep } from '@/components/next-step';
 import { RouteTrail, routeApplies } from '@/components/journey';
@@ -305,6 +306,7 @@ function TaskDetail({ task, onClose }: { task: Task; onClose?: () => void }): Re
         <Button size="sm" onClick={() => navigate(taskRoute(task))}>
           {d.openTask}
         </Button>
+        <TrailButton task={task} />
         {task.card?.url ? (
           <a href={task.card.url} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-sm hover:bg-muted">
             <ExternalLink aria-hidden className="size-3.5" />
@@ -606,6 +608,7 @@ export function TasksScreen(): ReactNode {
           </div>
           <NoCardNotice className="border-b border-border" />
           <SessionsNotice className="border-b border-border" />
+          <LooseLinksNotice className="border-b border-border" />
           {(treeShown ? treeShown.rows.length : (listShown?.items.length ?? 0)) === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-muted-foreground">{done ? s.noneDone : s.noneFound}</p>
           ) : (

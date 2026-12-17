@@ -1,5 +1,7 @@
 import type { ChatRequest, ChatRequestDraft, RequestBatch, RequestOrigin } from './model';
 import { CHAT_REQUESTS_KEPT, REQUEST_IMAGE_MAX } from './model';
+import type { ArtifactLink } from '../tasks/trail';
+import { ARTIFACT_LINKS_MAX } from '../tasks/trail';
 
 /**
  * Os pedidos que a conversa com o Maestro fez para escrever fora do app (uma
@@ -12,7 +14,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const text = (value: unknown, max: number): string | undefined => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined);
 
 const STATUSES: readonly ChatRequest['status'][] = ['waiting', 'done', 'refused', 'failed'];
-const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain', 'reorganize', 'vscode-session', 'real-time', 'agent-solve'];
+const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain', 'reorganize', 'vscode-session', 'real-time', 'agent-solve', 'card-trail'];
 
 function batchOf(value: unknown): RequestBatch | undefined {
   if (!isRecord(value)) return undefined;
@@ -87,6 +89,12 @@ function draftOf(value: Record<string, unknown>): ChatRequestDraft | null {
         ? { kind: 'card-hours', taskId, cardId, title: text(value['title'], 300) ?? '', day, hours, ...(estimate ? { estimate } : {}), facts: text(value['facts'], 600) ?? '' }
         : null;
     }
+    case 'card-links': {
+      const taskId = text(value['taskId'], 200);
+      const cardId = cardNumber(value['cardId']);
+      const links = Array.isArray(value['links']) ? value['links'].map(artifactOf).filter((link): link is ArtifactLink => link !== null).slice(0, ARTIFACT_LINKS_MAX) : [];
+      return taskId && cardId !== undefined && links.length > 0 ? { kind: 'card-links', taskId, cardId, title: text(value['title'], 300) ?? '', links } : null;
+    }
     case 'card-new': {
       const title = text(value['title'], 160);
       if (!title) return null;
@@ -103,6 +111,33 @@ function draftOf(value: Record<string, unknown>): ChatRequestDraft | null {
         ...(parentTitle ? { parentTitle } : {}),
         ...(systemId ? { systemId } : {}),
       };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Uma ligação de "Desenvolvimento" guardada: só os quatro tipos, com o que cada um precisa. */
+function artifactOf(value: unknown): ArtifactLink | null {
+  if (!isRecord(value)) return null;
+  const repository = text(value['repository'], 200);
+  const project = text(value['project'], 200);
+  switch (value['kind']) {
+    case 'branch': {
+      const branch = text(value['branch'], 300);
+      return repository && project && branch ? { kind: 'branch', repository, project, branch } : null;
+    }
+    case 'commit': {
+      const sha = typeof value['sha'] === 'string' && /^[0-9a-f]{7,40}$/i.test(value['sha']) ? value['sha'] : undefined;
+      return repository && project && sha ? { kind: 'commit', repository, project, sha } : null;
+    }
+    case 'build': {
+      const buildId = cardNumber(value['buildId']);
+      return buildId !== undefined ? { kind: 'build', buildId, label: text(value['label'], 200) ?? '' } : null;
+    }
+    case 'pr': {
+      const id = cardNumber(value['id']);
+      return repository && project && id !== undefined ? { kind: 'pr', repository, project, id } : null;
     }
     default:
       return null;

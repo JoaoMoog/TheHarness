@@ -1,3 +1,4 @@
+import { LooseLinksNotice } from '@/components/trail';
 import { canSolve } from '@/components/agent-solve';
 import { CertaintyChip } from '@/components/certainty';
 import { ArrowUpFromLine, Bot, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, Ellipsis, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, SquareKanban, Trash2, TriangleAlert, ListTodo, Wand2 } from 'lucide-react';
@@ -784,6 +785,7 @@ export function MyTasks(): ReactNode {
           <div className="min-w-0 border-t border-border @4xl:border-t-0 @4xl:border-l">
             <NoCardNotice className="border-b border-border" />
             <SessionsNotice className="border-b border-border" />
+            <LooseLinksNotice className="border-b border-border" />
             <TaskTreeList rows={rows} loose={loose.slice(0, LOOSE_SHOWN)} collapsed={collapsed} className="max-h-[26rem] overflow-y-auto @4xl:max-h-[32rem]" />
             {loose.length > LOOSE_SHOWN ? (
               <a href={hrefFor({ screen: 'tasks' })} className="block w-full cursor-pointer border-t border-border px-4 py-2 text-left text-caption font-medium text-primary hover:underline">

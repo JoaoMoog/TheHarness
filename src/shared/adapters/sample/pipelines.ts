@@ -1,3 +1,4 @@
+import { taskBranchName } from '../../domain/tasks/naming';
 import type { Pipeline, PipelineRun, PipelineStage, StageRunState } from '../../domain/model';
 import type { AzureBuildSummary } from '../../application/ports';
 
@@ -190,6 +191,13 @@ export function samplePipelineRuns(now: Date): PipelineRun[] {
       });
     });
   }
+  // Rodadas da própria pessoa direto no Azure, fora do Maestro: uma na branch da
+  // tarefa (o caminho do card a acha pela branch) e outra numa branch sem card.
+  const org = `${ORG}/${encodeURIComponent('Pagamentos MM')}/_build/results?buildId=`;
+  runs.push(
+    { id: 'az-run-40101', pipelineId: 'portal-api', branch: taskBranchName(4521, 'Limite do PIX por horário'), upToStageId: '', startedAt: ago(now, 60 * 22), startedBy: 'Você', status: 'succeeded', stages: {}, azureRunId: 40101, url: `${org}40101` },
+    { id: 'az-run-40102', pipelineId: 'portal-web', branch: 'fix/filtro-do-extrato', upToStageId: '', startedAt: ago(now, 60 * 24 * 4), startedBy: 'Você', status: 'succeeded', stages: {}, azureRunId: 40102, url: `${org}40102` },
+  );
   return runs;
 }
 

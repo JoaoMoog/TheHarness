@@ -1,4 +1,4 @@
-import { Copy, Database, ExternalLink, FileCog, GitBranch, Package, PartyPopper, Workflow } from 'lucide-react';
+import { Activity, Copy, Database, ExternalLink, FileCog, GitBranch, Package, PartyPopper, ShieldCheck, TriangleAlert, Workflow } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Release, ReleaseStatus } from '@shared/domain/model';
@@ -242,6 +242,7 @@ export function ReleaseDetail({ release }: { release: Release }): ReactNode {
         {release.scheduler ? <OutLink href={release.scheduler.url}>{d.trigger.openScheduler}</OutLink> : null}
         {release.freezeOverride ? <p className="text-sm text-muted-foreground">{d.freeze(release.freezeOverride.reason)}</p> : null}
         {release.problem ? <p className="text-sm text-destructive">{release.problem}</p> : null}
+        <ProdCheckChip release={release} />
         <AfterRelease release={release} />
       </div>
 
@@ -323,5 +324,24 @@ export function ReleaseDetail({ release }: { release: Release }): ReactNode {
         </Disclosure>
       ) : null}
     </div>
+  );
+}
+
+/** A conferência de produção nas 24 horas depois da Subida: vigiando, limpa ou com erro novo. */
+function ProdCheckChip({ release }: { release: Release }): ReactNode {
+  const check = release.prodCheck;
+  if (release.status !== 'live' || !check) return null;
+  const c = t.trail;
+  const [Icon, tone, label] =
+    check.status === 'clean'
+      ? [ShieldCheck, 'text-success', c.prodCleanShort]
+      : check.status === 'errors'
+        ? [TriangleAlert, 'text-destructive', c.prodErrors(check.incidentIds.length)]
+        : [Activity, 'text-primary', c.prodWatching(check.until)];
+  return (
+    <p className={`inline-flex items-center gap-1.5 text-sm font-medium ${tone}`} data-prod-check={check.status}>
+      <Icon aria-hidden className="size-4" />
+      {label}
+    </p>
   );
 }

@@ -39,6 +39,7 @@ export function SpokenCardDialog({
   systemId: forSystem,
   ready,
   codeSessionId,
+  trailKey,
 }: {
   listen?: boolean;
   text?: string;
@@ -51,6 +52,8 @@ export function SpokenCardDialog({
   ready?: ReadyCard;
   /** A sessão do VS Code de onde o card nasce: criado, o primeiro card fica ligado a ela. */
   codeSessionId?: string | undefined;
+  /** O elo solto (branch ou execução) que o card novo adota. */
+  trailKey?: string | undefined;
 }): ReactNode {
   const { api, close, systemId: chosenOnTop } = useApp();
   const systemId = forSystem ?? chosenOnTop;
@@ -122,6 +125,7 @@ export function SpokenCardDialog({
         return;
       }
       const linkable = result.created.find((made) => made.cardId !== undefined);
+      if (trailKey && linkable?.cardId !== undefined) await api.decideTrailLink(trailKey, `card:${linkable.cardId}`).catch(() => undefined);
       if (codeSessionId && linkable?.cardId !== undefined) await api.decideCodeSession({ sessionId: codeSessionId, link: { cardId: linkable.cardId } }).catch(() => undefined);
       if (!mounted.current) return;
       setStage({ kind: 'done', draft, created: result.created, ...(result.problem ? { problem: result.problem } : {}) });

@@ -1,3 +1,4 @@
+import type { ArtifactLink } from '../../domain/tasks/trail';
 import type { HoursEntry, HoursResult, MaestroApi, Snapshot } from '../../contracts/api';
 import { t } from '../../presentation/textos';
 import { withOutsideSpend } from '../../domain/costs/spend-log';
@@ -30,6 +31,8 @@ export interface ChatHost {
   commentOnCard(taskId: string, text: string): Promise<unknown>;
   /** Lança as horas de um dia no card (o Completed Work, e o Remaining Work com a estimativa). */
   sendHours?(entries: HoursEntry[]): Promise<HoursResult[]>;
+  /** Liga no card do Azure as branches, os commits, as execuções e os PRs da tarefa (caminho do card). */
+  linkArtifacts?(taskId: string, links: ArtifactLink[]): Promise<void>;
   makeIncidentCard(incidentId: string): Promise<void>;
   /** Conclui a tarefa e muda o card para concluído no Azure (o mesmo "Concluir" da tarefa). */
   concludeTask(taskId: string): Promise<void>;
@@ -140,6 +143,9 @@ export function chatActions(host: ChatHost): ChatActions {
           if (!result?.ok) throw new Error(result && !result.ok ? result.said : 'Não deu para lançar as horas.');
           // O resumo do dia vai junto, como comentário: o andamento fica no card.
           if (request.facts) await host.commentOnCard(request.taskId, t.realTime.comment(request.day, request.facts));
+        } else if (request.kind === 'card-links') {
+          if (!host.linkArtifacts) throw new Error('O Maestro não consegue ligar no card por aqui.');
+          await host.linkArtifacts(request.taskId, request.links);
         } else if (request.kind === 'agents-md') {
           if (!host.publishAgentsMd) throw new Error('O Maestro não consegue abrir o PR por aqui.');
           await host.publishAgentsMd(request.repositoryId, request.text);

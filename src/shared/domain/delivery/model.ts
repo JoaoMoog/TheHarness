@@ -1,3 +1,4 @@
+import type { ProdCheck } from '../tasks/trail';
 import type { Premortem } from './premortem';
 import type { ReleaseRunbook } from './runbook';
 import type { RunLogLeak } from './log-secrets';
@@ -113,6 +114,8 @@ export interface Release {
   premortem?: Premortem;
   /** O roteiro: a ordem e a hora de cada passo, montado pelo agente e conferido pela pessoa (`domain/delivery/runbook`). */
   runbook?: ReleaseRunbook;
+  /** A conferência de produção nas 24 horas depois da Subida (`domain/tasks/trail`). */
+  prodCheck?: ProdCheck;
 }
 
 /** O script que desfaz um script de banco, escrito pela pessoa ou sugerido pela IA e conferido por ela. */

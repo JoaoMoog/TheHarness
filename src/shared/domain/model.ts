@@ -186,6 +186,10 @@ export interface Settings {
   codeSessionLinks?: SessionDecision[];
   /** Tempo real: contar as conversas do Teams do pedido de cada tarefa. Ausente: desligado. */
   realTimeTeams?: boolean;
+  /** O caminho do card: de quem é cada execução e branch de fora do Maestro (a tarefa, ou "none": não é trabalho), por chave (`domain/tasks/trail`). */
+  trailLinks?: Record<string, string>;
+  /** O caminho do card: os estados já sugeridos ("tarefa:momento"), para não sugerir de novo. Os últimos 200. */
+  trailProposed?: string[];
   /** Tempo real: os dias ("2026-12-16") cujo lote de horas já foi para "Para aprovar", os últimos 30. */
   realTimeDays?: string[];
   /** A lupa: o atalho que vale no sistema todo e mostra o que o Maestro sabe sobre o texto copiado. Ausente: Ctrl + Alt + M. */

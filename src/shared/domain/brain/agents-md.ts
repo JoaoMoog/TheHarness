@@ -2,6 +2,7 @@ import type { RepositoryDef, Variable } from '../model';
 import type { BrainNote } from './model';
 import { testCommandOf } from '../quality/test-command';
 import { redactSecrets } from '../../kernel/redact';
+import { t } from '../../presentation/textos';
 
 /**
  * AGENTS.md escrito pelo Cérebro (ideia 6 de dezembro): o arquivo na raiz do
@@ -90,6 +91,7 @@ export function agentsMdByRules(facts: AgentsMdFacts): string {
   lines.push('- Banco de dados: só leitura. Nunca escreva, apague ou altere dados.');
   lines.push('- Nada de senha, chave ou token no código, nos logs ou neste arquivo.');
   lines.push('- Mudança pequena e com teste. O pull request diz o card.');
+  lines.push(t.trail.agentsMdRule);
   lines.push('');
   return lines.join('\n');
 }
@@ -101,7 +103,17 @@ export function cleanAgentsMd(text: unknown): string | null {
   if (typeof text !== 'string') return null;
   const clean = redactSecrets(text.replace(/\r\n/g, '\n')).trim();
   if (clean.length < 20) return null;
-  return `${clean.slice(0, AGENTS_MD_MAX - 1).trimEnd()}\n`;
+  return `${withCommitRule(clean).slice(0, AGENTS_MD_MAX - 1).trimEnd()}\n`;
+}
+
+/**
+ * Todo AGENTS.md pede o número do card na mensagem de commit (caminho do card):
+ * é o que faz o Azure ligar o commit ao card. Se o texto não fala disso, a
+ * linha entra no fim.
+ */
+export function withCommitRule(text: string): string {
+  if (/commit[^\n]*#\s?\d|#1234|n[uú]mero do card/i.test(text)) return text;
+  return `${text.trimEnd()}\n\n## Commits\n\n${t.trail.agentsMdRule}\n`;
 }
 
 /** A branch do PR do AGENTS.md: sempre a mesma, para um PR aberto ser atualizado em vez de dois. */

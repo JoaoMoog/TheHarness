@@ -1,5 +1,7 @@
 import { DbPackageButtons } from '@/components/db-package';
-import { ArrowRight, CalendarClock, CircleCheck, Lock, TriangleAlert } from 'lucide-react';
+import { ArrowRight, CalendarClock, CircleCheck, GitBranch, Lock, SquareKanban, TriangleAlert } from 'lucide-react';
+import { suggestedTaskForRun } from '@shared/domain/tasks/trail';
+import { linkableTasks, taskOption } from '@/components/trail';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { EnvironmentId, Pipeline, Task } from '@shared/domain/model';
@@ -363,10 +365,16 @@ function RunForm({
   const reached = environmentReached(pipeline, upTo);
   const skipped = stagesSkipped(pipeline, upTo);
   const lastStage = pipeline.stages.find((stage) => stage.id === upTo);
+  // O card da execução: o que a pessoa escolheu, ou o que a branch sugere (null = segue a sugestão).
+  const [cardPick, setCardPick] = useState<string | null>(taskId ?? null);
+  const suggested = suggestedTaskForRun(snapshot, pipeline, branch);
+  const forTask = cardPick ?? suggested ?? '';
+  const cardTasks = linkableTasks(snapshot.tasks);
+  const r = t.trail.run;
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
-    await api.runPipeline({ pipelineId: pipeline.id, branch, upToStageId: upTo, taskId });
+    await api.runPipeline({ pipelineId: pipeline.id, branch, upToStageId: upTo, ...(forTask ? { taskId: forTask } : {}) });
     notify(t.run.started(pipeline.name));
     dismiss();
   }
@@ -394,6 +402,25 @@ function RunForm({
           </Select>
         </Field>
       </div>
+
+      <Field label={r.card} htmlFor="run-card">
+        <span className="flex items-center gap-2">
+          <SquareKanban aria-hidden className="size-4 shrink-0 text-kind-card" />
+          <Select id="run-card" data-testid="run-card" value={forTask} onChange={(event) => setCardPick(event.target.value)} className="min-w-0 flex-1">
+            <option value="">{r.noCard}</option>
+            {cardTasks.map((task) => (
+              <option key={task.id} value={task.id}>
+                {taskOption(task)}
+              </option>
+            ))}
+          </Select>
+          {cardPick === null && suggested ? (
+            <span className="shrink-0 text-caption text-muted-foreground" title={r.suggested}>
+              <GitBranch aria-hidden className="inline size-3.5" /> {r.suggested}
+            </span>
+          ) : null}
+        </span>
+      </Field>
 
       <ol className="flex flex-wrap gap-1.5" aria-hidden>
         {pipeline.stages.map((stage) => {

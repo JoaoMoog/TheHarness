@@ -1,3 +1,4 @@
+import type { CloseStep } from '../domain/tasks/trail';
 import type {
   BrainNote,
   CapturedImage,
@@ -581,6 +582,18 @@ export interface MaestroApi {
    * sessões, commits e pipelines, e o estado do card quando o dia sugere. Nada vai ao Azure sem a aprovação.
    */
   proposeRealTime(input?: { day?: string }): Promise<{ count: number; batchId?: string }>;
+  /**
+   * O caminho do card (17/12): liga uma execução de pipeline ou uma branch de
+   * fora do Maestro a uma tarefa (`taskId`), diz que não é trabalho (`none`), ou
+   * desfaz (`null`). Só neste computador.
+   */
+  decideTrailLink(key: string, value: string | null): Promise<void>;
+  /** Monta o pedido de ligar no card do Azure as branches, os commits, as execuções e os PRs da tarefa ("Para aprovar"). */
+  proposeCardLinks(taskId: string): Promise<{ count: number; waiting?: boolean }>;
+  /** "Fechar o card": o resumo final, concluir, mostrar no Azure e avisar quem pediu, num lote em "Para aprovar". */
+  proposeCloseCard(taskId: string, steps: CloseStep[]): Promise<{ count: number; batchId?: string; noChatWith?: string }>;
+  /** O número ou o link do pacote H/N ou do chamado do SRE num passo da Subida (`null` tira). Vai para os cards como comentário, com aprovação. */
+  setRunbookRef(input: { releaseId: string; stepId: string; text: string | null }): Promise<{ count: number }>;
   refreshCodeSessions(): Promise<void>;
   /**
    * O que a pessoa decidiu sobre uma sessão: ligar a uma tarefa (ou a um card recém-criado), "não precisa de card",

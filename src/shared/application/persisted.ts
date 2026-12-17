@@ -5,6 +5,7 @@ import type { FocusThread } from '../domain/control/thread';
 import { readSessionDecisions } from '../domain/vscode/sessions';
 import { MAGNIFIER_SHORTCUT } from '../domain/settings/outside';
 import { readRunbook } from '../domain/delivery/runbook';
+import { readTrailLinks } from '../domain/tasks/trail';
 import { readPremortem } from '../domain/delivery/premortem';
 import { readHotspots } from '../domain/delivery/hotspots';
 import type { RepoHeat } from '../domain/delivery/hotspots';
@@ -854,6 +855,7 @@ function task(entry: unknown): Task[] {
       flowRun: flowRun(entry['flowRun']),
       solve: readAgentSolve(entry['solve']),
       resume: taskResume(entry['resume']),
+      trailSent: Array.isArray(entry['trailSent']) ? entry['trailSent'].filter((key): key is string => typeof key === 'string' && key.length < 400).slice(-200) : undefined,
     } satisfies Task),
   ];
 }
@@ -1243,6 +1245,10 @@ export function readSettings(value: unknown): Settings {
     ...(value['codeSessions'] === false ? { codeSessions: false } : {}),
     ...(readSessionDecisions(value['codeSessionLinks']).length > 0 ? { codeSessionLinks: readSessionDecisions(value['codeSessionLinks']) } : {}),
     ...(value['realTimeTeams'] === true ? { realTimeTeams: true } : {}),
+    ...(readTrailLinks(value['trailLinks']) ? { trailLinks: readTrailLinks(value['trailLinks'])! } : {}),
+    ...(Array.isArray(value['trailProposed'])
+      ? { trailProposed: value['trailProposed'].filter((key): key is string => typeof key === 'string' && key.length < 300).slice(0, 200) }
+      : {}),
     ...(Array.isArray(value['realTimeDays'])
       ? { realTimeDays: value['realTimeDays'].filter((day): day is string => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)).slice(-30) }
       : {}),

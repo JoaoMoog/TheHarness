@@ -1,14 +1,17 @@
 import { ChevronRight, GitBranch, Play, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { EnvironmentId, Pipeline, PipelineRun, PipelineStage } from '@shared/domain/model';
+import type { EnvironmentId, Pipeline, PipelineStage } from '@shared/domain/model';
 import { ENVIRONMENT_ORDER } from '@shared/domain/model';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { pageOf } from '@shared/kernel/page';
 import { parseHash } from '@shared/contracts/routes';
-import { boardCounts, knownRuns, pipelineBoard } from '@shared/domain/delivery/pipeline-board';
+import { boardCounts, pipelineBoard } from '@shared/domain/delivery/pipeline-board';
 import type { BoardFilter, BoardGroup, BoardRow, BoardState } from '@shared/domain/delivery/pipeline-board';
 import { RunRow, StageFlow, StageTrack } from '@/components/pipeline';
+import { RunCardChip, RunOwnerPicker } from '@/components/trail';
+import { ownedRuns } from '@shared/domain/tasks/trail';
+import type { OwnedRun } from '@shared/domain/tasks/trail';
 import { Button, Code, Disclosure, Modal, Panel, PanelHeader, Pill, ScreenHeader, Select, Tag, TextInput, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { ListSearch, Pager } from '@/components/pager';
@@ -124,7 +127,7 @@ function Stages({ pipeline }: { pipeline: Pipeline }): ReactNode {
   );
 }
 
-function Detail({ pipeline, runs }: { pipeline: Pipeline; runs: readonly PipelineRun[] }): ReactNode {
+function Detail({ pipeline, runs }: { pipeline: Pipeline; runs: readonly OwnedRun[] }): ReactNode {
   const { snapshot, now, open } = useApp();
   const system = snapshot.systems.find((candidate) => candidate.id === pipeline.systemId);
   const mine = runs.filter((run) => run.pipelineId === pipeline.id);
@@ -167,7 +170,7 @@ function Detail({ pipeline, runs }: { pipeline: Pipeline; runs: readonly Pipelin
           <ul className="-mx-5 divide-y divide-border">
             {mine.map((run) => (
               <li key={run.id} data-ask={askData({ kind: 'run', id: run.id, label: `${pipeline.name} · ${run.branch}`, ...(run.failure?.summary ? { detail: run.failure.summary } : {}) })}>
-                <RunRow run={run} pipeline={pipeline} now={now} />
+                <RunRow run={run} pipeline={pipeline} now={now} card={run.taskId ? <RunCardChip run={run} /> : <RunOwnerPicker run={run} pipeline={pipeline} />} />
               </li>
             ))}
           </ul>
@@ -225,6 +228,7 @@ function BoardLine({ row, onOpen }: { row: BoardRow; onOpen: (id: string) => voi
               <>
                 <GitBranch aria-hidden className="size-3 shrink-0" />
                 <span className="truncate">{[run.branch, run.startedBy].filter(Boolean).join(' · ')}</span>
+                {(run as OwnedRun).taskId ? <RunCardChip run={run as OwnedRun} /> : null}
               </>
             ) : (
               b.state.never
@@ -332,7 +336,7 @@ export function PipelinesScreen({ pipelineId }: { pipelineId?: string }): ReactN
   const inSystem = useSystemFilter();
   const b = t.pipelines.board;
   const pipelines = useMemo(() => snapshot.pipelines.filter((pipeline) => inSystem(pipeline.systemId)), [snapshot.pipelines, inSystem]);
-  const runs = useMemo(() => knownRuns(snapshot.runs, snapshot.pipelineRuns?.runs), [snapshot.runs, snapshot.pipelineRuns]);
+  const runs = useMemo(() => ownedRuns(snapshot), [snapshot]);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<BoardFilter>('all');
   const groups = pipelineBoard(pipelines, runs, { query, filter });

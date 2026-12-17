@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Bell, Check, Copy, Database, ListChecks, Plus, Rocket, ShieldCheck, Sparkles, Trash2, User, Wrench } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bell, Check, CircleCheckBig, Copy, Database, ExternalLink, Hash, ListChecks, Plus, Rocket, ShieldCheck, Sparkles, Trash2, User, Wrench, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Release } from '@shared/domain/model';
@@ -320,6 +320,7 @@ export function RunbookView({ release }: { release: Release }): ReactNode {
                 </p>
                 {step.detail ? <p className="text-caption text-muted-foreground">{step.detail}</p> : null}
                 {step.done ? <p className="text-caption text-muted-foreground">{r.doneBy(step.done.by, timeAgo(step.done.at, now))}</p> : null}
+                {step.kind === 'db' || step.kind === 'manual' ? <StepRefLine release={release} step={step} /> : null}
                 {step.kind === 'db' && !step.done ? <DbPackageButtons environment="prod" taskIds={release.taskIds} releaseId={release.id} /> : null}
                 {/* Marcar feito só quando é a vez do passo (ou para desfazer): antes da hora, nada a marcar. */}
                 {personal && release.status !== 'live' && release.status !== 'canceled' && (step.done || state === 'waiting' || state === 'now') ? (
@@ -344,5 +345,78 @@ export function RunbookView({ release }: { release: Release }): ReactNode {
         {r.ends(shortWhen(runbookEnd(base, runbook.steps), now))}. {runbookStaged(runbook) ? r.staged : r.allAtOnce}
       </p>
     </section>
+  );
+}
+
+/**
+ * O número do pacote H/N (passo de banco) ou do chamado do SRE (passo manual):
+ * guardado no passo, ele vira comentário no card (com aprovação) e, quando é um
+ * card do Azure, o Maestro acompanha até ficar pronto.
+ */
+function StepRefLine({ release, step }: { release: Release; step: RunbookStep }): ReactNode {
+  const { api, notify } = useApp();
+  const id = useId();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const c = t.trail.ref;
+  const kind = step.kind === 'db' ? 'db' : 'manual';
+  const open = release.status !== 'canceled';
+  async function save(value: string | null): Promise<void> {
+    setBusy(true);
+    try {
+      const { count } = await api.setRunbookRef({ releaseId: release.id, stepId: step.id, text: value });
+      notify(value ? c.saved(count) : t.trail.loose.undone);
+      setText('');
+    } finally {
+      setBusy(false);
+    }
+  }
+  const ref = step.ref;
+  if (ref) {
+    return (
+      <p className="flex flex-wrap items-center gap-1.5 text-caption" data-step-ref>
+        <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 font-medium" title={c.label[kind]}>
+          <Hash aria-hidden className="size-3 text-kind-release" />
+          {ref.url ? (
+            <a href={ref.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">
+              {ref.cardId !== undefined ? `#${ref.cardId}` : ref.text}
+              <ExternalLink aria-hidden className="size-3" />
+            </a>
+          ) : (
+            <span>{ref.text.replace(/^#/, '')}</span>
+          )}
+        </span>
+        {ref.closed ? (
+          <span className="inline-flex items-center gap-1 text-success">
+            <CircleCheckBig aria-hidden className="size-3.5" />
+            {c.closed}
+          </span>
+        ) : ref.state ? (
+          <span className="text-muted-foreground">{ref.state}</span>
+        ) : null}
+        {open ? (
+          <button type="button" disabled={busy} onClick={() => void save(null)} className="grid size-6 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={c.remove} title={c.remove}>
+            <X aria-hidden className="size-3.5" />
+          </button>
+        ) : null}
+      </p>
+    );
+  }
+  if (!open || release.status === 'live') return null;
+  return (
+    <form
+      className="flex max-w-xs items-center gap-1.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (text.trim()) void save(text);
+      }}
+    >
+      <label htmlFor={id} className="sr-only">
+        {c.label[kind]}
+      </label>
+      <Hash aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <TextInput id={id} value={text} onChange={(event) => setText(event.target.value)} placeholder={`${c.label[kind]}: ${c.placeholder}`} className="h-7 text-caption" data-testid="step-ref" />
+      <Button size="sm" variant="ghost" type="submit" busy={busy} disabled={!text.trim()} icon={<Check aria-hidden className="size-3.5" />} aria-label={c.save} title={c.save} />
+    </form>
   );
 }

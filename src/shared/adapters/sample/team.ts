@@ -124,6 +124,21 @@ function seeds(now: Date): Seed[] {
       files: ['src/Pedidos/Validacao.cs', 'tests/Pedidos/ValidacaoTests.cs'],
       merged: [{ id: 9872, target: 'develop' }],
     },
+    {
+      // Trabalho da pessoa feito fora do Maestro, sem card: aparece em "Isso é de qual card?".
+      repository: 'portal-web',
+      project: 'Pagamentos MM',
+      branch: 'fix/filtro-do-extrato',
+      author: 'Você',
+      authorEmail: 'voce@empresa.com.br',
+      mine: true,
+      lastCommitAt: ago(now, 60 * 24 * 4 + 30),
+      lastCommit: 'Corrige o filtro de datas do extrato',
+      commit: '3c4d5e6f7a',
+      ahead: 2,
+      files: ['src/Extrato/Filtro.tsx'],
+      pullRequest: { id: 9877, target: 'develop', status: 'active', title: 'Corrige o filtro de datas do extrato' },
+    },
   ];
 }
 
