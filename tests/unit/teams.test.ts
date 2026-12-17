@@ -5,7 +5,8 @@ import { teamsActions } from '@shared/application/tasks/teams';
 import { migrate, toPersisted, toSnapshot } from '@shared/application/persisted';
 import { ConnectError } from '@shared/application/ports';
 import type { Services, TeamsService } from '@shared/application/ports';
-import { basicModel, batchMessages, looksLikeRequest } from '@shared/domain/tasks/teams';
+import { basicModel, batchMessages, isSmallTalk, looksLikeRequest, withoutChatter, withoutSmallTalk } from '@shared/domain/tasks/teams';
+import { isRequest } from '@shared/application/tasks/teams';
 import type { TeamsMessage } from '@shared/domain/tasks/teams';
 import { readOrganizeAnswer } from '@shared/domain/tasks/organize';
 import { cardFieldsOf, cardTypeFor } from '@shared/domain/tasks/cards';
@@ -34,7 +35,22 @@ describe('as mensagens do Teams viram pedidos', () => {
     expect(batches[0]!.text).toBe('Precisamos de um relatório novo.\nCom filtro por mês.');
   });
 
+  it('saudação, cortesia e "pode falar?" são só conversa; o pedido no meio delas fica', () => {
+    for (const chatter of ['oi tudo bem?', 'Oi João, tudo bem?', 'Bom dia!!', 'boa tarde pessoal', 'Olá, como vai?', 'e aí, beleza?', 'tudo certo por aí?', 'bem e você?', 'opa', 'kkkk', '👍', 'valeu, abraço!', 'pode falar?', 'Tem um minutinho?', 'consegue falar agora?', 'pode me ajudar com uma coisa?', 'tá aí?', 'ok, combinado', 'Feliz natal!']) {
+      expect(isSmallTalk(chatter), chatter).toBe(true);
+    }
+    for (const asked of ['A 2ª via está com erro desde ontem', 'Consegue ver isso hoje?', 'me ajuda com o deploy da homologação', 'não funciona', 'pode ver?', 'o relatório de vendas saiu zerado']) {
+      expect(isSmallTalk(asked), asked).toBe(false);
+    }
+    expect(withoutSmallTalk('Oi, tudo bem? A 2ª via está com a data errada.')).toBe('A 2ª via está com a data errada.');
+    expect(withoutSmallTalk('Bom dia!\nPrecisamos de um relatório novo\nObrigado')).toBe('Precisamos de um relatório novo');
+  });
+
   it('sem a IA, só deixa passar o que tem cara de pedido', () => {
+    expect(looksLikeRequest('oi tudo bem?')).toBe(false);
+    expect(looksLikeRequest('Oi, pode falar?')).toBe(false);
+    expect(looksLikeRequest('como foi o fim de semana?')).toBe(false);
+    expect(looksLikeRequest('Oi! Pode corrigir o campo de CPF?')).toBe(true);
     expect(looksLikeRequest('valeu!')).toBe(false);
     expect(looksLikeRequest('Bom dia')).toBe(false);
     expect(looksLikeRequest('ok')).toBe(false);
@@ -155,6 +171,41 @@ describe('o agente do Teams', () => {
     await app.actions.refreshTeams();
     expect(app.get().inbox.map((item) => item.from).sort()).toEqual(['Carlos Lima', 'Paula Reis']);
     expect(app.models).toEqual([]);
+  });
+
+  it('"oi, tudo bem?" não vira pedido nem rascunho em Para aprovar, e o pedido que vem depois, em outra mensagem, entra', async () => {
+    const messages = [
+      message('m1', 'Carlos Lima', 'Oi, tudo bem?', 20, '19:carlos'),
+      message('m2', 'Ana Souza', 'Bom dia! Tem um minuto?', 18, '19:ana'),
+      message('m3', 'Carlos Lima', 'A 2ª via do boleto está saindo com a data errada, consegue corrigir?', 10, '19:carlos'),
+    ];
+    const app = host({ messages });
+    await app.actions.refreshTeams();
+    const inbox = app.get().inbox;
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]).toMatchObject({ from: 'Carlos Lima', messageIds: ['m3'] });
+    expect(JSON.stringify(inbox)).not.toContain('tudo bem');
+    // Só conversa nem chega à IA.
+    expect(app.models).toHaveLength(1);
+    const approvals = forApproval(app.get(), NOW, null);
+    expect(approvals.filter((item) => item.kind === 'request').map((item) => ('inboxId' in item ? item.inboxId : ''))).toEqual([inbox[0]!.id]);
+  });
+
+  it('a IA em dúvida e o organizador sem responder: decidem as regras, e conversa não passa', () => {
+    const doubtful = { model: 'm', isRequest: { value: true, certainty: 0.5 } };
+    expect(isRequest({ text: 'como foi o fim de semana?' }, doubtful, null)).toBe(false);
+    expect(isRequest({ text: 'pode corrigir o boleto?' }, doubtful, null)).toBe(true);
+    expect(isRequest({ text: 'como foi o fim de semana?' }, { model: 'm', isRequest: { value: true, certainty: 0.95 } }, null)).toBe(true);
+  });
+
+  it('o que já tinha entrado e é só conversa sai de Minhas tarefas', async () => {
+    const app = host({ messages: [] });
+    const chatter = { id: 'in-old', text: 'oi tudo bem?', from: 'Carlos Lima', source: 'teams' as const, receivedAt: at(60), messageIds: ['x'] };
+    const real = { ...chatter, id: 'in-real', text: 'Oi! O boleto está com erro' };
+    app.set({ ...app.get(), inbox: [chatter, real] });
+    expect(withoutChatter(app.get()).inbox.map((item) => item.id)).toEqual(['in-real']);
+    await app.actions.refreshTeams();
+    expect(app.get().inbox.map((item) => item.id)).toEqual(['in-real']);
   });
 
   it('não lê nada enquanto o Teams não está conectado, e mostra na conexão um login que venceu', async () => {

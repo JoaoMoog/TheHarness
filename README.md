@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.91.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.92.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.92.0
+
+- **"Oi, tudo bem?" do Teams não vira pedido.** Saudação, agradecimento e "pode falar?" ficam de fora antes mesmo da IA ler, e não aparecem em Minhas tarefas nem em Para aprovar. O pedido que vem depois, em outra mensagem, entra normalmente. O que já tinha entrado assim sai sozinho.
 
 ### 0.91.0
 

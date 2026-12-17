@@ -1839,7 +1839,7 @@ export const t = {
       readOnly: 'O app lê as suas conversas (sem canais e sem chat de reunião) e só escreve no grupo de homologação que você escolher. Mensagens que não são pedido não ficam guardadas.',
       how: [
         'A cada minuto, o app vê o que chegou nas suas conversas.',
-        'O agente do Teams lê e descarta o que não é pedido ("ok", "valeu", conversa).',
+        'O agente do Teams lê e descarta o que não é pedido ("oi, tudo bem?", "ok", "valeu", "pode falar?").',
         'Um pedido entra em Minhas tarefas já escrito, com o tipo do card no board (Bug, User Story, Feature...) e se é rápido ou demorado.',
         'Um ajuste de algo em andamento vira pendência da tarefa.',
       ],

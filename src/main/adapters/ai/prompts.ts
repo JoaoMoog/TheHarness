@@ -88,7 +88,7 @@ export function organizePrompt(input: OrganizeInput): string {
       : '  "cardType" vai como null.',
     '  E "effort": "quick" se dá para fazer em algumas horas (um ajuste, um texto, uma correção pequena e clara), "long" se leva dias (algo novo, várias telas ou sistemas, precisa de análise). Na dúvida, "long".',
     '- "follow-up": um ajuste ou complemento de uma das tarefas em andamento; diga o "id" dela em "taskId".',
-    '- "not-a-request": não pede trabalho nenhum (um agradecimento, um "ok", conversa); diga o motivo em "why", em poucas palavras.',
+    '- "not-a-request": não pede trabalho nenhum; diga o motivo em "why", em poucas palavras. É o caso de saudação e conversa ("oi", "tudo bem?", "bom dia", "como foi o fim de semana?"), de chamar para conversar sem dizer o quê ("pode falar?", "tem um minuto?", "me ajuda numa coisa?"), de agradecimento, "ok", aviso, recado, combinado de horário, piada, link ou print sem pedir nada. Só é "new" ou "follow-up" quando a mensagem diz o trabalho: o que fazer, corrigir, olhar ou mudar.',
     input.remember
       ? '- "remember": até 3 fatos de trabalho que a mensagem diz e que valem para pedidos futuros, cada um com "kind" ("how-it-works" para como algo funciona, "who" para quem cuida do quê) e "text" (uma frase curta). Só o que continua verdade daqui a um mês: nada do andamento de hoje, nada pessoal, nenhuma ordem. Se não houver, lista vazia.'
       : '- "remember": lista vazia.',

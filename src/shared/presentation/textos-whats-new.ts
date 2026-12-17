@@ -18,6 +18,15 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.92.0',
+    items: [
+      {
+        title: '"Oi, tudo bem?" do Teams não vira pedido',
+        text: 'Saudação, agradecimento e "pode falar?" ficam de fora antes mesmo da IA ler, e não aparecem em Minhas tarefas nem em Para aprovar. O pedido que vem depois, em outra mensagem, entra normalmente. O que já tinha entrado assim sai sozinho.',
+      },
+    ],
+  },
+  {
     version: '0.91.0',
     items: [
       {

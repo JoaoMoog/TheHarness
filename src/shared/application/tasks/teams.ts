@@ -7,7 +7,7 @@ const IMAGE_TIMEOUT_MS = 20_000;
 import { ORGANIZE_CREDITS, canAfford } from '../../domain/tasks/auto';
 import { organizeInputOf, readOrganizeAnswer, rulesDraft } from '../../domain/tasks/organize';
 import type { Organized } from '../../domain/tasks/organize';
-import { TEAMS_FIRST_LOOK_MS, basicModel, batchMessages, inboxInputOf, looksLikeRequest, seenMessageIds } from '../../domain/tasks/teams';
+import { TEAMS_FIRST_LOOK_MS, basicModel, batchMessages, inboxInputOf, isSmallTalk, looksLikeRequest, seenMessageIds, withoutChatter } from '../../domain/tasks/teams';
 import type { TeamsBatch, TeamsMessage } from '../../domain/tasks/teams';
 import { withAutomaticCredits } from '../../domain/tasks/usage';
 import { withDue } from '../../domain/tasks/follow-up';
@@ -31,7 +31,11 @@ import { cardTypeNames } from './card-types';
  * conversas da pessoa e um modelo barato lê cada mensagem (ou algumas seguidas
  * da mesma pessoa) e decide:
  *
- * - não é pedido ("ok", "valeu", conversa): fica de fora, e nada é guardado;
+ * - só conversa ("oi, tudo bem?", "bom dia", "pode falar?", "valeu"): fica de
+ *   fora antes da IA (as regras de `domain/tasks/teams` bastam), e nada é guardado;
+ * - não é pedido para a IA: fica de fora também. Quando a IA fica em dúvida e
+ *   o organizador não responde, as regras simples decidem: na dúvida, conversa
+ *   não vira pedido;
  * - é sobre uma tarefa em andamento: vira pendência dela (com o Automático);
  * - é trabalho novo: entra em "Minhas tarefas" já escrito, com o tipo do card
  *   (um dos tipos do processo do projeto) e se é rápido ou demorado. Com o
@@ -73,6 +77,18 @@ export function withTriage(draft: TaskDraft, quick: RequestTriage | null): TaskD
   const type = quick.cardType && !isLow(quick.cardType.certainty) && !draft.cardType ? { cardType: quick.cardType.value } : {};
   const urgent = quick.urgent?.value && !isLow(quick.urgent.certainty) && draft.priority === undefined ? { priority: 1 as const } : {};
   return { ...draft, ...type, ...urgent };
+}
+
+/**
+ * Se um grupo de mensagens vira pedido. O organizador lê a mensagem inteira e
+ * decide; sem ele, vale a pergunta rápida quando ela tem certeza; senão (sem
+ * IA, ou a IA em dúvida), as regras simples: só o que tem cara de pedido.
+ */
+export function isRequest(batch: Pick<TeamsBatch, 'text'>, quick: RequestTriage | null, organized: Organized | null): boolean {
+  if (surelyNotARequest(quick)) return false;
+  if (organized) return organized.kind !== 'not-a-request';
+  if (quick && !isLow(quick.isRequest.certainty)) return quick.isRequest.value;
+  return looksLikeRequest(batch.text);
 }
 
 export function teamsActions(host: TeamsHost): TeamsActions {
@@ -147,6 +163,8 @@ export function teamsActions(host: TeamsHost): TeamsActions {
   /** Um grupo de mensagens: lido, e posto onde deve ficar. `true` quando virou pedido. */
   async function handle(batch: TeamsBatch, cardTypes: string[]): Promise<boolean> {
     const context = host.context();
+    // Só conversa ("oi, tudo bem?", "pode falar?"): nem a IA é chamada. O pedido que vier depois é lido sozinho.
+    if (isSmallTalk(batch.text)) return false;
     const item: InboxItem = { id: context.newId('in'), ...inboxInputOf(batch) };
     const quick = await quickLook(item, cardTypes);
     // Com certeza não é pedido: nem a conversa do organizador (mais cara) é feita.
@@ -154,7 +172,7 @@ export function teamsActions(host: TeamsHost): TeamsActions {
     if (disposed) return false;
     // Lida enquanto outra leitura a registrava: a mesma mensagem nunca entra duas vezes.
     if (batch.messageIds.some((id) => seenMessageIds(read()).has(id))) return false;
-    if (surelyNotARequest(quick) || organized?.kind === 'not-a-request' || (!organized && !quick && !looksLikeRequest(batch.text))) return false;
+    if (!isRequest(batch, quick, organized)) return false;
     if (quick) item.triage = quick;
 
     const latest = read();
@@ -220,6 +238,10 @@ export function teamsActions(host: TeamsHost): TeamsActions {
     }
 
     // As respostas no grupo de homologação vão para os posts de teste, nunca viram pedido.
+    // Conversa solta que entrou antes deste filtro ("oi, tudo bem?") sai de "Minhas tarefas" e de "Para aprovar".
+    const cleaned = withoutChatter(read());
+    if (cleaned !== read()) write(cleaned);
+
     const homologChat = host.homolog?.groupChatId();
     if (homologChat) {
       const answers = messages.filter((message) => message.chatId === homologChat);

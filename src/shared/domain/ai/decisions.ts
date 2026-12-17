@@ -115,7 +115,7 @@ export function triageQuestions(text: string, from: string | undefined, cardType
       name: 'isRequest',
       instructions: 'Esta mensagem pede um trabalho de desenvolvimento (corrigir, criar, mudar, olhar algo num sistema)?',
       whenTrue: 'Pede para fazer, corrigir, verificar ou mudar algo.',
-      whenFalse: 'É conversa, agradecimento, um ok, uma informação ou uma pergunta solta, sem pedir trabalho.',
+      whenFalse: 'É saudação ("oi, tudo bem?"), conversa, chamado para conversar sem dizer o quê ("pode falar?"), agradecimento, um ok, uma informação ou uma pergunta solta, sem pedir trabalho.',
     },
     {
       kind: 'boolean',
