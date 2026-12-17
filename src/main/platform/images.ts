@@ -6,6 +6,7 @@ import { nativeImage, net, protocol } from 'electron';
 import type { ImageStore } from '@shared/application/ports';
 import type { Snapshot } from '@shared/contracts/api';
 import { imagesInUse } from '@shared/domain/tasks/images';
+import { FILE_BYTES_MAX, FILE_TYPES, acceptedFile, cleanFileName, extensionOf, typeOfFile } from '@shared/domain/tasks/attachments';
 import { dataDir } from './paths';
 
 /**
@@ -20,7 +21,8 @@ import { dataDir } from './paths';
 
 export const IMAGE_SCHEME = 'harness-img';
 const FOLDER = 'anexos';
-const NAME = /^[a-z0-9-]{1,80}\.(png|jpg|gif|webp)$/;
+/** Os prints e (17/12) os outros anexos: sempre um nome do próprio app, com uma extensão que ele conhece. */
+const NAME = new RegExp(`^[a-z0-9-]{1,80}\\.(${[...new Set(['png', 'jpg', 'gif', 'webp', ...Object.keys(FILE_TYPES)])].join('|')})$`);
 /** O maior print guardado. */
 const IMAGE_BYTES_MAX = 8_000_000;
 const EXTENSIONS: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
@@ -84,7 +86,17 @@ export function createImageStore(): ImageStore {
       if (!name || !NAME.test(name)) return null;
       const bytes = await readFile(join(imagesDir(), name)).catch(() => null);
       if (!bytes) return null;
-      return { bytes: new Uint8Array(bytes), type: TYPES[name.slice(name.lastIndexOf('.') + 1)] ?? 'image/png' };
+      const extension = name.slice(name.lastIndexOf('.') + 1);
+      return { bytes: new Uint8Array(bytes), type: TYPES[extension] ?? FILE_TYPES[extension] ?? 'application/octet-stream' };
+    },
+    async saveFile({ bytes, type, name }) {
+      const clean = cleanFileName(name);
+      if (!acceptedFile(clean) || bytes.length === 0 || bytes.length > FILE_BYTES_MAX) return null;
+      // O nome no disco é do app (o da pessoa fica no pedido): nada de caminho vindo de fora.
+      const stored = `${randomUUID()}.${extensionOf(clean)}`;
+      await mkdir(imagesDir(), { recursive: true });
+      await writeFile(join(imagesDir(), stored), bytes);
+      return { src: `${IMAGE_SCHEME}://${FOLDER}/${stored}`, name: clean, type: typeOfFile(clean, type), size: bytes.length };
     },
   };
 }

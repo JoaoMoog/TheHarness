@@ -1,13 +1,15 @@
 import { AudioLines, MessagesSquare, StickyNote, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { ClipboardEvent, FormEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
+import type { ClipboardEvent, DragEvent, FormEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
 import type { InboxSource } from '@shared/domain/model';
 import { parsePastedRequest } from '@shared/domain/tasks/request';
 import { cardRequired } from '@shared/domain/tasks/card-required';
 import { Button, Field, TextArea, closeDialogThen, cx, intentOf, submitWith } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { VoiceInput } from '@/components/voice-input';
+import { AttachButton, AttachmentsEditor, useAttachments } from '@/components/attachments';
+import type { Attachments } from '@/components/attachments';
 import { t } from '@/textos';
 
 /**
@@ -41,6 +43,9 @@ export interface Capture {
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  /** Os anexos (17/12): vão com o pedido, ou para o rascunho do card. */
+  attachments: Attachments;
+  onDrop: (event: DragEvent<HTMLElement>) => void;
 }
 
 export function useCapture(pasted?: string): Capture {
@@ -55,6 +60,7 @@ export function useCapture(pasted?: string): Capture {
 
   const field = useRef<HTMLTextAreaElement>(null);
   const saving = useRef(false);
+  const attachments = useAttachments();
 
   // O texto que chegou com a janela está lá para ser completado, e não trocado.
   useEffect(() => {
@@ -73,6 +79,15 @@ export function useCapture(pasted?: string): Capture {
 
   /** Uma mensagem copiada de um chat é arrumada; qualquer outra coisa é colada como sempre. */
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>): void {
+    // Um print ou arquivo colado vira anexo; o texto que vier junto é colado como sempre.
+    const files = Array.from(event.clipboardData.files);
+    if (files.length > 0) {
+      attachments.add(files);
+      if (!event.clipboardData.getData('text/plain')) {
+        event.preventDefault();
+        return;
+      }
+    }
     const target = event.currentTarget;
     const replacesEverything = target.selectionStart === 0 && target.selectionEnd === target.value.length;
     if (!replacesEverything) return;
@@ -91,6 +106,14 @@ export function useCapture(pasted?: string): Capture {
     setFrom('');
     setSource('other');
     setRecognized(undefined);
+    attachments.clear();
+  }
+
+  /** Arquivos arrastados para o formulário viram anexos. */
+  function onDrop(event: DragEvent<HTMLElement>): void {
+    if (!event.dataTransfer.files.length) return;
+    event.preventDefault();
+    attachments.add(event.dataTransfer.files);
   }
 
   async function save(form: HTMLFormElement, thenConvert: boolean): Promise<void> {
@@ -99,11 +122,20 @@ export function useCapture(pasted?: string): Capture {
       field.current?.focus();
       return;
     }
-    if (saving.current) return;
+    // Enquanto um anexo é guardado, espera: o pedido não sai sem ele.
+    if (saving.current || attachments.saving > 0) return;
     saving.current = true;
     try {
       // O sistema escolhido no topo do app, se houver um: a IA ou a pessoa pode mudá-lo na tarefa.
-      const item = await api.addInboxItem({ text: request, from: from.trim() || undefined, source, systemId: systemId ?? undefined });
+      const { images, files } = attachments;
+      const item = await api.addInboxItem({
+        text: request,
+        from: from.trim() || undefined,
+        source,
+        systemId: systemId ?? undefined,
+        ...(images.length > 0 ? { images } : {}),
+        ...(files.length > 0 ? { files } : {}),
+      });
       clear();
       if (thenConvert) {
         // A tarefa é criada na hora; o aviso a acompanha e oferece abri-la.
@@ -134,7 +166,9 @@ export function useCapture(pasted?: string): Capture {
         return;
       }
       // Nada é guardado ainda: o modal muda para o rascunho do card, e só o "Criar" de lá manda para o Azure.
-      open({ kind: 'spoken-card', text: said });
+      if (attachments.saving > 0) return;
+      const { images, files } = attachments;
+      open({ kind: 'spoken-card', text: said, ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}) });
       return;
     }
     void save(event.currentTarget, intent === THEN_CONVERT);
@@ -156,6 +190,8 @@ export function useCapture(pasted?: string): Capture {
     onKeyDown,
     onPaste,
     onSubmit,
+    attachments,
+    onDrop,
   };
 }
 
@@ -183,9 +219,26 @@ export function CaptureFields({ formId, pasted, listen = false, onListening }: {
   const { snapshot } = useApp();
   const capture = useCapture(pasted);
   const textId = useId();
+  const [dragging, setDragging] = useState(false);
 
   return (
-    <form id={formId} onSubmit={capture.onSubmit} className="flex flex-col gap-4">
+    <form
+      id={formId}
+      onSubmit={capture.onSubmit}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(event) => {
+        setDragging(false);
+        capture.onDrop(event);
+      }}
+      className={cx('flex flex-col gap-4 rounded-md transition-shadow', dragging && 'ring-2 ring-primary ring-offset-4 ring-offset-background')}
+    >
       <Field label={t.capture.text} htmlFor={textId}>
         {/* O microfone (só o botão) fica ao lado do texto; o que ele ouve entra no texto, como se tivesse sido digitado. */}
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1">
@@ -202,19 +255,23 @@ export function CaptureFields({ formId, pasted, listen = false, onListening }: {
             onPaste={capture.onPaste}
             className="min-h-[calc(4lh+1rem+2px)] text-[1.0625rem]"
           />
-          <VoiceInput
-            compact
-            label={t.spoken.talk}
-            autoStart={listen}
-            onWorking={onListening}
-            onHeard={({ text }) => capture.setText(capture.text.trim() ? `${capture.text.trim()} ${text}` : text)}
-          />
+          <div className="flex flex-col gap-2">
+            <VoiceInput
+              compact
+              label={t.spoken.talk}
+              autoStart={listen}
+              onWorking={onListening}
+              onHeard={({ text }) => capture.setText(capture.text.trim() ? `${capture.text.trim()} ${text}` : text)}
+            />
+            <AttachButton onFiles={(files) => capture.attachments.add(files)} />
+          </div>
         </div>
+        <AttachmentsEditor attachments={capture.attachments} />
         <RecognizedNote capture={capture} />
       </Field>
 
       <p className="text-caption text-muted-foreground">
-        {t.capture.keys}. {t.capture.hint(snapshot.settings.captureShortcut)}
+        {t.capture.keys}. {t.attachments.hint}. {t.capture.hint(snapshot.settings.captureShortcut)}
       </p>
     </form>
   );

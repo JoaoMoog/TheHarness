@@ -921,6 +921,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     understandSpokenCards: spokenCards.understandSpokenCards,
     searchSpokenParents: spokenCards.searchSpokenParents,
     createSpokenCards: spokenCards.createSpokenCards,
+    saveAttachment: spokenCards.saveAttachment,
     researchCard: research.researchCard,
     commentOnExistingCard: research.commentOnExistingCard,
     draftOfRequest: cardsAhead.draftOfRequest,

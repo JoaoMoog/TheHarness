@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronRight, GitBranch, ListChecks, Mic, Plus, RefreshCw, Search, Sparkles, SquareKanban, Trash2, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, GitBranch, ListChecks, Mic, Paperclip, Plus, RefreshCw, Search, Sparkles, SquareKanban, Trash2, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { HOURS_MIN, MAX_SPOKEN_CARDS, cleanSpokenCards, snapHours } from '@shared/domain/tasks/spoken-cards';
@@ -8,6 +8,8 @@ import type { BoardPattern, CardStory } from '@shared/domain/tasks/board-pattern
 import { Button, CancelButton, Field, Modal, Select, TextArea, TextInput, ToneIcon, cx, useDismiss } from '@/components/kit';
 import { Spinner } from '@/components/ui/spinner';
 import { VoiceInput } from '@/components/voice-input';
+import { AttachmentChips } from '@/components/attachments';
+import type { AttachedFile, CapturedImage } from '@shared/domain/model';
 import { useApp } from '@/lib/app';
 import type { ReadyCard, SystemWhy } from '@/lib/app';
 import { t } from '@/textos';
@@ -47,6 +49,8 @@ export function SpokenCardDialog({
   codeSessionId,
   trailKey,
   requestId,
+  images,
+  files,
 }: {
   listen?: boolean;
   text?: string;
@@ -65,6 +69,9 @@ export function SpokenCardDialog({
   trailKey?: string | undefined;
   /** O rascunho pronto do "Para aprovar" (ideia 1): abre já para conferir. */
   requestId?: string | undefined;
+  /** O que a pessoa anexou ao anotar (17/12): vai anexado ao card. */
+  images?: CapturedImage[] | undefined;
+  files?: AttachedFile[] | undefined;
 }): ReactNode {
   const { api, close, notify, systemId: chosenOnTop } = useApp();
   const systemId = forSystem ?? chosenOnTop;
@@ -88,6 +95,8 @@ export function SpokenCardDialog({
   const [joined, setJoined] = useState<string[]>([]);
   const [commenting, setCommenting] = useState<number | null>(null);
   const researchRun = useRef(0);
+  // Os anexos de quem anotou vão junto, em cada rascunho que se refaz.
+  const attached = { ...(images?.length ? { images } : {}), ...(files?.length ? { files } : {}) };
   const lastSaid = useRef('');
   const textId = useId();
   const mounted = useRef(true);
@@ -108,7 +117,7 @@ export function SpokenCardDialog({
     setStage({ kind: 'understanding' });
     lastSaid.current = clean;
     const draft = await api
-      .understandSpokenCards({ text: clean, ...(systemId ? { systemId } : {}), ...(ready && clean === start.trim() ? { ready } : {}), ...(inboxId ? { inboxId } : {}), ...(taskId ? { taskId } : {}) })
+      .understandSpokenCards({ text: clean, ...(systemId ? { systemId } : {}), ...(ready && clean === start.trim() ? { ready } : {}), ...(inboxId ? { inboxId } : {}), ...(taskId ? { taskId } : {}), ...attached })
       .catch(() => null);
     if (!mounted.current) return;
     if (!draft || draft.cards.length === 0) {
@@ -226,7 +235,7 @@ export function SpokenCardDialog({
     setSwitching(next);
     setProblem(null);
     const said = lastSaid.current;
-    const draft = await api.understandSpokenCards({ text: said, systemId: next, ...(ready && said === start.trim() ? { ready } : {}), ...(inboxId ? { inboxId } : {}), ...(taskId ? { taskId } : {}) }).catch(() => null);
+    const draft = await api.understandSpokenCards({ text: said, systemId: next, ...(ready && said === start.trim() ? { ready } : {}), ...(inboxId ? { inboxId } : {}), ...(taskId ? { taskId } : {}), ...attached }).catch(() => null);
     if (!mounted.current) return;
     setSwitching(null);
     if (!draft || draft.cards.length === 0) {
@@ -315,6 +324,25 @@ export function SpokenCardDialog({
           onInside={inside}
           commenting={commenting}
         />
+        {azure && (stage.draft.images?.length || stage.draft.files?.length) ? (
+          <section aria-label={t.attachments.goesWithCard} className="flex items-start gap-2" data-testid="card-attachments">
+            <span title={t.attachments.goesWithCard} className="mt-2 shrink-0 text-muted-foreground">
+              <Paperclip aria-hidden className="size-4" />
+            </span>
+            <AttachmentChips
+              images={stage.draft.images ?? []}
+              files={stage.draft.files ?? []}
+              onRemove={(at) => {
+                const shown = stage.draft.images ?? [];
+                const next =
+                  at < shown.length
+                    ? { ...stage.draft, images: shown.filter((_, index) => index !== at) }
+                    : { ...stage.draft, files: (stage.draft.files ?? []).filter((_, index) => index !== at - shown.length) };
+                setStage({ kind: 'review', draft: next });
+              }}
+            />
+          </section>
+        ) : null}
         <Review
           draft={stage.draft}
           cards={cards}

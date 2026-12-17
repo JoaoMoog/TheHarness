@@ -1,6 +1,6 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import { withOutsideSpend } from '../../domain/costs/spend-log';
-import type { CapturedImage, InboxItem, Task } from '../../domain/model';
+import type { AttachedFile, CapturedImage, InboxItem, Task } from '../../domain/model';
 
 /** Quanto um print do Teams pode levar para baixar. */
 const IMAGE_TIMEOUT_MS = 20_000;
@@ -8,6 +8,7 @@ import { ORGANIZE_CREDITS, canAfford } from '../../domain/tasks/auto';
 import { organizeInputOf, readOrganizeAnswer, rulesDraft } from '../../domain/tasks/organize';
 import type { Organized } from '../../domain/tasks/organize';
 import { TEAMS_FIRST_LOOK_MS, basicModel, batchMessages, inboxInputOf, isSmallTalk, looksLikeRequest, seenMessageIds, withoutChatter } from '../../domain/tasks/teams';
+import { acceptedFile, cleanFileName, typeOfFile } from '../../domain/tasks/attachments';
 import type { TeamsBatch, TeamsMessage } from '../../domain/tasks/teams';
 import { withAutomaticCredits } from '../../domain/tasks/usage';
 import { withDue } from '../../domain/tasks/follow-up';
@@ -160,6 +161,23 @@ export function teamsActions(host: TeamsHost): TeamsActions {
     return saved;
   }
 
+  /**
+   * Os arquivos anexados às mensagens (17/12), baixados do OneDrive/SharePoint de quem mandou e guardados na pasta
+   * do app. O que não der para baixar (sem permissão, tipo que o app não guarda, grande demais) fica só com o link.
+   */
+  async function filesOf(batch: TeamsBatch): Promise<AttachedFile[]> {
+    const teams = services.teams;
+    const store = services.images;
+    const kept: AttachedFile[] = [];
+    for (const file of batch.files ?? []) {
+      const name = cleanFileName(file.name);
+      const got = acceptedFile(name) && teams?.fileOf && store?.saveFile ? await teams.fileOf({ url: file.url, signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS) }).catch(() => null) : null;
+      const saved = got && store?.saveFile ? await store.saveFile({ bytes: got.bytes, type: typeOfFile(name), name }).catch(() => null) : null;
+      kept.push(saved ? { ...saved, url: file.url } : { name, type: typeOfFile(name), size: 0, url: file.url });
+    }
+    return kept;
+  }
+
   /** Um grupo de mensagens: lido, e posto onde deve ficar. `true` quando virou pedido. */
   async function handle(batch: TeamsBatch, cardTypes: string[]): Promise<boolean> {
     const context = host.context();
@@ -177,7 +195,10 @@ export function teamsActions(host: TeamsHost): TeamsActions {
 
     const latest = read();
     if (organized?.kind === 'follow-up') {
-      write({ ...latest, inbox: [item, ...latest.inbox] });
+      // Um ajuste numa tarefa também leva os prints e os arquivos da conversa.
+      const [images, files] = [await imagesOf(batch), await filesOf(batch)];
+      const fresh = read();
+      write({ ...fresh, inbox: [{ ...item, ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}) }, ...fresh.inbox] });
       // Com o Automático, vira pendência da tarefa, como a pessoa teria feito; sem ele, espera em "Minhas tarefas".
       if (read().settings.automatic && read().tasks.some((task) => task.id === organized.taskId)) {
         write(change.attachRequestToTask(read(), item.id, organized.taskId, host.context()).snapshot);
@@ -190,8 +211,10 @@ export function teamsActions(host: TeamsHost): TeamsActions {
     const systemId = item.systemId ?? (quick?.system && !isLow(quick.system.certainty) ? quick.system.value : undefined);
     // Os prints da conversa vão junto do pedido (ideia 3): a IA lê e o card leva anexado.
     const images = await imagesOf(batch);
+    // E os arquivos anexados (17/12): baixados quando dá; senão, o link vai para o card.
+    const files = await filesOf(batch);
     const fresh = read();
-    write({ ...fresh, inbox: [{ ...item, ...(from ? { from } : {}), ...(systemId ? { systemId } : {}), ...(images.length > 0 ? { images } : {}), suggestion }, ...fresh.inbox] });
+    write({ ...fresh, inbox: [{ ...item, ...(from ? { from } : {}), ...(systemId ? { systemId } : {}), ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}), suggestion }, ...fresh.inbox] });
     write(recordDone(read(), { kind: 'request-made', text: t.done.did.requestMade(from ?? ''), undo: { kind: 'discard-request', inboxId: item.id } }, host.context()));
     // Uma resposta com pouca certeza (amarela): o Automático não pega o pedido sozinho; ele espera a pessoa olhar.
     if (!triageNeedsLook(quick)) host.received(item.id);

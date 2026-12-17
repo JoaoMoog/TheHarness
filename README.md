@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.92.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.93.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.93.0
+
+- **Anexos no pedido e no card.** Ao anotar um pedido, use o clipe, cole ou arraste arquivos: PDF, planilha, documento, log, zip e prints. Eles ficam com o pedido e, no "Criar", vão anexados ao card com o nome original. Pedidos do Teams trazem também os arquivos anexados na conversa; se o Maestro não puder baixar algum, o card leva o link.
 
 ### 0.92.0
 

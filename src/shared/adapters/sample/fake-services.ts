@@ -1,3 +1,4 @@
+import { FILE_BYTES_MAX, acceptedFile, cleanFileName, typeOfFile } from '../../domain/tasks/attachments';
 import { agentsMdByRules } from '../../domain/brain/agents-md';
 import { sampleBuildSummaries } from './pipelines';
 import type { DecisionAnswer, DecisionInput } from '../../domain/ai/decisions';
@@ -36,7 +37,7 @@ import { volumeDatadogMonitors } from './volume';
 import { SAMPLE_DATADOG_ERRORS, SAMPLE_DATADOG_ERRORS_BEFORE, pretendDependencies, pretendUpdate, sampleDatadogMonitors, sampleFinishedCards } from './production';
 import type { AgentPoolState, ConnectionWatchReading } from '../../domain/connections/watch';
 import type { AppUpdateState } from '../../domain/app/update';
-import type { AwsAccountService, ExtraProbes, UpdaterService } from '../../application/ports';
+import type { AwsAccountService, ExtraProbes, ImageStore, UpdaterService } from '../../application/ports';
 import { pretendAnalysis, pretendDatabaseService } from './databases';
 import { pretendCloudCheck } from './cloudformation';
 import { t } from '../../presentation/textos';
@@ -2685,3 +2686,37 @@ const OUTSIDE_CONTAINERS: BoardContainer[] = [
   { id: 6910, type: 'Epic', title: 'Open Finance', parentId: 6900 },
   { id: 6911, type: 'Feature', title: 'Consentimento do Open Finance', parentId: 6910 },
 ];
+
+/**
+ * Os anexos do exemplo (17/12): guardados na memória da página, como data URL,
+ * para um `<img>` mostrar o print e o "Criar" ler os bytes de volta.
+ */
+export function memoryImageStore(): ImageStore {
+  const kept = new Map<string, { bytes: Uint8Array; type: string }>();
+  const dataUrl = (bytes: Uint8Array, type: string): string => {
+    let binary = '';
+    for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+    return `data:${type};base64,${btoa(binary)}`;
+  };
+  let count = 0;
+  return {
+    async save({ bytes, type }) {
+      if (!/^image\/(png|jpeg|gif|webp)$/.test(type) || bytes.length === 0) return null;
+      const src = dataUrl(bytes, type);
+      kept.set(src, { bytes, type });
+      return { src, width: 0, height: 0 };
+    },
+    async saveFile({ bytes, type, name }) {
+      const clean = cleanFileName(name);
+      if (!acceptedFile(clean) || bytes.length === 0 || bytes.length > FILE_BYTES_MAX) return null;
+      // Um arquivo não precisa aparecer numa imagem: um nome do exemplo basta.
+      const src = `sample-file://anexos/${++count}-${encodeURIComponent(clean)}`;
+      const kind = typeOfFile(clean, type);
+      kept.set(src, { bytes, type: kind });
+      return { src, name: clean, type: kind, size: bytes.length };
+    },
+    async read(src) {
+      return kept.get(src) ?? null;
+    },
+  };
+}

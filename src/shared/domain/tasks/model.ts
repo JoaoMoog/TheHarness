@@ -719,6 +719,8 @@ export interface TaskOrigin {
     receivedAt: string;
     systemId?: string;
     images?: CapturedImage[];
+    /** Os anexos (PDF, planilha, log...) que vieram com o pedido. */
+    files?: AttachedFile[];
     /** As mensagens do chat de que ele foi feito, para a mesma mensagem não ser registrada duas vezes. */
     messageIds?: string[];
     /** Teams: a conversa de onde ele veio. */
@@ -785,6 +787,25 @@ export interface CapturedImage {
   height: number;
 }
 
+/**
+ * Um anexo que não é print (PDF, planilha, documento, log, zip...), anotado com
+ * o pedido ou vindo numa mensagem do Teams (17/12). `src` é o arquivo guardado
+ * na pasta do app; sem ele, o anexo não pôde ser baixado e fica só o `url` de
+ * onde ele está (o OneDrive/SharePoint de quem mandou), para o card levar o link.
+ */
+export interface AttachedFile {
+  /** O arquivo guardado pelo app; ausente quando só se sabe onde ele está. */
+  src?: string;
+  /** O nome como a pessoa o vê ("planilha de preços.xlsx"). */
+  name: string;
+  /** O tipo (MIME), quando se sabe. */
+  type: string;
+  /** Em bytes; 0 quando não se sabe. */
+  size: number;
+  /** Onde ele está fora do app (Teams/SharePoint), quando veio de lá. */
+  url?: string;
+}
+
 export interface TaskDraft {
   title: string;
   summary: string;
@@ -818,6 +839,8 @@ export interface InboxItem {
   triage?: RequestTriage;
   /** Presente quando o pedido foi pego da tela. */
   images?: CapturedImage[];
+  /** Os anexos que não são print (17/12): vão anexados ao card criado do pedido. */
+  files?: AttachedFile[];
   /** As mensagens do chat de que ele foi feito, quando o leitor as reconheceu. */
   messageIds?: string[];
   /** Teams: a conversa de onde ele veio ("Marina Duarte", "Time de Boletos") e o endereço para abri-la no Teams. */
@@ -854,6 +877,7 @@ export interface PendingItem {
   source: InboxSource;
   createdAt: string;
   images?: CapturedImage[];
+  files?: AttachedFile[];
   /** As mensagens do chat de que ela foi feita, para a mesma mensagem não ser registrada duas vezes. */
   messageIds?: string[];
   /** Presente depois que a pessoa a marcou como feita. */

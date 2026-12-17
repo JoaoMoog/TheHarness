@@ -8,6 +8,7 @@ import type { BoardPattern } from '../../domain/tasks/board-pattern';
 import { HOURS_DEFAULT, cleanSpokenCards, inboxTextOf, parentOptions, plainSpokenCards, readSpokenAnswer, rulesPeople, tasksHours, teamTasksFor, withBoardParents } from '../../domain/tasks/spoken-cards';
 import type { SpokenCard, SpokenCreated, SpokenDraft } from '../../domain/tasks/spoken-cards';
 import { askAuthorHtml } from '../../domain/tasks/card-writing';
+import { FILES_MAX, FILE_BYTES_MAX, cleanFileName } from '../../domain/tasks/attachments';
 import { candidatesFor } from '../../domain/tasks/estimate';
 import { hoursHint } from '../../domain/tasks/card-research';
 import type { FinishedWork } from '../../domain/model';
@@ -46,7 +47,7 @@ export interface SpokenCardsHost {
   history?: () => Promise<FinishedWork[]>;
 }
 
-export interface SpokenCardsActions extends Pick<MaestroApi, 'understandSpokenCards' | 'createSpokenCards' | 'searchSpokenParents'> {
+export interface SpokenCardsActions extends Pick<MaestroApi, 'understandSpokenCards' | 'createSpokenCards' | 'searchSpokenParents' | 'saveAttachment'> {
   /** O rascunho guardado no "Para aprovar", com os tipos, os pais e o padrão do board lidos de novo, para o modal. */
   hydrateDraft(draft: SpokenDraft): Promise<SpokenDraft>;
 }
@@ -70,6 +71,16 @@ function base64Of(bytes: Uint8Array): string {
   for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
   return btoa(binary);
 }
+
+/** O base64 de volta em bytes (o anexo que a janela manda). */
+function bytesOf(data: string): Uint8Array {
+  const binary = atob(data.replace(/^data:[^,]*,/, ''));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+const escapeHtml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Um nome de arquivo para o anexo do print: "print-1.png". */
 const printName = (index: number, type: string): string => `print-${index + 1}.${type.includes('jpeg') || type.includes('jpg') ? 'jpg' : type.includes('gif') ? 'gif' : type.includes('webp') ? 'webp' : 'png'}`;
@@ -113,7 +124,26 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
       return found.map((each) => ({ id: each.id, type: each.type, title: each.title, ...(each.parentId !== undefined ? { parentId: each.parentId } : {}), ...(each.closed ? { closed: true as const } : {}) }));
     },
 
-    async understandSpokenCards({ text, systemId, ready, inboxId, taskId }) {
+    async saveAttachment({ name, type, data }) {
+      const store = services.images;
+      if (!store) return null;
+      let bytes: Uint8Array;
+      try {
+        bytes = bytesOf(data);
+      } catch {
+        return null;
+      }
+      if (bytes.length === 0 || bytes.length > FILE_BYTES_MAX) return null;
+      // Um print que a IA consegue ler fica como print; o resto (ou um print grande demais) vira anexo com o nome.
+      if (/^image\/(png|jpeg|gif|webp)$/.test(type) && bytes.length <= IMAGE_BYTES_MAX) {
+        const image = await store.save({ bytes, type }).catch(() => null);
+        if (image) return { image };
+      }
+      const file = store.saveFile ? await store.saveFile({ bytes, type, name: cleanFileName(name) }).catch(() => null) : null;
+      return file ? { file } : null;
+    },
+
+    async understandSpokenCards({ text, systemId, ready, inboxId, taskId, images: given, files: givenFiles }) {
       const said = text.replace(/\s+/g, ' ').trim().slice(0, 2000);
       const snapshot = read();
       // Do pedido (ou da tarefa) vêm quem pediu, o prazo, a prioridade e os prints: o card não perde o que já se sabia.
@@ -124,7 +154,9 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
         ...((request?.suggestion?.dueOn ?? task?.dueOn) ? { due: (request?.suggestion?.dueOn ?? task?.dueOn)! } : {}),
         ...((request?.suggestion?.priority ?? task?.priority) ? { priority: (request?.suggestion?.priority ?? task?.priority)! } : {}),
       };
-      const images = (request?.images ?? task?.origin?.request.images ?? []).slice(0, IMAGES_MAX);
+      // O que a pessoa anexou agora vale mais que os anexos do pedido guardado.
+      const images = (given ?? request?.images ?? task?.origin?.request.images ?? []).slice(0, IMAGES_MAX);
+      const files = (givenFiles ?? request?.files ?? task?.origin?.request.files ?? []).slice(0, FILES_MAX);
       const system = snapshot.systems.find((each) => each.id === systemId) ?? (systemId ? undefined : snapshot.systems.length === 1 ? snapshot.systems[0] : undefined);
       const where = whereOf(system?.id);
       const types = where ? (await cardTypesIn(snapshot, services, where.project)).map((type) => type.name) : [];
@@ -141,6 +173,7 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
         ...(board ? { board, ...(where ? { boardOf: where.systemId } : {}) } : {}),
         ...(ready?.title.trim() ? { known: true as const } : {}),
         ...(images.length > 0 ? { images } : {}),
+        ...(files.length > 0 ? { files } : {}),
       };
       // O que as regras do time completam em todo card: quem pediu, o prazo, a prioridade, os scripts H/N e o SRE.
       const today = new Date(now());
@@ -335,6 +368,25 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
           await azure
             .attachFile(where.org, where.project, first.cardId, { name: printName(index, file.type), data: file.bytes, comment: t.spoken.printComment })
             .catch(() => undefined);
+        }
+      }
+      // Os outros anexos (17/12) vão com o nome que tinham; os que só têm link (não deu para baixar do Teams) viram um comentário.
+      if (first?.cardId !== undefined && draft.files?.length) {
+        const links: Array<{ name: string; url: string }> = [];
+        for (const attached of draft.files.slice(0, FILES_MAX)) {
+          const file = attached.src && services.images && azure.attachFile ? await services.images.read(attached.src).catch(() => null) : null;
+          if (file && azure.attachFile) {
+            const sent = await azure
+              .attachFile(where.org, where.project, first.cardId, { name: cleanFileName(attached.name), data: file.bytes, comment: t.attachments.cardComment })
+              .then(() => true)
+              .catch(() => false);
+            if (sent) continue;
+          }
+          if (attached.url) links.push({ name: attached.name, url: attached.url });
+        }
+        if (links.length > 0) {
+          const html = `<p>${escapeHtml(t.attachments.cardLinks)}</p><ul>${links.map((link) => `<li><a href="${escapeHtml(link.url)}">${escapeHtml(link.name)}</a></li>`).join('')}</ul>`;
+          await azure.saveComment(where.org, where.project, first.cardId, html).catch(() => undefined);
         }
       }
       // A tarefa que só existia no Maestro fica com o primeiro card criado: ela não vira duas.

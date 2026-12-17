@@ -2,6 +2,7 @@ import type { CloseStep } from '../domain/tasks/trail';
 import type {
   BrainNote,
   CapturedImage,
+  AttachedFile,
   CloneProblem,
   ConsentKind,
   ConnectableId,
@@ -75,6 +76,8 @@ export interface NewInboxItem {
   source: InboxSource;
   systemId?: string;
   images?: CapturedImage[];
+  /** Os anexos que não são print (17/12), já guardados pelo `saveAttachment`. */
+  files?: AttachedFile[];
   /** As mensagens do chat de que ele foi feito, quando o leitor as reconheceu. */
   messageIds?: string[];
 }
@@ -561,7 +564,15 @@ export interface MaestroApi {
     inboxId?: string;
     /** A tarefa só do Maestro que ganha o card: dela vêm quem pediu, o prazo e a prioridade. */
     taskId?: string;
+    /** O que a pessoa anexou ao anotar (17/12), quando o texto vai direto para o card: no lugar dos anexos do pedido. */
+    images?: CapturedImage[];
+    files?: AttachedFile[];
   }): Promise<SpokenDraft>;
+  /**
+   * Guarda um anexo escolhido pela pessoa (17/12), na pasta do app: um print (PNG, JPEG, GIF, WebP) volta como
+   * `image`, o resto (PDF, planilha, log...) como `file`. `null`: um tipo que o app não guarda, ou grande demais.
+   */
+  saveAttachment(input: { name: string; type: string; data: string }): Promise<{ image?: CapturedImage; file?: AttachedFile } | null>;
   /**
    * "Cards que chegam prontos" (17/12): enquanto a pessoa confere o rascunho, o agente busca cards parecidos no
    * board, pedidos repetidos, onde mexer no código, as tabelas do banco, o erro em produção (num Bug) e quanto as

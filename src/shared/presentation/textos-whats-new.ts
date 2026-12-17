@@ -18,6 +18,15 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.93.0',
+    items: [
+      {
+        title: 'Anexos no pedido e no card',
+        text: 'Ao anotar um pedido, use o clipe, cole ou arraste arquivos: PDF, planilha, documento, log, zip e prints. Eles ficam com o pedido e, no "Criar", vão anexados ao card com o nome original. Pedidos do Teams trazem também os arquivos anexados na conversa; se o Maestro não puder baixar algum, o card leva o link.',
+      },
+    ],
+  },
+  {
     version: '0.92.0',
     items: [
       {

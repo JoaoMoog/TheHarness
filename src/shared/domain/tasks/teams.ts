@@ -33,6 +33,14 @@ export interface TeamsMessage {
   replyTo?: string;
   /** Os prints colados na mensagem (ideia 3): o endereço de cada um no Graph, para baixar. */
   images?: string[];
+  /** Os arquivos anexados (17/12): PDF, planilha... o nome e onde está (OneDrive/SharePoint de quem mandou). */
+  files?: TeamsFile[];
+}
+
+/** Um arquivo anexado numa mensagem do Teams: fica no OneDrive/SharePoint de quem mandou. */
+export interface TeamsFile {
+  name: string;
+  url: string;
 }
 
 /** Algumas mensagens seguidas da mesma pessoa, na mesma conversa: um pedido só. */
@@ -47,10 +55,14 @@ export interface TeamsBatch {
   messageIds: string[];
   /** Os prints das mensagens (até `TEAMS_IMAGES_MAX`), para irem com o pedido. */
   images?: string[];
+  /** Os arquivos anexados às mensagens (até `TEAMS_FILES_MAX`), para irem com o pedido e para o card. */
+  files?: TeamsFile[];
 }
 
 /** Quantos prints de um pedido são guardados. */
 export const TEAMS_IMAGES_MAX = 3;
+/** Quantos arquivos anexados de um pedido são guardados. */
+export const TEAMS_FILES_MAX = 10;
 
 /** Mensagens da mesma pessoa com menos que isto entre uma e outra são lidas juntas: um pedido costuma vir em várias linhas. */
 export const TEAMS_GROUP_GAP_MS = 5 * 60_000;
@@ -64,11 +76,14 @@ const MAX_TEXT = 4000;
  * depois da outra. Os mais antigos primeiro.
  */
 export function batchMessages(messages: readonly TeamsMessage[], gapMs = TEAMS_GROUP_GAP_MS): TeamsBatch[] {
-  // Um print sozinho conta junto do texto da mesma pessoa, antes ou depois dele.
-  const sorted = [...messages].filter((message) => message.text.trim() || (message.images?.length ?? 0) > 0).sort((a, b) => a.at.localeCompare(b.at));
-  const withImages = (batch: TeamsBatch, images: readonly string[] | undefined): void => {
-    if (!images || images.length === 0) return;
-    batch.images = [...new Set([...(batch.images ?? []), ...images])].slice(0, TEAMS_IMAGES_MAX);
+  // Um print (ou um arquivo) sozinho conta junto do texto da mesma pessoa, antes ou depois dele.
+  const sorted = [...messages].filter((message) => message.text.trim() || (message.images?.length ?? 0) > 0 || (message.files?.length ?? 0) > 0).sort((a, b) => a.at.localeCompare(b.at));
+  const withImages = (batch: TeamsBatch, images: readonly string[] | undefined, files?: readonly TeamsFile[]): void => {
+    if (images && images.length > 0) batch.images = [...new Set([...(batch.images ?? []), ...images])].slice(0, TEAMS_IMAGES_MAX);
+    if (files && files.length > 0) {
+      const known = new Set((batch.files ?? []).map((file) => file.url));
+      batch.files = [...(batch.files ?? []), ...files.filter((file) => !known.has(file.url))].slice(0, TEAMS_FILES_MAX);
+    }
   };
   const open = new Map<string, TeamsBatch>();
   const batches: TeamsBatch[] = [];
@@ -79,7 +94,7 @@ export function batchMessages(messages: readonly TeamsMessage[], gapMs = TEAMS_G
       if (message.text.trim()) last.text = (last.text ? `${last.text}\n${message.text.trim()}` : message.text.trim()).slice(0, MAX_TEXT);
       last.at = message.at;
       last.messageIds.push(message.id);
-      withImages(last, message.images);
+      withImages(last, message.images, message.files);
       continue;
     }
     const batch: TeamsBatch = {
@@ -91,7 +106,7 @@ export function batchMessages(messages: readonly TeamsMessage[], gapMs = TEAMS_G
       at: message.at,
       messageIds: [message.id],
     };
-    withImages(batch, message.images);
+    withImages(batch, message.images, message.files);
     open.set(message.chatId, batch);
     batches.push(batch);
   }

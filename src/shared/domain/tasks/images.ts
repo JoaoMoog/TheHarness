@@ -7,13 +7,27 @@ import type { Snapshot } from '../snapshot';
  */
 export function imagesInUse(snapshot: Pick<Snapshot, 'inbox' | 'pending' | 'tasks'> & Partial<Pick<Snapshot, 'chatRequests'>>): Set<string> {
   const used = new Set<string>();
-  const keep = (images: ReadonlyArray<{ src: string }> | undefined): void => {
-    for (const image of images ?? []) used.add(image.src);
+  const keep = (images: ReadonlyArray<{ src?: string }> | undefined): void => {
+    for (const image of images ?? []) if (image.src) used.add(image.src);
   };
-  for (const item of snapshot.inbox) keep(item.images);
-  for (const item of snapshot.pending) keep(item.images);
-  for (const task of snapshot.tasks) keep(task.origin?.request.images);
+  // Os anexos (17/12) moram na mesma pasta e vivem pela mesma regra.
+  for (const item of snapshot.inbox) {
+    keep(item.images);
+    keep(item.files);
+  }
+  for (const item of snapshot.pending) {
+    keep(item.images);
+    keep(item.files);
+  }
+  for (const task of snapshot.tasks) {
+    keep(task.origin?.request.images);
+    keep(task.origin?.request.files);
+  }
   // Os rascunhos prontos que esperam em "Para aprovar" levam os prints do pedido.
-  for (const request of snapshot.chatRequests ?? []) if (request.kind === 'card-draft' && request.status === 'waiting') keep(request.draft.images);
+  for (const request of snapshot.chatRequests ?? [])
+    if (request.kind === 'card-draft' && request.status === 'waiting') {
+      keep(request.draft.images);
+      keep(request.draft.files);
+    }
   return used;
 }

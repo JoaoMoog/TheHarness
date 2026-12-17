@@ -8,6 +8,7 @@ import { Avatar, Button, Panel, Tag, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { useCardFirst } from '@/lib/card-first';
 import { TriageAnswers } from '@/components/certainty';
+import { AttachmentChips } from '@/components/attachments';
 import { t } from '@/textos';
 
 /**
@@ -84,6 +85,8 @@ export function RequestCard({ item, compact = false }: { item: InboxItem; compac
           <img src={image.src} alt="" className="max-h-28 max-w-full object-cover object-left-top" />
         </button>
       ) : null}
+
+      {item.files?.length ? <AttachmentChips files={item.files} /> : null}
 
       {/* O que o app está fazendo com ele, ou o que achou: sempre na página, para uma mudança ser anunciada. */}
       <div aria-live="polite">

@@ -151,7 +151,7 @@ export function Overlays(): ReactNode {
     case 'compare-models':
       return <CompareModelsDialog agent={overlay.agent} taskId={overlay.taskId} />;
     case 'spoken-card':
-      return <SpokenCardDialog listen={overlay.listen} text={overlay.text} inboxId={overlay.inboxId} taskId={overlay.taskId} systemId={overlay.systemId} systemWhy={overlay.systemWhy} ready={overlay.ready} codeSessionId={overlay.codeSessionId} trailKey={overlay.trailKey} requestId={overlay.requestId} />;
+      return <SpokenCardDialog listen={overlay.listen} text={overlay.text} inboxId={overlay.inboxId} taskId={overlay.taskId} systemId={overlay.systemId} systemWhy={overlay.systemWhy} ready={overlay.ready} codeSessionId={overlay.codeSessionId} trailKey={overlay.trailKey} requestId={overlay.requestId} images={overlay.images} files={overlay.files} />;
     case 'reorganize':
       return <ReorganizeDialog />;
     case 'code-sessions':

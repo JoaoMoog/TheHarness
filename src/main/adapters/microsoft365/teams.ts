@@ -1,4 +1,4 @@
-import type { TeamsMessage } from '@shared/domain/tasks/teams';
+import type { TeamsFile, TeamsMessage } from '@shared/domain/tasks/teams';
 import { ConnectError } from '@shared/application/ports';
 import type { TeamsService } from '@shared/application/ports';
 import type { PostReaction } from '@shared/domain/delivery/homolog-group';
@@ -46,7 +46,7 @@ interface GraphChatMessage {
   messageType?: string;
   from?: GraphFrom | null;
   body?: { contentType?: string; content?: string | null };
-  attachments?: Array<{ id?: string | null; contentType?: string | null }> | null;
+  attachments?: Array<{ id?: string | null; contentType?: string | null; contentUrl?: string | null; name?: string | null }> | null;
   reactions?: Array<{ reactionType?: string; createdDateTime?: string; user?: { user?: { id?: string; displayName?: string | null } | null } | null }> | null;
 }
 
@@ -102,6 +102,30 @@ export function imagesOfMessage(body: GraphChatMessage['body'], graph = 'https:/
   return [...new Set(found)].slice(0, 3);
 }
 
+/** Onde um arquivo anexado no Teams pode estar: o OneDrive/SharePoint da empresa. Nada de endereço de fora. */
+const FILE_HOST = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.sharepoint\.(com|us|de|cn)\//i;
+
+/**
+ * Os arquivos anexados à mensagem (17/12): no Teams, um anexo do tipo
+ * "reference" com o nome e o endereço no OneDrive/SharePoint de quem mandou.
+ */
+export function filesOfMessage(attachments: GraphChatMessage['attachments']): TeamsFile[] {
+  const found: TeamsFile[] = [];
+  for (const attachment of attachments ?? []) {
+    const url = attachment.contentUrl ?? '';
+    const name = (attachment.name ?? '').trim();
+    if (attachment.contentType !== 'reference' || !name || !FILE_HOST.test(url) || url.length > 2000) continue;
+    if (!found.some((file) => file.url === url)) found.push({ name: name.slice(0, 200), url });
+  }
+  return found.slice(0, 10);
+}
+
+/** O endereço do Graph que baixa um arquivo compartilhado pelo link dele ("u!" + base64url). */
+export function sharedFileUrl(url: string, graph = 'https://graph.microsoft.com/v1.0'): string {
+  const encoded = Buffer.from(url, 'utf8').toString('base64').replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
+  return `${graph}/shares/u!${encoded}/driveItem/content`;
+}
+
 /** O tipo da imagem pelos primeiros bytes (o Graph nem sempre diz). */
 export function imageType(bytes: Uint8Array): string {
   if (bytes[0] === 0x89 && bytes[1] === 0x50) return 'image/png';
@@ -120,13 +144,14 @@ export function messageOf(entry: GraphChatMessage, chat: GraphChat, me: string |
   if (Number.isNaN(at.getTime()) || at.toISOString() <= since) return null;
   const text = textOfMessage(entry.body);
   const images = imagesOfMessage(entry.body);
-  if (!text && images.length === 0) return null;
+  const files = filesOfMessage(entry.attachments);
+  if (!text && images.length === 0 && files.length === 0) return null;
   const from = (user.displayName ?? '').trim() || 'Alguém';
   const chatName = chat.topic?.trim() || (chat.chatType === 'oneOnOne' ? from : 'Conversa em grupo');
   const url = chat.webUrl && /^https:\/\/teams\.(microsoft|cloud\.microsoft)\.com\//.test(chat.webUrl) ? chat.webUrl : undefined;
   // "Responder" no Teams cita a mensagem como um anexo do tipo messageReference, com o id dela.
   const quoted = entry.attachments?.find((attachment) => attachment.contentType === 'messageReference' && attachment.id)?.id;
-  return { id: entry.id, chatId: chat.id ?? '', chatName, ...(url ? { chatUrl: url } : {}), from, text, at: at.toISOString(), ...(quoted ? { replyTo: quoted } : {}), ...(images.length > 0 ? { images } : {}) };
+  return { id: entry.id, chatId: chat.id ?? '', chatName, ...(url ? { chatUrl: url } : {}), from, text, at: at.toISOString(), ...(quoted ? { replyTo: quoted } : {}), ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}) };
 }
 
 export function createTeamsService(options: TeamsOptions): TeamsService {
@@ -183,6 +208,14 @@ export function createTeamsService(options: TeamsOptions): TeamsService {
       const bytes = await login.bytes(url, signal);
       if (!bytes || bytes.length === 0) return null;
       return { bytes, type: imageType(bytes) };
+    },
+
+    async fileOf({ url, signal }) {
+      // Só arquivos do OneDrive/SharePoint da empresa, pelo link que a própria mensagem trouxe.
+      if (!FILE_HOST.test(url)) return null;
+      const bytes = await login.bytes(sharedFileUrl(url, graph), signal);
+      if (!bytes || bytes.length === 0) return null;
+      return { bytes };
     },
 
     async messagesSince({ since, signal }) {

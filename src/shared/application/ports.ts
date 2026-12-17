@@ -13,7 +13,7 @@ import type { HomologNotice } from '../domain/delivery/homolog-notice';
 import type { PairVerdict } from '../domain/brain/brain-ai';
 import type { CommitChanges } from '../domain/delivery/diagnosis';
 import type { DependencyBump } from '../domain/delivery/dependencies';
-import type { CapturedImage, DatadogMonitor, DatabaseColumn, DatabaseConnection, DatabaseTable, DbeaverScan, Dependency, FinishedWork, QueryResult } from '../domain/model';
+import type { AttachedFile, CapturedImage, DatadogMonitor, DatabaseColumn, DatabaseConnection, DatabaseTable, DbeaverScan, Dependency, FinishedWork, QueryResult } from '../domain/model';
 import type { DataAnalysisAnswer } from '../domain/databases/analysis';
 import type {
   CardCategory,
@@ -1477,6 +1477,12 @@ export interface TeamsService {
   /** "Print vira informação" (17/12): os bytes de uma imagem de uma mensagem (o endereço vem em `TeamsMessage.images`). `null`: não existe mais. */
   imageOf?(input: { url: string; signal?: AbortSignal }): Promise<{ bytes: Uint8Array; type: string } | null>;
   /**
+   * Os bytes de um arquivo anexado numa mensagem (17/12), pelo link do OneDrive/SharePoint que veio em
+   * `TeamsMessage.files`. Precisa de Files.Read.All no aplicativo da empresa; sem ela (ou sem acesso), falha,
+   * e o pedido fica só com o link.
+   */
+  fileOf?(input: { url: string; signal?: AbortSignal }): Promise<{ bytes: Uint8Array } | null>;
+  /**
    * As conversas em grupo da pessoa (sem chat de reunião), para escolher o
    * grupo de homologação. As mais recentes primeiro.
    */
@@ -1807,8 +1813,13 @@ export interface Services {
 export interface ImageStore {
   /** Guarda e devolve o print como os pedidos o guardam. `null`: não é uma imagem que o app aceita. */
   save(input: { bytes: Uint8Array; type: string }): Promise<CapturedImage | null>;
-  /** Os bytes de um print guardado (para a IA e para o anexo do card). */
+  /** Os bytes de um print (ou anexo) guardado (para a IA e para o anexo do card). */
   read(src: string): Promise<{ bytes: Uint8Array; type: string } | null>;
+  /**
+   * Guarda um anexo que não é print (17/12): PDF, planilha, log... só das extensões que o app aceita
+   * (`FILE_TYPES`), até `FILE_BYTES_MAX`. `null`: não é um arquivo que o app guarda.
+   */
+  saveFile?(input: { bytes: Uint8Array; type: string; name: string }): Promise<AttachedFile | null>;
 }
 
 export type { PrevalidationInput, PrevalidationAnswer };

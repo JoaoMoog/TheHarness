@@ -1,4 +1,5 @@
 import { readAgentSolve } from '../domain/ai/agent-solve';
+import { readFiles } from '../domain/tasks/attachments';
 import { readReorgMemory } from '../domain/tasks/reorganize';
 import { readNoticeTimes, readThread } from '../domain/control/thread';
 import type { FocusThread } from '../domain/control/thread';
@@ -362,6 +363,7 @@ function request(entry: unknown): InboxItem[] {
       systemId: optionalText(entry['systemId']),
       suggestion: draft(entry['suggestion']),
       images: images(entry['images']),
+      files: readFiles(entry['files']),
       messageIds: someStrings(entry['messageIds']),
       chat: chatOf(entry['chat']),
       auto: inboxAuto(entry['auto']),
@@ -425,6 +427,7 @@ function origin(value: unknown): TaskOrigin | undefined {
       receivedAt: text(kept['receivedAt'], new Date(0).toISOString()),
       systemId: optionalText(kept['systemId']),
       images: images(kept['images']),
+      files: readFiles(kept['files']),
       messageIds: someStrings(kept['messageIds']),
       chat: chatOf(kept['chat']),
     }),
@@ -446,6 +449,7 @@ function followUp(entry: unknown): PendingItem[] {
       source: source(entry['source']),
       createdAt: text(entry['createdAt'], new Date(0).toISOString()),
       images: images(entry['images']),
+      files: readFiles(entry['files']),
       messageIds: someStrings(entry['messageIds']),
       doneAt: optionalText(entry['doneAt']),
     }),

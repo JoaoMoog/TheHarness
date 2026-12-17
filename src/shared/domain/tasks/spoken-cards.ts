@@ -1,4 +1,5 @@
-import type { CapturedImage, Task } from './model';
+import type { AttachedFile, CapturedImage, Task } from './model';
+import { readFiles } from './attachments';
 import { plain } from '../chat/intent';
 import { cardLevel, storyText } from './board-pattern';
 import type { BoardPattern, CardStory } from './board-pattern';
@@ -126,6 +127,8 @@ export interface SpokenDraft {
   taskId?: string;
   /** Os prints que vieram com o pedido (ideia 3): vão anexados ao primeiro card criado. */
   images?: CapturedImage[];
+  /** Os outros anexos do pedido (17/12): vão anexados ao primeiro card, com o nome que tinham; sem arquivo, o link. */
+  files?: AttachedFile[];
   /**
    * Os pedidos repetidos que a pessoa juntou a este (ideia 4): criado o card,
    * eles saem de "Minhas tarefas" também, e quem pediu entra em "O que foi pedido".
@@ -620,6 +623,7 @@ export function readStoredDraft(value: unknown): SpokenDraft | null {
   const images = Array.isArray(value['images'])
     ? value['images'].flatMap((raw): CapturedImage[] => (isObject(raw) && typeof raw['src'] === 'string' && raw['src'].startsWith('harness-img://') ? [{ src: raw['src'].slice(0, 300), width: positive(raw['width'], 20_000) ?? 0, height: positive(raw['height'], 20_000) ?? 0 }] : [])).slice(0, 3)
     : [];
+  const files = readFiles(value['files'])?.filter((file) => !file.src || file.src.startsWith('harness-img://'));
   return {
     said,
     cards,
@@ -627,6 +631,7 @@ export function readStoredDraft(value: unknown): SpokenDraft | null {
     goes,
     types: [],
     parents: [],
+    ...(files?.length ? { files } : {}),
     ...(systemId ? { systemId } : {}),
     ...(value['known'] === true ? { known: true as const } : {}),
     ...(inboxId ? { inboxId } : {}),

@@ -81,7 +81,7 @@ import { withDidLog } from '../../domain/habits/recipes';
 import { setCardsProject } from '../../domain/connections/cards-project';
 import * as change from '../../domain/tasks/transitions';
 import type { ChangeContext, Changed } from '../../domain/tasks/transitions';
-import { PRETEND_LOCAL_AI, createFakeServices } from './fake-services';
+import { PRETEND_LOCAL_AI, createFakeServices, memoryImageStore } from './fake-services';
 import { buildSampleSnapshot, cardOf } from './snapshot';
 import { t } from '../../presentation/textos';
 import { dayAndTime } from '../../presentation/format/dates';
@@ -233,7 +233,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   // Vigiados como no app: o exemplo também mostra o que já rodou e segura o que o ensaio segura.
   let proof: ProofActions | undefined;
   proof = proofActions({ read: () => snapshot, write: (next) => update(next), context, services: () => services });
-  const services = watchServices({ ...fakes, health: pretendAwsCost(() => new Date(stamp()), (options.agentDelayMs ?? 900) * 0.5) }, proof.hooks);
+  const services = watchServices({ ...fakes, images: memoryImageStore(), health: pretendAwsCost(() => new Date(stamp()), (options.agentDelayMs ?? 900) * 0.5) }, proof.hooks);
   let teamsSample: ReturnType<typeof sampleTeamsMessages> | undefined;
   const { dispose: _stop, ...connected } = connectedActions({
     read: () => snapshot,
@@ -751,6 +751,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     understandSpokenCards: spokenCards.understandSpokenCards,
     searchSpokenParents: spokenCards.searchSpokenParents,
     createSpokenCards: spokenCards.createSpokenCards,
+    saveAttachment: spokenCards.saveAttachment,
     researchCard: research.researchCard,
     commentOnExistingCard: research.commentOnExistingCard,
     draftOfRequest: cardsAhead.draftOfRequest,

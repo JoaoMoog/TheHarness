@@ -39,6 +39,7 @@ import {
   ToneIcon,
 } from '@/components/kit';
 import type { Tone } from '@/components/kit';
+import { AttachmentChips } from '@/components/attachments';
 import { CardTreePath } from '@/components/card-tree';
 import { FromTeams, TaskKind } from '@/components/task-kind';
 import { useApp, useStartTask } from '@/lib/app';
@@ -451,6 +452,7 @@ function Origin({ task }: { task: Task }): ReactNode {
             ))}
           </div>
         ) : null}
+        {request.files?.length ? <AttachmentChips files={request.files} /> : null}
         {canUndo(snapshot, task) ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
             <Button size="sm" variant="ghost" icon={<Undo2 aria-hidden className="size-4" />} onClick={() => void notATask()}>

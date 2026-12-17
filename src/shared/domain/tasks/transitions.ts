@@ -128,6 +128,7 @@ export function originOf(item: InboxItem, how: Pick<TaskOrigin, 'draftBy' | 'aut
       receivedAt: item.receivedAt,
       systemId: item.systemId,
       images: item.images,
+      ...(item.files ? { files: item.files } : {}),
       messageIds: item.messageIds,
       ...(item.chat ? { chat: item.chat } : {}),
     },
@@ -181,6 +182,7 @@ export function attachRequestToTask(
     source: item.source,
     createdAt: item.receivedAt,
     images: item.images,
+    ...(item.files ? { files: item.files } : {}),
     messageIds: item.messageIds,
   };
   const withNote = changeTask(snapshot, taskId, (task) => noted(task, t.history.pendingAdded, context.now));
@@ -206,6 +208,7 @@ export function detachPending(snapshot: Snapshot, pendingId: string): Changed<In
     receivedAt: pending.createdAt,
     systemId: task?.systemId,
     images: pending.images,
+    ...(pending.files ? { files: pending.files } : {}),
     messageIds: pending.messageIds,
   };
   return {

@@ -102,6 +102,7 @@ const LISTED_METHODS = [
   'understandSpokenCards',
   'searchSpokenParents',
   'createSpokenCards',
+  'saveAttachment',
   'proposeRealTime',
   'decideTrailLink',
   'proposeCardLinks',
