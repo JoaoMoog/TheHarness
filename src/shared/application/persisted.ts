@@ -1249,6 +1249,13 @@ export function readSettings(value: unknown): Settings {
     ...(Array.isArray(value['trailProposed'])
       ? { trailProposed: value['trailProposed'].filter((key): key is string => typeof key === 'string' && key.length < 300).slice(0, 200) }
       : {}),
+    ...(Array.isArray(value['storyProposed'])
+      ? { storyProposed: value['storyProposed'].filter((key): key is string => typeof key === 'string' && key.length < 300).slice(0, 200) }
+      : {}),
+    ...(value['cardDraftsAhead'] === false ? { cardDraftsAhead: false } : {}),
+    ...(Array.isArray(value['draftedSources'])
+      ? { draftedSources: value['draftedSources'].filter((key): key is string => typeof key === 'string' && key.length < 400).slice(0, 300) }
+      : {}),
     ...(Array.isArray(value['realTimeDays'])
       ? { realTimeDays: value['realTimeDays'].filter((day): day is string => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)).slice(-30) }
       : {}),

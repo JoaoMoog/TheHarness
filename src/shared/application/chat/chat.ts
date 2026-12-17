@@ -1,4 +1,5 @@
 import type { ArtifactLink } from '../../domain/tasks/trail';
+import type { DraftSource, SpokenDraft } from '../../domain/tasks/spoken-cards';
 import type { HoursEntry, HoursResult, MaestroApi, Snapshot } from '../../contracts/api';
 import { t } from '../../presentation/textos';
 import { withOutsideSpend } from '../../domain/costs/spend-log';
@@ -42,6 +43,10 @@ export interface ChatHost {
   publishAgentsMd?(repositoryId: string, text: string): Promise<void>;
   /** As mudanças do "Reorganizar o board": estado, pai, descrição e card novo. */
   reorganize?: ReorganizeWriters;
+  /** O rascunho pronto aprovado (ideias 1 e 2): os cards vão para o Azure como no "Criar" do modal. */
+  createDraft?(request: { draft: SpokenDraft; source: DraftSource; sourceId: string; id: string }): Promise<{ created: unknown[]; problem?: string }>;
+  /** "O que foi feito" e "Como está" novos na descrição do card (ideia 12). */
+  updateStory?(request: { taskId: string; cardId: number; done: string; next: string; progress: number }): Promise<void>;
 }
 
 export type ChatActions = Pick<MaestroApi, 'chatAsk' | 'requestFromChat' | 'approveChatRequest' | 'refuseChatRequest' | 'editChatRequest'>;
@@ -146,6 +151,13 @@ export function chatActions(host: ChatHost): ChatActions {
         } else if (request.kind === 'card-links') {
           if (!host.linkArtifacts) throw new Error('O Maestro não consegue ligar no card por aqui.');
           await host.linkArtifacts(request.taskId, request.links);
+        } else if (request.kind === 'card-draft') {
+          if (!host.createDraft) throw new Error('O Maestro não consegue criar o card por aqui.');
+          const result = await host.createDraft(request);
+          if (result.problem) throw new Error(result.problem);
+        } else if (request.kind === 'card-story') {
+          if (!host.updateStory) throw new Error('O Maestro não consegue mudar o card por aqui.');
+          await host.updateStory(request);
         } else if (request.kind === 'agents-md') {
           if (!host.publishAgentsMd) throw new Error('O Maestro não consegue abrir o PR por aqui.');
           await host.publishAgentsMd(request.repositoryId, request.text);

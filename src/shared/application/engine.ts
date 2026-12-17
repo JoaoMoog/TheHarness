@@ -66,6 +66,8 @@ import { reviewRequestActions } from './review/review-requests';
 import { explainActions } from './review/explain';
 import { planningActions } from './parallel/planning';
 import { spokenCardsActions } from './tasks/spoken-cards';
+import { cardResearchActions } from './tasks/card-research';
+import { cardsAheadActions } from './tasks/cards-ahead';
 import { dossierActions } from './tasks/dossier';
 import { securityActions } from './quality/security';
 import { qualityActions } from './quality/quality';
@@ -661,6 +663,12 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await pipelineHistory.tick().catch(() => undefined);
     // Depois do time e das execuções: o estado que o caminho do card sugere, a conferência de produção, os pacotes.
     await trail.tick().catch(() => undefined);
+    // Cards que chegam prontos: rascunhos para aprovar e cards em dia (definidos mais abaixo).
+    try {
+      await cardsAhead.tick();
+    } catch {
+      // Na próxima conferida.
+    }
     // Os cards de outros times que as tarefas esperam: cada um a cada poucos minutos.
     await followUp.refreshWaitingCards().catch(() => undefined);
     // Os agentes automáticos: não seguram a próxima conferida (um trabalho da IA pode levar minutos).
@@ -738,7 +746,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     },
     refreshCards: () => cards.refreshCards().finally(sendToCards),
     linkCard: (taskId, cardId) => cards.linkCard(taskId, cardId),
+    history: () => estimates.history(),
   });
+  // A busca do agente no modal de criar card: board, pedidos, código, banco, logs e histórico (só leitura).
+  const research = cardResearchActions({ read: () => snapshot, write: update, context, services, history: () => estimates.history() });
   const cardWriting = cardWritingActions({ read: () => snapshot, write: update, context, services });
   // A conversa com o Maestro: responde com os fatos do app e guarda o que pede para escrever fora, esperando aprovação.
   // "Reorganizar o board": o Maestro como PO; as mudanças viram pedidos "Para aprovar" e só o ok da pessoa as aplica.
@@ -752,7 +763,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     createSpokenCards: (draft: Parameters<typeof spokenCards.createSpokenCards>[0]) => spokenCards.createSpokenCards(draft),
     refreshCards: () => cards.refreshCards(),
   };
-  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries), linkArtifacts: (taskId, links) => trail.linkArtifacts(taskId, links) });
+  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries), linkArtifacts: (taskId, links) => trail.linkArtifacts(taskId, links), createDraft: (request) => cardsAhead.approveDraft(request), updateStory: (request) => cardsAhead.updateStory(request) });
   const reorganize = reorganizeActions({ ...reorganizeHost, approve: (requestId) => chat.approveChatRequest(requestId) });
   const habits = habitsActions({ read: () => snapshot, write: update, context, services });
   // IA que pensa antes (a especificação, o pré-mortem) e ver o tempo (arquivos quentes, a previsão).
@@ -771,6 +782,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   vscode.start();
   // As sessões do Copilot no VS Code: lidas do disco (só leitura) e ligadas a commit, branch, pedido e card.
   const codeSessions = codeSessionsActions({ read: () => snapshot, write: update, context, services, approve: (requestId) => chat.approveChatRequest(requestId), autoPropose: true });
+  // Cards que chegam prontos: o Maestro deixa rascunhos em "Para aprovar" e propõe o card em dia.
+  const cardsAhead = cardsAheadActions({ read: () => snapshot, write: update, context, services, spoken: spokenCards, linkSession: (sessionId, cardId) => codeSessions.decideCodeSession({ sessionId, link: { cardId } }) });
   const codeSessionsFirst = loaded.readOnly ? undefined : setTimeout(() => void codeSessions.tick(), 15_000);
   const codeSessionsTimer = loaded.readOnly ? undefined : setInterval(() => void codeSessions.tick(), CODE_SESSIONS_EVERY_MS);
   // A caixa de avisos e o "Desfazer" do que os agentes fizeram sozinhos.
@@ -907,6 +920,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     judgeBugOrigin: learning.judgeBugOrigin,
     understandSpokenCards: spokenCards.understandSpokenCards,
     createSpokenCards: spokenCards.createSpokenCards,
+    researchCard: research.researchCard,
+    commentOnExistingCard: research.commentOnExistingCard,
+    draftOfRequest: cardsAhead.draftOfRequest,
     reorganizeStart: reorganize.reorganizeStart,
     reorganizeAnswer: reorganize.reorganizeAnswer,
     reorganizeSubmit: reorganize.reorganizeSubmit,

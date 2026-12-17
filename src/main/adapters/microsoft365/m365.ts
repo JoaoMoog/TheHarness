@@ -40,6 +40,7 @@ interface GraphEvent {
   isAllDay?: boolean;
   isCancelled?: boolean;
   responseStatus?: { response?: string };
+  onlineMeeting?: { joinUrl?: string } | null;
 }
 
 /** Os horários do Graph vêm sem fuso quando pedidos em UTC ("2026-11-25T13:00:00.0000000"). */
@@ -59,6 +60,40 @@ const SHOW_AS: Record<string, MeetingShowAs> = {
   workingelsewhere: 'elsewhere',
 };
 
+/** Só um endereço de reunião do próprio Teams serve para achar a transcrição. */
+function teamsJoinUrl(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && /(^|\.)teams\.(microsoft|live)\.com$/i.test(url.hostname) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A transcrição (WebVTT) como texto simples: "Fulano: o que disse", uma fala
+ * por linha, sem os tempos. Falas seguidas da mesma pessoa viram uma linha só.
+ */
+export function plainTranscript(vtt: string): string {
+  const lines: string[] = [];
+  let last = '';
+  const rows = vtt.split(/\r?\n/);
+  for (const [index, raw] of rows.entries()) {
+    const line = raw.trim();
+    // O número (ou id) de cada fala vem logo antes da linha dos tempos: fica de fora.
+    if (!line || line === 'WEBVTT' || /-->/.test(line) || /-->/.test(rows[index + 1] ?? '') || /^(NOTE|STYLE)\b/.test(line)) continue;
+    const voice = /^<v\s+([^>]+)>(.*?)(<\/v>)?$/.exec(line);
+    const who = voice ? voice[1]!.trim() : '';
+    const said = (voice ? voice[2]! : line).replace(/<[^>]+>/g, '').trim();
+    if (!said) continue;
+    if (who && who === last && lines.length > 0) lines[lines.length - 1] += ` ${said}`;
+    else lines.push(who ? `${who}: ${said}` : said);
+    if (who) last = who;
+  }
+  return lines.join('\n');
+}
+
 /** Uma reunião do jeito que o app guarda, ou nada quando a do Graph não é uma que o app entende. */
 export function meetingOf(event: GraphEvent): Meeting | null {
   const start = momentOf(event.start);
@@ -73,6 +108,7 @@ export function meetingOf(event: GraphEvent): Meeting | null {
     allDay: event.isAllDay === true,
     cancelled: event.isCancelled === true,
     declined: event.responseStatus?.response === 'declined',
+    ...(teamsJoinUrl(event.onlineMeeting?.joinUrl) ? { joinUrl: teamsJoinUrl(event.onlineMeeting?.joinUrl)! } : {}),
   };
 }
 
@@ -103,7 +139,7 @@ export function createM365Service(options: M365Options): CalendarService {
       const query = new URLSearchParams({
         startDateTime: from,
         endDateTime: to,
-        $select: 'subject,start,end,showAs,isAllDay,isCancelled,responseStatus',
+        $select: 'subject,start,end,showAs,isAllDay,isCancelled,responseStatus,onlineMeeting',
         $orderby: 'start/dateTime',
         $top: '100',
       });
@@ -120,6 +156,27 @@ export function createM365Service(options: M365Options): CalendarService {
         url = next && next.startsWith(`${login.graph}/`) ? next : undefined;
       }
       return items;
+    },
+
+    async transcriptOf({ joinUrl, signal }) {
+      // A transcrição pede permissões a mais: sem elas o Graph diz 403, que aqui vira "falta a permissão".
+      const ask = login.withForbidden('m365-no-permission');
+      try {
+        const filter = encodeURIComponent(`JoinWebUrl eq '${joinUrl.replace(/'/g, "''")}'`);
+        const found = await ask.get<{ value?: Array<{ id?: string }> }>(`${login.graph}/me/onlineMeetings?$filter=${filter}`, signal);
+        const meetingId = found.value?.[0]?.id;
+        if (!meetingId) return { none: 'transcript' };
+        const list = await ask.get<{ value?: Array<{ id?: string; createdDateTime?: string }> }>(`${login.graph}/me/onlineMeetings/${encodeURIComponent(meetingId)}/transcripts`, signal);
+        const last = (list.value ?? []).filter((each) => each.id).sort((a, b) => (b.createdDateTime ?? '').localeCompare(a.createdDateTime ?? ''))[0];
+        if (!last?.id) return { none: 'transcript' };
+        const bytes = await ask.bytes(`${login.graph}/me/onlineMeetings/${encodeURIComponent(meetingId)}/transcripts/${encodeURIComponent(last.id)}/content?$format=text/vtt`, signal);
+        if (!bytes) return { none: 'transcript' };
+        const text = plainTranscript(new TextDecoder().decode(bytes));
+        return text ? { text } : { none: 'transcript' };
+      } catch (error) {
+        if (error instanceof ConnectError && (error.kind === 'm365-no-permission' || error.kind === 'm365-no-calendar')) return { none: 'permission' };
+        throw error;
+      }
     },
 
     async blockTime({ start, end, subject, body, signal }) {

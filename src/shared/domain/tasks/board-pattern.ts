@@ -379,7 +379,31 @@ export interface CardStory {
   progress: number;
 }
 
-export const STORY_HEADINGS = { asked: 'O que foi pedido', done: 'O que foi feito', status: 'Como está' } as const;
+export const STORY_HEADINGS = { asked: 'O que foi pedido', done: 'O que foi feito', status: 'Como está', found: 'O que o agente achou', answers: 'Combinado' } as const;
+
+/**
+ * O que vai na descrição além das três partes (17/12): quem pediu e o prazo
+ * (em "O que foi pedido"), as respostas às perguntas do que faltou
+ * ("Combinado") e o que o agente achou e a pessoa deixou ir (onde mexer no
+ * código, a tabela do banco, o erro em produção, o card parecido).
+ */
+export interface StoryMore {
+  requester?: string;
+  /** "2026-12-19". */
+  due?: string;
+  answers?: ReadonlyArray<{ question: string; answer: string }>;
+  found?: readonly string[];
+}
+
+/** "2026-12-19" como a pessoa lê: "19/12/2026". */
+const dayText = (day: string): string => (/^\d{4}-\d{2}-\d{2}$/.test(day) ? day.split('-').reverse().join('/') : day);
+
+/** A linha de quem pediu e do prazo, que abre "O que foi pedido". */
+export function askedBy(more: StoryMore | undefined): string {
+  const who = more?.requester?.trim();
+  const due = more?.due?.trim();
+  return [who ? `Pedido por ${who}` : '', due ? `prazo ${dayText(due)}` : ''].filter(Boolean).join(', ');
+}
 
 /** O texto de "Como está": o andamento e o que falta. */
 export function statusLine(story: Pick<CardStory, 'progress' | 'next'>): string {
@@ -389,30 +413,67 @@ export function statusLine(story: Pick<CardStory, 'progress' | 'next'>): string 
 }
 
 /** A descrição padrão como texto, para "Minhas tarefas" e para quem lê sem o Azure. */
-export function storyText(summary: string, story: CardStory | undefined): string {
+export function storyText(summary: string, story: CardStory | undefined, more?: StoryMore): string {
   if (!story) return summary.trim();
+  const by = askedBy(more);
   return [
     summary.trim(),
-    `${STORY_HEADINGS.asked}\n${story.asked.trim() || '—'}`,
+    `${STORY_HEADINGS.asked}\n${[by ? `${by}.` : '', story.asked.trim()].filter(Boolean).join(' ') || '—'}`,
     `${STORY_HEADINGS.done}\n${story.done.trim() || 'Ainda não começou.'}`,
     `${STORY_HEADINGS.status}\n${statusLine(story)}`,
+    more?.answers?.length ? `${STORY_HEADINGS.answers}\n${more.answers.map((each) => `- ${each.question} ${each.answer}`).join('\n')}` : '',
+    more?.found?.length ? `${STORY_HEADINGS.found}\n${more.found.map((line) => `- ${line}`).join('\n')}` : '',
   ]
     .filter(Boolean)
     .join('\n\n');
 }
 
 /** A descrição padrão em HTML, como o Azure mostra: o resumo e três partes com título. */
-export function storyHtml(summary: string, story: CardStory): string {
+export function storyHtml(summary: string, story: CardStory, more?: StoryMore): string {
   const paragraph = (text: string): string =>
     text
       .trim()
       .split('\n')
       .map((line) => escapeHtml(line))
       .join('<br>');
+  const list = (lines: readonly string[]): string => `<ul>${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>`;
+  const by = askedBy(more);
+  const asked = [by ? `${by}.` : '', story.asked.trim()].filter(Boolean).join(' ');
   return [
     summary.trim() ? `<p>${paragraph(summary)}</p>` : '',
-    `<h3>${STORY_HEADINGS.asked}</h3><p>${paragraph(story.asked) || '—'}</p>`,
+    `<h3>${STORY_HEADINGS.asked}</h3><p>${paragraph(asked) || '—'}</p>`,
     `<h3>${STORY_HEADINGS.done}</h3><p>${paragraph(story.done) || 'Ainda não começou.'}</p>`,
     `<h3>${STORY_HEADINGS.status}</h3><p>${escapeHtml(statusLine(story))}</p>`,
+    more?.answers?.length ? `<h3>${STORY_HEADINGS.answers}</h3>${list(more.answers.map((each) => `${each.question} ${each.answer}`))}` : '',
+    more?.found?.length ? `<h3>${STORY_HEADINGS.found}</h3>${list(more.found)}` : '',
   ].join('');
+}
+
+/**
+ * A descrição com as partes trocadas (ideia 12, "card que se mantém em dia"):
+ * "O que foi feito" e "Como está" saem do HTML que está no card e entram os
+ * novos; o resto (o resumo, o que foi pedido, o que o agente achou e o que a
+ * pessoa escreveu à mão) fica como estava. `null` quando o card não tem a
+ * descrição no padrão: aí nada é trocado.
+ */
+export function withStoryUpdate(html: string, story: Pick<CardStory, 'done' | 'next' | 'progress'>): string | null {
+  const section = (heading: string): RegExp => new RegExp(`(<h3[^>]*>\\s*${heading}\\s*</h3>)([\\s\\S]*?)(?=<h3|</div>\\s*$|$)`, 'i');
+  const done = section(STORY_HEADINGS.done);
+  const status = section(STORY_HEADINGS.status);
+  if (!done.test(html) || !status.test(html)) return null;
+  const paragraph = (text: string): string =>
+    text
+      .trim()
+      .split('\n')
+      .map((line) => escapeHtml(line))
+      .join('<br>');
+  return html
+    .replace(done, (_whole, head: string) => `${head}<p>${paragraph(story.done) || 'Ainda não começou.'}</p>`)
+    .replace(status, (_whole, head: string) => `${head}<p>${escapeHtml(statusLine(story))}</p>`);
+}
+
+/** O andamento que a descrição no padrão diz ("Andamento: 60%"), ou nada. */
+export function progressIn(html: string): number | undefined {
+  const found = /Andamento:\s*(\d{1,3})%/.exec(html);
+  return found ? Math.min(100, Number(found[1])) : undefined;
 }

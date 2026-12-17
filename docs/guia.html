@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.89.0</title>
+<title>Guia do Maestro 0.90.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -201,6 +201,12 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.90.0</h3>
+<ul class="news">
+<li><b>O agente procura antes de você criar o card.</b> No &quot;Criar card&quot;, o agente olha o board (já existe algo parecido?), os pedidos repetidos, o código, o banco (só leitura), os logs de produção e quanto as parecidas levaram. Você marca o que vai no card, comenta no card que já existe ou junta os pedidos.</li>
+<li><b>Card completo: quem pediu, prazo, tarefas e perguntas.</b> O rascunho já vem com prioridade, quem pediu, prazo, as tarefas de dentro (com Script H/N e pedido ao SRE quando precisa) e até 3 perguntas do que faltou, com respostas para clicar.</li>
+<li><b>Rascunhos prontos em &quot;Para aprovar&quot;.</b> Pedidos do Teams (com os prints), sessões grandes do VS Code e reuniões com transcrição viram rascunhos de card. Aprove em lote ou abra para mexer. O card em dia também chega lá: &quot;O que foi feito&quot; e &quot;Como está&quot; novos quando o caminho anda.</li>
+</ul>
 <h3>0.89.0</h3>
 <ul class="news">
 <li><b>Card da sessão no sistema certo.</b> O &quot;Criar card&quot; de uma sessão do VS Code escolhe o sistema pelo repositório onde ela mexeu e mostra o porquê. Trocar o sistema refaz o card para o board dele. O &quot;Fica dentro de&quot; filtra por Iniciativa ou Épico e busca por número ou nome.</li>
@@ -219,11 +225,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <ul class="news">
 <li><b>Iniciativa, Épico e Feature abrem no Maestro.</b> Em Minhas tarefas, clicar num card de cima abre uma janela com o que ele é e faz (a descrição e o que precisa ter para terminar), com quem está, a sprint, o estado e os filhos. Um filho abre na mesma janela; nada leva mais ao Azure sem você pedir.</li>
 <li><b>Sala sem buraco.</b> Saíram os blocos Projetos e Meu dia (daily pronta, horas no card, passar o bastão e minha semana). O &quot;Agora&quot; foi para o lado das tarefas, em vez de ficar sozinho lá embaixo.</li>
-</ul>
-<h3>0.85.0</h3>
-<ul class="news">
-<li><b>Resolver com o agente.</b> Numa correção pontual, &quot;Resolver com o agente&quot; pergunta de qual branch partir (produção, por padrão) e se falta alguma resposta ou alguém para consultar. Sem pendência, o agente começa; com pendência, a tarefa espera e o card pode ir para um estado de pendente no Azure, só com o seu &quot;Aprovar&quot;.</li>
-<li><b>&quot;Antes de começar&quot; na Sala.</b> Na Sala de uma coisa por vez, as tarefas que esperam uma resposta aparecem juntas, com quem e o quê. &quot;Copiar pergunta&quot; deixa a mensagem pronta; &quot;Pode começar&quot; põe o agente para trabalhar a partir da branch escolhida.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -338,7 +339,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.89.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.90.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

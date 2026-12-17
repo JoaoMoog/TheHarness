@@ -117,5 +117,6 @@ export const spokenTexts = {
   nothingUnderstood: 'Não deu para tirar um card disso. Tente dizer de novo, com o que precisa ser feito.',
   /** Ctrl K e o "?" do glossário. */
   command: 'Falar um pedido ou card (microfone)',
+  printComment: 'Print que veio junto com o pedido.',
   help: 'Clique no microfone, fale o card como falaria com alguém e confira o rascunho: tipo, título, a descrição no padrão (o que foi pedido, o que foi feito, como está), tags, sprint, datas, esforço e onde fica na árvore, como o time preenche os outros cards do board. Só o seu clique em “Criar” manda para o Azure.',
 };

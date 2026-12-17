@@ -1,7 +1,8 @@
-import type { Task } from './model';
+import type { CapturedImage, Task } from './model';
 import { plain } from '../chat/intent';
 import { storyText } from './board-pattern';
 import type { BoardPattern, CardStory } from './board-pattern';
+import { dueFromText, priorityFromText } from './due';
 
 /**
  * "Criar card falando": a pessoa clica no microfone e diz, do jeito que
@@ -42,6 +43,40 @@ export interface SpokenCard {
   hours?: number;
   /** Um card de cima que a IA propõe criar porque nenhum dos que existem serve (uma Feature nova). */
   proposed?: true;
+  /** 1 é a mais urgente (produção parada); 2 normal; 3 pode esperar. Ausente: 2. */
+  priority?: 1 | 2 | 3;
+  /** Quem pediu, quando se sabe (a mensagem do Teams, a reunião, a fala). */
+  requester?: string;
+  /** O prazo que o pedido disse ("até sexta"), "2026-12-19". */
+  due?: string;
+  /** As tarefas técnicas de dentro (ideia 8, 17/12): criadas como Task, filhas deste card. */
+  tasks?: SpokenTask[];
+  /** O que o agente achou e a pessoa deixou ir no card (onde mexer, banco, erro, parecidos), uma linha cada. */
+  found?: string[];
+  /** O que faltou no pedido (ideia 11): até 3 perguntas, com respostas prontas para clicar. */
+  questions?: SpokenQuestion[];
+}
+
+/** Uma tarefa técnica dentro do card: vira um card do tipo Task, filho dele. */
+export interface SpokenTask {
+  title: string;
+  /** Horas, sempre em número par (regra do João). */
+  hours: number;
+  /** `db-h` e `db-n`: os pacotes de script de homologação e de produção; `sre`: o pedido ao SRE. */
+  kind: SpokenTaskKind;
+  /** O texto pronto (o pedido ao SRE, o que o script faz). */
+  note?: string;
+}
+
+export type SpokenTaskKind = 'dev' | 'test' | 'db-h' | 'db-n' | 'sre' | 'other';
+export const SPOKEN_TASK_KINDS: readonly SpokenTaskKind[] = ['dev', 'test', 'db-h', 'db-n', 'sre', 'other'];
+
+/** Uma pergunta do que faltou no pedido, com respostas prontas. A escolhida vai para a descrição. */
+export interface SpokenQuestion {
+  text: string;
+  options: string[];
+  /** O que a pessoa respondeu (uma das opções ou escrita). Sem resposta: vira comentário para quem pediu. */
+  answer?: string;
 }
 
 /** Um card que já existe e pode ser o pai: uma Feature, um Épico, uma história... */
@@ -87,7 +122,21 @@ export interface SpokenDraft {
    * criado passa a ser o dela, em vez de virar uma tarefa nova.
    */
   taskId?: string;
+  /** Os prints que vieram com o pedido (ideia 3): vão anexados ao primeiro card criado. */
+  images?: CapturedImage[];
+  /**
+   * Os pedidos repetidos que a pessoa juntou a este (ideia 4): criado o card,
+   * eles saem de "Minhas tarefas" também, e quem pediu entra em "O que foi pedido".
+   */
+  joined?: string[];
+  /** De onde o rascunho veio, quando foi o Maestro que o deixou pronto (ideia 1). */
+  from?: DraftSource;
+  /** O pedido do "Para aprovar" de onde o rascunho saiu: criado o card, ele fica resolvido. */
+  requestId?: string;
 }
+
+/** De onde veio um rascunho que o Maestro deixou pronto: um pedido do Teams, uma sessão grande do VS Code, um erro em produção ou uma reunião. */
+export type DraftSource = 'teams' | 'vscode' | 'incident' | 'meeting' | 'request';
 
 /** O que foi criado: um por card do rascunho, na mesma ordem. */
 export interface SpokenCreated {
@@ -97,6 +146,8 @@ export interface SpokenCreated {
   cardId?: number;
   url?: string;
   inboxId?: string;
+  /** Uma tarefa técnica de dentro de um card do rascunho (ideia 8). */
+  child?: true;
 }
 
 /**
@@ -306,7 +357,110 @@ function extrasOf(entry: Record<string, unknown>, board: BoardPattern | undefine
   if (entry['proposed'] === true) out.proposed = true;
   const effort = entry['effort'];
   if (typeof effort === 'number' && Number.isFinite(effort) && effort > 0 && effort <= 1000) out.effort = Math.round(effort * 10) / 10;
+  const priority = entry['priority'];
+  if (priority === 1 || priority === 2 || priority === 3) out.priority = priority;
+  const requester = text(entry['requester'], 80);
+  if (requester) out.requester = requester;
+  const due = typeof entry['due'] === 'string' && DAY.test(entry['due']) ? entry['due'] : undefined;
+  if (due) out.due = due;
+  const tasks = readTasks(entry['tasks']);
+  if (tasks.length > 0 && !out.proposed) out.tasks = tasks;
+  const questions = readQuestions(entry['questions']);
+  if (questions.length > 0) out.questions = questions;
   return out;
+}
+
+/** As tarefas técnicas que a IA propôs: com título, em horas pares, no máximo `MAX_SPOKEN_TASKS`. */
+function readTasks(value: unknown): SpokenTask[] {
+  if (!Array.isArray(value)) return [];
+  const out: SpokenTask[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const entry = raw as Record<string, unknown>;
+    const title = text(entry['title'], 160);
+    if (!title) continue;
+    const hours = typeof entry['hours'] === 'number' && Number.isFinite(entry['hours']) && entry['hours'] > 0 ? snapHours(entry['hours']) : HOURS_MIN * 2;
+    const kind = SPOKEN_TASK_KINDS.includes(entry['kind'] as SpokenTaskKind) ? (entry['kind'] as SpokenTaskKind) : 'other';
+    const note = longText(entry['note'], 1200);
+    out.push({ title, hours, kind, ...(note ? { note } : {}) });
+    if (out.length >= MAX_SPOKEN_TASKS) break;
+  }
+  return out;
+}
+
+/** As perguntas do que faltou: com texto, de duas a quatro respostas curtas, no máximo três. */
+function readQuestions(value: unknown): SpokenQuestion[] {
+  if (!Array.isArray(value)) return [];
+  const out: SpokenQuestion[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const entry = raw as Record<string, unknown>;
+    const question = text(entry['text'], 200);
+    const options = Array.isArray(entry['options'])
+      ? [...new Set(entry['options'].map((option) => text(option, 60)).filter(Boolean))].slice(0, 4)
+      : [];
+    if (!question || options.length < 2) continue;
+    out.push({ text: question, options });
+    if (out.length >= MAX_QUESTIONS) break;
+  }
+  return out;
+}
+
+/* ------------------------------------------ o que as regras completam */
+
+/** Quantas tarefas técnicas um card leva, no máximo. */
+export const MAX_SPOKEN_TASKS = 8;
+/** Quantas perguntas o rascunho faz, no máximo: mais que isso cansa. */
+export const MAX_QUESTIONS = 3;
+
+/** Fala de mudança no banco (tabela, coluna, script, dados): pede pacote H (homologação) e N (produção). */
+const DB_WORDS = /\b(banco( de dados)?|tabela|tabelas|coluna|colunas|script|migration|migracao|indice|procedure|trigger|view|insert|update|delete|alter table|dados)\b/;
+/** Fala de infraestrutura (servidor, fila, DNS, AWS...): pede um SRE. */
+const INFRA_WORDS = /\b(infra|infraestrutura|servidor|servidores|dns|certificado|fila|sqs|sns|lambda|api gateway|cloudformation|vpc|load balancer|balanceador|kubernetes|cluster|permissao (na|da) aws|iam|bucket|s3|cloudfront|rede|firewall|security group|porta liberada|liberar (a )?porta|vpn)\b/;
+
+export const touchesDatabase = (text: string): boolean => DB_WORDS.test(plain(text));
+export const touchesInfra = (text: string): boolean => INFRA_WORDS.test(plain(text));
+
+/**
+ * As tarefas que as regras do time pedem, mesmo sem a IA: mudança de banco
+ * sobe em pacote de script "H" em homologação e "N" em produção (o dev faz),
+ * e coisa de infra precisa chamar um SRE. Só entram as que ainda não estão.
+ */
+export function teamTasksFor(card: Pick<SpokenCard, 'title' | 'summary' | 'tasks' | 'proposed' | 'type'>, said = ''): SpokenTask[] {
+  if (card.proposed || /^(task|tarefa)$/i.test(card.type.trim())) return card.tasks ?? [];
+  const words = `${card.title} ${card.summary} ${said}`;
+  const have = card.tasks ?? [];
+  const has = (kind: SpokenTaskKind): boolean => have.some((task) => task.kind === kind);
+  const add: SpokenTask[] = [];
+  if (touchesDatabase(words)) {
+    if (!has('db-h')) add.push({ title: `Script H (homologação): ${card.title}`, hours: 2, kind: 'db-h', note: 'Pacote de script "H" para subir em homologação (OAT), com o script revisado e a volta.' });
+    if (!has('db-n')) add.push({ title: `Script N (produção): ${card.title}`, hours: 2, kind: 'db-n', note: 'Pacote de script "N" para subir em produção, igual ao que passou em homologação.' });
+  }
+  if (touchesInfra(words) && !has('sre')) {
+    add.push({
+      title: `Pedir ao SRE: ${card.title}`,
+      hours: 2,
+      kind: 'sre',
+      note: `Olá! Preciso de apoio de infraestrutura para "${card.title}". ${card.summary.trim().slice(0, 300)}`.trim(),
+    });
+  }
+  return [...have, ...add].slice(0, MAX_SPOKEN_TASKS);
+}
+
+/** As horas de todas as tarefas de dentro. */
+export const tasksHours = (tasks: readonly SpokenTask[] | undefined): number => (tasks ?? []).reduce((sum, task) => sum + task.hours, 0);
+
+/**
+ * Quem pediu, o prazo e a prioridade pelas regras (ideia 9), quando a IA não
+ * disse: a prioridade pelas palavras ("urgente", "parado em produção"), o
+ * prazo pela data que o texto cita ("até sexta").
+ */
+export function rulesPeople(card: SpokenCard, said: string, now: Date, known: { requester?: string; due?: string; priority?: 1 | 2 | 3 } = {}): SpokenCard {
+  const words = `${said} ${card.title} ${card.summary}`;
+  const priority = card.priority ?? known.priority ?? priorityFromText(words);
+  const due = card.due ?? known.due ?? dueFromText(said, now);
+  const requester = card.requester ?? known.requester;
+  return { ...card, priority, ...(due ? { due } : {}), ...(requester ? { requester } : {}) };
 }
 
 /* ------------------------------------------------- o rascunho conferido */
@@ -325,6 +479,10 @@ export function cleanSpokenCards(cards: readonly SpokenCard[]): SpokenCard[] {
       acceptance: card.acceptance.map((line) => line.trim()).filter(Boolean),
       ...(card.tags ? { tags: [...new Set(card.tags.map((tag) => tag.replace(/;/g, ' ').trim()).filter(Boolean))] } : {}),
       ...(card.hours !== undefined ? { hours: snapHours(card.hours) } : {}),
+      ...(card.tasks
+        ? { tasks: card.tasks.map((task) => ({ ...task, title: task.title.replace(/\s+/g, ' ').trim().slice(0, 160), hours: snapHours(task.hours) })).filter((task) => task.title).slice(0, MAX_SPOKEN_TASKS) }
+        : {}),
+      ...(card.found ? { found: card.found.map((line) => line.trim()).filter(Boolean) } : {}),
     }))
     .filter((card) => card.title)
     .slice(0, MAX_SPOKEN_CARDS);
@@ -350,4 +508,127 @@ export function inboxTextOf(card: SpokenCard, parentTitle?: string): string {
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+/* ------------------------------------------- rascunho guardado (ideia 1) */
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const str = (value: unknown, max: number): string | undefined => (typeof value === 'string' ? value.slice(0, max) : undefined);
+const strings = (value: unknown, max: number, count: number): string[] | undefined =>
+  Array.isArray(value)
+    ? value
+        .filter((each): each is string => typeof each === 'string')
+        .map((each) => each.slice(0, max))
+        .slice(0, count)
+    : undefined;
+const STORED_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const day = (value: unknown): string | undefined => (typeof value === 'string' && STORED_DAY.test(value) ? value : undefined);
+const positive = (value: unknown, max: number): number | undefined => (typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= max ? value : undefined);
+
+function storedCard(value: unknown): SpokenCard | null {
+  if (!isObject(value)) return null;
+  const id = str(value['id'], 20);
+  const title = str(value['title'], 160);
+  if (!id || !title) return null;
+  const parentRaw = value['parent'];
+  const parent: SpokenParent | undefined = isObject(parentRaw)
+    ? parentRaw['kind'] === 'draft' && typeof parentRaw['id'] === 'string'
+      ? { kind: 'draft', id: parentRaw['id'].slice(0, 20) }
+      : parentRaw['kind'] === 'card' && typeof parentRaw['id'] === 'number' && Number.isInteger(parentRaw['id']) && parentRaw['id'] > 0
+        ? { kind: 'card', id: parentRaw['id'] }
+        : undefined
+    : undefined;
+  const storyRaw = value['story'];
+  const story: CardStory | undefined = isObject(storyRaw)
+    ? { asked: str(storyRaw['asked'], 4000) ?? '', done: str(storyRaw['done'], 4000) ?? '', next: str(storyRaw['next'], 4000) ?? '', progress: positive(storyRaw['progress'], 100) ?? 0 }
+    : undefined;
+  const priority = value['priority'] === 1 || value['priority'] === 2 || value['priority'] === 3 ? value['priority'] : undefined;
+  const tasks = Array.isArray(value['tasks'])
+    ? value['tasks'].flatMap((raw): SpokenTask[] => {
+        if (!isObject(raw)) return [];
+        const taskTitle = str(raw['title'], 160);
+        const kind = SPOKEN_TASK_KINDS.find((each) => each === raw['kind']) ?? 'other';
+        const note = str(raw['note'], 2000);
+        return taskTitle ? [{ title: taskTitle, hours: snapHours(positive(raw['hours'], HOURS_MAX) ?? HOURS_MIN), kind, ...(note ? { note } : {}) }] : [];
+      })
+    : undefined;
+  const questions = Array.isArray(value['questions'])
+    ? value['questions'].flatMap((raw): SpokenQuestion[] => {
+        if (!isObject(raw)) return [];
+        const question = str(raw['text'], 300);
+        const answer = str(raw['answer'], 300);
+        return question ? [{ text: question, options: strings(raw['options'], 120, 4) ?? [], ...(answer ? { answer } : {}) }] : [];
+      })
+    : undefined;
+  const tags = strings(value['tags'], 80, 20);
+  const found = strings(value['found'], 400, 12);
+  const iteration = str(value['iteration'], 300);
+  const requester = str(value['requester'], 120);
+  const effort = positive(value['effort'], 1000);
+  const hours = positive(value['hours'], HOURS_MAX);
+  return {
+    id,
+    title,
+    summary: str(value['summary'], 8000) ?? '',
+    acceptance: strings(value['acceptance'], 300, 10) ?? [],
+    type: str(value['type'], 120) ?? '',
+    ...(parent ? { parent } : {}),
+    ...(story ? { story } : {}),
+    ...(tags ? { tags } : {}),
+    ...(iteration ? { iteration } : {}),
+    ...(day(value['start']) ? { start: day(value['start'])! } : {}),
+    ...(day(value['target']) ? { target: day(value['target'])! } : {}),
+    ...(effort !== undefined ? { effort } : {}),
+    ...(hours !== undefined ? { hours } : {}),
+    ...(value['proposed'] === true ? { proposed: true as const } : {}),
+    ...(priority ? { priority } : {}),
+    ...(requester ? { requester } : {}),
+    ...(day(value['due']) ? { due: day(value['due'])! } : {}),
+    ...(tasks && tasks.length > 0 ? { tasks: tasks.slice(0, MAX_SPOKEN_TASKS) } : {}),
+    ...(found && found.length > 0 ? { found } : {}),
+    ...(questions && questions.length > 0 ? { questions: questions.slice(0, MAX_QUESTIONS) } : {}),
+  };
+}
+
+const DRAFT_SOURCES: readonly DraftSource[] = ['teams', 'vscode', 'incident', 'meeting', 'request'];
+
+/**
+ * O rascunho que o Maestro deixou pronto e guardou no "Para aprovar" (ideia 1),
+ * lido de volta do disco. Vai sem as listas grandes (pais, tipos, padrão do
+ * board): o modal lê de novo ao abrir, e o "Criar" lê o padrão se faltar.
+ */
+export function readStoredDraft(value: unknown): SpokenDraft | null {
+  if (!isObject(value)) return null;
+  const said = str(value['said'], 2000);
+  const cards = Array.isArray(value['cards']) ? value['cards'].map(storedCard).filter((card): card is SpokenCard => card !== null).slice(0, MAX_SPOKEN_CARDS) : [];
+  if (said === undefined || cards.length === 0) return null;
+  const goes = value['goes'] === 'inbox' ? 'inbox' : 'azure';
+  const by = value['by'] === 'rules' || value['by'] === 'kept' ? value['by'] : 'ai';
+  const systemId = str(value['systemId'], 200);
+  const inboxId = str(value['inboxId'], 200);
+  const taskId = str(value['taskId'], 200);
+  const from = DRAFT_SOURCES.find((each) => each === value['from']);
+  const images = Array.isArray(value['images'])
+    ? value['images'].flatMap((raw): CapturedImage[] => (isObject(raw) && typeof raw['src'] === 'string' && raw['src'].startsWith('harness-img://') ? [{ src: raw['src'].slice(0, 300), width: positive(raw['width'], 20_000) ?? 0, height: positive(raw['height'], 20_000) ?? 0 }] : [])).slice(0, 3)
+    : [];
+  return {
+    said,
+    cards,
+    by,
+    goes,
+    types: [],
+    parents: [],
+    ...(systemId ? { systemId } : {}),
+    ...(value['known'] === true ? { known: true as const } : {}),
+    ...(inboxId ? { inboxId } : {}),
+    ...(taskId ? { taskId } : {}),
+    ...(from ? { from } : {}),
+    ...(images.length > 0 ? { images } : {}),
+  };
+}
+
+/** O rascunho para guardar: sem as listas grandes, que se leem de novo. */
+export function storableDraft(draft: SpokenDraft): SpokenDraft {
+  const { board: _board, boardOf: _boardOf, parents: _parents, types: _types, credits: _credits, model: _model, ...rest } = draft;
+  return { ...rest, parents: [], types: [] };
 }

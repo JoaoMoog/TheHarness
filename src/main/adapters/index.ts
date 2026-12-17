@@ -58,6 +58,7 @@ import { forkVoice } from '../workers/voice/utility';
 import type { Secrets } from './secrets';
 import { createUpdater } from './updater';
 import { createUsageMeter } from './usage';
+import { createImageStore } from '../platform/images';
 
 /**
  * O Azure DevOps, os repositórios e a IA de verdade, do jeito que o motor os pede.
@@ -537,6 +538,8 @@ export function createServices(secrets: Secrets | null): Services {
     // O Microsoft 365: um login só (o aplicativo do Entra ID de M365_CLIENT_ID) para o calendário e o Teams.
     calendar: createM365Service({ login: microsoft365 }),
     teams: createTeamsService({ login: microsoft365 }),
+    // Os prints que chegam com os pedidos do Teams, na pasta de anexos do app.
+    images: createImageStore(),
     // A IA local: os arquivos numa pasta só deles, os modelos num processo à parte.
     localAi: pretendLocalAi
       ? createFakeServices({ delayMs: 50, projects: () => [], localAi: { search: true, gardener: true } }).localAi

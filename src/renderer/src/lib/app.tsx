@@ -84,7 +84,7 @@ export type Overlay =
    * `inboxId`: o pedido anotado que vira card (com o Azure ligado, "Virar tarefa" abre aqui); ele sai quando o card é criado.
    * `taskId`: a tarefa que existe só no Maestro e ganha agora o seu card.
    */
-  | { kind: 'spoken-card'; listen?: boolean; text?: string; inboxId?: string; taskId?: string; systemId?: string; /** Por que aquele sistema (o card de uma sessão): para a pessoa ver para onde vai e por quê. */ systemWhy?: SystemWhy; ready?: ReadyCard; /** A sessão do VS Code de onde o card nasce: criado, ele fica ligado a ela. */ codeSessionId?: string; /** O elo solto (branch ou execução) que o card novo adota. */ trailKey?: string }
+  | { kind: 'spoken-card'; listen?: boolean; text?: string; inboxId?: string; taskId?: string; systemId?: string; /** Por que aquele sistema (o card de uma sessão): para a pessoa ver para onde vai e por quê. */ systemWhy?: SystemWhy; ready?: ReadyCard; /** A sessão do VS Code de onde o card nasce: criado, ele fica ligado a ela. */ codeSessionId?: string; /** O elo solto (branch ou execução) que o card novo adota. */ trailKey?: string; /** O rascunho pronto do "Para aprovar" (ideia 1), aberto para mexer. */ requestId?: string }
   /** "Sessões do VS Code": as sessões do Copilot ligadas a commit, branch, pedido e card. `only: 'big'` abre nas grandes sem card. */
   | { kind: 'code-sessions'; only?: 'big' }
   /** "Reorganizar o board": a conversa com o Maestro como PO, com as mudanças para aprovar. */

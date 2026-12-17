@@ -98,7 +98,7 @@ export interface SessionLike {
   on(type: 'session.compaction_start', handler: (event: { data: unknown }) => void): () => void;
   on(type: 'tool.execution_start', handler: (event: { data: { toolName: string; arguments?: unknown; mcpServerName?: string } }) => void): () => void;
   on(type: 'session_limits_exhausted.requested', handler: (event: { data: { requestId: string } }) => void): () => void;
-  sendAndWait(options: { prompt: string; responseSchema?: Record<string, unknown> }, timeout?: number): Promise<{ data?: { content?: string } } | undefined>;
+  sendAndWait(options: { prompt: string; responseSchema?: Record<string, unknown>; attachments?: Array<{ type: 'blob'; data: string; mimeType: string; displayName?: string }> }, timeout?: number): Promise<{ data?: { content?: string } } | undefined>;
   /** Uma mensagem no meio do trabalho (o aviso antes do teto); motores antigos não têm. */
   send?(options: { prompt: string; source?: 'system'; mode?: 'immediate' | 'enqueue' }): Promise<unknown>;
   /** Para o que a sessão está fazendo, coisa que esperar a resposta não faz. */
@@ -764,7 +764,14 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
    * do diagnóstico; só os créditos e o modelo são anotados.
    */
   async function quietAnswer(
-    ask: { prompt: string; schema: unknown; model: string; what: 'organize' | 'conversation' | 'explain a failed run' | 'explain a change' | 'describe a pull request' | 'write release notes' | 'write the briefing' | 'explain a card change' | 'judge a proof answer' | `assist (${AssistInput['kind']})` },
+    ask: {
+      prompt: string;
+      schema: unknown;
+      model: string;
+      what: 'organize' | 'conversation' | 'explain a failed run' | 'explain a change' | 'describe a pull request' | 'write release notes' | 'write the briefing' | 'explain a card change' | 'judge a proof answer' | `assist (${AssistInput['kind']})`;
+      /** Prints que vão junto, como anexo (nunca no texto). */
+      images?: ReadonlyArray<{ data: string; mimeType: string }>;
+    },
     signal: AbortSignal,
   ): Promise<{ answer: unknown; credits: number; model: string }> {
     if (signal.aborted) throw stopped();
@@ -792,7 +799,11 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
         onStop();
         throw stopped();
       }
-      const answer = await session.sendAndWait({ prompt: ask.prompt, responseSchema: ask.schema as Record<string, unknown> }, ORGANIZE_TIMEOUT_MS);
+      const attachments = (ask.images ?? []).map((image, index) => ({ type: 'blob' as const, data: image.data, mimeType: image.mimeType, displayName: `print-${index + 1}` }));
+      const answer = await session.sendAndWait(
+        { prompt: ask.prompt, responseSchema: ask.schema as Record<string, unknown>, ...(attachments.length > 0 ? { attachments } : {}) },
+        ORGANIZE_TIMEOUT_MS,
+      );
       if (signal.aborted) throw stopped();
       // O que foi dito e o que a IA respondeu ficam fora do diagnóstico.
       note(ask.what === 'organize' ? 'copilot organized a request' : ask.what === 'conversation' ? 'copilot read an answer of the Conversa' : `copilot answered: ${ask.what}`, meterNote(meter));
@@ -1181,7 +1192,8 @@ export function createCopilotService(options: CopilotOptions): CopilotService {
     },
 
     async assist(input, signal) {
-      return quietAnswer({ prompt: assistPrompt(input), schema: assistSchema(input), model: input.model, what: `assist (${input.kind})` }, signal);
+      const images = input.kind === 'spoken-cards' ? input.images : undefined;
+      return quietAnswer({ prompt: assistPrompt(input), schema: assistSchema(input), model: input.model, what: `assist (${input.kind})`, ...(images?.length ? { images } : {}) }, signal);
     },
 
     async writeReleaseNotes(input, signal) {

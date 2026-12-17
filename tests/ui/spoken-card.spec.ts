@@ -50,8 +50,10 @@ test.describe('criar card falando', () => {
     await cards.nth(1).getByRole('combobox', { name: 'Fica dentro de' }).selectOption({ label: 'Card 1: Criação de aprovação' });
     await review.getByRole('button', { name: 'Criar 2 cards no Azure' }).click();
 
+    // Cada card leva as tarefas de dentro (Task): criar leva mais um pouco.
     const done = page.getByRole('dialog', { name: '2 cards criados' });
-    await expect(done.getByRole('link', { name: /Criação de aprovação/ })).toHaveAttribute('href', /_workitems\/edit\/\d+/);
+    await expect(done).toBeVisible({ timeout: 20_000 });
+    await expect(done.getByRole('link', { name: /^#\d+ Criação de aprovação/ })).toHaveAttribute('href', /_workitems\/edit\/\d+/);
     await expect(done.getByRole('link', { name: /Aviso por e-mail/ })).toBeVisible();
     await done.getByText('Fechar', { exact: true }).click();
     await expect(done).toHaveCount(0);

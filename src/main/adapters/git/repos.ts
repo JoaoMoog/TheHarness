@@ -993,6 +993,33 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       return { written, kept, open: true };
     },
 
+    async grepCode({ path, words, signal }) {
+      // "Onde mexer" (17/12): os arquivos que citam as palavras do pedido, com algumas linhas. Só lê.
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const chosen = [...new Set(words.map((word) => word.trim()).filter((word) => word.length >= 3))].slice(0, 8);
+      if (chosen.length === 0) return [];
+      const args = ['grep', '-I', '-i', '-n', '-F', '--max-count=20', ...chosen.flatMap((word) => ['-e', word]), '--', '.', ':(exclude)*.lock', ':(exclude)*lock.json', ':(exclude)*.min.js', ':(exclude)*.map', ':(exclude)*.svg'];
+      const found = await runGit(git, args, { cwd: path, signal, timeoutMs: 30_000 });
+      if (found.code !== 0) return [];
+      const files = new Map<string, { words: Set<string>; lines: string[] }>();
+      for (const row of found.stdout.split(/\r?\n/).slice(0, 4000)) {
+        const match = /^(.+?):(\d+):(.*)$/.exec(row);
+        if (!match) continue;
+        const file = match[1]!.replaceAll('\\', '/');
+        const text = match[3]!.trim().slice(0, 200);
+        const lower = text.toLowerCase();
+        const entry = files.get(file) ?? { words: new Set<string>(), lines: [] };
+        for (const word of chosen) if (lower.includes(word.toLowerCase())) entry.words.add(word);
+        if (entry.lines.length < 6 && text) entry.lines.push(`${match[2]}: ${text}`);
+        files.set(file, entry);
+      }
+      return [...files.entries()]
+        .sort((a, b) => b[1].words.size - a[1].words.size || a[0].localeCompare(b[0]))
+        .slice(0, 40)
+        .map(([file, entry]) => ({ path: file, words: [...entry.words], lines: entry.lines }));
+    },
+
     async searchCode({ path, terms, signal }) {
       const git = options.git?.() ?? null;
       if (!git) throw new FixError('git-missing');

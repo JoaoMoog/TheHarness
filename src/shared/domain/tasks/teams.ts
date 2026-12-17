@@ -31,6 +31,8 @@ export interface TeamsMessage {
   at: string;
   /** A mensagem que ela cita (Responder, no Teams), quando cita uma. */
   replyTo?: string;
+  /** Os prints colados na mensagem (ideia 3): o endereço de cada um no Graph, para baixar. */
+  images?: string[];
 }
 
 /** Algumas mensagens seguidas da mesma pessoa, na mesma conversa: um pedido só. */
@@ -43,7 +45,12 @@ export interface TeamsBatch {
   /** Quando chegou a última delas. */
   at: string;
   messageIds: string[];
+  /** Os prints das mensagens (até `TEAMS_IMAGES_MAX`), para irem com o pedido. */
+  images?: string[];
 }
+
+/** Quantos prints de um pedido são guardados. */
+export const TEAMS_IMAGES_MAX = 3;
 
 /** Mensagens da mesma pessoa com menos que isto entre uma e outra são lidas juntas: um pedido costuma vir em várias linhas. */
 export const TEAMS_GROUP_GAP_MS = 5 * 60_000;
@@ -57,16 +64,22 @@ const MAX_TEXT = 4000;
  * depois da outra. Os mais antigos primeiro.
  */
 export function batchMessages(messages: readonly TeamsMessage[], gapMs = TEAMS_GROUP_GAP_MS): TeamsBatch[] {
-  const sorted = [...messages].filter((message) => message.text.trim()).sort((a, b) => a.at.localeCompare(b.at));
+  // Um print sozinho conta junto do texto da mesma pessoa, antes ou depois dele.
+  const sorted = [...messages].filter((message) => message.text.trim() || (message.images?.length ?? 0) > 0).sort((a, b) => a.at.localeCompare(b.at));
+  const withImages = (batch: TeamsBatch, images: readonly string[] | undefined): void => {
+    if (!images || images.length === 0) return;
+    batch.images = [...new Set([...(batch.images ?? []), ...images])].slice(0, TEAMS_IMAGES_MAX);
+  };
   const open = new Map<string, TeamsBatch>();
   const batches: TeamsBatch[] = [];
   for (const message of sorted) {
     const last = open.get(message.chatId);
     const close = last && last.from === message.from && Date.parse(message.at) - Date.parse(last.at) <= gapMs;
     if (close) {
-      last.text = `${last.text}\n${message.text.trim()}`.slice(0, MAX_TEXT);
+      if (message.text.trim()) last.text = (last.text ? `${last.text}\n${message.text.trim()}` : message.text.trim()).slice(0, MAX_TEXT);
       last.at = message.at;
       last.messageIds.push(message.id);
+      withImages(last, message.images);
       continue;
     }
     const batch: TeamsBatch = {
@@ -78,10 +91,12 @@ export function batchMessages(messages: readonly TeamsMessage[], gapMs = TEAMS_G
       at: message.at,
       messageIds: [message.id],
     };
+    withImages(batch, message.images);
     open.set(message.chatId, batch);
     batches.push(batch);
   }
-  return batches;
+  // Só print, sem nenhum texto da pessoa: não dá para saber o que ela quer.
+  return batches.filter((batch) => batch.text);
 }
 
 /** As mensagens que o app já registrou (num pedido, numa tarefa ou numa pendência): a mesma nunca entra duas vezes. */

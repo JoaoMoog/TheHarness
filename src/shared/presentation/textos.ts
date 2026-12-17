@@ -89,6 +89,7 @@ import { cardRequiredTexts, deleteTaskTexts } from './textos-card-required';
 import { roteiroTexts } from './textos-roteiro';
 import { doraTexts, dossierTexts, logSecretTexts, screenTestTexts, securityTexts } from './textos-dezembro';
 import { dezembroTexts } from './textos-dezembro-ia';
+import { cardsAheadTexts } from './textos-cards-ahead';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -162,6 +163,8 @@ export const t = {
   ...pensarTexts,
   /** "Criar card falando": o microfone que vira card no Azure (`textos-spoken.ts`). */
   spoken: spokenTexts,
+  /** Cards que chegam prontos: rascunhos no "Para aprovar", reunião, card em dia e a busca do agente (`textos-cards-ahead.ts`). */
+  cardsAhead: cardsAheadTexts,
   /** "Reorganizar o board": o Maestro como PO, com as mudanças para aprovar (`textos-reorganizar.ts`). */
   reorganize: reorganizeTexts,
   /** "Sessões do VS Code": as sessões do Copilot ligadas a commit, branch, pedido e card (`textos-sessoes.ts`). */

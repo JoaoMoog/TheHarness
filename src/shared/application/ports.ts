@@ -13,7 +13,7 @@ import type { HomologNotice } from '../domain/delivery/homolog-notice';
 import type { PairVerdict } from '../domain/brain/brain-ai';
 import type { CommitChanges } from '../domain/delivery/diagnosis';
 import type { DependencyBump } from '../domain/delivery/dependencies';
-import type { DatadogMonitor, DatabaseColumn, DatabaseConnection, DatabaseTable, DbeaverScan, Dependency, FinishedWork, QueryResult } from '../domain/model';
+import type { CapturedImage, DatadogMonitor, DatabaseColumn, DatabaseConnection, DatabaseTable, DbeaverScan, Dependency, FinishedWork, QueryResult } from '../domain/model';
 import type { DataAnalysisAnswer } from '../domain/databases/analysis';
 import type {
   CardCategory,
@@ -305,6 +305,14 @@ export interface AzureService {
   /** Os cards que a pessoa criou desde ontem com este título: para achar um cuja criação foi interrompida. */
   findCreated(org: string, project: string, title: string): Promise<number[]>;
   /**
+   * "Já existe?" (17/12): os cards do projeto com alguma das palavras no
+   * título, abertos ou fechados há pouco (60 dias), os mais novos primeiro.
+   * Só lê. Um card de cima (Feature, Épico) também vem: quem chama decide.
+   */
+  similarCards?(org: string, project: string, words: readonly string[], signal?: AbortSignal): Promise<Array<{ id: number; title: string; type: string; state: string; closed: boolean; url?: string; assignedTo?: string }>>;
+  /** A descrição de um card, como o Azure guarda (HTML), e a revisão: para trocar só as partes do padrão (ideia 12). */
+  cardDescription?(org: string, id: number): Promise<{ rev: number; html: string; field: string }>;
+  /**
    * Os cards da pessoa fechados no último ano nestes projetos, com quando
    * começaram e terminaram e as horas lançadas: o histórico da estimativa.
    */
@@ -579,6 +587,12 @@ export interface ReposService {
    * Code ao que ela produziu. Só lê; nada é buscado do servidor.
    */
   sessionCommits?(input: { path: string; since: string; until: string; signal?: AbortSignal }): Promise<SessionCommit[]>;
+  /**
+   * "Onde mexer" (17/12): os arquivos do clone (como estão no disco) que
+   * citam as palavras, sem diferença de maiúsculas, com algumas linhas de
+   * cada. Só lê (git grep).
+   */
+  grepCode?(input: { path: string; words: readonly string[]; signal?: AbortSignal }): Promise<Array<{ path: string; words: string[]; lines: string[] }>>;
   reviewCheckout?(input: { path: string; source: string; target: string; signal?: AbortSignal; local?: boolean }): Promise<ReviewCheckout>;
   /**
    * "Explica pra mim": o que um commit muda (`commit`), ou o que um pull
@@ -1109,6 +1123,38 @@ export type AssistInput =
       known?: { title: string; summary: string; acceptance: string[]; type?: string; facts: string[] };
       /** Como o time preenche os cards do board: tags, sprints, se usa datas, o esforço e títulos de exemplo. */
       board?: { tags: string[]; iterations: Array<{ path: string; name: string; start?: string; finish?: string; when: 'current' | 'future' }>; dates: boolean; effort?: { label: string; typical: number }; titles: string[] };
+      /** Quem pediu e o prazo que o pedido já trazia (a mensagem do Teams, a reunião). */
+      requester?: string;
+      due?: string;
+      /** Quanto as entregas parecidas levaram, em horas (a IA usa como pista, sempre com folga). */
+      history?: { low: number; high: number; titles: string[] };
+      /** Os tipos de card de tarefa técnica do projeto ("Task"), quando há: só então a IA propõe tarefas de dentro. */
+      taskType?: string;
+      /** Os prints do pedido (ideia 3), quando o modelo lê imagem: vão como anexo, nunca no texto. */
+      images?: Array<{ data: string; mimeType: string }>;
+      model: string;
+    }
+  | {
+      /**
+       * "Onde mexer" (17/12): os arquivos que a busca achou no repositório do sistema, com algumas linhas de cada, só
+       * quando a pessoa deixou a IA ler o código dele. A IA diz quais mudam, por quê, e o risco.
+       */
+      kind: 'card-code';
+      card: { title: string; summary: string; type?: string };
+      files: Array<{ repository: string; path: string; lines: string[] }>;
+      model: string;
+    }
+  | {
+      /**
+       * "Reunião vira cards" (17/12): a transcrição de uma reunião que já terminou. A IA separa o que ficou com a
+       * pessoa (quem pediu e o prazo, quando foi dito). Vai só a transcrição, sem segredos.
+       */
+      kind: 'meeting-cards';
+      subject: string;
+      /** O nome de quem usa o Maestro, como aparece na transcrição. */
+      me: string;
+      transcript: string;
+      today: string;
       model: string;
     }
   | {
@@ -1381,6 +1427,13 @@ export interface CalendarService {
   /** As reuniões entre `from` e `to` (horários ISO), como estão agora no calendário. */
   meetings(input: { from: string; to: string; signal?: AbortSignal }): Promise<Meeting[]>;
   /**
+   * "Reunião vira cards" (17/12): a transcrição de uma reunião do Teams que
+   * já terminou, como texto (quem falou: o que disse), pelo endereço de
+   * entrada dela. Pede as permissões OnlineMeetings.Read e
+   * OnlineMeetingTranscript.Read.All; sem elas, `{ none: 'permission' }`.
+   */
+  transcriptOf?(input: { joinUrl: string; signal?: AbortSignal }): Promise<{ text: string } | { none: 'transcript' | 'permission' }>;
+  /**
    * Marca um bloco "ocupado" no calendário (o modo foco). Precisa da permissão
    * Calendars.ReadWrite no aplicativo da empresa; sem ela, `m365-no-calendar`.
    */
@@ -1415,6 +1468,8 @@ export interface TeamsService {
    * mais antigas primeiro.
    */
   messagesSince(input: { since: string; signal?: AbortSignal }): Promise<TeamsMessage[]>;
+  /** "Print vira informação" (17/12): os bytes de uma imagem de uma mensagem (o endereço vem em `TeamsMessage.images`). `null`: não existe mais. */
+  imageOf?(input: { url: string; signal?: AbortSignal }): Promise<{ bytes: Uint8Array; type: string } | null>;
   /**
    * As conversas em grupo da pessoa (sem chat de reunião), para escolher o
    * grupo de homologação. As mais recentes primeiro.
@@ -1734,6 +1789,20 @@ export interface Services {
   updater?: UpdaterService;
   /** Quantos pedidos o app faz a cada serviço (só o app de computador conta). */
   usage?: UsageMeter;
+  /** Os prints guardados na pasta do app (os que vieram no Teams), para mostrar, mandar à IA e anexar ao card. */
+  images?: ImageStore;
+}
+
+/**
+ * Os prints dos pedidos, na pasta do próprio app (`platform/images`): só PNG,
+ * JPEG, GIF e WebP, de até alguns megabytes. Apagados quando nada mais se
+ * refere a eles.
+ */
+export interface ImageStore {
+  /** Guarda e devolve o print como os pedidos o guardam. `null`: não é uma imagem que o app aceita. */
+  save(input: { bytes: Uint8Array; type: string }): Promise<CapturedImage | null>;
+  /** Os bytes de um print guardado (para a IA e para o anexo do card). */
+  read(src: string): Promise<{ bytes: Uint8Array; type: string } | null>;
 }
 
 export type { PrevalidationInput, PrevalidationAnswer };

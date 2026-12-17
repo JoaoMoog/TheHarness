@@ -25,10 +25,16 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.89.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.90.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.90.0
+
+- **O agente procura antes de você criar o card.** No "Criar card", o agente olha o board (já existe algo parecido?), os pedidos repetidos, o código, o banco (só leitura), os logs de produção e quanto as parecidas levaram. Você marca o que vai no card, comenta no card que já existe ou junta os pedidos.
+- **Card completo: quem pediu, prazo, tarefas e perguntas.** O rascunho já vem com prioridade, quem pediu, prazo, as tarefas de dentro (com Script H/N e pedido ao SRE quando precisa) e até 3 perguntas do que faltou, com respostas para clicar.
+- **Rascunhos prontos em "Para aprovar".** Pedidos do Teams (com os prints), sessões grandes do VS Code e reuniões com transcrição viram rascunhos de card. Aprove em lote ou abra para mexer. O card em dia também chega lá: "O que foi feito" e "Como está" novos quando o caminho anda.
 
 ### 0.89.0
 

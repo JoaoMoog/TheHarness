@@ -18,6 +18,23 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.90.0',
+    items: [
+      {
+        title: 'O agente procura antes de você criar o card',
+        text: 'No "Criar card", o agente olha o board (já existe algo parecido?), os pedidos repetidos, o código, o banco (só leitura), os logs de produção e quanto as parecidas levaram. Você marca o que vai no card, comenta no card que já existe ou junta os pedidos.',
+      },
+      {
+        title: 'Card completo: quem pediu, prazo, tarefas e perguntas',
+        text: 'O rascunho já vem com prioridade, quem pediu, prazo, as tarefas de dentro (com Script H/N e pedido ao SRE quando precisa) e até 3 perguntas do que faltou, com respostas para clicar.',
+      },
+      {
+        title: 'Rascunhos prontos em "Para aprovar"',
+        text: 'Pedidos do Teams (com os prints), sessões grandes do VS Code e reuniões com transcrição viram rascunhos de card. Aprove em lote ou abra para mexer. O card em dia também chega lá: "O que foi feito" e "Como está" novos quando o caminho anda.',
+      },
+    ],
+  },
+  {
     version: '0.89.0',
     items: [
       {

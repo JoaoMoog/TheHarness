@@ -153,12 +153,15 @@ describe('criar os cards', () => {
     const second = draft.cards[1]!;
     const result = await actions.createSpokenCards({ ...draft, cards: [draft.cards[0]!, { ...second, parent: { kind: 'draft', id: 'c1' } }] });
     expect(result.problem).toBeUndefined();
-    expect(result.created).toHaveLength(2);
-    expect(created.map((each) => [each.title, each.type])).toEqual([
+    // Cada card leva as tarefas de dentro (Task, filhas dele), criadas logo depois dele.
+    expect(result.created.filter((each) => !each.child)).toHaveLength(2);
+    const top = created.filter((each) => each.type !== 'Task');
+    expect(top.map((each) => [each.title, each.type])).toEqual([
       ['Criação de aprovação', 'User Story'],
       ['Aviso por e-mail', 'User Story'],
     ]);
-    expect(created[1]!.links).toEqual([{ kind: 'parent', id: result.created[0]!.cardId }]);
+    expect(top[1]!.links).toEqual([{ kind: 'parent', id: result.created[0]!.cardId }]);
+    expect(created.filter((each) => each.type === 'Task').every((task) => (task.links as Array<{ kind: string }>).some((link) => link.kind === 'parent'))).toBe(true);
     expect(created[0]!.fields.some((field) => field.path === '/fields/System.AreaPath')).toBe(true);
     expect(refreshed()).toBe(1);
   });
@@ -191,7 +194,7 @@ describe('criar os cards', () => {
 
     const noAi = await host(fakes(), (snapshot) => ({ ...snapshot, features: { ...snapshot.features, ai: false } })).actions.understandSpokenCards({ text: 'qualquer', ready });
     expect(noAi.by).toBe('kept');
-    expect(noAi.cards).toEqual([{ id: 'c1', title: 'Trocar o botão', summary: 'Diz Enviar.', acceptance: ['Diz Pagar.'], type: 'Bug', hours: 8 }]);
+    expect(noAi.cards).toEqual([{ id: 'c1', title: 'Trocar o botão', summary: 'Diz Enviar.', acceptance: ['Diz Pagar.'], type: 'Bug', hours: 8, priority: 2 }]);
   });
 
   it('o card sai completo, no padrão do board: descrição em partes, tags, sprint, datas, esforço e campos de sempre', async () => {
@@ -250,7 +253,7 @@ describe('criar os cards', () => {
     const { actions, created } = host(fakes());
     const draft = await actions.understandSpokenCards({ text: 'x', ready: { title: 'Trocar o cliente HTTP do aprovador', summary: '', acceptance: [] } });
     await actions.createSpokenCards(draft);
-    expect(created.map((card) => [card.type, card.links])).toEqual([
+    expect(created.filter((card) => card.type !== 'Task').map((card) => [card.type, card.links])).toEqual([
       ['Feature', [{ kind: 'parent', id: 7110 }]],
       ['User Story', [{ kind: 'parent', id: expect.any(Number) }]],
     ]);

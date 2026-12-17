@@ -1,4 +1,4 @@
-import { ArrowRight, ListChecks, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ListChecks, ShieldCheck, SquarePen } from 'lucide-react';
 import { Fragment, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { dismissKeyOf, forApproval } from '@shared/domain/control/room';
@@ -57,7 +57,7 @@ function withBatchesTogether(items: readonly Approval[]): Approval[] {
 const batchable = (line: ApprovalLine): boolean => !line.opensDialog;
 
 export function ApprovalInbox(): ReactNode {
-  const { api, now, notify } = useApp();
+  const { api, now, notify, open } = useApp();
   const items = useApprovals();
   const lineOf = useApprovalLine();
   const [page, setPage] = useState(0);
@@ -150,7 +150,7 @@ export function ApprovalInbox(): ReactNode {
                   {starts ? (
                     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-kind-request/8 px-3 py-2" data-approval-batch={batch.id}>
                       <ListChecks aria-hidden className="size-4 shrink-0 text-kind-request" />
-                      <span className="min-w-0 flex-1 text-sm font-medium">{item.kind === 'chat-request' && item.request.origin === 'reorganize' ? t.reorganize.lotTitle(lot.length) : item.kind === 'chat-request' && item.request.origin === 'real-time' ? t.realTime.lotTitle(batch.name, lot.length) : t.habits.recipes.lotTitle(batch.name, lot.length)}</span>
+                      <span className="min-w-0 flex-1 text-sm font-medium">{item.kind === 'chat-request' && item.request.origin === 'reorganize' ? t.reorganize.lotTitle(lot.length) : item.kind === 'chat-request' && item.request.origin === 'real-time' ? t.realTime.lotTitle(batch.name, lot.length) : item.kind === 'chat-request' && (item.request.origin === 'card-drafts' || item.request.origin === 'card-story') ? t.cardsAhead.lotTitle(batch.name, lot.length) : t.habits.recipes.lotTitle(batch.name, lot.length)}</span>
                       <Button
                         size="sm"
                         variant="ghost"
@@ -187,6 +187,11 @@ export function ApprovalInbox(): ReactNode {
                   ))}
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
+                  {item.kind === 'chat-request' && item.request.kind === 'card-draft' ? (
+                    <Button size="sm" variant="ghost" icon={<SquarePen aria-hidden className="size-3.5" />} aria-label={`${t.cardsAhead.draftOpen}: ${line.title}`} onClick={() => open({ kind: 'spoken-card', requestId: item.request.id })}>
+                      {t.cardsAhead.draftOpen}
+                    </Button>
+                  ) : null}
                   <Button size="sm" variant="ghost" busy={busy === `reject:${key}`} aria-label={`${k.reject}: ${line.title}`} onClick={() => act(`reject:${key}`, () => reject([item]))}>
                     {k.reject}
                   </Button>

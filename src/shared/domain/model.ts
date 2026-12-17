@@ -190,6 +190,12 @@ export interface Settings {
   trailLinks?: Record<string, string>;
   /** O caminho do card: os estados já sugeridos ("tarefa:momento"), para não sugerir de novo. Os últimos 200. */
   trailProposed?: string[];
+  /** O card que se mantém em dia (ideia 12): os momentos já propostos ("tarefa:andamento:passos"), os últimos 200. */
+  storyProposed?: string[];
+  /** Cards que chegam prontos (ideias 1 e 2): o Maestro prepara rascunhos sozinho. Ausente: ligado; `false` desliga. */
+  cardDraftsAhead?: boolean;
+  /** Os pedidos, sessões e reuniões que já viraram rascunho ("teams:id", "vscode:id", "meeting:id"), os últimos 300. */
+  draftedSources?: string[];
   /** Tempo real: os dias ("2026-12-16") cujo lote de horas já foi para "Para aprovar", os últimos 30. */
   realTimeDays?: string[];
   /** A lupa: o atalho que vale no sistema todo e mostra o que o Maestro sabe sobre o texto copiado. Ausente: Ctrl + Alt + M. */

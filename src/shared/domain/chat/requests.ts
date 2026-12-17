@@ -2,6 +2,10 @@ import type { ChatRequest, ChatRequestDraft, RequestBatch, RequestOrigin } from 
 import { CHAT_REQUESTS_KEPT, REQUEST_IMAGE_MAX } from './model';
 import type { ArtifactLink } from '../tasks/trail';
 import { ARTIFACT_LINKS_MAX } from '../tasks/trail';
+import { readStoredDraft } from '../tasks/spoken-cards';
+import type { DraftSource } from '../tasks/spoken-cards';
+
+const DRAFT_SOURCES: readonly DraftSource[] = ['teams', 'vscode', 'incident', 'meeting', 'request'];
 
 /**
  * Os pedidos que a conversa com o Maestro fez para escrever fora do app (uma
@@ -14,7 +18,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const text = (value: unknown, max: number): string | undefined => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined);
 
 const STATUSES: readonly ChatRequest['status'][] = ['waiting', 'done', 'refused', 'failed'];
-const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain', 'reorganize', 'vscode-session', 'real-time', 'agent-solve', 'card-trail'];
+const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain', 'reorganize', 'vscode-session', 'real-time', 'agent-solve', 'card-trail', 'card-drafts', 'card-story'];
 
 function batchOf(value: unknown): RequestBatch | undefined {
   if (!isRecord(value)) return undefined;
@@ -94,6 +98,23 @@ function draftOf(value: Record<string, unknown>): ChatRequestDraft | null {
       const cardId = cardNumber(value['cardId']);
       const links = Array.isArray(value['links']) ? value['links'].map(artifactOf).filter((link): link is ArtifactLink => link !== null).slice(0, ARTIFACT_LINKS_MAX) : [];
       return taskId && cardId !== undefined && links.length > 0 ? { kind: 'card-links', taskId, cardId, title: text(value['title'], 300) ?? '', links } : null;
+    }
+    case 'card-draft': {
+      const title = text(value['title'], 200);
+      const source = DRAFT_SOURCES.find((each) => each === value['source']);
+      const sourceId = text(value['sourceId'], 300);
+      const draft = readStoredDraft(value['draft']);
+      return title && source && sourceId && draft ? { kind: 'card-draft', title, source, sourceId, draft } : null;
+    }
+    case 'card-story': {
+      const taskId = text(value['taskId'], 200);
+      const cardId = cardNumber(value['cardId']);
+      const progress = typeof value['progress'] === 'number' && value['progress'] >= 0 && value['progress'] <= 100 ? Math.round(value['progress']) : undefined;
+      const done = text(value['done'], 2000) ?? '';
+      const next = text(value['next'], 2000) ?? '';
+      return taskId && cardId !== undefined && progress !== undefined && (done || next)
+        ? { kind: 'card-story', taskId, cardId, title: text(value['title'], 300) ?? '', done, next, progress }
+        : null;
     }
     case 'card-new': {
       const title = text(value['title'], 160);

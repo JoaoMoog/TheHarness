@@ -173,7 +173,7 @@ test.describe('pedidos', () => {
     await done.getByRole('button', { name: 'Fechar' }).first().click();
     // O pedido saiu, e o card chegou como tarefa, com o número do Azure.
     await expect(requestRow(page, 'Cliente pediu para exportar')).toHaveCount(0);
-    await expect(myList(page).getByRole('link', { name: /^#52\d\d / })).toBeVisible({ timeout: 10_000 });
+    await expect(myList(page).getByRole('link', { name: /^#52\d\d Cliente pediu/ })).toBeVisible({ timeout: 10_000 });
   });
 
   test('uma tarefa que ficou só no Maestro avisa, vira card com um clique ou é excluída', async ({ page }) => {

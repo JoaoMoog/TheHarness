@@ -20,6 +20,8 @@ export interface Meeting {
   cancelled: boolean;
   /** A pessoa recusou. */
   declined: boolean;
+  /** O endereço de entrada da reunião do Teams, quando é uma: dele sai a transcrição (ideia 2). */
+  joinUrl?: string;
 }
 
 /** As reuniões da pessoa, do começo de hoje ao fim de depois de amanhã, como foram lidas da última vez. */

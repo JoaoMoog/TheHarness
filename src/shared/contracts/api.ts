@@ -45,6 +45,7 @@ import type { Retro, RetroMetric } from '../domain/rituals/retro';
 import type { CommandReading } from '../domain/control/command';
 import type { CardSlice } from '../domain/tasks/slicing';
 import type { SpokenCreated, SpokenDraft } from '../domain/tasks/spoken-cards';
+import type { CardResearch } from '../domain/tasks/card-research';
 import type { SessionDecision } from '../domain/vscode/sessions';
 import type { ReorgAnswer, ReorgChange, ReorgMemory, ReorgQuestion, ReorgRemember, ReorgSession } from '../domain/tasks/reorganize';
 import type { DeleteTaskHow } from '../domain/tasks/card-required';
@@ -550,7 +551,27 @@ export interface MaestroApi {
      * `facts` são fatos a mais para a IA (branch, commits, arquivos, há quanto tempo), uma linha cada.
      */
     ready?: { title: string; summary: string; acceptance: string[]; type?: string; facts?: string[] };
+    /** O pedido de "Minhas tarefas" que vira card: dele vêm quem pediu, o prazo, a prioridade e os prints. */
+    inboxId?: string;
+    /** A tarefa só do Maestro que ganha o card: dela vêm quem pediu, o prazo e a prioridade. */
+    taskId?: string;
   }): Promise<SpokenDraft>;
+  /**
+   * "Cards que chegam prontos" (17/12): enquanto a pessoa confere o rascunho, o agente busca cards parecidos no
+   * board, pedidos repetidos, onde mexer no código, as tabelas do banco, o erro em produção (num Bug) e quanto as
+   * parecidas levaram. Só lê: nada vai para o Azure, e o banco só é consultado pelo nome das tabelas.
+   */
+  researchCard(input: { title: string; summary: string; type: string; said?: string; systemId?: string; inboxId?: string; taskId?: string }): Promise<CardResearch>;
+  /**
+   * "Já existe?": um comentário num card que já existe (o parecido), com o pedido. É o clique da pessoa no modal:
+   * vai na hora. Devolve o endereço do card.
+   */
+  commentOnExistingCard(input: { cardId: number; text: string; inboxId?: string }): Promise<{ url?: string }>;
+  /**
+   * "Rascunhos prontos" (ideia 1): o rascunho que o Maestro deixou pronto em "Para aprovar", para abrir no modal
+   * e conferir antes de criar (em vez de aprovar direto).
+   */
+  draftOfRequest(requestId: string): Promise<SpokenDraft | null>;
   /**
    * Cria no Azure os cards do rascunho conferido, cada um debaixo do pai escolhido (ou, sem o Azure ligado, guarda
    * como pedidos em "Minhas tarefas"). Um card recusado para os seguintes: `problem` diz o que o Azure disse.

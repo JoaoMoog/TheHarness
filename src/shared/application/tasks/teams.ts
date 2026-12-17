@@ -1,6 +1,9 @@
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import { withOutsideSpend } from '../../domain/costs/spend-log';
-import type { InboxItem, Task } from '../../domain/model';
+import type { CapturedImage, InboxItem, Task } from '../../domain/model';
+
+/** Quanto um print do Teams pode levar para baixar. */
+const IMAGE_TIMEOUT_MS = 20_000;
 import { ORGANIZE_CREDITS, canAfford } from '../../domain/tasks/auto';
 import { organizeInputOf, readOrganizeAnswer, rulesDraft } from '../../domain/tasks/organize';
 import type { Organized } from '../../domain/tasks/organize';
@@ -127,6 +130,20 @@ export function teamsActions(host: TeamsHost): TeamsActions {
     }
   }
 
+  /** Os prints de um grupo de mensagens, baixados do Teams e guardados na pasta do app. O que falhar fica de fora. */
+  async function imagesOf(batch: TeamsBatch): Promise<CapturedImage[]> {
+    const teams = services.teams;
+    const store = services.images;
+    if (!batch.images?.length || !teams?.imageOf || !store) return [];
+    const saved: CapturedImage[] = [];
+    for (const url of batch.images) {
+      const got = await teams.imageOf({ url, signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS) }).catch(() => null);
+      const image = got ? await store.save(got).catch(() => null) : null;
+      if (image) saved.push(image);
+    }
+    return saved;
+  }
+
   /** Um grupo de mensagens: lido, e posto onde deve ficar. `true` quando virou pedido. */
   async function handle(batch: TeamsBatch, cardTypes: string[]): Promise<boolean> {
     const context = host.context();
@@ -153,7 +170,10 @@ export function teamsActions(host: TeamsHost): TeamsActions {
     const suggestion = withTriage(withDue(organized?.kind === 'new' ? organized.draft : rulesDraft(item, latest, now()), now()), quick);
     const from = organized?.kind === 'new' && organized.requestedBy ? organized.requestedBy : item.from;
     const systemId = item.systemId ?? (quick?.system && !isLow(quick.system.certainty) ? quick.system.value : undefined);
-    write({ ...latest, inbox: [{ ...item, ...(from ? { from } : {}), ...(systemId ? { systemId } : {}), suggestion }, ...latest.inbox] });
+    // Os prints da conversa vão junto do pedido (ideia 3): a IA lê e o card leva anexado.
+    const images = await imagesOf(batch);
+    const fresh = read();
+    write({ ...fresh, inbox: [{ ...item, ...(from ? { from } : {}), ...(systemId ? { systemId } : {}), ...(images.length > 0 ? { images } : {}), suggestion }, ...fresh.inbox] });
     write(recordDone(read(), { kind: 'request-made', text: t.done.did.requestMade(from ?? ''), undo: { kind: 'discard-request', inboxId: item.id } }, host.context()));
     // Uma resposta com pouca certeza (amarela): o Automático não pega o pedido sozinho; ele espera a pessoa olhar.
     if (!triageNeedsLook(quick)) host.received(item.id);

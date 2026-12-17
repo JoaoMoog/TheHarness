@@ -33,6 +33,8 @@ export interface EstimatesHost {
 }
 
 export type EstimateActions = Pick<MaestroApi, 'estimateTask'> & {
+  /** As entregas terminadas (cards fechados no Azure e tarefas daqui): "Horas com prova" no rascunho do card. */
+  history(): Promise<FinishedWork[]>;
   /** `ai: false`: só pelas regras, sem a IA entrar sozinha. */
   tick(options?: { ai?: boolean }): Promise<void>;
 };
@@ -133,6 +135,7 @@ export function estimateActions(host: EstimatesHost): EstimateActions {
   }
 
   return {
+    history: () => history(),
     async tick({ ai = true } = {}) {
       const now = new Date(host.context().now);
       const wanted = read().tasks.filter((task) => wantsEstimate(task, now)).slice(0, RULES_PER_TICK);

@@ -11,6 +11,9 @@ import { VoiceInput } from '@/components/voice-input';
 import { useApp } from '@/lib/app';
 import type { ReadyCard, SystemWhy } from '@/lib/app';
 import { t } from '@/textos';
+import { foundByDefault, foundLines } from '@shared/domain/tasks/card-research';
+import type { CardResearch, RepeatedRequest, SimilarCard } from '@shared/domain/tasks/card-research';
+import { AgentResearch, PeopleEditor, QuestionsEditor, TasksEditor } from './spoken-card-agent';
 
 /**
  * "Criar card falando": um modal por cima de onde a pessoa está. Ela clica no
@@ -43,6 +46,7 @@ export function SpokenCardDialog({
   ready,
   codeSessionId,
   trailKey,
+  requestId,
 }: {
   listen?: boolean;
   text?: string;
@@ -59,8 +63,10 @@ export function SpokenCardDialog({
   codeSessionId?: string | undefined;
   /** O elo solto (branch ou execução) que o card novo adota. */
   trailKey?: string | undefined;
+  /** O rascunho pronto do "Para aprovar" (ideia 1): abre já para conferir. */
+  requestId?: string | undefined;
 }): ReactNode {
-  const { api, close, systemId: chosenOnTop } = useApp();
+  const { api, close, notify, systemId: chosenOnTop } = useApp();
   const systemId = forSystem ?? chosenOnTop;
   // De onde veio: um pedido anotado ou uma tarefa sem card; o rascunho diz o que acontece com eles.
   const from = taskId ? 'task' : inboxId ? 'request' : undefined;
@@ -76,6 +82,12 @@ export function SpokenCardDialog({
   // Trocar o sistema refaz o rascunho para o board dele: tipos, cards de cima, sprint, tags e o pai sugerido.
   const [switching, setSwitching] = useState<string | null>(null);
   const [switched, setSwitched] = useState(false);
+  // O que o agente procurou (ideias 4–7, 10) e os pedidos repetidos juntados a este.
+  const [research, setResearch] = useState<CardResearch | null>(null);
+  const [researching, setResearching] = useState(false);
+  const [joined, setJoined] = useState<string[]>([]);
+  const [commenting, setCommenting] = useState<number | null>(null);
+  const researchRun = useRef(0);
   const lastSaid = useRef('');
   const textId = useId();
   const mounted = useRef(true);
@@ -95,7 +107,9 @@ export function SpokenCardDialog({
     setProblem(null);
     setStage({ kind: 'understanding' });
     lastSaid.current = clean;
-    const draft = await api.understandSpokenCards({ text: clean, ...(systemId ? { systemId } : {}), ...(ready && clean === start.trim() ? { ready } : {}) }).catch(() => null);
+    const draft = await api
+      .understandSpokenCards({ text: clean, ...(systemId ? { systemId } : {}), ...(ready && clean === start.trim() ? { ready } : {}), ...(inboxId ? { inboxId } : {}), ...(taskId ? { taskId } : {}) })
+      .catch(() => null);
     if (!mounted.current) return;
     if (!draft || draft.cards.length === 0) {
       setProblem(s.nothingUnderstood);
@@ -105,6 +119,96 @@ export function SpokenCardDialog({
     setCards(draft.cards);
     setChosenSystem(draft.systemId);
     setStage({ kind: 'review', draft });
+    void look(draft, draft.cards[0]!);
+  }
+
+  /** O agente procura enquanto a pessoa confere: só lê. O primeiro card é o assunto. */
+  async function look(draft: SpokenDraft, card: SpokenCard): Promise<void> {
+    const run = ++researchRun.current;
+    setResearching(true);
+    setResearch(null);
+    const found = await api
+      .researchCard({
+        title: card.title,
+        summary: card.summary,
+        type: card.type,
+        said: draft.said,
+        ...(draft.systemId ? { systemId: draft.systemId } : {}),
+        ...((inboxId ?? draft.inboxId) ? { inboxId: (inboxId ?? draft.inboxId)! } : {}),
+        ...(taskId ? { taskId } : {}),
+      })
+      .catch(() => null);
+    if (!mounted.current || run !== researchRun.current) return;
+    setResearching(false);
+    setResearch(found);
+    // O que o agente achou já vem marcado para ir no card (menos os parecidos); a pessoa desmarca o que não quer.
+    if (!found) return;
+    const marked = foundLines(found).filter((line) => foundByDefault([line]).length > 0).map((line) => line.text);
+    if (marked.length === 0) return;
+    setCards((current) => current.map((each, index) => (index === 0 && !each.found?.length ? { ...each, found: marked } : each)));
+  }
+
+  // Um rascunho que o Maestro já deixou pronto (ideia 1): abre direto na conferência.
+  const fromRequest = useRef(false);
+  useEffect(() => {
+    if (fromRequest.current || !requestId) return;
+    fromRequest.current = true;
+    setStage({ kind: 'understanding' });
+    void api
+      .draftOfRequest(requestId)
+      .catch(() => null)
+      .then((draft) => {
+        if (!mounted.current) return;
+        if (!draft || draft.cards.length === 0) {
+          setProblem(t.cardsAhead.draftGone);
+          setStage({ kind: 'say' });
+          return;
+        }
+        lastSaid.current = draft.said;
+        setCards(draft.cards);
+        setChosenSystem(draft.systemId);
+        setJoined(draft.joined ?? []);
+        setStage({ kind: 'review', draft });
+        void look(draft, draft.cards[0]!);
+      });
+  }, [requestId]);
+
+  /** "Juntar": o pedido repetido vai junto deste; quem pediu entra em "O que foi pedido". */
+  function join(request: RepeatedRequest): void {
+    if (joined.includes(request.inboxId)) return;
+    setJoined((current) => [...current, request.inboxId]);
+    if (!request.from) return;
+    setCards((current) =>
+      current.map((card, index) => {
+        if (index !== 0) return card;
+        const story = card.story ?? { asked: '', done: '', next: '', progress: 0 };
+        return { ...card, story: { ...story, asked: [story.asked.trim(), t.cardsAhead.research.joinedAsked(request.from!)].filter(Boolean).join(' ') } };
+      }),
+    );
+  }
+
+  /** "Comentar nele": o pedido vai como comentário no card que já existe, e nada novo é criado. */
+  async function commentOn(similar: SimilarCard): Promise<void> {
+    setCommenting(similar.id);
+    setProblem(null);
+    try {
+      await api.commentOnExistingCard({ cardId: similar.id, text: t.cardsAhead.research.commentText(lastSaid.current || cards[0]?.title || ''), ...(inboxId ? { inboxId } : {}) });
+      if (!mounted.current) return;
+      notify(t.cardsAhead.research.commented(similar.id));
+      close();
+    } catch (error) {
+      if (mounted.current) setProblem(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (mounted.current) setCommenting(null);
+    }
+  }
+
+  /** "Fica dentro dele": o card parecido vira o pai do primeiro card. */
+  function inside(similar: SimilarCard): void {
+    if (stage.kind !== 'review') return;
+    const known = stage.draft.parents.some((parent) => parent.id === similar.id);
+    if (!known) setStage({ kind: 'review', draft: { ...stage.draft, parents: [{ id: similar.id, type: similar.type, title: similar.title }, ...stage.draft.parents] } });
+    setCards((current) => current.map((card, index) => (index === 0 ? { ...card, parent: { kind: 'card', id: similar.id } } : card)));
   }
 
   // Um texto que já chegou (da busca ou da conversa com o Maestro) é entendido na hora.
@@ -122,7 +226,7 @@ export function SpokenCardDialog({
     setSwitching(next);
     setProblem(null);
     const said = lastSaid.current;
-    const draft = await api.understandSpokenCards({ text: said, systemId: next, ...(ready && said === start.trim() ? { ready } : {}) }).catch(() => null);
+    const draft = await api.understandSpokenCards({ text: said, systemId: next, ...(ready && said === start.trim() ? { ready } : {}), ...(inboxId ? { inboxId } : {}), ...(taskId ? { taskId } : {}) }).catch(() => null);
     if (!mounted.current) return;
     setSwitching(null);
     if (!draft || draft.cards.length === 0) {
@@ -134,12 +238,16 @@ export function SpokenCardDialog({
     setCards(draft.cards);
     setChosenSystem(draft.systemId ?? next);
     setStage({ kind: 'review', draft });
+    void look(draft, draft.cards[0]!);
   }
 
   function again(): void {
     setText('');
     setProblem(null);
     setCards([]);
+    setResearch(null);
+    setJoined([]);
+    researchRun.current++;
     setRound((n) => n + 1);
     setStage({ kind: 'say' });
   }
@@ -147,7 +255,15 @@ export function SpokenCardDialog({
   async function create(first: SpokenDraft): Promise<void> {
     setCreating(true);
     setProblem(null);
-    const draft: SpokenDraft = { ...first, cards, ...(chosenSystem ? { systemId: chosenSystem } : {}), ...(inboxId ? { inboxId } : {}), ...(taskId ? { taskId } : {}) };
+    const draft: SpokenDraft = {
+      ...first,
+      cards,
+      ...(chosenSystem ? { systemId: chosenSystem } : {}),
+      ...(inboxId ? { inboxId } : {}),
+      ...(taskId ? { taskId } : {}),
+      ...(joined.length > 0 ? { joined } : {}),
+      ...(requestId ? { requestId } : {}),
+    };
     try {
       const result = await api.createSpokenCards(draft);
       if (!mounted.current) return;
@@ -187,6 +303,18 @@ export function SpokenCardDialog({
           </>
         }
       >
+        <div className="flex flex-col gap-4">
+        <AgentResearch
+          research={research}
+          loading={researching}
+          card={cards[0]}
+          onCard={(next) => setCards((current) => current.map((card, index) => (index === 0 ? next : card)))}
+          joined={joined}
+          onJoin={join}
+          onComment={(similar) => void commentOn(similar)}
+          onInside={inside}
+          commenting={commenting}
+        />
         <Review
           draft={stage.draft}
           cards={cards}
@@ -198,6 +326,7 @@ export function SpokenCardDialog({
           problem={problem}
           from={from}
         />
+        </div>
       </Modal>
     );
   }
@@ -206,7 +335,7 @@ export function SpokenCardDialog({
     const azure = stage.draft.goes === 'azure';
     return (
       <Modal
-        title={azure ? s.created(stage.created.length) : s.kept(stage.created.length)}
+        title={azure ? s.created(stage.created.filter((made) => !made.child).length) : s.kept(stage.created.length)}
         kind="request"
         onClose={close}
         width="lg"
@@ -546,7 +675,10 @@ function CardEditor({
         <TextArea grow id={`${id}-summary`} className="min-h-12" value={card.summary} onChange={(event) => onChange({ ...card, summary: event.target.value })} />
       </div>
       {card.proposed && !card.story ? null : <StoryEditor card={card} onChange={onChange} />}
+      <QuestionsEditor card={card} onChange={onChange} />
+      {draft.goes === 'azure' ? <PeopleEditor card={card} onChange={onChange} /> : null}
       {draft.goes === 'azure' ? <PlanningEditor card={card} board={draft.board} onChange={onChange} /> : null}
+      {draft.goes === 'azure' && !card.proposed ? <TasksEditor card={card} onChange={onChange} /> : null}
       <details className="group">
         <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground">
           {s.criteriaCount(card.acceptance.filter((line) => line.trim()).length)}
@@ -814,7 +946,7 @@ function Done({ draft, created, problem }: { draft: SpokenDraft; created: Spoken
     <div className="flex flex-col gap-4" data-testid="spoken-done">
       <ul className="flex flex-col gap-2">
         {created.map((made) => (
-          <li key={made.draftId} className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm">
+          <li key={made.draftId} className={cx('flex min-w-0 items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm', made.child && 'ml-6 py-1.5 text-caption')} data-child={made.child ? 'true' : undefined}>
             <ToneIcon tone="ok" className="shrink-0" />
             {made.url ? (
               <a href={made.url} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center gap-1 hover:underline">

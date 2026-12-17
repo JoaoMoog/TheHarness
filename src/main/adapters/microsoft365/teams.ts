@@ -88,6 +88,29 @@ export function textOfMessage(body: GraphChatMessage['body']): string {
     .trim();
 }
 
+/**
+ * Os prints colados na mensagem (ideia 3): as imagens do próprio Teams
+ * ("hostedContents"), pelo endereço no Graph. Imagens de fora não são baixadas.
+ */
+export function imagesOfMessage(body: GraphChatMessage['body'], graph = 'https://graph.microsoft.com'): string[] {
+  if (body?.contentType !== 'html' || !body.content) return [];
+  const found: string[] = [];
+  for (const match of body.content.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/gi)) {
+    const src = match[1]!.replace(/&amp;/g, '&');
+    if (src.startsWith(`${graph}/`) && /\/hostedContents\/[^/]+\/\$value$/.test(src)) found.push(src);
+  }
+  return [...new Set(found)].slice(0, 3);
+}
+
+/** O tipo da imagem pelos primeiros bytes (o Graph nem sempre diz). */
+export function imageType(bytes: Uint8Array): string {
+  if (bytes[0] === 0x89 && bytes[1] === 0x50) return 'image/png';
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return 'image/jpeg';
+  if (bytes[0] === 0x47 && bytes[1] === 0x49) return 'image/gif';
+  if (bytes[8] === 0x57 && bytes[9] === 0x45) return 'image/webp';
+  return 'application/octet-stream';
+}
+
 /** Uma mensagem que interessa: escrita por uma pessoa (não um robô nem o sistema), que não é a própria pessoa, e que não foi apagada. */
 export function messageOf(entry: GraphChatMessage, chat: GraphChat, me: string | undefined, since: string): TeamsMessage | null {
   const user = entry.from?.user;
@@ -96,13 +119,14 @@ export function messageOf(entry: GraphChatMessage, chat: GraphChat, me: string |
   const at = new Date(entry.createdDateTime);
   if (Number.isNaN(at.getTime()) || at.toISOString() <= since) return null;
   const text = textOfMessage(entry.body);
-  if (!text) return null;
+  const images = imagesOfMessage(entry.body);
+  if (!text && images.length === 0) return null;
   const from = (user.displayName ?? '').trim() || 'Alguém';
   const chatName = chat.topic?.trim() || (chat.chatType === 'oneOnOne' ? from : 'Conversa em grupo');
   const url = chat.webUrl && /^https:\/\/teams\.(microsoft|cloud\.microsoft)\.com\//.test(chat.webUrl) ? chat.webUrl : undefined;
   // "Responder" no Teams cita a mensagem como um anexo do tipo messageReference, com o id dela.
   const quoted = entry.attachments?.find((attachment) => attachment.contentType === 'messageReference' && attachment.id)?.id;
-  return { id: entry.id, chatId: chat.id ?? '', chatName, ...(url ? { chatUrl: url } : {}), from, text, at: at.toISOString(), ...(quoted ? { replyTo: quoted } : {}) };
+  return { id: entry.id, chatId: chat.id ?? '', chatName, ...(url ? { chatUrl: url } : {}), from, text, at: at.toISOString(), ...(quoted ? { replyTo: quoted } : {}), ...(images.length > 0 ? { images } : {}) };
 }
 
 export function createTeamsService(options: TeamsOptions): TeamsService {
@@ -151,6 +175,14 @@ export function createTeamsService(options: TeamsOptions): TeamsService {
         throw new ConnectError('teams-no-chat', 'no chat scope');
       }
       return { account: accountOf(answer), method: deviceCode ? 'm365-code' : 'm365' };
+    },
+
+    async imageOf({ url, signal }) {
+      // Só imagens do próprio Graph, coladas nas conversas: nada de endereço de fora.
+      if (!url.startsWith('https://graph.microsoft.com/') || !/\/hostedContents\/[^/]+\/\$value$/.test(url)) return null;
+      const bytes = await login.bytes(url, signal);
+      if (!bytes || bytes.length === 0) return null;
+      return { bytes, type: imageType(bytes) };
     },
 
     async messagesSince({ since, signal }) {

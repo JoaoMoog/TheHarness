@@ -1,3 +1,4 @@
+import type { DraftSource, SpokenDraft } from '../tasks/spoken-cards';
 import type { ScreenId } from '../../contracts/routes';
 import type { RoomCommand } from '../control/command';
 import type { ArtifactLink } from '../tasks/trail';
@@ -129,10 +130,19 @@ export type ChatRequestDraft =
    */
   | { kind: 'card-hours'; taskId: string; cardId: number; title: string; day: string; hours: number; estimate?: number; facts: string }
   /** O caminho do card (17/12): ligar no próprio card do Azure as branches, os commits, as execuções e os PRs (parte "Desenvolvimento"). */
-  | { kind: 'card-links'; taskId: string; cardId: number; title: string; links: ArtifactLink[] };
+  | { kind: 'card-links'; taskId: string; cardId: number; title: string; links: ArtifactLink[] }
+  /**
+   * Cards que chegam prontos (ideias 1 e 2, 17/12): o rascunho que o Maestro
+   * preparou sozinho de um pedido do Teams, de uma sessão grande do VS Code ou
+   * de uma reunião. Aprovado, os cards vão para o Azure como no "Criar";
+   * "Abrir" leva o rascunho para o modal, para mexer antes.
+   */
+  | { kind: 'card-draft'; title: string; source: DraftSource; sourceId: string; draft: SpokenDraft }
+  /** O card que se mantém em dia (ideia 12): "O que foi feito" e "Como está" novos na descrição do card. */
+  | { kind: 'card-story'; taskId: string; cardId: number; title: string; done: string; next: string; progress: number };
 
 /** De onde veio o pedido: a conversa, uma receita, o modo daily, a retrospectiva, as notas ou o cartão de entrega. */
-export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain' | 'reorganize' | 'vscode-session' | 'real-time' | 'agent-solve' | 'card-trail';
+export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain' | 'reorganize' | 'vscode-session' | 'real-time' | 'agent-solve' | 'card-trail' | 'card-drafts' | 'card-story';
 
 /** Os pedidos que nasceram juntos (uma receita rodada): a caixa "Para aprovar" mostra como um lote. */
 export interface RequestBatch {

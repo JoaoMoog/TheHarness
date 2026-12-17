@@ -108,6 +108,11 @@ interface RepositoryEntry {
   project?: { id?: string; name?: string };
 }
 
+/** Quantos cards parecidos o "Já existe?" lê. */
+const SIMILAR_MAX = 30;
+/** Os estados de card que querem dizer "terminado", em inglês e português. */
+const CLOSED_STATE = /^(closed|done|removed|resolved|completed|conclu[ií]d[oa]|fechad[oa]|finalizad[oa]|resolvid[oa]|removid[oa])$/i;
+
 interface WorkItemEntry {
   id: number;
   rev: number;
@@ -704,6 +709,49 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       const authorization = await auth();
       const { data } = await http.json<WorkItemEntry>(`${at}/_apis/wit/workitems/${id}?fields=${CARD_FIELDS.join(',')}&${API}`, { auth: authorization });
       return cardOf(at, data, authorization);
+    },
+
+    async similarCards(org, project, words, signal) {
+      // "Já existe?" (17/12): os cards do projeto cujo título cita as palavras do pedido, abertos ou mexidos há pouco. Só leitura.
+      const chosen = [...new Set(words.map((word) => word.replace(/[^\p{L}\p{N}_-]/gu, '')).filter((word) => word.length >= 3))].slice(0, 6);
+      if (chosen.length === 0) return [];
+      const at = base(org);
+      const authorization = await auth(signal);
+      const titles = chosen.map((word) => `[System.Title] CONTAINS '${word.replace(/'/g, "''")}'`).join(' OR ');
+      const query = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND (${titles}) AND [System.ChangedDate] >= @Today - 180 ORDER BY [System.ChangedDate] DESC`;
+      const ids = (await idsOf(at, project, query, authorization, signal)).slice(0, SIMILAR_MAX);
+      if (ids.length === 0) return [];
+      const fields = ['System.Title', 'System.WorkItemType', 'System.State', 'System.AssignedTo', 'System.TeamProject'];
+      const { data } = await http.json<{ value?: Array<WorkItemEntry | null> }>(`${at}/_apis/wit/workitems?ids=${ids.join(',')}&fields=${fields.join(',')}&errorPolicy=omit&${API}`, { auth: authorization, signal });
+      return (data.value ?? []).flatMap((entry) => {
+        const got = entry?.fields;
+        if (!entry || !got) return [];
+        const state = String(got['System.State'] ?? '');
+        const assigned = got['System.AssignedTo'];
+        const assignedTo = typeof assigned === 'object' && assigned && 'displayName' in assigned ? String((assigned as { displayName?: unknown }).displayName ?? '') : typeof assigned === 'string' ? assigned : '';
+        return [
+          {
+            id: entry.id,
+            title: String(got['System.Title'] ?? ''),
+            type: String(got['System.WorkItemType'] ?? ''),
+            state,
+            closed: CLOSED_STATE.test(state),
+            url: `${at}/${encodeURIComponent(String(got['System.TeamProject'] ?? project))}/_workitems/edit/${entry.id}`,
+            ...(assignedTo ? { assignedTo } : {}),
+          },
+        ];
+      });
+    },
+
+    async cardDescription(org, id) {
+      // O card em dia (17/12): a descrição de agora e a revisão, para trocar só "O que foi feito" e "Como está".
+      const at = base(org);
+      const authorization = await auth();
+      const { data } = await http.json<WorkItemEntry>(`${at}/_apis/wit/workitems/${id}?fields=System.Description,Microsoft.VSTS.TCM.ReproSteps,System.WorkItemType&${API}`, { auth: authorization });
+      const fields = data.fields ?? {};
+      const bug = /^bug$/i.test(String(fields['System.WorkItemType'] ?? '')) && typeof fields['Microsoft.VSTS.TCM.ReproSteps'] === 'string';
+      const field = bug ? 'Microsoft.VSTS.TCM.ReproSteps' : 'System.Description';
+      return { rev: data.rev, html: String(fields[field] ?? ''), field };
     },
 
     cardTarget(org, project, team) {

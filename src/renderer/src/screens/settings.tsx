@@ -523,7 +523,7 @@ function WorkdaysRow(): ReactNode {
  */
 function AgentSupportPanel(): ReactNode {
   const { api, snapshot, features, notify } = useApp();
-  const ids = { helper: useId(), memory: useId(), skills: useId(), mcp: useId(), sessions: useId(), realTeams: useId() };
+  const ids = { helper: useId(), memory: useId(), skills: useId(), mcp: useId(), sessions: useId(), realTeams: useId(), drafts: useId() };
   const [url, setUrl] = useState<string | null>(null);
   const on = snapshot.settings.mcpServer === true;
   useEffect(() => {
@@ -592,6 +592,9 @@ function AgentSupportPanel(): ReactNode {
           <Switch checked={settings.realTimeTeams === true} onChange={(realTimeTeams) => save({ realTimeTeams })} labelledBy={ids.realTeams} />
         </Row>
       ) : null}
+      <Row title={t.cardsAhead.setting} hint={t.cardsAhead.settingHint} titleId={ids.drafts}>
+        <Switch checked={settings.cardDraftsAhead !== false} onChange={(cardDraftsAhead) => save({ cardDraftsAhead })} labelledBy={ids.drafts} />
+      </Row>
       <VsCodeHostRow />
     </Panel>
   );

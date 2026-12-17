@@ -524,6 +524,23 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           changedAt: new Date().toISOString(),
         };
       },
+      async similarCards(_org, project, words, signal) {
+        await abortable(delay * 0.3, signal);
+        // Os cards de mentira que já existem: um aberto e um fechado, para o "Já existe?" mostrar os dois jeitos.
+        const known = [
+          { id: 5140, title: 'Extrato mensal em PDF para o cliente', type: 'User Story', state: 'Active', closed: false, assignedTo: 'Rafael Lima' },
+          { id: 4987, title: 'Aprovação de boletos acima do limite', type: 'User Story', state: 'Closed', closed: true, assignedTo: 'Você' },
+          { id: 5011, title: 'Juros do boleto vencido errado', type: 'Bug', state: 'Resolved', closed: true },
+        ];
+        const plain = (text: string): string => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+        return known
+          .filter((card) => words.some((word) => plain(card.title).includes(plain(word).replace(/s$/, ''))))
+          .map((card) => ({ ...card, url: `https://dev.azure.com/empresa/${encodeURIComponent(project)}/_workitems/edit/${card.id}` }));
+      },
+      async cardDescription(_org, id) {
+        await abortable(delay * 0.2);
+        return { rev: now(id).rev, html: '<p>Resumo.</p><h3>O que foi pedido</h3><p>Pedido.</p><h3>O que foi feito</h3><p></p><h3>Como está</h3><p>Andamento: 0%</p>', field: 'System.Description' };
+      },
       async cardTypes() {
         await abortable(delay * 0.2);
         const planning = ['Microsoft.VSTS.Scheduling.StoryPoints', 'Microsoft.VSTS.Scheduling.OriginalEstimate', 'Microsoft.VSTS.Scheduling.RemainingWork', 'Microsoft.VSTS.Scheduling.StartDate', 'Microsoft.VSTS.Scheduling.TargetDate', 'Microsoft.VSTS.Common.ValueArea', 'Custom.Sistema'];
@@ -1212,6 +1229,14 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         return { written: files.map((file) => file.path).filter((file) => !existing.includes(file)), kept: files.map((file) => file.path).filter((file) => existing.includes(file)), open: true };
       },
       // No exemplo, o portal-web chama a API dos juros e o boletos-worker lê a tabela nova.
+      async grepCode({ path, words, signal }) {
+        await abortable(delay * 0.2, signal);
+        // No exemplo, quem fala de juros, boleto e extrato está no portal.
+        const asks = (word: string): boolean => words.some((each) => each.toLowerCase().startsWith(word));
+        if (/portal-api$/.test(path) && (asks('juro') || asks('boleto'))) return [{ path: 'src/Boletos/Juros.cs', words: ['juros'], lines: ['42: public decimal CalculaJuros(Boleto boleto)'] }];
+        if (/portal-web$/.test(path) && (asks('extrato') || asks('boleto') || asks('aprova'))) return [{ path: 'src/pages/extrato/Extrato.tsx', words: ['extrato'], lines: ['18: export function Extrato() {'] }];
+        return [];
+      },
       async searchCode({ path, terms, signal }) {
         await abortable(delay * 0.2, signal);
         const hits: Array<{ term: string; path: string }> = [];
@@ -1462,6 +1487,24 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             model: input.model,
           };
         }
+        if (input.kind === 'card-code') {
+          // A IA de mentira diz que os dois primeiros arquivos mudam, e o risco pelo nome.
+          const files = input.files.slice(0, 3).map((file, index) => ({ repository: file.repository, path: file.path, why: index === 0 ? 'onde a regra mora' : 'chama a regra' }));
+          return { answer: JSON.stringify({ files, risk: input.files.some((file) => /sql|migration|Juros/i.test(file.path)) ? 'Mexe no cálculo usado em outros relatórios.' : null }), credits: 0.3, model: input.model };
+        }
+        if (input.kind === 'meeting-cards') {
+          // A reunião de mentira combinou duas coisas.
+          return {
+            answer: JSON.stringify({
+              items: [
+                { title: 'Exportar extrato em PDF', summary: 'A Marina pediu para o cliente baixar o extrato do mês em PDF, com o logo.', requester: 'Marina Duarte', due: null, quote: 'Dá para o cliente baixar o extrato em PDF?' },
+                { title: 'Aviso de boleto vencendo', summary: 'Mandar um aviso por e-mail três dias antes do boleto vencer.', requester: 'Marina Duarte', due: null, quote: 'Seria bom avisar antes de vencer.' },
+              ],
+            }),
+            credits: 0.4,
+            model: input.model,
+          };
+        }
         if (input.kind === 'spoken-cards') {
           // A IA de mentira tira o começo da fala ("registra uma atividade...") e, com "e outra"/"e outro", faz mais de um card.
           const known = input.known;
@@ -1534,6 +1577,17 @@ export function createFakeServices(options: FakeServicesOptions): Services {
               effort: input.board?.effort ? (broken ? 2 : input.board.effort.typical) : null,
               hours,
               proposed: false,
+              // O que faltou no pedido: uma pergunta com respostas prontas, e as tarefas de dentro quando o projeto tem Task.
+              priority: broken ? 1 : 2,
+              requester: input.requester ?? null,
+              due: input.due ?? null,
+              tasks: input.taskType
+                ? [
+                    { title: `Fazer ${title.toLowerCase()}`, hours: broken ? 6 : 8, kind: 'dev', note: null },
+                    { title: 'Testes do que mudou', hours: 4, kind: 'test', note: null },
+                  ]
+                : [],
+              questions: known ? [] : [{ text: broken ? 'Acontece com todos os clientes ou só com alguns?' : 'Precisa estar pronto para quando?', options: broken ? ['Todos', 'Só alguns', 'Não sei'] : ['Esta semana', 'Próxima sprint', 'Sem pressa'] }],
             });
           }
           return {
@@ -2071,6 +2125,10 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay * 0.5, signal);
         if (options.fail?.calendar) throw new ConnectError(options.fail.calendar, 'pretend failure');
         return sampleMeetings().filter((each) => each.end > from && each.start < to);
+      },
+      async transcriptOf({ signal }) {
+        await abortable(delay * 0.3, signal);
+        return { text: 'Marina Duarte: Dá para o cliente baixar o extrato em PDF?\nVocê: Dá sim, coloco no card.\nMarina Duarte: Seria bom avisar antes de vencer o boleto.' };
       },
       async blockTime({ start, signal }) {
         await abortable(delay * 0.5, signal);

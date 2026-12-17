@@ -283,6 +283,9 @@ const LISTED_METHODS = [
   'estimateTask',
   'checkDependencies',
   'updateDependencies',
+  'researchCard',
+  'commentOnExistingCard',
+  'draftOfRequest',
 ] as const satisfies readonly DataMethod[];
 
 export const DATA_METHODS: readonly DataMethod[] = LISTED_METHODS;

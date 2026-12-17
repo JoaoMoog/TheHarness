@@ -38,7 +38,7 @@ export function sampleMeetings(now: Date = new Date()): Meeting[] {
   tomorrow.setHours(9, 30, 0, 0);
   return [
     meeting('m-daily', PRETEND_MEETING, floorQuarter(at - 150 * MINUTE), 15),
-    meeting('m-marina', 'Alinhamento com a Marina', floorQuarter(at - 75 * MINUTE), 30, { showAs: 'tentative' }),
+    meeting('m-marina', 'Alinhamento com a Marina', floorQuarter(at - 75 * MINUTE), 30, { showAs: 'tentative', joinUrl: 'https://teams.microsoft.com/l/meetup-join/exemplo-marina' }),
     meeting('m-refinamento', 'Refinamento do backlog', next, 60),
     meeting('m-area', 'Apresentação da área', next + 75 * MINUTE, 30, { declined: true }),
     meeting('m-revisao', 'Revisão da sprint', next + 120 * MINUTE, 60),

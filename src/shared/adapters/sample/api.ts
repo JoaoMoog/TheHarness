@@ -31,6 +31,8 @@ import { cardWritingActions } from '../../application/tasks/card-writing';
 import { myDayActions } from '../../application/tasks/my-day';
 import { planningActions } from '../../application/parallel/planning';
 import { spokenCardsActions } from '../../application/tasks/spoken-cards';
+import { cardResearchActions } from '../../application/tasks/card-research';
+import { cardsAheadActions } from '../../application/tasks/cards-ahead';
 import { dossierActions } from '../../application/tasks/dossier';
 import { securityActions } from '../../application/quality/security';
 import { qualityActions } from '../../application/quality/quality';
@@ -116,7 +118,7 @@ export interface SampleApiOptions {
   stageDelayMs?: number;
   /** A versão do app: com ela, o exemplo finge que há uma versão nova para baixar. */
   appVersion?: string;
-  /** Um exemplo a mais (`?cenario=` no endereço): "entregas" traz Subidas no ar e o que a pessoa fez depois de cada uma; "volume", a Sala de um time grande; "sem-card", uma tarefa que ficou só no Maestro; "board", o board desatualizado para o "Reorganizar". */
+  /** Um exemplo a mais (`?cenario=` no endereço): "entregas" traz Subidas no ar e o que a pessoa fez depois de cada uma; "volume", a Sala de um time grande; "sem-card", uma tarefa que ficou só no Maestro; "board", o board desatualizado para o "Reorganizar"; "rascunhos", os rascunhos de card prontos em "Para aprovar". */
   scenario?: string | null;
 }
 
@@ -367,7 +369,10 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     },
     refreshCards: () => cards.refreshCards().finally(sendToCards),
     linkCard: (taskId, cardId) => cards.linkCard(taskId, cardId),
+    history: () => estimates.history(),
   });
+  // A busca do agente no modal de criar card, com os serviços de mentira.
+  const research = cardResearchActions({ read: () => snapshot, write: (next) => update(next), context, services, history: () => estimates.history() });
   const prEnv = prEnvironmentsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   /** A pipeline de mentira termina na segunda conferida: confere até o ambiente parar num lugar. */
   async function pumpPrEnvironments(): Promise<void> {
@@ -433,11 +438,17 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     createSpokenCards: (draft: Parameters<typeof spokenCards.createSpokenCards>[0]) => spokenCards.createSpokenCards(draft),
     refreshCards: () => cards.refreshCards(),
   };
-  const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries), linkArtifacts: (taskId, links) => trail.linkArtifacts(taskId, links) });
+  const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries), linkArtifacts: (taskId, links) => trail.linkArtifacts(taskId, links), createDraft: (request) => cardsAhead.approveDraft(request), updateStory: (request) => cardsAhead.updateStory(request) });
   const reorganize = reorganizeActions({ ...reorganizeHost, approve: (requestId) => chat.approveChatRequest(requestId) });
   // As sessões do Copilot no VS Code: as de mentira do exemplo, ligadas com o mesmo código do app.
   const codeSessions = codeSessionsActions({ read: () => snapshot, write: (next) => update(next), context, services, approve: (requestId) => chat.approveChatRequest(requestId) });
-  void codeSessions.tick();
+  // Cards que chegam prontos: os rascunhos e o card em dia, logo depois das sessões do exemplo.
+  const cardsAhead = cardsAheadActions({ read: () => snapshot, write: (next) => update(next), context, services, spoken: spokenCards, linkSession: (sessionId, cardId) => codeSessions.decideCodeSession({ sessionId, link: { cardId } }) });
+  // Só com `?cenario=rascunhos`: os outros exemplos (e os testes deles) contam o que espera na caixa.
+  void codeSessions
+    .tick()
+    .then(() => (options.scenario === 'rascunhos' ? cardsAhead.tick() : undefined))
+    .catch(() => undefined);
   // O caminho do card: o estado sugerido e a conferência de produção, uma vez ao abrir o exemplo.
   void trail.tick();
   const habits = habitsActions({ read: () => snapshot, write: (next) => update(next), context, services });
@@ -739,6 +750,9 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     judgeBugOrigin: learning.judgeBugOrigin,
     understandSpokenCards: spokenCards.understandSpokenCards,
     createSpokenCards: spokenCards.createSpokenCards,
+    researchCard: research.researchCard,
+    commentOnExistingCard: research.commentOnExistingCard,
+    draftOfRequest: cardsAhead.draftOfRequest,
     reorganizeStart: reorganize.reorganizeStart,
     reorganizeAnswer: reorganize.reorganizeAnswer,
     reorganizeSubmit: reorganize.reorganizeSubmit,

@@ -262,6 +262,10 @@ export function chatRequestTitle(request: ChatRequest, snapshot: Pick<Snapshot, 
       return t.realTime.request(`#${request.cardId} ${request.title}`.trim(), request.hours, request.day);
     case 'card-links':
       return t.trail.request(`#${request.cardId} ${request.title}`.trim(), request.links.length);
+    case 'card-draft':
+      return t.cardsAhead.draftTitle(request.title, request.draft.cards.length);
+    case 'card-story':
+      return t.cardsAhead.storyTitle(request.cardId, request.progress);
   }
 }
 
@@ -290,6 +294,10 @@ export function chatRequestEffect(request: ChatRequest): string {
       return t.realTime.effect;
     case 'card-links':
       return t.trail.effect;
+    case 'card-draft':
+      return t.cardsAhead.draftEffect;
+    case 'card-story':
+      return t.cardsAhead.storyEffect;
   }
 }
 
@@ -303,7 +311,10 @@ export const chatRequestDetail = (request: ChatRequest): string =>
     : request.kind === 'card-detail' || request.kind === 'card-new'
       ? `"${request.summary.length > 280 ? `${request.summary.slice(0, 279)}…` : request.summary}"`
       : request.kind === 'agents-md' ? t.dezembro.agentsMd.approvalDetail
-      : request.kind === 'card-links' ? request.links.map(artifactLabel).join(' · ') : 'text' in request ? `"${request.text.length > 280 ? `${request.text.slice(0, 279)}…` : request.text}"` : '';
+      : request.kind === 'card-links' ? request.links.map(artifactLabel).join(' · ')
+      : request.kind === 'card-draft' ? `${t.cardsAhead.draftFrom[request.source]} · ${request.draft.cards.map((card) => card.title).join(' · ')}`
+      : request.kind === 'card-story' ? `${request.done}${request.next ? ` → ${request.next}` : ''}`
+      : 'text' in request ? `"${request.text.length > 280 ? `${request.text.slice(0, 279)}…` : request.text}"` : '';
 
 /** A chave de uma linha para aprovar, estável entre leituras. */
 export const approvalRowKey = (item: Approval): string => approvalKeyOf(item);
