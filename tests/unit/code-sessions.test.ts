@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { InboxItem, RepositoryDef, Task } from '@shared/domain/model';
 import {
   bigReasons,
+  cleanPrompt,
+  shortPrompt,
   bigWithoutCard,
   cardNumbersIn,
   decide,
@@ -276,5 +278,27 @@ describe('no exemplo', () => {
     await api.saveSettings({ codeSessions: false });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect((await api.getSnapshot()).codeSessions).toBeUndefined();
+  });
+});
+
+describe('o texto do pedido, limpo para ler', () => {
+  it('troca "\\n" escrito por quebra de linha e tira anexos, lembretes e #file', () => {
+    const raw = 'Inclui os estornos em #file:src\\relatorios\\Mensal.cs:\\n- cada um numa linha\\n- desconta do total\\n\\n\\n<attachments><attachment id="x">public class X { }</attachment></attachments>';
+    expect(cleanPrompt(raw)).toBe('Inclui os estornos em Mensal.cs:\n- cada um numa linha\n- desconta do total');
+  });
+
+  it('fica só com o que está em <userRequest>, sem linhas vazias repetidas', () => {
+    expect(cleanPrompt('<reminder>use as ferramentas</reminder>\n<userRequest>\nArruma o login\n\n\n\nfaz os testes\n</userRequest>')).toBe('Arruma o login\n\nfaz os testes');
+  });
+
+  it('bloco de código vira ‹código›, link de arquivo vira o nome, caminho do Windows fica', () => {
+    expect(cleanPrompt('Olha isso:\n```ts\nconst a = 1;\n```\ne corrige')).toBe('Olha isso:\n‹código›\ne corrige');
+    expect(cleanPrompt('Veja [Foo.cs](file:///c:/x/Foo.cs) agora')).toBe('Veja Foo.cs agora');
+    expect(cleanPrompt('Abre C:\\novo\\teste.txt e corrige')).toBe('Abre C:\\novo\\teste.txt e corrige');
+  });
+
+  it('o pedido guardado mantém as linhas e corta no tamanho', () => {
+    expect(shortPrompt('a\\nb')).toBe('a\nb');
+    expect(shortPrompt('x'.repeat(500))).toHaveLength(400);
   });
 });

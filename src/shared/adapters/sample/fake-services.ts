@@ -42,6 +42,7 @@ import { pretendCloudCheck } from './cloudformation';
 import { t } from '../../presentation/textos';
 import type { VsCodeAgentsReading } from '../../domain/vscode/agents';
 import type { CodeSession, SessionCommit } from '../../domain/vscode/sessions';
+import { shortPrompt } from '../../domain/vscode/sessions';
 
 /**
  * O Azure DevOps, os repositórios do computador e a IA, de mentira. Eles se
@@ -2547,7 +2548,12 @@ function pretendCodeSessions(clock: () => Date): NonNullable<Services['codeSessi
           turnsAt: asked(6.5, 4.3, 14),
           mode: 'agent',
           model: 'gpt-5.5',
-          prompts: ['O relatório mensal de pagamentos não mostra os estornos. Acha onde eles somem.', 'Inclui os estornos no relatório, cada um numa linha, e desconta do total.', 'Cria os testes do relatório com estorno parcial e total.'],
+          prompts: [
+            'O relatório mensal de pagamentos não mostra os estornos. Acha onde eles somem.',
+            // Como o VS Code às vezes guarda: "\\n" escrito, anexos e #file junto do pedido (o Maestro limpa na leitura).
+            'Inclui os estornos no relatório de #file:src\\relatorios\\RelatorioMensal.cs:\\n- cada um numa linha\\n- desconta do total\\n\\n<attachments><attachment id="RelatorioMensal.cs">public class RelatorioMensal { }</attachment></attachments>',
+            'Cria os testes do relatório com estorno parcial e total.',
+          ],
           files: ['RelatorioMensal.cs', 'RelatorioMensalQuery.sql', 'EstornoRepository.cs', 'RelatorioMensalTests.cs', 'Totais.cs', 'relatorio-mensal.html', 'Estorno.cs', 'RelatorioMensalController.cs'].map((name) => `${conciliacao}\\src\\${name}`),
         },
         {
@@ -2578,7 +2584,7 @@ function pretendCodeSessions(clock: () => Date): NonNullable<Services['codeSessi
           files: [],
         },
       ];
-      return { sessions, places: [{ app: 'VS Code', found: 4 }, { app: 'Copilot CLI', found: 1 }] };
+      return { sessions: sessions.map((each) => ({ ...each, prompts: each.prompts.map(shortPrompt) })), places: [{ app: 'VS Code', found: 4 }, { app: 'Copilot CLI', found: 1 }] };
     },
   };
 }

@@ -114,7 +114,7 @@ export const SESSION_DAYS = 14;
 /** Quantas sessões, no máximo (as mais recentes). */
 export const SESSIONS_MAX = 60;
 export const PROMPTS_KEPT = 3;
-export const PROMPT_CHARS = 240;
+export const PROMPT_CHARS = 400;
 export const FILES_KEPT = 40;
 export const COMMITS_KEPT = 20;
 /** Quantas decisões o Maestro guarda (as mais novas). */
@@ -176,9 +176,36 @@ export function folderOfWorkspace(value: unknown): string | undefined {
   return workspace ? workspace.replace(/[\\/][^\\/]+$/, '') : undefined;
 }
 
-/** Um pedido curto: uma linha, sem segredos, no tamanho de `PROMPT_CHARS`. */
+/**
+ * Só o texto que a pessoa escreveu, limpo para ler (17/12, pedido do João: vinha
+ * com "\n" e formatação quebrada). Tira o que o VS Code e o CLI põem junto
+ * (anexos, lembretes, data, ambiente em tags), troca "\n" escrito por quebra de
+ * linha de verdade, "#file:caminho" pelo nome do arquivo e bloco de código por
+ * "‹código›". Mantém os parágrafos, sem linhas vazias repetidas e sem segredos.
+ */
+export function cleanPrompt(value: string): string {
+  // "\n" escrito (barra e n) vira quebra de verdade; só quando o texto não tem quebras reais nem caminho do Windows (C:\novo).
+  let text = /\n/.test(value) || /(?<!\w)[A-Za-z]:\\|\\\\[\w.-]+\\/.test(value) ? value : value.replace(/(?:\\r)?\\n/g, '\n').replace(/\\"/g, '"');
+  text = text.replace(/\r\n?/g, '\n');
+  // Quando o pedido vem embrulhado, só o que está dentro de <userRequest> é da pessoa.
+  const wrapped = /<user_?request>([\s\S]*?)<\/user_?request>/i.exec(text);
+  if (wrapped?.[1]?.trim()) text = wrapped[1];
+  text = text
+    .replace(/<(attachments?|context|reminder|system[-_]?\w*|current_datetime|environment_info|workspace_info|editor_context|instructions|custom_instructions|tool_\w+|prompt_\w+)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/```[\s\S]*?(```|$)/g, ' ‹código› ')
+    .replace(/#file:(?:"([^"]+)"|(\S+))/g, (_all, quoted: string | undefined, bare: string | undefined) => (quoted ?? bare ?? '').replace(/^.*[\\/]/, '').replace(/[:#]\d+(-\d+)?$/, ''))
+    .replace(/\[([^\]]+)\]\((?:file|vscode-file):[^)]*\)/g, '$1');
+  const lines = text
+    .split('\n')
+    .map((line) => line.replace(/[ \u00a0]+/g, ' ').trim())
+    .reduce<string[]>((all, line) => (line === '' && (all.length === 0 || all.at(-1) === '') ? all : [...all, line]), []);
+  while (lines.at(-1) === '') lines.pop();
+  return redactSecrets(lines.join('\n'));
+}
+
+/** Um pedido curto: o texto limpo (`cleanPrompt`), no tamanho de `PROMPT_CHARS`. */
 export function shortPrompt(value: string): string {
-  const clean = redactSecrets(value.replace(/\s+/g, ' ').trim());
+  const clean = cleanPrompt(value);
   return clean.length > PROMPT_CHARS ? `${clean.slice(0, PROMPT_CHARS - 1).trimEnd()}…` : clean;
 }
 

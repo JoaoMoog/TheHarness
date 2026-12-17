@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.88.0',
+    items: [
+      {
+        title: 'Pedidos das sessões fáceis de ler',
+        text: 'Nas sessões do VS Code, "O que você pediu" mostra só o texto que você escreveu, com as quebras de linha certas. Anexos, lembretes e código colado ficam de fora.',
+        go: { label: 'Ver as sessões', to: { modal: 'code-sessions' } },
+      },
+    ],
+  },
+  {
     version: '0.87.0',
     items: [
       {

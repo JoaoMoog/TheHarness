@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.87.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.88.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.88.0
+
+- **Pedidos das sessões fáceis de ler.** Nas sessões do VS Code, "O que você pediu" mostra só o texto que você escreveu, com as quebras de linha certas. Anexos, lembretes e código colado ficam de fora.
 
 ### 0.87.0
 

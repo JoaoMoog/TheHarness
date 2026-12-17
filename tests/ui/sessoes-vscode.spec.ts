@@ -32,6 +32,12 @@ test.describe('sessões do VS Code', () => {
     // Os detalhes: o que foi pedido e os commits.
     await estornos.getByText('Ver o que foi pedido').click();
     await expect(estornos).toContainText('Inclui os estornos no relatório');
+    // Só o texto do pedido, com as linhas de verdade: sem "\\n" escrito nem o anexo que o VS Code guarda junto.
+    const prompt = estornos.locator('[data-prompt]').nth(1);
+    await expect(prompt).toContainText('Inclui os estornos no relatório de RelatorioMensal.cs:');
+    await expect(prompt).not.toContainText('\\n');
+    await expect(prompt).not.toContainText('attachment');
+    expect(await prompt.evaluate((element) => element.textContent)).toContain('\n- cada um numa linha\n- desconta do total');
     await expect(estornos).toContainText('a41c9e0');
 
     // Criar card: o rascunho de sempre, com o título da sessão.

@@ -344,16 +344,24 @@ function SessionRow({ session, notify }: { session: LinkedCodeSession; notify: (
           <div className="mt-2 grid gap-3 text-caption md:grid-cols-2">
             {session.prompts.length > 0 ? (
               <div className="md:col-span-2">
-                <p className="font-medium">{s.prompts}</p>
-                <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
+                <p className="flex items-center gap-1.5 font-medium">
+                  <MessageSquare aria-hidden className="size-3.5 text-kind-agent" />
+                  {s.prompts}
+                </p>
+                <ol className="mt-1.5 flex flex-col gap-1.5" aria-label={s.prompts}>
                   {session.prompts.map((prompt, index) => (
-                    <li key={index}>{prompt}</li>
+                    <li key={index} className="rounded-md border-l-2 border-kind-agent/60 bg-muted/50 px-3 py-2 text-sm leading-relaxed whitespace-pre-line break-words text-foreground" data-prompt>
+                      {prompt}
+                    </li>
                   ))}
-                </ul>
+                </ol>
               </div>
             ) : null}
             <div>
-              <p className="font-medium">{s.commitsTitle}</p>
+              <p className="flex items-center gap-1.5 font-medium">
+                <GitCommitHorizontal aria-hidden className="size-3.5 text-muted-foreground" />
+                {s.commitsTitle}
+              </p>
               {session.commits.length === 0 ? (
                 <p className="mt-1 text-muted-foreground">{s.noCommits}</p>
               ) : (
@@ -369,7 +377,10 @@ function SessionRow({ session, notify }: { session: LinkedCodeSession; notify: (
             </div>
             {session.files.length > 0 ? (
               <div>
-                <p className="font-medium">{s.filesTitle}</p>
+                <p className="flex items-center gap-1.5 font-medium">
+                  <FileCode2 aria-hidden className="size-3.5 text-muted-foreground" />
+                  {s.filesTitle}
+                </p>
                 <ul className="mt-1 space-y-1 text-muted-foreground">
                   {session.files.slice(0, 12).map((file) => (
                     <li key={file} className="flex items-center gap-1.5" title={file}>
