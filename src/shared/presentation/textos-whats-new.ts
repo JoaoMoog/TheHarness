@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.89.0',
+    items: [
+      {
+        title: 'Card da sessão no sistema certo',
+        text: 'O "Criar card" de uma sessão do VS Code escolhe o sistema pelo repositório onde ela mexeu e mostra o porquê. Trocar o sistema refaz o card para o board dele. O "Fica dentro de" filtra por Iniciativa ou Épico e busca por número ou nome.',
+        go: { label: 'Ver as sessões', to: { modal: 'code-sessions' } },
+      },
+    ],
+  },
+  {
     version: '0.88.0',
     items: [
       {

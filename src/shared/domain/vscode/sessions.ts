@@ -1,4 +1,4 @@
-import type { InboxItem, RepositoryDef } from '../model';
+import type { InboxItem, RepositoryDef, SystemDef } from '../model';
 import type { Task } from '../tasks/model';
 import { redactSecrets } from '../../kernel/redact';
 
@@ -668,4 +668,46 @@ export function minutesOf(session: Pick<CodeSession, 'startedAt' | 'lastAt'>): n
 /** O nome do arquivo, sem a pasta. */
 export function fileName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
+}
+
+/* ------------------------------------------------ o sistema de uma sessão */
+
+/** Por que o card da sessão vai para aquele sistema. */
+export type SessionSystemWhy = 'repository' | 'project' | 'name' | 'task';
+
+/**
+ * O sistema onde o card de uma sessão entra: o do repositório onde ela mexeu.
+ * Primeiro o sistema que lista o repositório; senão, o do mesmo projeto do
+ * Azure do código; senão, o que tem o nome parecido com o repositório ou a
+ * pasta; por último, o da tarefa ligada. Sem nenhum, nada (a pessoa escolhe):
+ * nunca "o primeiro da lista", que levava o card para o sistema errado.
+ */
+export function systemOfSession(
+  session: Pick<LinkedCodeSession, 'repositoryId' | 'repositoryName' | 'folder' | 'taskId'>,
+  systems: readonly SystemDef[],
+  repositories: readonly RepositoryDef[],
+  tasks: readonly Pick<Task, 'id' | 'systemId'>[],
+): { systemId: string; why: SessionSystemWhy } | undefined {
+  const repo = repositories.find((each) => each.id === session.repositoryId);
+  const plain = (text: string): string[] => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 3);
+  const near = (repo?.name ?? session.repositoryName ?? '') + ' ' + (session.folder ?? '');
+  const nameScore = (system: SystemDef): number => {
+    const words = plain(near);
+    return plain(system.name).filter((word) => words.some((other) => other.includes(word) || word.includes(other))).length;
+  };
+  const best = (list: readonly SystemDef[]): SystemDef | undefined => [...list].sort((a, b) => nameScore(b) - nameScore(a))[0];
+  const withCards = systems.filter((each) => each.cards.azureProject);
+  if (repo) {
+    const listing = withCards.filter((each) => each.repositoryIds.includes(repo.id));
+    if (listing.length > 0) return { systemId: best(listing)!.id, why: 'repository' };
+    const sameProject = withCards.filter((each) => each.code.azureProject === repo.azureProject);
+    if (sameProject.length === 1 || (sameProject.length > 1 && nameScore(best(sameProject)!) > 0)) return { systemId: best(sameProject)!.id, why: 'project' };
+  }
+  if (near.trim()) {
+    const named = best(withCards.filter((each) => nameScore(each) > 0));
+    if (named) return { systemId: named.id, why: 'name' };
+  }
+  const fromTask = tasks.find((task) => task.id === session.taskId)?.systemId;
+  if (fromTask && withCards.some((each) => each.id === fromTask)) return { systemId: fromTask, why: 'task' };
+  return undefined;
 }

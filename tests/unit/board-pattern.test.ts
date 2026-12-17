@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { boardFieldsOf, boardPatternOf, cardLevel, fieldLabel, parentsThatFit, storyHtml, storyText, tagsValue } from '@shared/domain/tasks/board-pattern';
+import { parentMatches, parentScopes, parentsUnder } from '@shared/domain/tasks/board-pattern';
 import type { BoardSample } from '@shared/domain/tasks/board-pattern';
 import { createAzureService } from '../../src/main/adapters/azure-devops/azure';
 import { createHttp } from '../../src/main/adapters/http';
@@ -123,5 +124,34 @@ describe('o padrão do board no Azure', () => {
     ]);
     await azure.boardPattern!(fake.org, 'Pagamentos', 'Squad Boletos');
     expect(fake.calls.filter((call) => call.path.endsWith('/teamsettings/iterations'))).toHaveLength(1);
+  });
+});
+
+describe('filtros do "Fica dentro de"', () => {
+  const options = [
+    { id: 1, type: 'Initiative', title: 'Portal novo' },
+    { id: 2, type: 'Epic', title: 'PIX empresarial', parentId: 1 },
+    { id: 3, type: 'Epic', title: 'Boletos', parentId: 1 },
+    { id: 10, type: 'Feature', title: 'Limites do PIX', parentId: 2 },
+    { id: 11, type: 'Feature', title: 'Segunda via', parentId: 3 },
+    { id: 12, type: 'Feature', title: 'Solta' },
+  ];
+
+  it('os cards debaixo de uma Iniciativa ou Épico, em qualquer nível', () => {
+    expect(parentsUnder(options, 1).map((each) => each.id)).toEqual([2, 3, 10, 11]);
+    expect(parentsUnder(options, 2).map((each) => each.id)).toEqual([10]);
+    expect(parentsUnder([{ id: 5, type: 'Epic', title: 'a', parentId: 6 }, { id: 6, type: 'Epic', title: 'b', parentId: 5 }], 9)).toEqual([]);
+  });
+
+  it('as Iniciativas e Épicos que têm candidato debaixo, os de cima primeiro', () => {
+    const features = options.filter((each) => each.type === 'Feature');
+    expect(parentScopes(options, features).map((each) => each.id)).toEqual([1, 3, 2]);
+  });
+
+  it('busca pelo número ou por palavras, sem acento', () => {
+    expect(parentMatches(options[3]!, '#10')).toBe(true);
+    expect(parentMatches(options[3]!, 'limites pix')).toBe(true);
+    expect(parentMatches({ id: 7, type: 'Feature', title: 'Aprovação' }, 'aprovacao')).toBe(true);
+    expect(parentMatches(options[4]!, 'pix')).toBe(false);
   });
 });

@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { InboxItem, RepositoryDef, Task } from '@shared/domain/model';
+import type { InboxItem, RepositoryDef, SystemDef, Task } from '@shared/domain/model';
 import {
   bigReasons,
   cleanPrompt,
@@ -21,6 +21,7 @@ import {
   replayMutations,
   repositoryOfSession,
   sessionsOfTask,
+  systemOfSession,
 } from '@shared/domain/vscode/sessions';
 import type { CodeSession } from '@shared/domain/vscode/sessions';
 import { readSettings } from '@shared/application/persisted';
@@ -300,5 +301,33 @@ describe('o texto do pedido, limpo para ler', () => {
   it('o pedido guardado mantém as linhas e corta no tamanho', () => {
     expect(shortPrompt('a\\nb')).toBe('a\nb');
     expect(shortPrompt('x'.repeat(500))).toHaveLength(400);
+  });
+});
+
+describe('o sistema do card de uma sessão', () => {
+  const system = (id: string, name: string, extra: Partial<SystemDef> = {}): SystemDef => ({
+    id,
+    name,
+    cards: { azureProject: 'Cards', board: `${name} Team` },
+    code: { azureProject: 'P' },
+    pipelines: { azureProject: 'P' },
+    repositoryIds: [],
+    pipelineIds: [],
+    aiAllowed: true,
+    ...extra,
+  });
+  const repos = [repo('portal-api', 'D:\\portal\\api'), repo('approver-api', 'D:\\approver\\api', { azureProject: 'Approver' })];
+
+  it('o sistema que lista o repositório ganha, não o primeiro da lista', () => {
+    const systems = [system('portal', 'Portal'), system('approver', 'Approver', { repositoryIds: ['approver-api'] })];
+    expect(systemOfSession({ repositoryId: 'approver-api' }, systems, repos, [])).toEqual({ systemId: 'approver', why: 'repository' });
+  });
+
+  it('sem lista, o do projeto do código; depois o nome; depois a tarefa; sem nada, nenhum', () => {
+    const systems = [system('portal', 'Portal'), system('approver', 'Aprovador', { code: { azureProject: 'Approver' } })];
+    expect(systemOfSession({ repositoryId: 'approver-api' }, systems, repos, [])).toEqual({ systemId: 'approver', why: 'project' });
+    expect(systemOfSession({ repositoryName: 'portal-web', folder: 'D:\\x\\portal-web' }, systems, repos, [])).toEqual({ systemId: 'portal', why: 'name' });
+    expect(systemOfSession({ taskId: 't1' }, systems, repos, [{ id: 't1', systemId: 'approver' }])).toEqual({ systemId: 'approver', why: 'task' });
+    expect(systemOfSession({ folder: 'D:\\outro' }, systems, repos, [])).toBeUndefined();
   });
 });

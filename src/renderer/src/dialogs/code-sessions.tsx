@@ -2,7 +2,7 @@ import { Bot, Check, Clock, FileCode2, GitBranch, GitCommitHorizontal, Link2, Me
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { LinkedCodeSession } from '@shared/domain/vscode/sessions';
-import { bigWithoutCard, fileName } from '@shared/domain/vscode/sessions';
+import { bigWithoutCard, fileName, systemOfSession } from '@shared/domain/vscode/sessions';
 import { calendarDaysBetween, toLocalDateString } from '@shared/kernel/time';
 import { halfHours, realDayFrom } from '@shared/domain/vscode/real-time';
 import { pageOf } from '@shared/kernel/page';
@@ -186,14 +186,12 @@ function SessionRow({ session, notify }: { session: LinkedCodeSession; notify: (
   function createCard(): void {
     const card = sessionCard(session);
     const request = session.maybeRequest;
-    // O sistema sai do repositório da sessão (ou da tarefa ligada): o card vai para o board dele.
-    const systemId =
-      snapshot.systems.find((system) => session.repositoryId && system.repositoryIds.includes(session.repositoryId))?.id ??
-      snapshot.tasks.find((task) => task.id === session.taskId)?.systemId ??
-      undefined;
+    // O sistema sai do repositório onde a sessão mexeu (domain/vscode/sessions › systemOfSession): o card vai para o board dele.
+    const found = systemOfSession(session, snapshot.systems, snapshot.repositories, snapshot.tasks);
     open({
       kind: 'spoken-card',
-      ...(systemId ? { systemId } : {}),
+      ...(found ? { systemId: found.systemId } : {}),
+      systemWhy: { why: found?.why ?? 'none', ...(session.repositoryName ? { repository: session.repositoryName } : {}) },
       // O material vai para a IA escrever o card completo no padrão do board; sem a IA, vai como está.
       text: [card.title, card.summary].join('\n'),
       ready: card,

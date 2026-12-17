@@ -63,6 +63,35 @@ test.describe('sessões do VS Code', () => {
     await expect(draft.getByText(/Faltam cerca de/)).toBeVisible();
   });
 
+  test('o sistema sai do repositório; trocar refaz o card; o "Fica dentro de" filtra por Épico e por busca', async ({ page }) => {
+    await page.goto('/#sala');
+    await page.getByTestId('sessions-notice').first().getByRole('button', { name: 'Ver sessões' }).click();
+    await page.getByRole('dialog', { name: 'Sessões do VS Code' }).locator('[data-session="sessao-cliente-http"]').getByRole('button', { name: 'Criar card' }).click();
+    const draft = page.getByRole('dialog', { name: 'Confira antes de criar' });
+    // A sessão mexeu no approver-api: o card vai para o Approver, e a tela diz por quê.
+    await expect(draft.getByLabel('Sistema')).toHaveValue('approver');
+    await expect(draft.getByTestId('spoken-goes')).toContainText('Gestão de Demandas');
+    await expect(draft.getByTestId('spoken-goes')).toContainText('Approver');
+    await expect(draft.getByTestId('spoken-system-why')).toContainText('Pelo repositório approver-api');
+
+    // Trocar o sistema refaz o rascunho para o board dele.
+    await draft.getByLabel('Sistema').selectOption('portal');
+    await expect(draft.getByTestId('spoken-system-why')).toContainText('Refeito para este sistema');
+    await expect(draft.getByTestId('spoken-goes')).toContainText('Pagamentos');
+
+    // O filtro do "Fica dentro de": por Épico e por busca.
+    const card = draft.locator('[data-spoken-card]').last();
+    const filters = card.getByTestId('spoken-parent-filters');
+    await expect(filters).toBeVisible();
+    await filters.getByLabel('Buscar por número ou nome').fill('7120');
+    await expect(card.getByText(/1 card com esse filtro/)).toBeVisible();
+    await filters.getByLabel('Buscar por número ou nome').fill('');
+    const scope = filters.getByLabel('Filtrar por Iniciativa ou Épico');
+    const firstScope = await scope.locator('option').nth(1).getAttribute('value');
+    await scope.selectOption(firstScope!);
+    await expect(card.getByText(/cards? com esse filtro|Nenhum card com esse filtro/)).toBeVisible();
+  });
+
   test('sem uma Feature que sirva, a IA propõe uma nova, e o card fica dentro dela', async ({ page }) => {
     await page.goto('/#sala');
     await page.getByTestId('sessions-notice').first().getByRole('button', { name: 'Ver sessões' }).click();

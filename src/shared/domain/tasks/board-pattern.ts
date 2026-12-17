@@ -106,6 +106,43 @@ export function parentsThatFit<T extends { type: string; title: string }>(type: 
     .map((entry) => entry.option);
 }
 
+/**
+ * Os cards debaixo de um card de cima (filhos, netos...), pelo `parentId` de
+ * cada um: para o "Fica dentro de" filtrar por Iniciativa ou Épico.
+ */
+export function parentsUnder<T extends { id: number; parentId?: number }>(options: readonly T[], ancestorId: number): T[] {
+  const byId = new Map(options.map((option) => [option.id, option]));
+  const under = (option: T): boolean => {
+    const seen = new Set<number>();
+    for (let up = option.parentId; up !== undefined && !seen.has(up); up = byId.get(up)?.parentId) {
+      if (up === ancestorId) return true;
+      seen.add(up);
+    }
+    return false;
+  };
+  return options.filter(under);
+}
+
+/**
+ * Os cards de cima por onde dá para filtrar a lista: as Iniciativas e os
+ * Épicos (ou o que estiver acima dos candidatos) que têm algum candidato
+ * debaixo. Os de mais acima primeiro, depois pelo nome.
+ */
+export function parentScopes<T extends { id: number; type: string; title: string; parentId?: number }>(options: readonly T[], candidates: readonly T[]): T[] {
+  const floor = Math.min(...candidates.map((each) => cardLevel(each.type)));
+  return options
+    .filter((option) => cardLevel(option.type) > floor && cardLevel(option.type) >= 3 && candidates.some((each) => parentsUnder([...options], option.id).includes(each)))
+    .sort((a, b) => cardLevel(b.type) - cardLevel(a.type) || a.title.localeCompare(b.title, 'pt-BR'));
+}
+
+/** Busca no "Fica dentro de": pelo número do card ou por palavras do título, sem acento. */
+export function parentMatches(option: { id: number; title: string; type: string }, query: string): boolean {
+  const plain = (text: string): string => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+  const words = plain(query).replace(/#/g, ' ').split(/\s+/).filter(Boolean);
+  const hay = plain(`${option.id} ${option.type} ${option.title}`);
+  return words.every((word) => hay.includes(word));
+}
+
 const STOP = new Set(['para', 'com', 'dos', 'das', 'uma', 'que', 'por', 'nos', 'nas', 'sem', 'mais', 'card', 'novo', 'nova']);
 function wordsOf(text: string): string[] {
   return text

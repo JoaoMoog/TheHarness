@@ -1,15 +1,15 @@
-import { ArrowUpRight, Mic, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, GitBranch, ListChecks, Mic, Plus, RefreshCw, Search, Sparkles, SquareKanban, Trash2, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { HOURS_MIN, MAX_SPOKEN_CARDS, cleanSpokenCards, snapHours } from '@shared/domain/tasks/spoken-cards';
 import type { SpokenCard, SpokenCreated, SpokenDraft, SpokenParent } from '@shared/domain/tasks/spoken-cards';
-import { parentsThatFit } from '@shared/domain/tasks/board-pattern';
+import { parentMatches, parentScopes, parentsThatFit, parentsUnder } from '@shared/domain/tasks/board-pattern';
 import type { BoardPattern, CardStory } from '@shared/domain/tasks/board-pattern';
 import { Button, CancelButton, Field, Modal, Select, TextArea, TextInput, ToneIcon, cx, useDismiss } from '@/components/kit';
 import { Spinner } from '@/components/ui/spinner';
 import { VoiceInput } from '@/components/voice-input';
 import { useApp } from '@/lib/app';
-import type { ReadyCard } from '@/lib/app';
+import type { ReadyCard, SystemWhy } from '@/lib/app';
 import { t } from '@/textos';
 
 /**
@@ -23,6 +23,8 @@ import { t } from '@/textos';
 const s = t.spoken;
 /** Quantos cards de cima o "Fica dentro de" mostra antes de "Mostrar todos". */
 const PARENTS_SHOWN = 8;
+/** Com filtro, até quantos aparecem. */
+const PARENTS_FILTERED = 60;
 
 type Stage =
   | { kind: 'say' }
@@ -37,6 +39,7 @@ export function SpokenCardDialog({
   inboxId,
   taskId,
   systemId: forSystem,
+  systemWhy,
   ready,
   codeSessionId,
   trailKey,
@@ -48,6 +51,8 @@ export function SpokenCardDialog({
   /** A tarefa só do Maestro que ganha o card. */
   taskId?: string;
   systemId?: string;
+  /** Por que este sistema (o card de uma sessão do VS Code). */
+  systemWhy?: SystemWhy | undefined;
   /** O card já escrito: vai como está para conferir. */
   ready?: ReadyCard;
   /** A sessão do VS Code de onde o card nasce: criado, o primeiro card fica ligado a ela. */
@@ -68,6 +73,10 @@ export function SpokenCardDialog({
   const [cards, setCards] = useState<SpokenCard[]>([]);
   const [chosenSystem, setChosenSystem] = useState<string | undefined>(undefined);
   const [creating, setCreating] = useState(false);
+  // Trocar o sistema refaz o rascunho para o board dele: tipos, cards de cima, sprint, tags e o pai sugerido.
+  const [switching, setSwitching] = useState<string | null>(null);
+  const [switched, setSwitched] = useState(false);
+  const lastSaid = useRef('');
   const textId = useId();
   const mounted = useRef(true);
   useEffect(() => {
@@ -85,6 +94,7 @@ export function SpokenCardDialog({
     }
     setProblem(null);
     setStage({ kind: 'understanding' });
+    lastSaid.current = clean;
     const draft = await api.understandSpokenCards({ text: clean, ...(systemId ? { systemId } : {}), ...(ready && clean === start.trim() ? { ready } : {}) }).catch(() => null);
     if (!mounted.current) return;
     if (!draft || draft.cards.length === 0) {
@@ -104,6 +114,27 @@ export function SpokenCardDialog({
     started.current = true;
     void understand(start);
   }, [start]);
+
+  async function switchSystem(next: string): Promise<void> {
+    if (!next || next === chosenSystem || stage.kind !== 'review') return;
+    const before = chosenSystem;
+    setChosenSystem(next);
+    setSwitching(next);
+    setProblem(null);
+    const said = lastSaid.current;
+    const draft = await api.understandSpokenCards({ text: said, systemId: next, ...(ready && said === start.trim() ? { ready } : {}) }).catch(() => null);
+    if (!mounted.current) return;
+    setSwitching(null);
+    if (!draft || draft.cards.length === 0) {
+      if (before) setChosenSystem(before);
+      setProblem(s.switchFailed);
+      return;
+    }
+    setSwitched(true);
+    setCards(draft.cards);
+    setChosenSystem(draft.systemId ?? next);
+    setStage({ kind: 'review', draft });
+  }
 
   function again(): void {
     setText('');
@@ -150,13 +181,23 @@ export function SpokenCardDialog({
             <Button variant="ghost" disabled={creating} icon={<Mic aria-hidden className="size-4" />} onClick={again}>
               {s.talkAgain}
             </Button>
-            <Button variant="primary" busy={creating} disabled={creating || valid === 0} onClick={() => void create(stage.draft)}>
+            <Button variant="primary" busy={creating} disabled={creating || valid === 0 || switching !== null} onClick={() => void create(stage.draft)}>
               {creating ? s.creating : azure ? s.create(valid) : s.keep(valid)}
             </Button>
           </>
         }
       >
-        <Review draft={stage.draft} cards={cards} setCards={setCards} systemId={chosenSystem} setSystemId={setChosenSystem} problem={problem} from={from} />
+        <Review
+          draft={stage.draft}
+          cards={cards}
+          setCards={setCards}
+          systemId={chosenSystem}
+          setSystemId={(next) => void switchSystem(next)}
+          switching={switching}
+          why={switched ? 'switched' : systemWhy}
+          problem={problem}
+          from={from}
+        />
       </Modal>
     );
   }
@@ -280,6 +321,8 @@ function Review({
   setCards,
   systemId,
   setSystemId,
+  switching,
+  why,
   problem,
   from,
 }: {
@@ -288,6 +331,10 @@ function Review({
   setCards: (change: (current: SpokenCard[]) => SpokenCard[]) => void;
   systemId: string | undefined;
   setSystemId: (id: string) => void;
+  /** O sistema para onde o rascunho está sendo refeito. */
+  switching: string | null;
+  /** Por que este sistema; 'switched': a pessoa trocou. */
+  why: SystemWhy | 'switched' | undefined;
   problem: string | null;
   from?: 'task' | 'request';
 }): ReactNode {
@@ -321,18 +368,43 @@ function Review({
           {first.by === 'ai' ? s.byAi(first.model) : first.by === 'kept' ? t.cardRequired.kept : s.byRules[first.noAi ?? 'no-ai']}
         </p>
       </div>
-      {azure && cardSystems.length > 1 ? (
-        <Field label={s.system} htmlFor={systemFieldId}>
-          <Select id={systemFieldId} value={system?.id ?? ''} onChange={(event) => setSystemId(event.target.value)} wrapperClassName="w-full sm:max-w-xs">
-            {cardSystems.map((each) => (
-              <option key={each.id} value={each.id}>
-                {each.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      ) : null}
-      <p className="text-sm text-muted-foreground">{azure && system ? s.goesAzure(system.cards.azureProject, system.cards.board) : s.goesInbox}</p>
+      {azure ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3" data-testid="spoken-destination">
+          <div className="flex flex-wrap items-end gap-3">
+            {cardSystems.length > 1 ? (
+              <Field label={s.system} htmlFor={systemFieldId}>
+                <Select id={systemFieldId} value={system?.id ?? ''} disabled={switching !== null} onChange={(event) => setSystemId(event.target.value)} wrapperClassName="w-full sm:w-64">
+                  {system ? null : <option value="">{s.systemPick}</option>}
+                  {cardSystems.map((each) => (
+                    <option key={each.id} value={each.id}>
+                      {each.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
+            {system ? (
+              <p className="inline-flex min-h-9 items-center gap-1.5 text-sm" data-testid="spoken-goes">
+                <span className="sr-only">{s.goesAzure(system.cards.azureProject, system.cards.board)}</span>
+                <SquareKanban aria-hidden className="size-4 shrink-0 text-kind-card" />
+                <span aria-hidden className="font-medium">{system.cards.azureProject}</span>
+                <ChevronRight aria-hidden className="size-3.5 text-muted-foreground" />
+                <span aria-hidden>{system.cards.board}</span>
+              </p>
+            ) : null}
+          </div>
+          {switching ? (
+            <p className="inline-flex items-center gap-1.5 text-caption text-muted-foreground" role="status">
+              <Spinner className="size-3.5" />
+              {s.switching(snapshot.systems.find((each) => each.id === switching)?.name ?? '')}
+            </p>
+          ) : why ? (
+            <SystemReason why={why} />
+          ) : null}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">{s.goesInbox}</p>
+      )}
       {azure && from ? (
         <p className="rounded-md bg-muted px-3.5 py-2.5 text-sm" data-testid="spoken-from">
           {from === 'task' ? t.cardRequired.forTask : t.cardRequired.fromRequest}
@@ -367,6 +439,26 @@ function Review({
   );
 }
 
+/** Por que o card vai para este sistema, numa linha com ícone. */
+function SystemReason({ why }: { why: SystemWhy | 'switched' }): ReactNode {
+  if (why === 'switched') {
+    return (
+      <p className="inline-flex items-center gap-1.5 text-caption text-muted-foreground" data-testid="spoken-system-why">
+        <RefreshCw aria-hidden className="size-3.5 shrink-0" />
+        {s.systemSwitched}
+      </p>
+    );
+  }
+  const warn = why.why === 'none';
+  const Icon = warn ? TriangleAlert : why.why === 'task' ? ListChecks : GitBranch;
+  return (
+    <p className={cx('inline-flex items-center gap-1.5 text-caption', warn ? 'text-warning' : 'text-muted-foreground')} data-testid="spoken-system-why">
+      <Icon aria-hidden className="size-3.5 shrink-0" />
+      {s.systemWhy[why.why](why.repository)}
+    </p>
+  );
+}
+
 /** Um card do rascunho: tipo, título, descrição, critérios (recolhidos) e onde fica. */
 function CardEditor({
   card,
@@ -390,9 +482,20 @@ function CardEditor({
   const typeIsKnown = !card.type || draft.types.includes(card.type);
   // "Fica dentro de": só os cards de cima do nível certo para o tipo, os mais parecidos primeiro (e o escolhido, sempre).
   const [allParents, setAllParents] = useState(false);
-  const fitting = parentsThatFit(card.type || 'User Story', card.title, draft.parents).slice(0, PARENTS_SHOWN);
+  // Filtros do "Fica dentro de": por Iniciativa/Épico (o que está debaixo dele) e por busca (número ou palavras).
+  const [scope, setScope] = useState<number | null>(null);
+  const [query, setQuery] = useState('');
+  const ranked = parentsThatFit(card.type || 'User Story', card.title, draft.parents);
+  const pool = allParents ? draft.parents : ranked;
+  const scopes = parentScopes(draft.parents, pool.length > 0 ? pool : draft.parents);
+  const filtering = scope !== null || query.trim() !== '';
+  // Com filtro, a busca olha todos os cards de cima (os do nível certo primeiro).
+  const searched = filtering && !allParents ? [...ranked, ...draft.parents.filter((parent) => !ranked.includes(parent))] : pool;
+  const filtered = searched.filter((parent) => (scope === null || parentsUnder(draft.parents, scope).includes(parent)) && (!query.trim() || parentMatches(parent, query)));
+  const fitting = filtering ? filtered.slice(0, PARENTS_FILTERED) : allParents ? filtered : filtered.slice(0, PARENTS_SHOWN);
   const chosenParent = card.parent?.kind === 'card' ? draft.parents.find((parent) => parent.id === (card.parent as { id: number }).id) : undefined;
-  const shownParents = allParents ? draft.parents : chosenParent && !fitting.includes(chosenParent) ? [chosenParent, ...fitting] : fitting;
+  const shownParents = chosenParent && !fitting.includes(chosenParent) ? [chosenParent, ...fitting] : fitting;
+  const showFilters = draft.parents.length > PARENTS_SHOWN || filtering;
   const titleOf = new Map(draft.parents.map((parent) => [parent.id, parent.title]));
   const withParent = (value: string): SpokenCard => {
     const { parent: _old, ...rest } = card;
@@ -466,6 +569,30 @@ function CardEditor({
           <label htmlFor={`${id}-parent`} className="text-sm font-medium">
             {s.parent}
           </label>
+          {showFilters ? (
+            <div className="flex flex-wrap items-center gap-2" data-testid="spoken-parent-filters">
+              {scopes.length > 0 ? (
+                <Select
+                  aria-label={s.parentScope}
+                  value={scope === null ? '' : String(scope)}
+                  onChange={(event) => setScope(event.target.value ? Number(event.target.value) : null)}
+                  wrapperClassName="w-full sm:w-auto sm:min-w-52 sm:max-w-72"
+                  className="h-8 text-caption"
+                >
+                  <option value="">{s.parentScopeAll}</option>
+                  {scopes.map((each) => (
+                    <option key={each.id} value={each.id}>
+                      {s.parentScopeOption(each.type, each.title)}
+                    </option>
+                  ))}
+                </Select>
+              ) : null}
+              <div className="relative min-w-40 flex-1">
+                <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <TextInput type="search" aria-label={s.parentSearch} placeholder={s.parentSearch} value={query} onChange={(event) => setQuery(event.target.value)} className="h-8 pl-8 text-caption" />
+              </div>
+            </div>
+          ) : null}
           <Select id={`${id}-parent`} value={parentValue(card.parent)} onChange={(event) => onChange(withParent(event.target.value))} wrapperClassName="w-full">
             <option value="">{s.parentNone}</option>
             {before.length > 0 ? (
@@ -478,7 +605,7 @@ function CardEditor({
               </optgroup>
             ) : null}
             {shownParents.length > 0 ? (
-              <optgroup label={allParents ? s.parentCardGroup : s.parentFitGroup(card.type)}>
+              <optgroup label={allParents || filtering ? s.parentCardGroup : s.parentFitGroup(card.type)}>
                 {shownParents.map((parent) => (
                   <option key={parent.id} value={`c:${parent.id}`}>
                     {s.parentCard(parent.id, parent.type, parent.title, parent.parentId !== undefined ? titleOf.get(parent.parentId) : undefined)}
@@ -487,9 +614,11 @@ function CardEditor({
               </optgroup>
             ) : null}
           </Select>
-          {draft.parents.length > fitting.length || allParents ? (
+          {showFilters ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-caption text-muted-foreground">{allParents ? null : s.parentHint(shownParents.length, draft.parents.length)}</span>
+              <span className="text-caption text-muted-foreground" aria-live="polite">
+                {filtering ? s.parentFound(filtered.length) : allParents ? null : s.parentHint(fitting.length, pool.length)}
+              </span>
               <label className="inline-flex items-center gap-2 text-caption">
                 <input type="checkbox" checked={allParents} onChange={(event) => setAllParents(event.target.checked)} className="size-4 accent-primary" />
                 {s.parentShowAll}

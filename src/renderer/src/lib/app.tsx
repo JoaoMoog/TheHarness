@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { SessionSystemWhy } from '@shared/domain/vscode/sessions';
 import type { FocusSeed } from '@shared/domain/tasks/notice';
 import type { ReactNode } from 'react';
 import { useRememberedText } from '@/lib/remembered';
@@ -83,7 +84,7 @@ export type Overlay =
    * `inboxId`: o pedido anotado que vira card (com o Azure ligado, "Virar tarefa" abre aqui); ele sai quando o card é criado.
    * `taskId`: a tarefa que existe só no Maestro e ganha agora o seu card.
    */
-  | { kind: 'spoken-card'; listen?: boolean; text?: string; inboxId?: string; taskId?: string; systemId?: string; ready?: ReadyCard; /** A sessão do VS Code de onde o card nasce: criado, ele fica ligado a ela. */ codeSessionId?: string; /** O elo solto (branch ou execução) que o card novo adota. */ trailKey?: string }
+  | { kind: 'spoken-card'; listen?: boolean; text?: string; inboxId?: string; taskId?: string; systemId?: string; /** Por que aquele sistema (o card de uma sessão): para a pessoa ver para onde vai e por quê. */ systemWhy?: SystemWhy; ready?: ReadyCard; /** A sessão do VS Code de onde o card nasce: criado, ele fica ligado a ela. */ codeSessionId?: string; /** O elo solto (branch ou execução) que o card novo adota. */ trailKey?: string }
   /** "Sessões do VS Code": as sessões do Copilot ligadas a commit, branch, pedido e card. `only: 'big'` abre nas grandes sem card. */
   | { kind: 'code-sessions'; only?: 'big' }
   /** "Reorganizar o board": a conversa com o Maestro como PO, com as mudanças para aprovar. */
@@ -130,6 +131,12 @@ export type Overlay =
   | ModalLink;
 
 /** Um card já escrito (de uma tarefa, ou de um pedido que a IA entendeu), que vai para o rascunho como está. */
+/** Por que o card de uma sessão vai para aquele sistema; 'none': não deu para saber, a pessoa escolhe. */
+export interface SystemWhy {
+  why: SessionSystemWhy | 'none';
+  repository?: string;
+}
+
 export interface ReadyCard {
   title: string;
   summary: string;
