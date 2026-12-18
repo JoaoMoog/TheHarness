@@ -10,6 +10,10 @@ import { chatFacts, plainChatAnswer, readChatAnswer, sourcesOf } from '../../dom
 import type { ChatReply, ChatRequest } from '../../domain/chat/model';
 import { keptChatRequests, settledRequest } from '../../domain/chat/requests';
 import { redactSecrets } from '../../kernel/redact';
+import { askedToRemember, chatCandidates } from '../../domain/chat/remember';
+import type { ChatIdea } from '../../domain/chat/remember';
+import type { ChatContext } from '../../domain/chat/model';
+import { learn } from '../../domain/brain/brain-state';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { aiOf } from '../ai/ai';
 import type { Services } from '../ports';
@@ -70,6 +74,24 @@ export function chatActions(host: ChatHost): ChatActions {
     write({ ...snapshot, chatRequests: (snapshot.chatRequests ?? []).map((request) => (request.id === id ? settledRequest(change(request)) : request)) });
   }
 
+  /**
+   * O que a pessoa contou vira memória do Maestro: o juiz do Cérebro decide o
+   * que vale guardar, e a resposta diz o que ficou (com "Esquecer").
+   */
+  function remember(reply: ChatReply, ideas: readonly ChatIdea[], context: ChatContext): ChatReply {
+    if (ideas.length === 0) return reply;
+    let next = read();
+    const learned: NonNullable<ChatReply['learned']> = [];
+    for (const candidate of chatCandidates(next, context, ideas)) {
+      const changed = learn(next, candidate, host.context());
+      next = changed.snapshot;
+      const note = changed.result;
+      if (note && !learned.some((each) => each.noteId === note.id)) learned.push({ noteId: note.id, text: note.text });
+    }
+    write(next);
+    return learned.length > 0 ? { ...reply, learned } : reply;
+  }
+
   return {
     async chatAsk({ text, context, recent }) {
       const asked = text.trim().slice(0, 600);
@@ -78,6 +100,14 @@ export function chatActions(host: ChatHost): ChatActions {
       const facts = chatFacts(snapshot, context, asked, today);
       const ai = snapshot.features.ai ? aiOf(services, snapshot) : null;
       const month = monthAllowance(snapshot, today);
+      // "Lembra que…": a pessoa pediu para guardar.
+      const told = askedToRemember(asked);
+      const toldIdea: ChatIdea[] = told ? [{ kind: 'how-it-works', text: told }] : [];
+      // Pediu para guardar: guarda sem gastar IA e diz o que ficou (ou por que não ficou).
+      if (told) {
+        const kept = remember({ text: t.chat.remembered.kept, by: 'rules', sources: [], cards: [] }, toldIdea, context);
+        return kept.learned ? kept : { ...kept, text: t.chat.remembered.notKept };
+      }
       if (!ai?.service.assist || month?.over) {
         const why = month?.over && ai?.service.assist ? 'budget' : 'no-ai';
         return { ...plainChatAnswer(facts, why), by: 'rules', noAi: why };
@@ -91,6 +121,7 @@ export function chatActions(host: ChatHost): ChatActions {
             screen: context.screen,
             recent: (recent ?? []).slice(-6).map((turn) => ({ role: turn.role, text: redactSecrets(turn.text.slice(0, 400)) })),
             facts: facts.map((fact) => ({ id: fact.id, text: redactSecrets(fact.text) })),
+            systems: snapshot.systems.map((system) => system.name),
             model: basicModel(snapshot),
           },
           AbortSignal.timeout(AI_TIMEOUT_MS),
@@ -99,11 +130,16 @@ export function chatActions(host: ChatHost): ChatActions {
           const latest = read();
           write(withOutsideSpend({ ...latest, aiUsage: { ...latest.aiUsage, used: latest.aiUsage.used + Math.ceil(answer.credits) } }, 'chat', answer.credits, now()));
         }
-        const read_ = readChatAnswer(answer.answer, facts);
+        const read_ = readChatAnswer(
+          answer.answer,
+          facts,
+          snapshot.systems.map((system) => system.name),
+        );
         if (!read_) return { ...plainChatAnswer(facts, 'failed'), by: 'rules', noAi: 'failed', credits: answer.credits };
         const shown = sourcesOf([...read_.show, ...read_.used]);
         const reply: ChatReply = { text: read_.text, by: 'ai', sources: sourcesOf(read_.used).sources, cards: shown.cards, credits: answer.credits, ...(answer.model ? { model: answer.model } : {}) };
-        return reply;
+        // O que a IA notou de fato de trabalho no que a pessoa contou.
+        return remember(reply, read_.remember, context);
       } catch {
         return { ...plainChatAnswer(facts, 'failed'), by: 'rules', noAi: 'failed' };
       }

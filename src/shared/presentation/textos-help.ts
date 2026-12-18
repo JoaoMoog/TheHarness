@@ -114,8 +114,8 @@ export const helpTexts = {
     },
     brain: {
       title: 'Cérebro',
-      what: 'O que a IA sabe dos seus projetos: o que ela leu dos repositórios e o que você ensinou.',
-      todo: 'Ensine algo novo ou corrija uma nota; os agentes leem daqui antes de trabalhar.',
+      what: 'A memória do Maestro: o que ele leu dos repositórios, o que você respondeu aos agentes e o que contou na conversa.',
+      todo: 'Confira o que ele aprendeu, corrija ou esqueça uma nota; os agentes leem daqui antes de trabalhar em qualquer tarefa.',
     },
     costs: {
       title: 'Custos',

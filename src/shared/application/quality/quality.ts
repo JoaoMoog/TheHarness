@@ -155,7 +155,7 @@ export function qualityActions(host: QualityHost): QualityActions {
     const summary = systemSummary(snapshot.brain, system.id);
     const inSummary = new Set(summary.map((note) => note.id));
     const matching = pickNotes(snapshot.brain, {
-      systemId: system.id,
+      systemId: system.id, systemName: system.name,
       repositoryIds: repositories.map((repository) => repository.id),
       text: [task.title, task.summary, ...criteriaOf(task), ...followUps].join('\n'),
       exclude: inSummary,

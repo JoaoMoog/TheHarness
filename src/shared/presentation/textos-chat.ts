@@ -42,6 +42,16 @@ export const chatTexts = {
   hello: 'Oi! Pergunte sobre suas tarefas, Subidas, pipelines, erros em produção, custos ou o próprio app. Eu digo de onde tirei cada resposta e nada acontece sem você aprovar.',
   suggestionsLabel: 'Sugestões de pergunta',
   tookFrom: 'Tirei de:',
+  /** O que a conversa ensinou ao Cérebro. */
+  remembered: {
+    title: 'Guardei na memória',
+    kept: 'Guardado. Vou lembrar disso nas próximas tarefas.',
+    notKept: 'Não guardei: parece coisa do dia, pessoal ou vaga demais. Tente dizer como funciona, numa frase.',
+    forget: 'Esquecer',
+    forgetNamed: (text: string) => `Esquecer: ${text}`,
+    forgotten: 'Esquecido.',
+    see: 'Ver no Cérebro',
+  },
   byRules: 'Respondido sem IA',
   byAi: (model: string | undefined) => (model ? `Pelo Copilot (${model})` : 'Pelo Copilot'),
   cost: (credits: number) => `Esta conversa: ${credits.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} créditos`,

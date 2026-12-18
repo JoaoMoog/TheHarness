@@ -1144,6 +1144,8 @@ export type AssistInput =
       screen: string;
       recent: Array<{ role: 'me' | 'maestro'; text: string }>;
       facts: Array<{ id: string; text: string }>;
+      /** Os nomes dos sistemas, para a IA dizer de qual deles é um fato que a pessoa contou. */
+      systems?: string[];
       model: string;
     }
   | {

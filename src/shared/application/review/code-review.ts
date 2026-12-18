@@ -143,7 +143,7 @@ export function codeReviewActions(host: CodeReviewHost): CodeReviewActions {
             const summaryNotes = systemSummary(snapshot.brain, system.id);
             const inSummary = new Set(summaryNotes.map((note) => note.id));
             const matching = pickNotes(snapshot.brain, {
-              systemId: system.id,
+              systemId: system.id, systemName: system.name,
               repositoryIds: places.map(({ repository }) => repository.id),
               text: [task.title, task.summary, ...task.acceptance, ...followUps].join('\n'),
               exclude: inSummary,

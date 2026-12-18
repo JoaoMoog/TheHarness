@@ -59,6 +59,21 @@ test.describe('a conversa com o Maestro', () => {
     await expect(setting).toContainText('Desfeito');
   });
 
+  test('o que a pessoa conta vira memória: aparece no Cérebro e pode ser esquecido', async ({ page }) => {
+    await page.goto('/');
+    await page.keyboard.press('Control+j');
+    await ask(page, 'Lembra que o Portal de Pagamentos MM manda as baixas para o SAP toda noite');
+    const learned = chat(page).locator('[data-chat-learned]').last();
+    await expect(learned).toContainText('Guardei na memória');
+    await expect(learned).toContainText('O Portal de Pagamentos MM manda as baixas para o SAP toda noite');
+    await learned.getByRole('link', { name: 'Ver no Cérebro' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Cérebro' })).toBeVisible();
+    await expect(page.getByRole('main').getByText('O Portal de Pagamentos MM manda as baixas para o SAP toda noite').first()).toBeVisible();
+    await learned.getByRole('button', { name: /^Esquecer: / }).click();
+    await expect(chat(page).locator('[data-chat-learned]')).toHaveCount(0);
+    await expect(page.getByRole('main').getByText('O Portal de Pagamentos MM manda as baixas para o SAP toda noite')).toHaveCount(0);
+  });
+
   test('mandar mensagem para alguém vira "Para aprovar", no chat e no sino; recusar não envia', async ({ page }) => {
     await page.goto('/');
     await page.keyboard.press('Control+j');

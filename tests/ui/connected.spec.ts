@@ -229,7 +229,6 @@ test.describe('a pré-validação e o Cérebro', () => {
 
     await controller.getByRole('link', { name: 'Guardado no cérebro.' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Cérebro' })).toBeVisible();
-    await page.locator('label', { has: page.getByRole('radio', { name: 'Lista' }) }).click();
     await expect(page.getByRole('listitem').filter({ hasText: 'PedidosQuery.cs' })).toContainText('A IA tinha dito: “A consulta da lista precisa aceitar o centro de custo.”');
     await expect(page.getByRole('listitem').filter({ hasText: 'Sim, pode escolher vários.' })).toBeVisible();
   });
@@ -260,7 +259,6 @@ test.describe('a pré-validação e o Cérebro', () => {
 
   test('no Cérebro dá para buscar e ensinar à mão, e uma nota pode ser mudada ou esquecida', async ({ page }) => {
     await page.goto('/#cerebro');
-    await page.locator('label', { has: page.getByRole('radio', { name: 'Lista' }) }).click();
     await expect(page.getByText('9 notas')).toBeVisible();
     await page.getByRole('searchbox', { name: 'Buscar nas notas' }).fill('pdf');
     await expect(page.getByText('3 notas', { exact: true })).toBeVisible();
@@ -286,7 +284,6 @@ test.describe('a pré-validação e o Cérebro', () => {
 
   test('o Cérebro se monta sozinho a partir dos projetos escolhidos, e diz o que já leu de cada repositório', async ({ page }) => {
     await page.goto('/#cerebro');
-    await page.locator('label', { has: page.getByRole('radio', { name: 'Lista' }) }).click();
     const study = page.getByRole('region', { name: 'O que já li dos seus projetos' });
     await expect(study).toContainText('Você não precisa ensinar nada.');
     const portal = study.getByRole('region', { name: 'Portal de Pagamentos MM' });
@@ -305,7 +302,6 @@ test.describe('a pré-validação e o Cérebro', () => {
 
   test('o Cérebro mostra o que aprendeu na semana, só pergunta o que não consegue decidir e guarda o que arquivou', async ({ page }) => {
     await page.goto('/#cerebro');
-    await page.locator('label', { has: page.getByRole('radio', { name: 'Lista' }) }).click();
     // Duas notas discordam, e a nova veio de outra pessoa: a pessoa resolve com um clique.
     const review = page.getByRole('region', { name: 'Para conferir' });
     await expect(review).toContainText('Os PDFs do Portal agora são gerados no portal-web.');
@@ -478,7 +474,6 @@ test.describe('a IA local', () => {
 
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Inteligência' }).click();
     await page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Cérebro' }).click();
-    await page.locator('label', { has: page.getByRole('radio', { name: 'Lista' }) }).click();
     const learned = page.getByRole('region', { name: 'Aprendi esta semana' });
     const same = learned.getByRole('listitem').filter({ hasText: 'A IA local viu que esta nota dizia o mesmo que outra' });
     await expect(same.getByText('IA local', { exact: true })).toBeVisible();

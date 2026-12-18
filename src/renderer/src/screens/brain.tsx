@@ -1,5 +1,5 @@
 import { AgentsMdButton } from '@/components/agents-md';
-import { Brain, Flame, FolderGit2, FolderOpen, List, Network, Plus, RefreshCw, Search, Sparkles, Undo2 } from 'lucide-react';
+import { Brain, Flame, FolderGit2, FolderOpen, Plus, RefreshCw, Search, Sparkles, Undo2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { BrainEvent, BrainNote, NoteKind, RepositoryDef, SystemDef } from '@shared/domain/model';
@@ -14,8 +14,7 @@ import { FirstDayLink } from '@/components/sub-nav';
 import { hrefFor } from '@/lib/router';
 import { EmptyState, HelpTip } from '@/components/help';
 import { t } from '@/textos';
-import { BrainMapView } from '@/components/brain-map/map-view';
-import { NoteBody, shortOf, studyLine } from '@/components/brain-map/details';
+import { NoteBody, shortOf, studyLine } from '@/components/brain-notes';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ListSearch, Pager } from '@/components/pager';
 import { matches, pageOf } from '@shared/kernel/page';
@@ -426,30 +425,17 @@ function NotesPanel(): ReactNode {
   );
 }
 
-type BrainView = 'map' | 'list';
-
 export function BrainScreen(): ReactNode {
   const { api, open } = useApp();
-  // O mapa é a visão principal; a lista (com tudo por extenso) fica a um clique.
-  const [view, setView] = useState<BrainView>('map');
-
+  // A memória do Maestro em lista: o que espera pela pessoa, o que ele aprendeu na semana, tudo o que ele sabe e o que leu dos projetos.
   return (
     <>
       <ScreenHeader
         title={t.brain.title}
         help={<HelpTip topic="brain" />}
-        intro={t.brain.map.introShort}
+        intro={t.brain.introShort}
         actions={
           <>
-            <Segmented
-              label={t.brain.map.views}
-              value={view}
-              options={[
-                { value: 'map', label: t.brain.map.asMap, icon: <Network aria-hidden className="size-4" /> },
-                { value: 'list', label: t.brain.map.asList, icon: <List aria-hidden className="size-4" /> },
-              ]}
-              onChange={(value) => setView(value as BrainView)}
-            />
             {api.openBrainFolder ? (
               <Button icon={<FolderOpen aria-hidden className="size-4" />} onClick={() => void api.openBrainFolder?.()}>
                 {t.brain.openFolder}
@@ -466,23 +452,10 @@ export function BrainScreen(): ReactNode {
           </>
         }
       />
-      {view === 'map' ? (
-        <BrainMapView
-          aside={
-            <>
-              <ReviewPanel />
-              <LearnedPanel first={3} />
-            </>
-          }
-        />
-      ) : (
-        <>
-          <StudyPanel />
-          <ReviewPanel />
-          <LearnedPanel />
-          <NotesPanel />
-        </>
-      )}
+      <ReviewPanel />
+      <LearnedPanel />
+      <NotesPanel />
+      <StudyPanel />
     </>
   );
 }

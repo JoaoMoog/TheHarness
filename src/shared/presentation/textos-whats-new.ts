@@ -18,6 +18,25 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.122.0',
+    items: [
+      {
+        title: 'O Cérebro virou só a memória do Maestro',
+        text: 'O mapa saiu. O Cérebro agora é uma lista do que o Maestro sabe: o que espera você conferir, o que ele aprendeu na semana (com Desfazer), todas as notas e o que ele leu dos repositórios.',
+        go: { label: 'Ver o Cérebro', to: { screen: 'brain' } },
+      },
+      {
+        title: 'O que você conta na conversa fica guardado',
+        text: 'Conte ao Maestro como as coisas funcionam ("lembra que o Pagamentos manda as baixas para o SAP") e ele guarda, depois de conferir que não é segredo, dado pessoal nem coisa do dia. A resposta mostra o que ficou, com "Esquecer". As suas respostas às perguntas dos agentes nas tarefas já viravam nota.',
+        go: { label: 'Abrir a conversa', to: 'chat' },
+      },
+      {
+        title: 'O que se aprende num sistema vale no sistema ligado a ele',
+        text: 'Uma nota do Pagamentos que fala do SAP agora vai junto também com as tarefas do SAP. Os agentes leem a memória antes de trabalhar em qualquer tarefa.',
+      },
+    ],
+  },
+  {
     version: '0.121.0',
     items: [
       {

@@ -643,7 +643,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     // As notas sobre o assunto do pedido, pelas palavras dele e, com a IA local, pelo sentido.
     const matching = (meaning: ReadonlyMap<string, number> | undefined): BrainNote[] =>
       pickNotes(snapshot.brain, {
-        systemId: system.id,
+        systemId: system.id, systemName: system.name,
         repositoryIds: repositories.map((repository) => repository.id),
         text,
         exclude: inSummary,

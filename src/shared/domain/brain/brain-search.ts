@@ -51,6 +51,12 @@ export function bm25<T>(documents: readonly T[], stemsOfDocument: (document: T) 
 /** Do que um pedido trata, para escolher as notas. */
 export interface NoteContext {
   systemId?: string;
+  /**
+   * O nome do sistema do pedido. Uma nota de outro sistema que fala dele por
+   * nome também vale aqui ("o Pagamentos manda as baixas para o SAP" serve a
+   * uma tarefa do SAP): o que o Maestro aprendeu num lugar vale onde ele toca.
+   */
+  systemName?: string;
   repositoryIds: readonly string[];
   /** O que o pedido diz: título, descrição, pendências, quem pediu. */
   text: string;
@@ -111,9 +117,21 @@ function alike(a: BrainNote, b: BrainNote): boolean {
   return shared / (left.size + right.size - shared || 1) >= ALIKE;
 }
 
-/** Notas em uso, sobre o sistema do pedido ou sobre nenhum. */
-const usable = (note: BrainNote, systemId: string | undefined): boolean =>
-  note.status === 'active' && !(note.systemId && systemId && note.systemId !== systemId);
+/** Verdadeiro quando a nota fala do sistema pelo nome (todas as palavras do nome aparecem nela). */
+export function mentionsSystem(note: Pick<BrainNote, 'text'>, systemName: string | undefined): boolean {
+  const name = systemName ? stemsOf(systemName) : [];
+  if (name.length === 0) return false;
+  const said = new Set(stemsOf(note.text));
+  return name.every((stem) => said.has(stem));
+}
+
+/** De outro sistema, mas falando do sistema do pedido pelo nome. */
+const fromNeighbour = (note: BrainNote, context: NoteContext): boolean =>
+  Boolean(note.systemId && context.systemId && note.systemId !== context.systemId && mentionsSystem(note, context.systemName));
+
+/** Notas em uso, sobre o sistema do pedido, sobre nenhum, ou de outro sistema que fala dele. */
+const usable = (note: BrainNote, context: NoteContext): boolean =>
+  note.status === 'active' && (!(note.systemId && context.systemId && note.systemId !== context.systemId) || fromNeighbour(note, context));
 
 /** Escolhe, em ordem, o que cabe nos limites, deixando de fora o que diz o mesmo que uma nota já escolhida. */
 function within(notes: readonly BrainNote[], limits: NoteLimits): BrainNote[] {
@@ -131,7 +149,7 @@ function within(notes: readonly BrainNote[], limits: NoteLimits): BrainNote[] {
 
 /** As notas que vão junto com um pedido: as que tratam dele, as mais úteis primeiro, dentro dos limites. */
 export function pickNotes(notes: readonly BrainNote[], context: NoteContext, limits: NoteLimits = NOTE_LIMITS): BrainNote[] {
-  const candidates = notes.filter((note) => usable(note, context.systemId) && !context.exclude?.has(note.id));
+  const candidates = notes.filter((note) => usable(note, context) && !context.exclude?.has(note.id));
   const query = stemsOf(context.text);
   const asked = new Set(query);
   const ranked = bm25(candidates, noteStems, query);
@@ -143,11 +161,14 @@ export function pickNotes(notes: readonly BrainNote[], context: NoteContext, lim
     // O sentido só acha mais: uma nota que trata do pedido pelas palavras fica com o que as palavras dão.
     const words = Math.max(byWords, wordsByMeaning(context.meaning?.get(note.id) ?? 0));
     const repositories = note.repositoryIds.filter((id) => context.repositoryIds.includes(id)).length;
-    if (words === 0 && repositories === 0) return [];
+    // Uma nota de outro sistema que fala deste pelo nome já trata do pedido.
+    const neighbour = fromNeighbour(note, context);
+    if (words === 0 && repositories === 0 && !neighbour) return [];
     if (note.trust === 'low' && words < CLEARLY) return [];
     const total =
       words * 5 +
       (note.systemId && note.systemId === context.systemId ? 1.5 : 0) +
+      (neighbour ? 1.5 : 0) +
       Math.min(repositories, 2) * 1.5 +
       TRUST_POINTS[note.trust] +
       Math.min(note.uses, 5) * 0.1;

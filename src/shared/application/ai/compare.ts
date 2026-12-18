@@ -73,7 +73,7 @@ export function compareActions(host: CompareHost): CompareActions {
       const text = [task.title, task.summary, ...task.acceptance].join('\n');
       const summary = systemSummary(snapshot.brain, system.id);
       const inSummary = new Set(summary.map((note) => note.id));
-      const notes = [...summary, ...pickNotes(snapshot.brain, { systemId: system.id, repositoryIds: readable.map((each) => each.id), text, exclude: inSummary })];
+      const notes = [...summary, ...pickNotes(snapshot.brain, { systemId: system.id, systemName: system.name, repositoryIds: readable.map((each) => each.id), text, exclude: inSummary })];
       const maxCredits = Math.min(SIDE_CREDITS, Number(variableValue(snapshot.variables, 'COPILOT_LIMITE_CREDITOS')) || SIDE_CREDITS);
 
       async function side(model: string): Promise<ModelComparisonSide> {

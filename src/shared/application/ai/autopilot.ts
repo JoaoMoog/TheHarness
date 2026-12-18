@@ -219,7 +219,7 @@ export function autopilotActions(host: AutopilotHost): AutopilotActions {
     const text = [task.title, task.summary, ...task.acceptance, ...followUps].join('\n');
     const summary = systemSummary(snapshot.brain, system.id);
     const inSummary = new Set(summary.map((note) => note.id));
-    const matching = pickNotes(snapshot.brain, { systemId: system.id, repositoryIds: repositories.map((repository) => repository.id), text, exclude: inSummary });
+    const matching = pickNotes(snapshot.brain, { systemId: system.id, systemName: system.name, repositoryIds: repositories.map((repository) => repository.id), text, exclude: inSummary });
     return {
       task: { title: task.title, summary: task.summary, acceptance: task.acceptance, requestedBy: task.requestedBy, followUps },
       systemName: system.name,

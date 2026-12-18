@@ -92,6 +92,8 @@ export interface ChatReply {
   /** O que mostrar como cartão, no máximo três. */
   cards: ChatCardRef[];
   action?: ChatAction;
+  /** O que a conversa ensinou ao Cérebro (o juiz aceitou): cada nota, para a pessoa ver e esquecer com um clique. */
+  learned?: Array<{ noteId: string; text: string }>;
   credits?: number;
   model?: string;
 }

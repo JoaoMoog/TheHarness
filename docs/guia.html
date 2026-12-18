@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.121.0</title>
+<title>Guia do Maestro 0.122.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -177,7 +177,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <tr><td>Ambientes</td><td>O que está em desenvolvimento, homologação e produção, lado a lado, e o que só existe num deles.</td><td>Quando aparecer um commit fora do lugar, leve-o de volta para a dev.</td></tr>
 <tr><td>Pipelines</td><td>Uma pipeline por linha, agrupadas por projeto do Azure DevOps: a última execução de cada uma (de qualquer pessoa) e a etapa em que parou.</td><td>Use &quot;Pedem atenção&quot; para ver as que falharam ou esperam aprovação. Clique numa linha para ver as etapas e rodar.</td></tr>
 <tr><td>Agentes</td><td>Os agentes de IA que trabalham com você, o que cada um deve e não deve fazer, e o modelo de cada um.</td><td>Edite um agente ou o fluxo de um tipo de card para mudar como a IA trabalha.</td></tr>
-<tr><td>Cérebro</td><td>O que a IA sabe dos seus projetos: o que ela leu dos repositórios e o que você ensinou.</td><td>Ensine algo novo ou corrija uma nota; os agentes leem daqui antes de trabalhar.</td></tr>
+<tr><td>Cérebro</td><td>A memória do Maestro: o que ele leu dos repositórios, o que você respondeu aos agentes e o que contou na conversa.</td><td>Confira o que ele aprendeu, corrija ou esqueça uma nota; os agentes leem daqui antes de trabalhar em qualquer tarefa.</td></tr>
 <tr><td>Custos</td><td>Quanto a IA gastou, se o mês cabe no orçamento e em que trabalho, sistema e tarefa o dinheiro foi.</td><td>Defina um orçamento para o sino avisar antes de passar. Se um trabalho gasta demais, troque o modelo do agente em Agentes.</td></tr>
 <tr><td>Qualidade</td><td>Onde o trabalho fica parado: quanto tempo as suas tarefas passaram em cada etapa (programando, esperando revisão, homologação, a próxima subida, outra pessoa) e qual foi o maior gargalo. Conta em horas úteis, a partir do que o Maestro já registra.</td><td>Olhe o maior gargalo e a dica embaixo dele. Clique numa tarefa parada para destravar. Os bugs que voltaram e as regras da revisão ficam logo abaixo.</td></tr>
 <tr><td>Conexões</td><td>Onde o Maestro se liga ao Azure DevOps, à IA (o seu GitHub Copilot), à AWS, às pastas e ao calendário.</td><td>Cada conexão diz o que ela liga no app. Sem nenhuma, o Maestro guarda tudo neste computador.</td></tr>
@@ -200,6 +200,12 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.122.0</h3>
+<ul class="news">
+<li><b>O Cérebro virou só a memória do Maestro.</b> O mapa saiu. O Cérebro agora é uma lista do que o Maestro sabe: o que espera você conferir, o que ele aprendeu na semana (com Desfazer), todas as notas e o que ele leu dos repositórios.</li>
+<li><b>O que você conta na conversa fica guardado.</b> Conte ao Maestro como as coisas funcionam (&quot;lembra que o Pagamentos manda as baixas para o SAP&quot;) e ele guarda, depois de conferir que não é segredo, dado pessoal nem coisa do dia. A resposta mostra o que ficou, com &quot;Esquecer&quot;. As suas respostas às perguntas dos agentes nas tarefas já viravam nota.</li>
+<li><b>O que se aprende num sistema vale no sistema ligado a ele.</b> Uma nota do Pagamentos que fala do SAP agora vai junto também com as tarefas do SAP. Os agentes leem a memória antes de trabalhar em qualquer tarefa.</li>
+</ul>
 <h3>0.121.0</h3>
 <ul class="news">
 <li><b>Compartilhe a sua configuração com o time.</b> Em Ajustes › Compartilhar, &quot;Exportar configuração&quot; salva num arquivo o seu jeito de trabalhar: projetos, boards, repositórios e branches, agentes, Sala e o resto. Quem recebe clica em &quot;Aplicar configuração&quot; (também nos Primeiros passos) e o Maestro fica igual. Os projetos que faltam já vêm marcados ao entrar no Azure. Logins e tokens nunca vão.</li>
@@ -217,10 +223,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <ul class="news">
 <li><b>A Sala ficou arrumada e fixa.</b> Cada cartão tem o seu lugar. No monitor grande são três colunas: ambientes e próximas subidas, o &quot;Agora&quot; e o time. No notebook o time fica embaixo das subidas. Mover os cartões à mão saiu; aumentar e diminuir pelo canto continua.</li>
 <li><b>Serviços no Datadog virou um número.</b> No alto da Sala, ao lado dos outros indicadores: quantos serviços pedem atenção e quantos estão em alerta. Um clique abre a lista inteira.</li>
-</ul>
-<h3>0.118.0</h3>
-<ul class="news">
-<li><b>Filtrar e agrupar por Iniciativa e Épico.</b> Em Tarefas, o botão &quot;Iniciativa / Épico&quot; mostra só o que está dentro das que você marcar, nas suas tarefas e em &quot;Todo o board&quot;. Em lista, &quot;Agrupar&quot; junta tudo por Iniciativa ou por Épico.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -336,7 +338,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.121.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.122.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

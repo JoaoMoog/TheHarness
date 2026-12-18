@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Copy, MapPin, Pencil, ShieldAlert, ShieldCheck, Sparkles, Undo2, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRight, Brain, Check, Copy, MapPin, Pencil, ShieldAlert, ShieldCheck, Sparkles, Undo2, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ChatAction, ChatCardRef, ChatReply, ChatRequest, ChatSettingChange } from '@shared/domain/chat/model';
@@ -8,7 +8,7 @@ import { usd } from '@shared/presentation/textos-costs';
 import { PinButton } from '@/components/habits';
 import { Button, TextArea, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
-import { navigate } from '@/lib/router';
+import { hrefFor, navigate } from '@/lib/router';
 import { commandHow, commandLabel, useObey } from '@/lib/room-command';
 import { startGuide, updateMessage } from '@/lib/chat';
 import type { ChatMessage } from '@/lib/chat';
@@ -51,7 +51,37 @@ export function ReplyView({ message, autoSpeak, asked }: { message: ChatMessage;
           ))}
         </ul>
       ) : null}
+      {reply.learned && reply.learned.length > 0 ? <LearnedView learned={reply.learned} /> : null}
       <ReplyFooter reply={reply} text={reply.text} autoSpeak={autoSpeak} pin={!reply.action && asked ? asked : undefined} />
+    </div>
+  );
+}
+
+/** O que a conversa guardou na memória do Maestro, cada coisa com "Esquecer". */
+function LearnedView({ learned }: { learned: NonNullable<ChatReply['learned']> }): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const r = ch.remembered;
+  const kept = learned.filter((each) => snapshot.brain.some((note) => note.id === each.noteId));
+  if (kept.length === 0) return null;
+  return (
+    <div data-chat-learned className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-3">
+      <span className="flex items-center gap-2 text-caption font-semibold text-muted-foreground">
+        <Brain aria-hidden className="size-3.5" />
+        {r.title}
+      </span>
+      <ul className="flex flex-col gap-1">
+        {kept.map((each) => (
+          <li key={each.noteId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="min-w-0 flex-1 basis-48 break-words">{each.text}</span>
+            <Button size="sm" variant="ghost" aria-label={r.forgetNamed(each.text)} onClick={() => void api.removeNote(each.noteId).then(() => notify(r.forgotten))}>
+              {r.forget}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <a href={hrefFor({ screen: 'brain' })} className="self-start text-caption font-medium underline-offset-2 hover:underline">
+        {r.see}
+      </a>
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BrainNote, Task } from '@shared/domain/model';
 import { stemsOf } from '@shared/domain/brain/brain';
 import { brainPages } from '@shared/domain/brain/brain-pages';
-import { bm25, noteLabel, pickNotes, similarOf, similarTasks, systemSummary } from '@shared/domain/brain/brain-search';
+import { bm25, mentionsSystem, noteLabel, pickNotes, similarOf, similarTasks, systemSummary } from '@shared/domain/brain/brain-search';
 import { organizePrompt, prevalidationPrompt } from '../../src/main/adapters/ai/prompts';
 
 const AT = '2026-11-25T12:00:00.000Z';
@@ -64,6 +64,19 @@ describe('o bibliotecário', () => {
     expect(pickNotes(notes, { systemId: 'portal', repositoryIds: [], text: 'O total do extrato em PDF precisa vir em negrito.' }).map((each) => each.id)).toEqual(['pdf']);
     // Já vai no resumo: não duas vezes.
     expect(pickNotes(notes, { systemId: 'portal', repositoryIds: [], text: 'O total do extrato em PDF.', exclude: new Set(['pdf']) }).map((each) => each.id)).toEqual(['same']);
+  });
+
+  it('uma nota de outro sistema que fala deste pelo nome também vai (o que se aprendeu num lugar vale onde ele toca)', () => {
+    const notes = [
+      note('link', 'O Pagamentos manda as baixas para o SAP toda noite.', { systemId: 'pagamentos' }),
+      note('other', 'O Pagamentos usa fila para os boletos.', { systemId: 'pagamentos' }),
+    ];
+    // Uma tarefa do SAP, sem nenhuma palavra em comum com a nota: ela vai pelo nome.
+    expect(pickNotes(notes, { systemId: 'sap', systemName: 'SAP', repositoryIds: [], text: 'Ajustar o layout do relatório mensal.' }).map((each) => each.id)).toEqual(['link']);
+    // Sem o nome do sistema, nada muda: notas de outro sistema não vão.
+    expect(pickNotes(notes, { systemId: 'sap', repositoryIds: [], text: 'Ajustar as baixas.' })).toEqual([]);
+    expect(mentionsSystem({ text: 'Integra com o Portal de Pagamentos MM.' }, 'Portal de Pagamentos MM')).toBe(true);
+    expect(mentionsSystem({ text: 'Integra com o Portal.' }, 'Portal de Pagamentos MM')).toBe(false);
   });
 
   it('pega uma nota dita por outra pessoa só quando ela fala claramente do pedido', () => {

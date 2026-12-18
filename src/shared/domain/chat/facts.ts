@@ -8,6 +8,8 @@ import { dollarsOf } from '../tasks/cost';
 import { plainWords } from '../tasks/naming';
 import { RELEASE_ACTIVE } from '../delivery/release';
 import { cleanText, jsonIn } from '../checkin/answers';
+import { readChatIdeas } from './remember';
+import type { ChatIdea } from './remember';
 import { redactSecrets } from '../../kernel/redact';
 import { t } from '../../presentation/textos';
 import { usd } from '../../presentation/textos-costs';
@@ -294,7 +296,11 @@ export function sourcesOf(used: readonly ChatFact[]): Pick<ChatReply, 'sources' 
 }
 
 /** O que a IA respondeu, conferido: o texto e os fatos de onde saiu. `null` quando não veio uma resposta. */
-export function readChatAnswer(raw: unknown, facts: readonly ChatFact[]): { text: string; used: ChatFact[]; show: ChatFact[] } | null {
+export function readChatAnswer(
+  raw: unknown,
+  facts: readonly ChatFact[],
+  systems: readonly string[] = [],
+): { text: string; used: ChatFact[]; show: ChatFact[]; remember: ChatIdea[] } | null {
   const answer = typeof raw === 'string' ? jsonIn(raw) : raw;
   if (typeof answer !== 'object' || answer === null || Array.isArray(answer)) return null;
   const record = answer as Record<string, unknown>;
@@ -303,7 +309,7 @@ export function readChatAnswer(raw: unknown, facts: readonly ChatFact[]): { text
   const byId = new Map(facts.map((fact) => [fact.id, fact]));
   const ids = (key: string): ChatFact[] =>
     (Array.isArray(record[key]) ? record[key] : []).flatMap((id) => (typeof id === 'string' && byId.has(id) ? [byId.get(id)!] : [])).filter((fact, index, all) => all.indexOf(fact) === index);
-  return { text, used: ids('sources').slice(0, 6), show: ids('show').slice(0, 3) };
+  return { text, used: ids('sources').slice(0, 6), show: ids('show').slice(0, 3), remember: readChatIdeas(record['remember'], systems) };
 }
 
 /** A resposta sem IA: os fatos que mais têm a ver, em poucas linhas, e onde ver mais. */

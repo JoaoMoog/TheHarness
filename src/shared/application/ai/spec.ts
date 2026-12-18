@@ -63,7 +63,7 @@ export function specActions(host: SpecHost): SpecActions {
         return;
       }
       const notes = system
-        ? [...systemSummary(snapshot.brain, system.id), ...pickNotes(snapshot.brain, { systemId: system.id, repositoryIds: system.repositoryIds, text: [task.title, task.summary, ...task.acceptance].join('\n') })]
+        ? [...systemSummary(snapshot.brain, system.id), ...pickNotes(snapshot.brain, { systemId: system.id, systemName: system.name, repositoryIds: system.repositoryIds, text: [task.title, task.summary, ...task.acceptance].join('\n') })]
         : [];
       try {
         const answer = await ai.assist(

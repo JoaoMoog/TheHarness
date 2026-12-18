@@ -102,7 +102,7 @@ test.describe('novidades desta versão', () => {
     await expect(news).toBeVisible({ timeout: 10_000 });
     await expect(news.getByText(/novidades de \d+ versões, num resumo só/)).toBeVisible();
     await expect(news.getByRole('heading', { name: /Em Inteligência/ })).toBeVisible();
-    await expect(news.getByText('Os agentes ganharam cara e nome')).toBeVisible();
+    await expect(news.getByText('O Cérebro virou só a memória do Maestro')).toBeVisible();
     await expect(news.getByText('Gestão de release: tudo o que sobe numa tela')).toBeVisible();
     await news.getByRole('button', { name: 'Entendi' }).click();
     await expect(news).toBeHidden();

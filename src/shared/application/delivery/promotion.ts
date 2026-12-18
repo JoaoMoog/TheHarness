@@ -431,7 +431,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
       const inSummary = new Set(summaryNotes.map((note) => note.id));
       const matching = system
         ? pickNotes(snapshot.brain, {
-            systemId: system.id,
+            systemId: system.id, systemName: system.name,
             repositoryIds: snapshot.repositories.filter((repository) => inputs.some((each) => each.name === repository.name)).map((repository) => repository.id),
             text: [task.title, task.summary, ...task.acceptance, ...followUps].join('\n'),
             exclude: inSummary,

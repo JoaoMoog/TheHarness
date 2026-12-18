@@ -25,10 +25,16 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.121.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.122.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.122.0
+
+- **O Cérebro virou só a memória do Maestro.** O mapa saiu. O Cérebro agora é uma lista do que o Maestro sabe: o que espera você conferir, o que ele aprendeu na semana (com Desfazer), todas as notas e o que ele leu dos repositórios.
+- **O que você conta na conversa fica guardado.** Conte ao Maestro como as coisas funcionam ("lembra que o Pagamentos manda as baixas para o SAP") e ele guarda, depois de conferir que não é segredo, dado pessoal nem coisa do dia. A resposta mostra o que ficou, com "Esquecer". As suas respostas às perguntas dos agentes nas tarefas já viravam nota.
+- **O que se aprende num sistema vale no sistema ligado a ele.** Uma nota do Pagamentos que fala do SAP agora vai junto também com as tarefas do SAP. Os agentes leem a memória antes de trabalhar em qualquer tarefa.
 
 ### 0.121.0
 
@@ -676,7 +682,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 | Ambientes | O que está em desenvolvimento, homologação e produção, lado a lado, e o que só existe num deles. | Quando aparecer um commit fora do lugar, leve-o de volta para a dev. |
 | Pipelines | Uma pipeline por linha, agrupadas por projeto do Azure DevOps: a última execução de cada uma (de qualquer pessoa) e a etapa em que parou. | Use "Pedem atenção" para ver as que falharam ou esperam aprovação. Clique numa linha para ver as etapas e rodar. |
 | Agentes | Os agentes de IA que trabalham com você, o que cada um deve e não deve fazer, e o modelo de cada um. | Edite um agente ou o fluxo de um tipo de card para mudar como a IA trabalha. |
-| Cérebro | O que a IA sabe dos seus projetos: o que ela leu dos repositórios e o que você ensinou. | Ensine algo novo ou corrija uma nota; os agentes leem daqui antes de trabalhar. |
+| Cérebro | A memória do Maestro: o que ele leu dos repositórios, o que você respondeu aos agentes e o que contou na conversa. | Confira o que ele aprendeu, corrija ou esqueça uma nota; os agentes leem daqui antes de trabalhar em qualquer tarefa. |
 | Custos | Quanto a IA gastou, se o mês cabe no orçamento e em que trabalho, sistema e tarefa o dinheiro foi. | Defina um orçamento para o sino avisar antes de passar. Se um trabalho gasta demais, troque o modelo do agente em Agentes. |
 | Qualidade | Onde o trabalho fica parado: quanto tempo as suas tarefas passaram em cada etapa (programando, esperando revisão, homologação, a próxima subida, outra pessoa) e qual foi o maior gargalo. Conta em horas úteis, a partir do que o Maestro já registra. | Olhe o maior gargalo e a dica embaixo dele. Clique numa tarefa parada para destravar. Os bugs que voltaram e as regras da revisão ficam logo abaixo. |
 | Conexões | Onde o Maestro se liga ao Azure DevOps, à IA (o seu GitHub Copilot), à AWS, às pastas e ao calendário. | Cada conexão diz o que ela liga no app. Sem nenhuma, o Maestro guarda tudo neste computador. |

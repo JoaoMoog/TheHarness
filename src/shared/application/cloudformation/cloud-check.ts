@@ -119,7 +119,7 @@ export function cloudCheckActions(host: CloudCheckHost): CloudCheckActions {
     const summary = system ? systemSummary(snapshot.brain, system.id) : [];
     const inSummary = new Set(summary.map((note) => note.id));
     const matching = system
-      ? pickNotes(snapshot.brain, { systemId: system.id, repositoryIds: repositories.map((repository) => repository.id), text: [task.title, task.summary, ask.question ?? ''].join('\n'), exclude: inSummary })
+      ? pickNotes(snapshot.brain, { systemId: system.id, systemName: system.name, repositoryIds: repositories.map((repository) => repository.id), text: [task.title, task.summary, ask.question ?? ''].join('\n'), exclude: inSummary })
       : [];
     const instructions = guideText(snapshot.settings, 'cloudformation');
     const prevalidation = task.prevalidation;
