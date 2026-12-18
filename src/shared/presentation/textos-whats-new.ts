@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.104.0',
+    items: [
+      {
+        title: 'Sessões do VS Code mais curtas',
+        text: 'Cada sessão mostra como título o que você pediu ao Copilot, limpo, e uma linha com ícones (quando, pedidos, repositório, commits). "Parece o pedido de..." só aparece quando o assunto bate de verdade.',
+        go: { label: 'Ver as sessões', to: { modal: 'code-sessions' } },
+      },
+    ],
+  },
+  {
     version: '0.103.0',
     items: [
       {

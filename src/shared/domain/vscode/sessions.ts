@@ -194,7 +194,11 @@ export function cleanPrompt(value: string): string {
     .replace(/<(attachments?|context|reminder|system[-_]?\w*|current_datetime|environment_info|workspace_info|editor_context|instructions|custom_instructions|tool_\w+|prompt_\w+)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/```[\s\S]*?(```|$)/g, ' ‹código› ')
     .replace(/#file:(?:"([^"]+)"|(\S+))/g, (_all, quoted: string | undefined, bare: string | undefined) => (quoted ?? bare ?? '').replace(/^.*[\\/]/, '').replace(/[:#]\d+(-\d+)?$/, ''))
-    .replace(/\[([^\]]+)\]\((?:file|vscode-file):[^)]*\)/g, '$1');
+    .replace(/\[([^\]]+)\]\((?:file|vscode-file):[^)]*\)/g, '$1')
+    // As variáveis e os participantes do chat (#attachments, #codebase, #sym:X, @workspace...) não são o pedido.
+    .replace(/#(?:sym|folder|symbol):(\S+)/g, (_all, name: string) => name.replace(/^.*[\\/]/, ''))
+    .replace(/(^|\s)#(?:attachments?|codebase|selection|editor|terminalSelection|terminalLastCommand|changes|problems|fetch|usages|searchResults|githubRepo|vscodeAPI|extensions|testFailure|findTestFiles|runCommands|runTasks|runTests|search|think|todos|new|edit|editFiles|openSimpleBrowser|prompt:\S+|instructions:\S+)\b/gi, '$1')
+    .replace(/(^|\s)@(?:workspace|vscode|terminal|github|azure|copilot)\b/gi, '$1');
   const lines = text
     .split('\n')
     .map((line) => line.replace(/[ \u00a0]+/g, ' ').trim())
@@ -208,6 +212,19 @@ export function shortPrompt(value: string): string {
   const clean = cleanPrompt(value);
   return clean.length > PROMPT_CHARS ? `${clean.slice(0, PROMPT_CHARS - 1).trimEnd()}…` : clean;
 }
+
+/**
+ * O que aparece como título da sessão na lista: o que a pessoa pediu (a
+ * primeira linha do primeiro pedido, limpa), e só sem pedido o título que o
+ * VS Code deu (que pode vir com #attachments e marcas assim).
+ */
+export function sessionHeadline(session: Pick<CodeSession, 'prompts' | 'title'>): string {
+  const firstLine = (text: string): string => text.split('\n').map((line) => line.trim()).find(Boolean) ?? '';
+  const asked = firstLine(cleanPrompt(session.prompts[0] ?? '')).replace(/[\s:,;-]+$/, '');
+  const text = asked || firstLine(cleanPrompt(session.title)) || session.title;
+  return text.length > HEADLINE_CHARS ? `${text.slice(0, HEADLINE_CHARS - 1).trimEnd()}…` : text;
+}
+const HEADLINE_CHARS = 140;
 
 /** O título de uma sessão sem título: a primeira linha do primeiro pedido, curta. */
 export function titleOf(prompts: readonly string[]): string {
@@ -522,6 +539,10 @@ export function meaningfulWords(value: string): Set<string> {
   );
 }
 
+/** "Parece o pedido de...": quantas palavras em comum, no mínimo, e que parte do menor dos dois textos. */
+const MAYBE_MIN_WORDS = 4;
+const MAYBE_MIN_SHARE = 0.35;
+
 /** Quantas palavras dois textos dividem. */
 function shared(a: Set<string>, b: Set<string>): number {
   let count = 0;
@@ -602,8 +623,14 @@ export function linkCodeSessions(input: LinkInput): LinkedCodeSession[] {
     let maybeRequest: LinkedCodeSession['maybeRequest'];
     if (!task && !cardId) {
       const words = meaningfulWords(said);
-      const best = loose.map((each) => ({ ...each, score: shared(words, each.words) })).sort((a, b) => b.score - a.score)[0];
-      if (best && best.score >= 2) maybeRequest = { inboxId: best.item.id, ...(best.item.from ? { from: best.item.from } : {}), text: best.item.text.slice(0, 200) };
+      // Só quando é claramente o mesmo assunto (18/12, João: ligava a pedido de outra pessoa): muitas palavras em comum,
+      // a maior parte do pedido, e um só candidato forte (dois parecidos = não dá para saber).
+      const strong = loose
+        .map((each) => ({ ...each, score: shared(words, each.words) }))
+        .filter((each) => each.score >= MAYBE_MIN_WORDS && each.score / Math.max(1, Math.min(each.words.size, words.size)) >= MAYBE_MIN_SHARE)
+        .sort((a, b) => b.score - a.score);
+      const best = strong.length === 1 || (strong.length > 1 && strong[0]!.score > strong[1]!.score + 1) ? strong[0] : undefined;
+      if (best) maybeRequest = { inboxId: best.item.id, ...(best.item.from ? { from: best.item.from } : {}), text: best.item.text.slice(0, 200) };
     }
 
     const reasons = bigReasons(session, mine.length);

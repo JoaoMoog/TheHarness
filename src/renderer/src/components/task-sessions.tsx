@@ -2,7 +2,7 @@ import { Bot, Clock, GitBranch, GitCommitHorizontal, MessageSquare, Terminal } f
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Task } from '@shared/domain/model';
-import { sessionsOfTask } from '@shared/domain/vscode/sessions';
+import { sessionHeadline, sessionsOfTask } from '@shared/domain/vscode/sessions';
 import { halfHours, realDayFrom } from '@shared/domain/vscode/real-time';
 import type { RealPipeline, RealSource } from '@shared/domain/vscode/real-time';
 import { workWindow } from '@shared/domain/tasks/work-log';
@@ -48,7 +48,7 @@ export function TaskCodeSessions({ task }: { task: Task }): ReactNode {
                 <li key={session.id} className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
                   <p className="flex items-start gap-2 text-sm font-medium">
                     <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-kind-agent" />
-                    <span className="min-w-0 break-words">{session.title}</span>
+                    <span className="min-w-0 break-words">{sessionHeadline(session)}</span>
                   </p>
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-6 text-caption text-muted-foreground">
                     <span>

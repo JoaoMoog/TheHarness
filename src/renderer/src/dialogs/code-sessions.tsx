@@ -1,8 +1,8 @@
-import { Bot, Check, Clock, FileCode2, GitBranch, GitCommitHorizontal, Link2, MessageSquare, MessageSquarePlus, RefreshCw, SquareKanban, Terminal, Undo2, X } from 'lucide-react';
+import { Bot, Check, Clock, FolderGit2, Inbox, FileCode2, GitCommitHorizontal, Link2, MessageSquare, MessageSquarePlus, RefreshCw, SquareKanban, Terminal, Undo2, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { LinkedCodeSession } from '@shared/domain/vscode/sessions';
-import { bigWithoutCard, fileName, systemOfSession } from '@shared/domain/vscode/sessions';
+import { bigWithoutCard, fileName, sessionHeadline, systemOfSession } from '@shared/domain/vscode/sessions';
 import { calendarDaysBetween, toLocalDateString } from '@shared/kernel/time';
 import { halfHours, realDayFrom } from '@shared/domain/vscode/real-time';
 import { pageOf } from '@shared/kernel/page';
@@ -33,6 +33,11 @@ type Filter = 'all' | 'big' | 'loose' | 'linked';
 const hasCard = (session: LinkedCodeSession): boolean => session.cardId !== undefined || session.taskId !== undefined;
 
 function filtered(sessions: readonly LinkedCodeSession[], filter: Filter): LinkedCodeSession[] {
+  // As mais novas primeiro, para os grupos (Hoje, Ontem...) não se repetirem.
+  return pick(sessions, filter).sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+}
+
+function pick(sessions: readonly LinkedCodeSession[], filter: Filter): LinkedCodeSession[] {
   switch (filter) {
     case 'big':
       return bigWithoutCard({ at: '', places: [], sessions: [...sessions] });
@@ -215,34 +220,41 @@ function SessionRow({ session, notify }: { session: LinkedCodeSession; notify: (
     >
       <div className="flex flex-wrap items-start gap-2">
         <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-kind-agent" />
-        <p className="min-w-0 flex-1 text-sm font-medium break-words">{session.title}</p>
-        {session.big && !linked && !session.noCard ? <Pill tone="warn">{s.big}</Pill> : null}
+        <p className="min-w-0 flex-1 text-sm font-medium break-words" title={session.title}>
+          {sessionHeadline(session)}
+        </p>
+        {session.big && !linked && !session.noCard ? (
+          <span title={`${s.bigNoCard} ${session.bigWhy.map(s.bigWhy).join(', ')}`}>
+            <Pill tone="warn">{s.big}</Pill>
+          </span>
+        ) : null}
         {session.cardId !== undefined ? (
-          <Pill tone="info" icon={<SquareKanban aria-hidden className="size-3" />}>
-            {`${s.card(session.cardId)}${task ? ` ${task.title}` : ''}`}
-          </Pill>
+          <span title={session.linkedBy ? s.linkedBy[session.linkedBy] : undefined}>
+            <Pill tone="info" icon={<SquareKanban aria-hidden className="size-3" />}>
+              {`${s.card(session.cardId)}${task ? ` ${task.title}` : ''}`}
+            </Pill>
+          </span>
         ) : task ? (
-          <Pill tone="info">{task.title}</Pill>
+          <span title={session.linkedBy ? s.linkedBy[session.linkedBy] : undefined}>
+            <Pill tone="info">{task.title}</Pill>
+          </span>
         ) : session.noCard ? (
           <Pill tone="neutral">{s.noCardNoted}</Pill>
         ) : null}
       </div>
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
-        <span>
-          {session.app} · {s.mode(session.mode)}
-        </span>
-        <span aria-hidden>·</span>
-        <span>
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-6 text-caption text-muted-foreground">
+        <span className="inline-flex items-center gap-1" title={`${session.app} · ${s.mode(session.mode)}`}>
+          <Clock aria-hidden className="size-3" />
           {dayLabel(new Date(session.startedAt), now)} {s.span(session)}
         </span>
-        <span aria-hidden>·</span>
-        <span>{s.turns(session.turns)}</span>
-        <span aria-hidden>·</span>
-        <span>{session.repositoryName ?? s.noRepo}</span>
-        {session.branchSeen ? (
-          <span className="inline-flex items-center gap-1">
-            <GitBranch aria-hidden className="size-3" />
-            <Code>{session.branchSeen}</Code>
+        <span className="inline-flex items-center gap-1" title={s.turns(session.turns)}>
+          <MessageSquare aria-hidden className="size-3" />
+          {session.turns}
+        </span>
+        {session.repositoryName ? (
+          <span className="inline-flex items-center gap-1" title={session.branchSeen ? `${session.repositoryName} · ${session.branchSeen}` : session.repositoryName}>
+            <FolderGit2 aria-hidden className="size-3" />
+            {session.repositoryName}
           </span>
         ) : null}
         {session.commits.length > 0 ? (
@@ -251,15 +263,18 @@ function SessionRow({ session, notify }: { session: LinkedCodeSession; notify: (
             {s.commits(session.commits.length)}
           </span>
         ) : null}
+        {session.request ? (
+          <span className="inline-flex items-center gap-1 text-foreground">
+            <Inbox aria-hidden className="size-3" />
+            {s.request(session.request.from, session.request.chat, session.request.source)}
+          </span>
+        ) : session.maybeRequest ? (
+          <span className="inline-flex items-center gap-1 text-foreground" title={session.maybeRequest.text}>
+            <Inbox aria-hidden className="size-3" />
+            {s.maybeRequest(session.maybeRequest.from)}
+          </span>
+        ) : null}
       </p>
-      {session.request || session.maybeRequest || session.linkedBy || (session.big && !linked && !session.noCard) ? (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
-          {session.request ? <span className="text-foreground">{s.request(session.request.from, session.request.chat, session.request.source)}</span> : null}
-          {session.maybeRequest ? <span className="text-foreground">{s.maybeRequest(session.maybeRequest.from)}</span> : null}
-          {session.linkedBy ? <span className="text-muted-foreground">{s.linkedBy[session.linkedBy]}</span> : null}
-          {session.big && !linked && !session.noCard ? <span className="text-muted-foreground">{`${s.bigNoCard} (${session.bigWhy.map(s.bigWhy).join(', ')})`}</span> : null}
-        </p>
-      ) : null}
 
       {step.kind === 'link' ? (
         <form

@@ -128,8 +128,9 @@ test.describe('sessões do VS Code', () => {
     await dialog.locator('label', { has: page.getByRole('radio', { name: 'Com card' }) }).click();
     const limite = dialog.locator('[data-session="sessao-limite-noite"]');
     await expect(limite).toContainText('#4521');
-    await expect(limite).toContainText('citou o número do card');
-    await expect(dialog.locator('[data-session="sessao-segunda-via"]')).toContainText('pela branch');
+    // Como ligou fica no "i" do selo, para a linha ficar curta.
+    await expect(limite.locator('[title="citou o número do card"]')).toBeVisible();
+    await expect(dialog.locator('[data-session="sessao-segunda-via"]').locator('[title="pela branch"]')).toBeVisible();
 
     await limite.getByRole('button', { name: 'Registrar no card' }).click();
     await expect(limite).toContainText('Sessão do GitHub Copilot no VS Code');
@@ -141,7 +142,8 @@ test.describe('sessões do VS Code', () => {
     await page.goto('/#tarefa-4521');
     await page.getByRole('tab', { name: /Detalhes/ }).click();
     const panel = page.getByTestId('task-sessions');
-    await expect(panel).toContainText('Limite da noite no PIX');
+    // O título é o que a pessoa pediu ao Copilot.
+    await expect(panel).toContainText('o limite das 20h às 6h tem que valer por CPF');
     await expect(panel).toContainText('2 commits');
   });
 

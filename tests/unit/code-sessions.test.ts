@@ -115,7 +115,7 @@ describe('ligar as sessões', () => {
     task({ id: 't-4521', cardId: 4521, title: 'Limite do PIX', repositories: [{ repositoryId: 'portal-api', branch: 'feature/4521-limite', unsentChanges: 0, changedFiles: 0 }] as Task['repositories'] }),
     task({ id: 't-4498', cardId: 4498, title: 'Segunda via', repositories: [{ repositoryId: 'portal-api', branch: 'feature/4498-boleto', unsentChanges: 0, changedFiles: 0 }] as Task['repositories'], origin: { request: { id: 'r', text: 'x', from: 'Marina', source: 'teams', receivedAt: iso(30), chat: { name: 'Marina' } } } as Task['origin'] }),
   ];
-  const inbox: InboxItem[] = [{ id: 'in-1', text: 'O relatório de pagamentos do mês está saindo sem os estornos.', from: 'Marina Duarte', source: 'teams', receivedAt: iso(5) }];
+  const inbox: InboxItem[] = [{ id: 'in-1', text: 'O relatório de pagamentos do mês está saindo sem os estornos. O financeiro fecha na sexta.', from: 'Marina Duarte', source: 'teams', receivedAt: iso(5) }];
   const link = (sessions: CodeSession[], extra: Partial<Parameters<typeof linkCodeSessions>[0]> = {}) =>
     linkCodeSessions({ sessions, tasks, repositories: repos, inbox, decisions: [], commits: new Map(), now: NOW, ...extra });
 
@@ -145,7 +145,10 @@ describe('ligar as sessões', () => {
   });
 
   it('trabalho grande sem card, que parece um pedido solto; a decisão da pessoa manda', () => {
-    const big = session({ id: 'd', title: 'Estornos no relatório mensal', prompts: ['Inclui os estornos no relatório de pagamentos'], turns: 12, startedAt: iso(4), lastAt: iso(1) });
+    // Poucas palavras em comum não ligam a ninguém (18/12: ligava ao pedido de outra pessoa).
+    const weak = session({ id: 'w', title: 'Estornos', prompts: ['Inclui os estornos no relatório'], turns: 12, startedAt: iso(4), lastAt: iso(1) });
+    expect(link([weak])[0]!.maybeRequest).toBeUndefined();
+    const big = session({ id: 'd', title: 'Estornos no relatório mensal', prompts: ['Inclui os estornos no relatório de pagamentos do mês, o financeiro fecha na sexta'], turns: 12, startedAt: iso(4), lastAt: iso(1) });
     const [loose] = link([big]);
     expect(loose).toMatchObject({ big: true, maybeRequest: { inboxId: 'in-1', from: 'Marina Duarte' } });
     expect(loose!.bigWhy.map((each) => each.kind)).toEqual(['turns', 'hours']);

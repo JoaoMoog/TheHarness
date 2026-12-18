@@ -2743,7 +2743,7 @@ function pretendCodeSessions(clock: () => Date): NonNullable<Services['codeSessi
           mode: 'agent',
           model: 'gpt-5.5',
           prompts: [
-            'O relatório mensal de pagamentos não mostra os estornos. Acha onde eles somem.',
+            'O relatório mensal de pagamentos não mostra os estornos, e o financeiro fecha na sexta. Acha onde eles somem.',
             // Como o VS Code às vezes guarda: "\\n" escrito, anexos e #file junto do pedido (o Maestro limpa na leitura).
             'Inclui os estornos no relatório de #file:src\\relatorios\\RelatorioMensal.cs:\\n- cada um numa linha\\n- desconta do total\\n\\n<attachments><attachment id="RelatorioMensal.cs">public class RelatorioMensal { }</attachment></attachments>',
             'Cria os testes do relatório com estorno parcial e total.',

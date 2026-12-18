@@ -1,5 +1,5 @@
 import type { RepositoryDef } from '../domain/model';
-import { fileName, minutesOf } from '../domain/vscode/sessions';
+import { cleanPrompt, fileName, minutesOf, sessionHeadline } from '../domain/vscode/sessions';
 import type { BigReason, CodeSessionMode, LinkedCodeSession } from '../domain/vscode/sessions';
 import { clock, dayAndTime } from './format/dates';
 import { duration } from './format/duration';
@@ -44,7 +44,7 @@ export const sessionsTexts = {
   linkedBy: { manual: 'você ligou', 'card-number': 'citou o número do card', branch: 'pela branch' } as const,
   request: (from: string | undefined, chat: string | undefined, source: string): string =>
     source === 'teams' ? `Pedido no Teams${from ? ` de ${from}` : chat ? ` (${chat})` : ''}` : `Pedido${from ? ` de ${from}` : ''}`,
-  maybeRequest: (from: string | undefined): string => `Parece o pedido${from ? ` de ${from}` : ''} que ainda não virou card`,
+  maybeRequest: (from: string | undefined): string => `Parece o pedido${from ? ` de ${from}` : ''}`,
   noCardNoted: 'Sem card, como você disse',
   big: 'Trabalho grande',
   bigWhy: (reason: BigReason): string => {
@@ -59,7 +59,7 @@ export const sessionsTexts = {
         return plural(reason.count, 'commit', 'commits');
     }
   },
-  bigNoCard: 'Trabalho grande sem card: vale registrar?',
+  bigNoCard: 'Sem card ainda:',
   actions: {
     createCard: 'Criar card',
     createCardHint: 'Abre o rascunho do card com o que você pediu ao Copilot. Só o “Criar” manda para o Azure.',
@@ -145,7 +145,7 @@ export function tidySessionText(text: string): string {
 export function sessionCard(session: LinkedCodeSession): { title: string; summary: string; acceptance: string[]; facts: string[] } {
   const asked = session.prompts.map(tidySessionText).filter(Boolean);
   const sentence = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);
-  const title = tidySessionText(session.title).replace(/[.!?]+$/, '') || asked[0]?.slice(0, 80) || 'Trabalho no VS Code';
+  const title = tidySessionText(cleanPrompt(session.title)).replace(/[.!?:]+$/, '') || tidySessionText(sessionHeadline(session)).replace(/[.!?:]+$/, '') || asked[0]?.slice(0, 80) || 'Trabalho no VS Code';
   const summary = asked.length > 0 ? asked.map((text) => sentence(text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1))).join('\n') : sentence(title);
   const facts = [
     `Onde: ${session.app}${session.repositoryName ? `, repositório ${session.repositoryName}` : ''}${session.branchSeen ? `, branch ${session.branchSeen}` : ''}`,
