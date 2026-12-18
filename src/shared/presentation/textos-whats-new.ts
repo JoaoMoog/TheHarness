@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.122.2',
+    items: [
+      {
+        title: 'A Sala cabe com a conversa aberta',
+        text: 'Com a conversa com o Maestro aberta ao lado, a Sala se arruma pelo espaço que sobra: menos colunas e indicadores em duas linhas, em vez de espremer o "Agora".',
+        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.122.1',
     items: [
       {

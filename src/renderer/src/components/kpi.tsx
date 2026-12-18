@@ -60,7 +60,7 @@ export function KpiTile({ id, icon, label, value, detail, tone = 'neutral', hint
         <span aria-hidden className="mt-px shrink-0 [&_svg]:size-3.5">
           {icon}
         </span>
-        <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+        <span className="min-w-0 break-words">{label}</span>
       </span>
       <span className={cx('mt-auto font-heading text-[1.75rem] leading-none font-semibold tabular-nums', TONE_VALUE[tone])}>{value}</span>
       <span className="truncate text-caption text-muted-foreground">{detail ?? '\u00a0'}</span>
@@ -70,19 +70,29 @@ export function KpiTile({ id, icon, label, value, detail, tone = 'neutral', hint
   );
 }
 
-/** A faixa de indicadores: duas colunas no celular, três no meio, todas numa linha na tela grande. */
+/**
+ * A faixa de indicadores: duas colunas no estreito, três ou quatro no meio, todas numa linha quando cabem. Segue a
+ * largura que a faixa tem (container), não a da janela: com a conversa aberta ao lado, ela quebra em duas linhas
+ * em vez de espremer os nomes.
+ */
 export function KpiRow({ label, children, className, columns = 6 }: { label: string; children: ReactNode; className?: string; columns?: 4 | 5 | 6 | 7 }): ReactNode {
   return (
-    <section
-      aria-label={label}
-      data-kpi-row
-      className={cx(
-        'grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3',
-        columns === 7 ? 'sm:grid-cols-4 xl:grid-cols-7' : columns === 6 ? 'xl:grid-cols-6' : columns === 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4',
-        className,
-      )}
-    >
-      {children}
+    <section aria-label={label} data-kpi-row className="@container/kpis min-w-0">
+      <div
+        className={cx(
+          'grid grid-cols-2 gap-2 @min-[36rem]/kpis:grid-cols-3 @min-[36rem]/kpis:gap-3',
+          columns === 7
+            ? '@min-[40rem]/kpis:grid-cols-4 @min-[66rem]/kpis:grid-cols-7'
+            : columns === 6
+              ? '@min-[60rem]/kpis:grid-cols-6'
+              : columns === 5
+                ? '@min-[50rem]/kpis:grid-cols-5'
+                : '@min-[44rem]/kpis:grid-cols-4',
+          className,
+        )}
+      >
+        {children}
+      </div>
     </section>
   );
 }

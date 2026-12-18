@@ -59,7 +59,12 @@ export function SizedBlock({ id, name, children, className, column = false, over
   const fill = !column;
 
   const grid = (): HTMLElement | null => box.current?.closest<HTMLElement>('[data-room-grid]') ?? null;
-  const widthApplies = (): boolean => !column || (window.matchMedia?.(WIDE).matches ?? true);
+  // A largura da coluna da esquerda só vale quando a grade tem mais de uma coluna (depende da largura da Sala, não da janela).
+  const widthApplies = (): boolean => {
+    if (!column) return true;
+    const target = grid();
+    return target ? getComputedStyle(target).gridTemplateColumns.trim().split(/\s+/).length > 1 : (window.matchMedia?.(WIDE).matches ?? true);
+  };
   const maxWidth = (): number | undefined => {
     const el = box.current;
     if (!el) return undefined;

@@ -10,7 +10,7 @@ import { WhatISee, roleLayout } from '@/components/what-i-see';
 import { SizedBlock, resetBlockSizes } from '@/components/sized-block';
 import { Button, Modal, cx, useDismiss } from '@/components/kit';
 import { useNow } from '@/components/now';
-import { useApp, useMediaQuery } from '@/lib/app';
+import { useApp } from '@/lib/app';
 import { useRoomLayout } from '@/lib/room-layout';
 import { NoticeBanner } from '@/components/team';
 import { FocusRoom, FocusSummary, useFocusMode } from '@/components/focus-mode';
@@ -33,11 +33,28 @@ import { arrangeMain, roomVoices } from '@shared/domain/control/calm';
 import type { BlockVoice } from '@shared/domain/control/calm';
 import { ROOM_BLOCKS, isQuiet } from '@shared/domain/control/layout';
 import { useOpenedBlocks } from '@/lib/room-day';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { emptyCause } from '@shared/domain/help/empty';
 import { DoneTodayLine, LaterLine, OrderChangeLine, ParkedLine, TodayList, WholeRoomToggle, useOneThing, useWholeRoom } from '@/components/thread';
 
 /* --------------------------------------------------------------------- a tela */
+
+/** A partir desta largura da Sala (em rem), três colunas; o time vai para a da direita. Igual ao `@min-[94rem]/sala` da grade. */
+const THREE_COLUMNS_REM = 94;
+const remToPx = (rem: number): number => rem * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+
+/** A largura de um elemento, acompanhada enquanto ele muda (a conversa abre ao lado, a janela muda de tamanho). */
+function useElementWidth(element: HTMLElement | null): number {
+  const [width, setWidth] = useState(() => element?.clientWidth ?? 0);
+  useEffect(() => {
+    if (!element) return;
+    setWidth(element.clientWidth);
+    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return width;
+}
 
 /** Os nomes, para o canto de tamanho, do que não é bloco da lista da Sala (a esteira, as subidas, a tarefa atual). */
 const sizeNames = t.organize.room.resize.names;
@@ -316,11 +333,14 @@ export function ControlRoomScreen(): ReactNode {
   const fit = !single && !focusing;
   // O lugar de cada cartão é fixo (0.119.0: mover à mão saiu, pedido do João). No monitor grande (2xl) são três colunas:
   // ambientes e semana | "Agora" | o time e o resto; no notebook (xl), duas: o time desce para baixo da semana.
-  const wide = useMediaQuery('(min-width: 96rem)');
+  // Pela largura que a Sala tem de verdade, não pela da janela: com a conversa aberta ao lado, a Sala fica mais estreita.
+  const [roomBox, setRoomBox] = useState<HTMLDivElement | null>(null);
+  const roomWidth = useElementWidth(roomBox);
+  const wide = roomWidth >= remToPx(THREE_COLUMNS_REM);
   const showTeam = side.includes('team');
   const team = showTeam ? <RoomBlock block="team" shown={allShown} sized={wide} /> : null;
   return (
-    <div className={cx('flex flex-col gap-4', fit && 'xl:min-h-0 xl:flex-1')} data-room-fit={fit || undefined}>
+    <div ref={setRoomBox} className={cx('@container/sala flex flex-col gap-4', fit && 'xl:min-h-0 xl:flex-1')} data-room-fit={fit || undefined}>
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -363,9 +383,11 @@ export function ControlRoomScreen(): ReactNode {
               Cada coluna rola por dentro, para a Sala inteira caber na tela sem rolar a página (0.110.0). */}
           <div
             data-room-grid
-            className="grid grid-cols-1 items-start gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[var(--sala-esquerda,minmax(26rem,34rem))_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)] xl:items-stretch 2xl:grid-cols-[var(--sala-esquerda,minmax(26rem,36rem))_minmax(0,1.4fr)_minmax(0,1fr)]"
+            // As colunas seguem a largura da Sala (@container/sala): três a partir de 94rem, duas a partir de 60rem, uma abaixo disso.
+            // Com uma coluna só, a Sala rola inteira; com duas ou três, cada coluna rola por dentro.
+            className="grid grid-cols-1 items-start gap-4 xl:min-h-0 xl:flex-1 xl:overflow-y-auto @min-[60rem]/sala:grid-cols-[var(--sala-esquerda,minmax(26rem,34rem))_minmax(0,1fr)] xl:@min-[60rem]/sala:grid-rows-[minmax(0,1fr)] xl:@min-[60rem]/sala:items-stretch xl:@min-[60rem]/sala:overflow-visible @min-[94rem]/sala:grid-cols-[var(--sala-esquerda,minmax(26rem,36rem))_minmax(0,1.4fr)_minmax(0,1fr)]"
           >
-            <div data-room-left className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:pr-3">
+            <div data-room-left className="flex min-w-0 flex-col gap-4 xl:@min-[60rem]/sala:min-h-0 xl:@min-[60rem]/sala:overflow-y-auto xl:@min-[60rem]/sala:pr-3">
               <SizedBlock id="side" name={sizeNames.side!} column>
                 <div data-room-dashboard className="flex min-w-0 flex-col gap-4">
                   <EnvironmentsPanel />
@@ -374,9 +396,9 @@ export function ControlRoomScreen(): ReactNode {
                 </div>
               </SizedBlock>
             </div>
-            <div className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:pr-1 2xl:contents">
+            <div className="flex min-w-0 flex-col gap-4 xl:@min-[60rem]/sala:min-h-0 xl:@min-[60rem]/sala:overflow-y-auto xl:@min-[60rem]/sala:pr-1 @min-[94rem]/sala:contents">
               {top.length > 0 ? (
-                <div data-room-now className="flex min-w-0 flex-col gap-4 2xl:min-h-0 2xl:overflow-y-auto 2xl:pr-1">
+                <div data-room-now className="flex min-w-0 flex-col gap-4 xl:@min-[94rem]/sala:min-h-0 xl:@min-[94rem]/sala:overflow-y-auto xl:@min-[94rem]/sala:pr-1">
                   {top.map((block) => (
                     <div key={block} className="min-w-0">
                       <RoomBlock block={block} shown={allShown} />
@@ -384,7 +406,7 @@ export function ControlRoomScreen(): ReactNode {
                   ))}
                 </div>
               ) : null}
-              <div data-room-right className="flex min-w-0 flex-col gap-4 2xl:min-h-0 2xl:overflow-y-auto 2xl:pr-1">
+              <div data-room-right className="flex min-w-0 flex-col gap-4 xl:@min-[94rem]/sala:min-h-0 xl:@min-[94rem]/sala:overflow-y-auto xl:@min-[94rem]/sala:pr-1">
                 {wide ? team : null}
                 {main.map((block) => (
                   <div key={block} className="min-w-0">

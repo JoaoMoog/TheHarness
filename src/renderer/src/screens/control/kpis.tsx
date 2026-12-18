@@ -29,7 +29,7 @@ export function RoomKpis({ compact = false }: { compact?: boolean }): ReactNode 
   const nextAt = next ? new Date(next.at) : undefined;
   const testingDetail = board.counts.clashes > 0 ? k.clashes(board.counts.clashes) : board.counts.consent > 0 ? k.consent(board.counts.consent) : undefined;
   return (
-    <KpiRow label={k.label} columns={datadog ? 7 : 6} className={compact ? 'xl:grid-cols-3' : undefined}>
+    <KpiRow label={k.label} columns={datadog ? 7 : 6} className={compact ? '@min-[44rem]/kpis:grid-cols-3' : undefined}>
       <KpiTile
         id="tasks"
         icon={<ListTodo />}

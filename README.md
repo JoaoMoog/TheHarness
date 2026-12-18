@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.122.1**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.122.2**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.122.2
+
+- **A Sala cabe com a conversa aberta.** Com a conversa com o Maestro aberta ao lado, a Sala se arruma pelo espaço que sobra: menos colunas e indicadores em duas linhas, em vez de espremer o "Agora".
 
 ### 0.122.1
 
