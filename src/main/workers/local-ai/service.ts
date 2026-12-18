@@ -28,6 +28,8 @@ export interface LocalAiServiceOptions {
   fork: ForkWorker;
   /** Pedidos à internet (pelo proxy de Ajustes): para baixar os modelos sozinho. */
   fetch?: (url: string, init?: RequestInit) => Promise<Response>;
+  /** Onde está a cópia conferida dos arquivos, ao lado das atualizações (localAiCopyOf); sem ela, só o huggingface.co. */
+  copy?: () => string | null | undefined;
   /** Onde os vetores das notas ficam guardados: feitos a partir das notas, refeitos quando faltam. */
   vectorsFile: () => string;
   /** Quanto tempo o processo da IA local fica de pé sem nada para fazer. */
@@ -160,7 +162,7 @@ export function createLocalAiService(options: LocalAiServiceOptions): LocalAiSer
     },
 
     async download(purpose, progress, signal) {
-      await downloadModel(purpose, { dir: options.dir(), fetch: options.fetch ?? fetch, catalog, onProgress: progress, signal });
+      await downloadModel(purpose, { dir: options.dir(), fetch: options.fetch ?? fetch, catalog, onProgress: progress, signal, copy: options.copy?.() });
     },
 
     async meaning(text, notes, signal) {

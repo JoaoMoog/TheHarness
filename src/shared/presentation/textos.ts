@@ -3680,7 +3680,7 @@ export const t = {
           }.`,
     localAiHow: 'Como trazer os arquivos',
     localAiSteps: [
-      'Baixe os arquivos na página da IA local no GitHub, num computador com internet.',
+      'Baixe os arquivos da IA local num computador com internet: na página que a TI indicou ou no huggingface.co.',
       'Clique em "Escolher arquivos" e marque todos de uma vez, as partes também. O app reconhece cada arquivo, confere e junta as partes.',
     ],
     localAiPage: 'Abrir a página dos arquivos',

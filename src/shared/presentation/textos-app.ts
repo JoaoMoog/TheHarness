@@ -118,6 +118,7 @@ export const appTexts = {
       'not-found': 'Não achei versões publicadas, ou a versão não tem o arquivo de atualização (latest.yml).',
       auth: 'O servidor das versões recusou a entrada. O repositório é privado?',
       feed: 'O endereço das atualizações não serve.',
+      'no-feed': 'Ainda não há de onde baixar as atualizações.',
       unexpected: 'Não deu para procurar versão nova agora.',
     },
     problemHint: {
@@ -125,6 +126,7 @@ export const appTexts = {
       'not-found': 'Confira ATUALIZACOES em Ajustes › Avançado. As versões publicadas pelo workflow levam o latest.yml a partir da 0.25.0.',
       auth: 'Guarde um token com leitura do repositório (Contents: Read) em ATUALIZACOES_TOKEN, em Ajustes › Avançado.',
       feed: 'Use "github:dono/repositorio" ou um endereço https, em ATUALIZACOES (Ajustes › Avançado).',
+      'no-feed': 'Peça à TI o endereço das versões e preencha ATUALIZACOES em Ajustes › Avançado: "github:dono/repositorio" ou o endereço https de uma pasta da empresa.',
       unexpected: 'O app tenta de novo daqui a pouco. Se continuar, gere o diagnóstico em Conexões.',
     },
   },
@@ -202,7 +204,7 @@ export const appVariableHints: Record<string, string> = {
   SEGREDOS_NO_CODIGO:
     'Antes de o app enviar código (o pull request, "Enviar", a correção de um agente), ele procura chave da AWS, senha, connection string e tokens no que vai sair. "bloquear" (padrão): o envio para e a tarefa mostra onde está. "avisar": segue e mostra. "desligado": não procura.',
   ATUALIZACOES:
-    'De onde o app baixa as versões novas. "github:dono/repositorio" (padrão: as versões do GitHub do Maestro) ou o endereço https de uma pasta da empresa (um bucket do S3, um servidor) com o latest.yml e o instalador.',
+    'De onde o app baixa as versões novas, como a TI indicar. Vazio, o app não procura. "github:dono/repositorio" ou o endereço https de uma pasta da empresa (um bucket do S3, um servidor) com o latest.yml e o instalador.',
   ATUALIZACOES_TOKEN:
     'Só se o repositório das versões for privado: um token do GitHub com leitura de conteúdo (Contents: Read) só daquele repositório. Num endereço da empresa, vai como "Authorization: Bearer".',
   VSCODE_AGENT_HOST:

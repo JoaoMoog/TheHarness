@@ -78,10 +78,10 @@ describe('a visão do líder', () => {
 
   it('sem e-mail, junta pelo nome sem acento; o card citado pela branch vai para quem fez o commit', () => {
     const members = teamMembers(
-      team([branch({ author: 'Joao Moog', authorEmail: undefined, branch: 'feature/770-x', lastCommit: 'x' })], [card({ id: 770, assignedTo: 'João  Moog' }), card({ id: 78, assignedTo: 'Carla' })]),
+      team([branch({ author: 'Joao Silva', authorEmail: undefined, branch: 'feature/770-x', lastCommit: 'x' })], [card({ id: 770, assignedTo: 'João  Silva' }), card({ id: 78, assignedTo: 'Carla' })]),
       NOW,
     );
-    expect(members.map((member) => member.name)).toEqual(['Joao Moog', 'Carla']);
+    expect(members.map((member) => member.name)).toEqual(['Joao Silva', 'Carla']);
     expect(members[0]!.fronts[0]!.works[0]!.branches).toHaveLength(1);
   });
 

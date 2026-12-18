@@ -231,10 +231,13 @@ describe("avisos antes de a conexão cair", () => {
 
 describe("atualização do app", () => {
   it("lê de onde vêm as versões", () => {
-    expect(updateFeedOf(undefined)).toEqual({
+    // Não há origem embutida: sem ATUALIZACOES, o app não procura.
+    expect(updateFeedOf(undefined)).toBeNull();
+    expect(updateFeedOf("  ")).toBeNull();
+    expect(updateFeedOf("github:empresa/maestro")).toEqual({
       kind: "github",
-      owner: "JoaoMoog",
-      repo: "TheHarness",
+      owner: "empresa",
+      repo: "maestro",
     });
     expect(updateFeedOf("https://versoes.empresa.com/maestro/")).toEqual({
       kind: "url",

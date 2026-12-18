@@ -4,9 +4,11 @@
  * pessoa quer agora, "Reiniciar e atualizar" instala na hora. Depois, as
  * Novidades da versão abrem sozinhas. Fim do "baixa o .exe de novo".
  *
- * De onde vem: das versões do GitHub do repositório do Maestro (o padrão), ou
- * de um endereço da empresa (um bucket do S3, um servidor), em ATUALIZACOES.
- * Um repositório privado pede um token com leitura (ATUALIZACOES_TOKEN).
+ * De onde vem: do que está em ATUALIZACOES, que a TI preenche: as versões de
+ * um repositório do GitHub ("github:dono/repositorio") ou o endereço de uma
+ * pasta da empresa (um bucket do S3, um servidor). Não há origem embutida no
+ * app: sem ATUALIZACOES, ele não procura. Um repositório privado pede um token
+ * com leitura (ATUALIZACOES_TOKEN).
  */
 
 export type AppUpdateStatus =
@@ -22,7 +24,7 @@ export type AppUpdateStatus =
   /** Este app não se atualiza sozinho: o protótipo, o desenvolvimento, ou um sistema sem instalador. */
   | 'unsupported';
 
-export type AppUpdateProblem = 'offline' | 'not-found' | 'auth' | 'feed' | 'unexpected';
+export type AppUpdateProblem = 'offline' | 'not-found' | 'auth' | 'feed' | 'no-feed' | 'unexpected';
 
 export interface AppUpdateState {
   status: AppUpdateStatus;
@@ -40,12 +42,13 @@ export interface AppUpdateState {
 /** De onde vêm as atualizações. */
 export type UpdateFeed = { kind: 'github'; owner: string; repo: string } | { kind: 'url'; url: string };
 
-/** O padrão: as versões do GitHub do próprio repositório do Maestro. */
-export const DEFAULT_UPDATE_FEED = 'github:JoaoMoog/TheHarness';
+/** Se ATUALIZACOES tem alguma coisa: sem ela, o app não procura versão nova. */
+export const hasUpdateFeed = (value: string | undefined): boolean => Boolean(value?.trim());
 
-/** Lê o que está em ATUALIZACOES: "github:dono/repositorio" ou um endereço https. `null` quando não serve. */
+/** Lê o que está em ATUALIZACOES: "github:dono/repositorio" ou um endereço https. `null` quando está vazio ou não serve. */
 export function updateFeedOf(value: string | undefined): UpdateFeed | null {
-  const given = (value ?? DEFAULT_UPDATE_FEED).trim() || DEFAULT_UPDATE_FEED;
+  const given = (value ?? '').trim();
+  if (!given) return null;
   const github = /^github:([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100})$/.exec(given);
   if (github) return { kind: 'github', owner: github[1]!, repo: github[2]! };
   try {

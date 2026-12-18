@@ -3,12 +3,26 @@
  * publicados, e tamanhos e velocidades em palavras simples.
  */
 
+import { updateFeedOf } from '../app/update';
+
+/** A versão da cópia conferida dos arquivos da IA local (publicada por .github/workflows/modelos.yml). */
+export const LOCAL_AI_COPY_TAG = 'ia-local-1';
+
 /**
- * A cópia dos arquivos da IA local no GitHub, conferida e publicada por
- * .github/workflows/modelos.yml. Para baixar, a pessoa precisa estar logada no
- * GitHub: o repositório é privado.
+ * Onde fica a cópia dos arquivos da IA local: ao lado das atualizações do app
+ * (ATUALIZACOES), para as redes onde o huggingface.co é bloqueado. Nas versões
+ * de um repositório do GitHub, é a release ia-local-1 dele; numa pasta da
+ * empresa, a subpasta ia-local-1. `null` sem ATUALIZACOES: aí só o huggingface.co.
  */
-export const LOCAL_AI_FILES_PAGE = 'https://github.com/JoaoMoog/TheHarness/releases/tag/ia-local-1';
+export function localAiCopyOf(updates: string | undefined): { files: string; page: string } | null {
+  const feed = updateFeedOf(updates);
+  if (!feed) return null;
+  if (feed.kind === 'github') {
+    const base = `https://github.com/${feed.owner}/${feed.repo}/releases`;
+    return { files: `${base}/download/${LOCAL_AI_COPY_TAG}`, page: `${base}/tag/${LOCAL_AI_COPY_TAG}` };
+  }
+  return { files: `${feed.url}/${LOCAL_AI_COPY_TAG}`, page: `${feed.url}/${LOCAL_AI_COPY_TAG}/` };
+}
 
 /** "0,6 GB", "2,7 GB"; "180 MB" abaixo de um GB. */
 export function sizeLabel(bytes: number): string {

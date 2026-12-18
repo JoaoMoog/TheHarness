@@ -11,7 +11,7 @@ import { noticeTimesOf, oneThingOn } from '@shared/domain/control/thread';
 import { aiPaused, automaticBudget } from '@shared/domain/tasks/auto';
 import { monthlyBudget } from '@shared/domain/costs/budget';
 import { usd } from '@shared/presentation/textos-costs';
-import { LOCAL_AI_FILES_PAGE, memoryToWork, sizeLabel, wordsPerSecond } from '@shared/domain/ai/local-ai';
+import { localAiCopyOf, memoryToWork, sizeLabel, wordsPerSecond } from '@shared/domain/ai/local-ai';
 import { shortcutFromPress } from '@shared/kernel/shortcut';
 import { VoiceTestCard } from '@/components/voice-test';
 import { Button, Disclosure, MoreOptions, Panel, ScreenHeader, Segmented, Switch, TextInput, cx } from '@/components/kit';
@@ -31,6 +31,7 @@ import { DENSITIES, FONT_SIZES, useDensity } from '@/lib/density';
 import { OPEN_AT, useOpenAt } from '@/lib/restore';
 import { replayTour } from '@/lib/tour';
 import { VariablesPanel } from './variables';
+import { variableValue } from '@shared/domain/connections/variables';
 import { ReleaseRulesPanel } from './release-rules';
 import { DoneListsPanel } from '@/components/done-lists';
 import type { ThemeChoice } from '@/lib/theme';
@@ -754,6 +755,8 @@ function LocalAiPanel(): ReactNode {
   const checking = localAi.checking;
   const busy = checking !== undefined || localAi.testing === true;
   const anyModel = Boolean(localAi.search.model || localAi.gardener.model || localAi.voice.model);
+  // A página da cópia conferida fica ao lado das atualizações (ATUALIZACOES); sem elas, não há página a mostrar.
+  const copyPage = localAiCopyOf(variableValue(snapshot.variables, 'ATUALIZACOES'))?.page;
   const rows: Array<{ purpose: LocalAiPurpose; title: string; hint: string }> = [
     { purpose: 'voice', title: t.settings.localAiVoice, hint: t.settings.localAiVoiceHint },
     { purpose: 'search', title: t.settings.localAiSearch, hint: t.settings.localAiSearchHint },
@@ -847,9 +850,11 @@ function LocalAiPanel(): ReactNode {
               <Button disabled={busy} onClick={() => void api.chooseLocalAiFiles()}>
                 {t.settings.localAiChoose}
               </Button>
-              <a href={LOCAL_AI_FILES_PAGE} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
-                {t.settings.localAiPage}
-              </a>
+              {copyPage ? (
+                <a href={copyPage} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+                  {t.settings.localAiPage}
+                </a>
+              ) : null}
             </div>
           </div>
         </Disclosure>

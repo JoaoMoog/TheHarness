@@ -45,7 +45,7 @@ export function readRoster(value: unknown): TeamRoster | undefined {
   return { out, ...(onlyChosen ? { onlyChosen: true } : {}), ...(chosen.length > 0 ? { chosen } : {}) };
 }
 
-/** Sem acentos, sem maiúsculas, sem espaços sobrando: "João  Moog" e "joao moog" são a mesma pessoa. */
+/** Sem acentos, sem maiúsculas, sem espaços sobrando: "João  Silva" e "joao silva" são a mesma pessoa. */
 export function foldName(name: string): string {
   return name
     .normalize('NFD')

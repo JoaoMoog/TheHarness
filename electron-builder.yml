@@ -89,14 +89,13 @@ npmRebuild: false
 # Para a atualização automática: com isto, o build também gera o latest.yml (a
 # versão, o nome e o sha512 do instalador) e o .blockmap (para baixar só o que
 # mudou). O workflow do Windows sobe os três na versão do GitHub; nada é
-# publicado daqui (--publish never). O app procura em ATUALIZACOES (Ajustes ›
-# Avançado), que por padrão aponta para estas mesmas versões. Nunca ponha um
+# publicado daqui (--publish never). O app não usa este endereço: procura só
+# em ATUALIZACOES (Ajustes › Avançado), que a TI preenche; por isso aqui fica um
+# endereço que não existe (.invalid), sem dono nem repositório. Nunca ponha um
 # token aqui: tudo o que está em publish vai, em texto, para dentro do app.
 publish:
-  provider: github
-  owner: JoaoMoog
-  repo: TheHarness
-  releaseType: release
+  provider: generic
+  url: https://atualizacoes.invalid/maestro
 
 win:
   icon: build/icon.ico

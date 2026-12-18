@@ -15,7 +15,7 @@ import { filesOfMail, isAutomatedHeaders, mailOf, mentionsMe } from '../../src/m
 
 const NOW = new Date(2026, 11, 18, 10, 0);
 const at = (minutesAgo: number): string => new Date(NOW.getTime() - minutesAgo * 60_000).toISOString();
-const ME = { address: 'joao@empresa.com.br', name: 'João Moog' };
+const ME = { address: 'joao@empresa.com.br', name: 'João Silva' };
 
 const mail = (patch: Partial<MailMessage> = {}): MailMessage => ({
   id: 'm1',
@@ -71,12 +71,12 @@ describe('quais e-mails são para a pessoa', () => {
 
 describe('o Outlook pelo Graph', () => {
   it('lê a menção do Outlook (link mailto com id OWAAM) ou o @Nome no texto', () => {
-    expect(mentionsMe('<p><a href="mailto:joao@empresa.com.br" id="OWAAM1234">@João Moog</a>, pode ver?</p>', ME)).toBe(true);
+    expect(mentionsMe('<p><a href="mailto:joao@empresa.com.br" id="OWAAM1234">@João Silva</a>, pode ver?</p>', ME)).toBe(true);
     expect(mentionsMe('<p><a href="mailto:joao@empresa.com.br">joao@empresa.com.br</a></p>', ME)).toBe(false);
     expect(mentionsMe('<p>@João, pode ver?</p>', ME)).toBe(true);
     expect(mentionsMe('<p>@Joãozinho, pode ver?</p>', ME)).toBe(false);
     // A menção sai do texto do pedido; a de outra pessoa fica.
-    const html = '<p><a href="mailto:joao@empresa.com.br" id="OWAAM1">@João Moog</a>, pode ver o lote com <a href="mailto:ana@empresa.com.br" id="OWAAM2">@Ana</a>?</p>';
+    const html = '<p><a href="mailto:joao@empresa.com.br" id="OWAAM1">@João Silva</a>, pode ver o lote com <a href="mailto:ana@empresa.com.br" id="OWAAM2">@Ana</a>?</p>';
     const read = mailOf({ id: 'x', receivedDateTime: at(3), from: { emailAddress: { address: 'carla@empresa.com.br' } }, body: { contentType: 'html', content: html } }, ME, at(60));
     expect(read).toMatchObject({ mentioned: true, text: 'pode ver o lote com @Ana?' });
   });

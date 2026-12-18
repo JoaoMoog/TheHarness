@@ -6,7 +6,7 @@ import * as connected from '../../domain/connections/connected-state';
 import { variableValue } from '../../domain/connections/variables';
 import { connectionWatch, poolProjects, watchWarnings } from '../../domain/connections/watch';
 import type { WatchItem } from '../../domain/connections/watch';
-import { UPDATE_EVERY_MS, updateFeedOf } from '../../domain/app/update';
+import { UPDATE_EVERY_MS, hasUpdateFeed, updateFeedOf } from '../../domain/app/update';
 import type { AppUpdateState } from '../../domain/app/update';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { t } from '../../presentation/textos';
@@ -108,7 +108,13 @@ export function appActions(host: AppHost): AppActions {
     updateCheckedAt = Date.now();
     const snapshot = read();
     if (auto && snapshot.settings.autoUpdate === false) return;
-    const feed = updateFeedOf(variableValue(snapshot.variables, 'ATUALIZACOES'));
+    const given = variableValue(snapshot.variables, 'ATUALIZACOES');
+    // Sem origem: a procura sozinha fica quieta; o "Procurar agora" diz o que falta.
+    if (!hasUpdateFeed(given)) {
+      if (!auto) setUpdate({ status: 'failed', problem: 'no-feed', checkedAt: host.context().now });
+      return;
+    }
+    const feed = updateFeedOf(given);
     if (!feed) {
       setUpdate({ status: 'failed', problem: 'feed', checkedAt: host.context().now });
       return;

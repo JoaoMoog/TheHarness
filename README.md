@@ -831,10 +831,12 @@ a cada 4 horas), baixa em segundo plano e instala quando você fecha o app. Em
 andamento, **Reiniciar e atualizar** na hora, ou desligar a procura sozinha.
 Depois de atualizar, as Novidades da versão abrem sozinhas.
 
-- **De onde vem:** `ATUALIZACOES`, em Ajustes › Avançado. O padrão,
-  `github:JoaoMoog/TheHarness`, são as versões deste repositório. Também aceita
-  o endereço https de uma pasta da empresa (um bucket do S3, um servidor) com o
-  `latest.yml`, o instalador e o `.blockmap` de cada versão.
+- **De onde vem:** só de `ATUALIZACOES`, em Ajustes › Avançado, que a TI
+  preenche. Não há origem embutida no app: vazio, ele não procura, e "Procurar
+  agora" diz o que falta. Aceita `github:dono/repositorio` (as versões de um
+  repositório do GitHub) ou o endereço https de uma pasta da empresa (um bucket
+  do S3, um servidor) com o `latest.yml`, o instalador e o `.blockmap` de cada
+  versão.
 - **Repositório privado:** o GitHub só entrega as versões de um repositório
   privado com um token. Crie um token *fine-grained* só deste repositório, com
   **Contents: Read**, e guarde em `ATUALIZACOES_TOKEN` (fica cifrado). Num
@@ -1402,9 +1404,8 @@ O arquivo da voz:
 O Whisper turbo, maior, errou 3,3%, mas levou 23,5 s por fala com 4 núcleos e
 inventou um "E aí" no ruído: ficou de fora. As falas são do FLEURS (Google,
 CC-BY-4.0). A prova está em `tests/eval/voz.test.ts` e roda com
-`npm run prova:voz`. O arquivo vem pela mesma release
-[ia-local-1](https://github.com/JoaoMoog/TheHarness/releases/tag/ia-local-1), e
-a TI também pode indicar o caminho em Administração (`IA_LOCAL_VOZ`).
+`npm run prova:voz`. O arquivo vem pela mesma cópia
+`ia-local-1`, e a TI também pode indicar o caminho em Administração (`IA_LOCAL_VOZ`).
 
 ### Roteiro de teste da 0.10.1
 
@@ -1468,9 +1469,11 @@ com `npm run prova`, com os arquivos numa pasta (`MODELOS_DIR`).
 
 **De onde vêm os arquivos.** O huggingface.co é bloqueado no banco. O processo
 `modelos.yml` do GitHub baixa os arquivos na revisão fixada, confere a
-impressão digital (sha256) e publica uma cópia na release
-[ia-local-1](https://github.com/JoaoMoog/TheHarness/releases/tag/ia-local-1),
-junto com as licenças. O arquivo do jardineiro vai em 2 partes, porque o GitHub
+impressão digital (sha256) e publica uma cópia na release `ia-local-1` do
+repositório onde roda, junto com as licenças. O app procura essa cópia ao lado
+das atualizações: na release `ia-local-1` do repositório de `ATUALIZACOES`, ou
+na subpasta `ia-local-1` do endereço da empresa; sem `ATUALIZACOES`, só no
+huggingface.co. O arquivo do jardineiro vai em 2 partes, porque o GitHub
 aceita até 2 GB por arquivo. Desde a 0.74.0 o app baixa sozinho dessa release
 (com o proxy de Ajustes, e o huggingface.co se ela falhar): a voz na primeira vez
 que o microfone é usado (e 30 s depois de abrir, se ela estiver ligada), os

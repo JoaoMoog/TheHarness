@@ -317,17 +317,20 @@ async function freeBytesAt(dir: string): Promise<number> {
 
 /* ------------------------------------------------------------- baixar sozinho */
 
-/** A cópia dos arquivos no GitHub (pública, conferida): o huggingface.co é bloqueado em algumas redes. */
-export const RELEASE_FILES = 'https://github.com/JoaoMoog/TheHarness/releases/download/ia-local-1';
-
-/** De onde cada parte de um modelo pode vir, na ordem: a cópia do GitHub e, se ela falhar, o huggingface.co. */
-export function modelUrls(pin: ModelPin): string[][] {
-  const github =
-    pin.parts.length > 1
-      ? pin.parts.map((_, index) => `${RELEASE_FILES}/${pin.file}.parte-${index + 1}-de-${pin.parts.length}`)
-      : [`${RELEASE_FILES}/${pin.file}`];
+/**
+ * De onde cada parte de um modelo pode vir, na ordem: a cópia conferida (ao
+ * lado das atualizações do app, quando a TI indicou uma; o huggingface.co é
+ * bloqueado em algumas redes) e, se ela faltar ou falhar, o huggingface.co.
+ */
+export function modelUrls(pin: ModelPin, copy?: string | null): string[][] {
   const hub = [`https://huggingface.co/${pin.source.repo}/resolve/${pin.source.revision}/${pin.file}`];
-  return [github, hub];
+  if (!copy) return [hub];
+  const base = copy.replace(/\/+$/, '');
+  const copied =
+    pin.parts.length > 1
+      ? pin.parts.map((_, index) => `${base}/${pin.file}.parte-${index + 1}-de-${pin.parts.length}`)
+      : [`${base}/${pin.file}`];
+  return [copied, hub];
 }
 
 export interface DownloadOptions {
@@ -337,6 +340,8 @@ export interface DownloadOptions {
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
   freeBytes?: (dir: string) => Promise<number>;
+  /** Onde está a cópia conferida dos arquivos (localAiCopyOf); sem ela, só o huggingface.co. */
+  copy?: string | null;
 }
 
 /** Por que um modelo não foi baixado. */
@@ -367,7 +372,7 @@ export async function downloadModel(purpose: LocalAiPurpose, options: DownloadOp
   if (free < pin.bytes + SPARE_BYTES) throw new ModelDownloadError('no-space', `needs ${pin.bytes + SPARE_BYTES}, has ${free}`);
 
   let last: ModelDownloadError = new ModelDownloadError('offline', 'nothing tried');
-  for (const urls of modelUrls(pin)) {
+  for (const urls of modelUrls(pin, options.copy)) {
     try {
       await fetchChecked(pin, urls, target, options);
       return pin;

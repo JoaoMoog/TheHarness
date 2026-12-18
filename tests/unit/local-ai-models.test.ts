@@ -3,6 +3,7 @@ import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { localAiCopyOf } from '../../src/shared/domain/ai/local-ai';
 import { CATALOG, downloadModel, importModelFiles, modelHere, modelUrls, removeModels } from '../../src/main/workers/local-ai/models';
 import type { ModelCatalog, ModelPin } from '../../src/main/workers/local-ai/models';
 
@@ -194,12 +195,14 @@ describe('baixando sozinho um modelo da IA local', () => {
     };
   }
 
-  it('a voz vem inteira da cópia do GitHub, conferida, e passa a valer', async () => {
+  const COPY = 'https://github.com/empresa/maestro/releases/download/ia-local-1';
+
+  it('a voz vem inteira da cópia conferida, e passa a valer', async () => {
     const { dir } = await folders();
     const voice = CATALOG_FOR_TESTS.models.find((model) => model.purpose === 'voice')!;
-    const [github] = modelUrls(voice);
+    const [github] = modelUrls(voice, COPY);
     const seen: number[] = [];
-    await downloadModel('voice', { ...options(dir), fetch: web({ [github![0]!]: VOICE }), onProgress: (percent) => seen.push(percent) });
+    await downloadModel('voice', { ...options(dir), copy: COPY, fetch: web({ [github![0]!]: VOICE }), onProgress: (percent) => seen.push(percent) });
     expect(seen.at(-1)).toBe(100);
     const here = await modelHere('voice', { dir, catalog: CATALOG_FOR_TESTS });
     expect(here).toMatchObject({ from: 'chosen', pin: { id: voice.id } });
@@ -207,15 +210,15 @@ describe('baixando sozinho um modelo da IA local', () => {
     expect((await readdir(dir)).filter((name) => name.includes('baixando'))).toEqual([]);
   });
 
-  it('as partes vêm em ordem e são juntadas; sem o GitHub, o huggingface.co', async () => {
+  it('as partes vêm em ordem e são juntadas; sem a cópia, o huggingface.co', async () => {
     const { dir } = await folders();
     const big = CATALOG_FOR_TESTS.models.find((model) => model.id === 'grande')!;
-    const [github, hub] = modelUrls(big);
+    const [github, hub] = modelUrls(big, COPY);
     expect(github).toHaveLength(3);
     expect(github![1]).toMatch(/\.parte-2-de-3$/);
     const asked: string[] = [];
-    // O GitHub não responde; o huggingface.co tem o arquivo inteiro.
-    await downloadModel('gardener', { ...options(dir), catalog: { ...CATALOG_FOR_TESTS, models: [big] }, fetch: web({ [hub![0]!]: BIG }, asked) });
+    // A cópia não responde; o huggingface.co tem o arquivo inteiro.
+    await downloadModel('gardener', { ...options(dir), copy: COPY, catalog: { ...CATALOG_FOR_TESTS, models: [big] }, fetch: web({ [hub![0]!]: BIG }, asked) });
     expect(asked[0]).toBe(github![0]);
     expect(await modelHere('gardener', { dir, catalog: CATALOG_FOR_TESTS })).toMatchObject({ from: 'chosen' });
   });
@@ -223,9 +226,9 @@ describe('baixando sozinho um modelo da IA local', () => {
   it('um arquivo diferente do esperado é recusado, e nada fica guardado', async () => {
     const { dir } = await folders();
     const voice = CATALOG_FOR_TESTS.models.find((model) => model.purpose === 'voice')!;
-    const all = modelUrls(voice).flat();
+    const all = modelUrls(voice, COPY).flat();
     const wrong = Object.fromEntries(all.map((url) => [url, SEARCH]));
-    await expect(downloadModel('voice', { ...options(dir), fetch: web(wrong) })).rejects.toMatchObject({ problem: 'wrong-file' });
+    await expect(downloadModel('voice', { ...options(dir), copy: COPY, fetch: web(wrong) })).rejects.toMatchObject({ problem: 'wrong-file' });
     expect(await modelHere('voice', { dir, catalog: CATALOG_FOR_TESTS })).toBeNull();
     expect(await readdir(dir)).toEqual([]);
   });
@@ -235,8 +238,14 @@ describe('baixando sozinho um modelo da IA local', () => {
     await expect(downloadModel('voice', { ...options(dir), freeBytes: async () => 10, fetch: web({}) })).rejects.toMatchObject({ problem: 'no-space' });
   });
 
-  it('o catálogo de verdade aponta para a cópia pública do GitHub', () => {
+  it('a cópia fica ao lado das atualizações; sem ATUALIZACOES, só o huggingface.co', () => {
     const voice = CATALOG.models.find((model) => model.purpose === 'voice')!;
-    expect(modelUrls(voice)[0]).toEqual(['https://github.com/JoaoMoog/TheHarness/releases/download/ia-local-1/ggml-small-q8_0.bin']);
+    const copy = localAiCopyOf('github:empresa/maestro');
+    expect(modelUrls(voice, copy?.files)[0]).toEqual(['https://github.com/empresa/maestro/releases/download/ia-local-1/ggml-small-q8_0.bin']);
+    expect(localAiCopyOf('https://versoes.empresa.com/maestro/')?.files).toBe('https://versoes.empresa.com/maestro/ia-local-1');
+    expect(localAiCopyOf(undefined)).toBeNull();
+    const [only, ...rest] = modelUrls(voice);
+    expect(rest).toEqual([]);
+    expect(only![0]).toMatch(/^https:\/\/huggingface\.co\//);
   });
 });

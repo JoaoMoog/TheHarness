@@ -7,6 +7,7 @@ import type { OpenDialogOptions } from 'electron';
 import type { LocalAiPurpose } from '@shared/domain/model';
 import type { Services } from '@shared/application/ports';
 import { variableValue } from '@shared/domain/connections/variables';
+import { localAiCopyOf } from '@shared/domain/ai/local-ai';
 import { createFakeServices } from '@shared/adapters/sample/fake-services';
 import { t } from '@shared/presentation/textos';
 import { data, mcpProbe } from '../app/data';
@@ -555,6 +556,8 @@ export function createServices(secrets: Secrets | null): Services {
           pickFiles: pickModelFiles,
           fork: () => forkLocalAi(),
           fetch: fetchHere,
+          // A cópia conferida dos arquivos fica ao lado das atualizações do app (ATUALIZACOES).
+          copy: () => localAiCopyOf(variable('ATUALIZACOES'))?.files,
           // Feito a partir das notas, ao lado delas; nunca nas cópias de segurança, e refeito quando falta.
           vectorsFile: () => join(dataDir(), 'cerebro', '.indice', 'vetores.json'),
           catalog: testCatalog(),

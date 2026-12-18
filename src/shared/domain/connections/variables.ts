@@ -110,7 +110,7 @@ export const VARIABLES: readonly VariableDef[] = [
   { name: 'IA_LOCAL_BUSCA', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\Qwen3-Embedding-0.6B-Q8_0.gguf' },
   { name: 'IA_LOCAL_VOZ', group: 'local-ai', kind: 'file', secret: false, example: 'C:\\modelos\\ggml-small-q8_0.bin' },
   { name: 'HTTPS_PROXY', group: 'network', kind: 'secret', secret: true },
-  { name: 'ATUALIZACOES', group: 'app', kind: 'text', secret: false, fallback: 'github:JoaoMoog/TheHarness', example: 'https://bucket.s3.sa-east-1.amazonaws.com/maestro' },
+  { name: 'ATUALIZACOES', group: 'app', kind: 'text', secret: false, example: 'https://bucket.s3.sa-east-1.amazonaws.com/maestro' },
   { name: 'ATUALIZACOES_TOKEN', group: 'app', kind: 'secret', secret: true },
   // Os agentes do VS Code (Agent Host Protocol): o endereço do host deste computador, que leva o token dele.
   { name: 'VSCODE_AGENT_HOST', group: 'app', kind: 'secret', secret: true, example: 'ws://127.0.0.1:…' },

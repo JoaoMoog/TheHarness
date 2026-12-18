@@ -11,8 +11,8 @@ const at = (minutesAgo: number): string => new Date(NOW.getTime() - minutesAgo *
 
 describe('quanto o Maestro consulta', () => {
   it('diz de que serviço é cada endereço, e não conta o próprio computador', () => {
-    expect(serviceOf('https://dev.azure.com/jpmoog/_apis/wit/workitems')).toBe('azure');
-    expect(serviceOf('https://jpmoog.visualstudio.com/_apis/projects')).toBe('azure');
+    expect(serviceOf('https://dev.azure.com/empresa/_apis/wit/workitems')).toBe('azure');
+    expect(serviceOf('https://empresa.visualstudio.com/_apis/projects')).toBe('azure');
     expect(serviceOf('https://graph.microsoft.com/v1.0/me/chats')).toBe('microsoft365');
     expect(serviceOf('https://login.microsoftonline.com/common/oauth2/v2.0/token')).toBe('login');
     expect(serviceOf('https://api.datadoghq.eu/api/v1/monitor')).toBe('datadog');

@@ -126,7 +126,7 @@ export function mailOf(entry: GraphMail, me: { address?: string; name?: string }
   const html = entry.uniqueBody?.content ?? entry.body?.content ?? '';
   const contentType = entry.uniqueBody?.content ? entry.uniqueBody.contentType : entry.body?.contentType;
   const mentioned = contentType === 'html' && mentionsMe(html, me);
-  // A menção a quem lê ("@João Moog,") só diz para quem é: sai do texto que vira pedido.
+  // A menção a quem lê ("@João Silva,") só diz para quem é: sai do texto que vira pedido.
   const text = withoutQuoted(textOfMessage({ contentType, content: contentType === 'html' ? withoutMyMention(html, me) : html }));
   const url = entry.webLink && /^https:\/\/outlook\.(office|office365|live|cloud\.microsoft)(\.com)?\//i.test(entry.webLink) ? entry.webLink : undefined;
   return {
