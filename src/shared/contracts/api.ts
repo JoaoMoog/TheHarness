@@ -35,6 +35,7 @@ import type {
   QueryResult,
 } from '../domain/model';
 import type { Snapshot } from '../domain/snapshot';
+import type { DeadBranchRepo } from '../domain/delivery/branch-health';
 import type { SwitchInput, TodaySuggestion } from '../domain/control/thread';
 import type { CloudAsk } from '../domain/cloudformation/model';
 import type { RehearsalTarget } from '../domain/proof/model';
@@ -725,6 +726,12 @@ export interface MaestroApi {
   rehearse(input: { taskIds: string[]; environment: 'hml' | 'prod' }): Promise<void>;
   /** Planta pequenos defeitos nas linhas que a tarefa mudou e vê quantos os testes pegam. */
   plantDefects(taskId: string): Promise<void>;
+  /** O agente confere no git se o trabalho de cada tarefa já está na homologação e em produção (só lê). */
+  checkReach(taskIds: string[]): Promise<void>;
+  /** As branches mortas dos repositórios clonados (só lê). */
+  findDeadBranches(): Promise<DeadBranchRepo[]>;
+  /** Pede para apagar branches mortas: espera em "Para aprovar". */
+  askDeleteBranches(input: { repositoryId: string; branches: Array<{ name: string; sha: string; why: 'merged' | 'old' }> }): Promise<void>;
   /** A revisão da IA segurou o pull request de uma subida: a pessoa manda subir mesmo assim, e ele junta sozinho. */
   promoteAnyway(taskId: string, environment: EnvironmentId): Promise<void>;
   /** A IA revisa de novo o pull request de uma subida (depois de uma correção na branch da tarefa). */

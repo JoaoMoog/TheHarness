@@ -28,11 +28,10 @@ import type { BoardColumn, BoardEvent, BoardGate, BoardItem, GateId, GateState, 
 import { queueAhead, testedTogether } from '@shared/domain/delivery/rehearsal';
 import type { Rehearsal } from '@shared/domain/delivery/rehearsal';
 import { defectTotals, defectTone } from '@shared/domain/quality/defects';
-import { taskRoute } from '@shared/contracts/routes';
-import { clock, dayAndTime } from '@shared/presentation/format/dates';
+import { reachOf } from '@shared/domain/delivery/branch-health';
+import { clock, dayAndTime, timeAgo } from '@shared/presentation/format/dates';
 import { Avatar, Button, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
-import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 
 /**
@@ -230,17 +229,17 @@ const COLUMN_ROWS = 6;
 
 function ItemRow({ item }: { item: BoardItem }): ReactNode {
   const { snapshot, open, now } = useApp();
+  // Um clique mostra o resumo do que é (pedido do João, 18/12): a tarefa, a Subida ou a branch do colega.
+  const teamBranchId = item.key.startsWith('team:') ? item.key.slice('team:'.length) : undefined;
   const dismissAndGo = (): void => {
-    if (item.taskId) {
-      const task = snapshot.tasks.find((each) => each.id === item.taskId);
-      if (!task) return;
-      if (item.column === 'queue' && task.promotions.hml.status === 'not-started') open({ kind: 'promote', taskId: task.id, environment: 'hml' });
-      else navigate(taskRoute(task));
-      return;
-    }
-    if (item.releaseId) navigate({ screen: 'promotions' });
+    if (item.taskId) open({ kind: 'peek', target: { kind: 'task', taskId: item.taskId } });
+    else if (item.releaseId) open({ kind: 'peek', target: { kind: 'release', releaseId: item.releaseId } });
+    else if (teamBranchId) open({ kind: 'peek', target: { kind: 'team-branch', branchId: teamBranchId } });
   };
-  const clickable = Boolean(item.taskId || item.releaseId);
+  const clickable = Boolean(item.taskId || item.releaseId || teamBranchId);
+  const task = item.taskId ? snapshot.tasks.find((each) => each.id === item.taskId) : undefined;
+  const inProd = task ? reachOf(task.reach, 'prod') : undefined;
+  const inHml = task ? reachOf(task.reach, 'hml') : undefined;
   const body = (
     <>
       <span className="flex min-w-0 items-center gap-1.5">
@@ -257,6 +256,17 @@ function ItemRow({ item }: { item: BoardItem }): ReactNode {
           </span>
         ) : null}
         {item.count !== undefined ? <span>{s.board.tasks(item.count)}</span> : null}
+        {inProd && item.column !== 'live' ? (
+          <span data-reach="prod" className="inline-flex items-center gap-0.5 rounded-full bg-success/10 px-1.5 text-success">
+            <Rocket aria-hidden className="size-3" />
+            {t.branches.reach.inProd}
+          </span>
+        ) : inHml && item.column === 'queue' ? (
+          <span data-reach="hml" className="inline-flex items-center gap-0.5 rounded-full bg-muted px-1.5">
+            <ShieldCheck aria-hidden className="size-3" />
+            {t.branches.reach.inHml}
+          </span>
+        ) : null}
         {item.stale ? (
           <span title={s.board.stale(STALE_DAYS)} className="inline-flex items-center text-warning">
             <Hourglass aria-hidden className="size-3.5" />
@@ -276,7 +286,7 @@ function ItemRow({ item }: { item: BoardItem }): ReactNode {
   return (
     <li data-board-item={item.key} data-mine={item.mine || undefined}>
       {clickable ? (
-        <button type="button" onClick={dismissAndGo} className="flex w-full flex-col gap-1 rounded-md border border-border bg-card px-2.5 py-2 text-left text-sm hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" onClick={dismissAndGo} aria-haspopup="dialog" className="flex w-full flex-col gap-1 rounded-md border border-border bg-card px-2.5 py-2 text-left text-sm hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {body}
         </button>
       ) : item.url ? (
@@ -343,9 +353,15 @@ function GateLegend(): ReactNode {
 /** O quadro inteiro: o calendário e as cinco colunas. */
 export function ReleaseBoardView(): ReactNode {
   const board = useReleaseBoard();
+  const mine = [...board.columns.queue, ...board.columns.testing, ...board.columns.consent].flatMap((item) => (item.taskId ? [item.taskId] : []));
   return (
     <div className="flex flex-col gap-4" data-release-board>
       <Calendar board={board} />
+      {mine.length > 0 ? (
+        <div className="flex justify-end">
+          <CheckReachButton taskIds={mine} label={t.branches.reach.checkAll} />
+        </div>
+      ) : null}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
         {BOARD_COLUMNS.map((column) => (
           <Column key={column} column={column} items={board.columns[column]} />
@@ -554,6 +570,90 @@ export function ReleaseRehearsal({ taskIds }: { taskIds: readonly string[] }): R
         <Button size="sm" busy={busy || latest?.status === 'running'} onClick={() => void run()} data-testid="rehearse-release">
           {latest ? s.rehearsal.again : s.rehearsal.run}
         </Button>
+      </span>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------ onde está */
+
+/** O botão do agente que confere no git onde as tarefas estão. */
+export function CheckReachButton({ taskIds, label }: { taskIds: readonly string[]; label?: string }): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const [busy, setBusy] = useState(false);
+  const running = snapshot.tasks.some((task) => taskIds.includes(task.id) && task.reach?.status === 'running');
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      icon={<GitMerge aria-hidden className="size-4" />}
+      busy={busy || running}
+      title={t.branches.reach.hint}
+      data-testid="check-reach"
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await api.checkReach([...taskIds]);
+        } catch {
+          notify(s.rehearsal.failed);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {busy || running ? t.branches.reach.checking : (label ?? t.branches.reach.check)}
+    </Button>
+  );
+}
+
+function ReachCell({ task, where }: { task: Task; where: 'hml' | 'prod' }): ReactNode {
+  const r = t.branches.reach;
+  const value = reachOf(task.reach, where);
+  const state = value === true ? r.yes : value === false ? r.no : r.unknown;
+  const Icon = value === true ? Check : value === false ? X : CircleDashed;
+  return (
+    <span data-reach-cell={where} data-value={String(value)} className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption', value === true ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground')}>
+      <Icon aria-hidden className="size-3.5" />
+      {r.line(where === 'hml' ? r.hml : r.prod, state)}
+    </span>
+  );
+}
+
+/** As duas pílulas de "onde está", para a lista de uma Subida; nada antes de conferir. */
+export function ReachBadges({ task }: { task: Task }): ReactNode {
+  if (!task.reach || task.reach.status === 'running') return null;
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <ReachCell task={task} where="hml" />
+      <ReachCell task={task} where="prod" />
+    </span>
+  );
+}
+
+/** Onde a tarefa está: homologação e produção, cada uma com um tique, um traço ou um "?". */
+export function ReachLine({ task }: { task: Task }): ReactNode {
+  const { now } = useApp();
+  const r = t.branches.reach;
+  if (!task.repositories.some((entry) => entry.branch)) return null;
+  return (
+    <section className="flex flex-col gap-2 rounded-md border border-border p-3" data-reach title={r.hint}>
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+        <GitMerge aria-hidden className="size-4 text-kind-agent" />
+        {r.title}
+      </h3>
+      {task.reach && task.reach.status !== 'running' ? (
+        <>
+          <ReachBadges task={task} />
+          <p className="text-caption text-muted-foreground">
+            {r.when(timeAgo(task.reach.at, now))}
+            {task.reach.repos.filter((repo) => repo.problem).map((repo) => ` · ${repo.repository}: ${repo.problem}`)}
+          </p>
+        </>
+      ) : !task.reach ? (
+        <p className="text-caption text-muted-foreground">{r.never}</p>
+      ) : null}
+      <span>
+        <CheckReachButton taskIds={[task.id]} />
       </span>
     </section>
   );

@@ -17,6 +17,7 @@ import { ReleaseHealthView } from '@/components/release-health';
 import { Explain } from '@/components/explain';
 import { ReleasePlanPanel } from '@/components/release-plan';
 import { ReleaseBoardView } from '@/components/release-board';
+import { DeadBranchesPanel } from '@/components/dead-branches';
 import { ReleaseNotesView } from '@/components/release-notes';
 import type { Tone } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
@@ -532,6 +533,7 @@ export function PromotionsScreen(): ReactNode {
       {features.release ? <ReleaseCandidates /> : null}
       {features.release ? <Releases /> : null}
       <Board />
+      <DeadBranchesPanel />
     </>
   );
 }

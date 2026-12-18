@@ -736,6 +736,9 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         await abortable(delay / 4);
         return [repository.startsWith('approver') ? 'master' : 'main', 'develop', 'homologation', 'feature/x'];
       },
+      async deleteBranches() {
+        await abortable(delay / 4);
+      },
       async pullRequestStatus() {
         await abortable(delay / 4);
         return options.pullRequestStatus ?? 'completed';
@@ -1291,6 +1294,27 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (options.rehearseConflict && last) return { conflicts: [{ branch: last, files: ['src/Boletos/Juros.cs'] }] };
         const command = /api$/.test(path) ? 'dotnet test' : 'npm test';
         return { conflicts: [], tests: { status: 'passed', command, seconds: 74, output: [command === 'dotnet test' ? 'Passed!  - Failed: 0, Passed: 48, Skipped: 0, Total: 48' : 'Tests  112 passed (112)'] } };
+      },
+      // Onde está, de mentira: as branches dos cards que o exemplo põe em homologação já estão lá; nenhuma em produção.
+      async branchReach({ branch, targets, signal }) {
+        await abortable(delay / 4, signal);
+        const inHml = /4467|5098|4533|4540|4521/.test(branch);
+        return Object.fromEntries(targets.map((target, index) => [target, index === 0 ? inHml : false]));
+      },
+      // As branches do servidor, de mentira: duas já em produção, uma esquecida, as de trabalho.
+      async remoteBranches({ path, production, signal }) {
+        await abortable(delay / 4, signal);
+        const now = Date.now();
+        const ago = (days: number): string => new Date(now - days * 86_400_000).toISOString();
+        const api = /api$/.test(path);
+        return [
+          { name: production, sha: 'a1'.padEnd(40, '0'), lastCommitAt: ago(1), author: 'Ana Ribeiro', merged: true },
+          { name: 'develop', sha: 'b2'.padEnd(40, '0'), lastCommitAt: ago(1), author: 'Ana Ribeiro', merged: false },
+          { name: api ? 'feature/4210-juros-mora' : 'feature/4302-tela-extrato', sha: 'c3'.padEnd(40, '0'), lastCommitAt: ago(34), author: 'Rafael Nunes', merged: true },
+          { name: api ? 'hotfix/4388-boleto-duplicado' : 'feature/4120-filtro-data', sha: 'd4'.padEnd(40, '0'), lastCommitAt: ago(12), author: 'Carla Mendes', merged: true },
+          { name: api ? 'feature/3901-cnab-240' : 'spike/graficos', sha: 'e5'.padEnd(40, '0'), lastCommitAt: ago(97), author: 'Paula Reis', merged: false },
+          { name: 'feature/9999-em-andamento', sha: 'f6'.padEnd(40, '0'), lastCommitAt: ago(2), author: 'Ana Ribeiro', merged: false },
+        ];
       },
       // Os defeitos de mentira: sete de oito pegos.
       async plantDefects({ path, signal }) {

@@ -25,10 +25,16 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.106.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.107.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.107.0
+
+- **Clique numa subida do quadro.** Cada subida do quadro abre um resumo: o card, o caminho até produção, o que mudou e onde ela está agora.
+- **Onde está, conferido no git.** "Conferir onde está" busca as branches e diz se o trabalho já está na homologação e em produção. Só lê; no quadro aparece "Já está em produção".
+- **Branches mortas.** No fim de Subidas, "Procurar branches mortas" lista as que já foram para produção ou estão paradas há mais de 60 dias. Apagar vira um pedido em "Para aprovar".
 
 ### 0.106.0
 

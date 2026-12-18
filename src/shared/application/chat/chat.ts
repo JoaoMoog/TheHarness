@@ -1,3 +1,4 @@
+import { variableValue } from '../../domain/connections/variables';
 import type { ArtifactLink } from '../../domain/tasks/trail';
 import type { DraftSource, SpokenDraft } from '../../domain/tasks/spoken-cards';
 import type { HoursEntry, HoursResult, MaestroApi, Snapshot } from '../../contracts/api';
@@ -163,6 +164,13 @@ export function chatActions(host: ChatHost): ChatActions {
         } else if (request.kind === 'lane-send') {
           if (!host.sendLane) throw new Error('O Maestro não consegue enviar por aqui.');
           await host.sendLane(request.taskId);
+        } else if (request.kind === 'branch-delete') {
+          // Branches mortas: o Azure apaga só as que ainda estão no commit que a pessoa viu.
+          const azure = services.azure;
+          const org = variableValue(read().variables, 'AZURE_DEVOPS_ORG');
+          const repository = read().repositories.find((each) => each.id === request.repositoryId);
+          if (!azure?.deleteBranches || !org || !repository) throw new Error('O Maestro não consegue apagar branches por aqui.');
+          await azure.deleteBranches(org, repository.azureProject, repository.name, request.branches);
         } else if (request.kind === 'agents-md') {
           if (!host.publishAgentsMd) throw new Error('O Maestro não consegue abrir o PR por aqui.');
           await host.publishAgentsMd(request.repositoryId, request.text);

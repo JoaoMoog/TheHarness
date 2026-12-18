@@ -2,6 +2,7 @@ import { readDraftHabits, readTaskPilot, readTeamsApprovals } from '../domain/ta
 import { readAgentSolve } from '../domain/ai/agent-solve';
 import { readDevUrls, readLane } from '../domain/ai/esteira';
 import { readRehearsals } from '../domain/delivery/rehearsal';
+import { readTaskReach } from '../domain/delivery/branch-health';
 import { readDefectScore } from '../domain/quality/defects';
 import { readFiles } from '../domain/tasks/attachments';
 import { readReorgMemory } from '../domain/tasks/reorganize';
@@ -868,6 +869,7 @@ function task(entry: unknown): Task[] {
       pilot: readTaskPilot(entry['pilot']),
       rehearsal: readRehearsals(entry['rehearsal'], 'O Maestro fechou no meio do ensaio: rode de novo.'),
       defects: readDefectScore(entry['defects'], 'O Maestro fechou no meio: confira de novo.'),
+      reach: readTaskReach(entry['reach']),
     } satisfies Task),
   ];
 }

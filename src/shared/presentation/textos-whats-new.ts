@@ -18,6 +18,25 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.107.0',
+    items: [
+      {
+        title: 'Clique numa subida do quadro',
+        text: 'Cada subida do quadro abre um resumo: o card, o caminho até produção, o que mudou e onde ela está agora.',
+        go: { label: 'Ver o quadro', to: { screen: 'promotions' } },
+      },
+      {
+        title: 'Onde está, conferido no git',
+        text: '"Conferir onde está" busca as branches e diz se o trabalho já está na homologação e em produção. Só lê; no quadro aparece "Já está em produção".',
+      },
+      {
+        title: 'Branches mortas',
+        text: 'No fim de Subidas, "Procurar branches mortas" lista as que já foram para produção ou estão paradas há mais de 60 dias. Apagar vira um pedido em "Para aprovar".',
+        go: { label: 'Procurar', to: { screen: 'promotions' } },
+      },
+    ],
+  },
+  {
     version: '0.106.0',
     items: [
       {

@@ -18,7 +18,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const text = (value: unknown, max: number): string | undefined => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined);
 
 const STATUSES: readonly ChatRequest['status'][] = ['waiting', 'done', 'refused', 'failed'];
-const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain', 'reorganize', 'vscode-session', 'real-time', 'agent-solve', 'card-trail', 'card-drafts', 'card-story', 'card-pilot', 'esteira'];
+const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain', 'reorganize', 'vscode-session', 'real-time', 'agent-solve', 'card-trail', 'card-drafts', 'card-story', 'card-pilot', 'esteira', 'dead-branches'];
 
 function batchOf(value: unknown): RequestBatch | undefined {
   if (!isRecord(value)) return undefined;
@@ -120,6 +120,20 @@ function draftOf(value: Record<string, unknown>): ChatRequestDraft | null {
       const taskId = text(value['taskId'], 200);
       const branch = text(value['branch'], 300);
       return taskId && branch ? { kind: 'lane-send', taskId, title: text(value['title'], 300) ?? '', branch, pipelines: text(value['pipelines'], 600) ?? '' } : null;
+    }
+    case 'branch-delete': {
+      const repositoryId = text(value['repositoryId'], 200);
+      const repository = text(value['repository'], 200);
+      const branches = Array.isArray(value['branches'])
+        ? value['branches'].flatMap((entry): Array<{ name: string; sha: string; why: 'merged' | 'old' }> => {
+            if (!entry || typeof entry !== 'object') return [];
+            const record = entry as Record<string, unknown>;
+            const name = text(record['name'], 300);
+            const sha = text(record['sha'], 64);
+            return name && sha ? [{ name, sha, why: record['why'] === 'merged' ? 'merged' : 'old' }] : [];
+          })
+        : [];
+      return repositoryId && repository && branches.length > 0 ? { kind: 'branch-delete', repositoryId, repository, branches: branches.slice(0, 200) } : null;
     }
     case 'card-new': {
       const title = text(value['title'], 160);

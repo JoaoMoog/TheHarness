@@ -10,6 +10,7 @@ import type { EnvironmentId } from '../model';
 import type { FixProblem, FixWork, FlowRun, Prevalidation, Reproduction, TestPlan } from '../ai/model';
 import type { Lane } from '../ai/esteira';
 import type { TaskRehearsals } from '../delivery/rehearsal';
+import type { TaskReach } from '../delivery/branch-health';
 import type { DefectScore } from '../quality/defects';
 import type { ReleaseConsent } from '../delivery/model';
 import type { HomologPost } from '../delivery/homolog-group';
@@ -341,6 +342,8 @@ export interface Task {
   rehearsal?: TaskRehearsals;
   /** A nota dos testes: quantos defeitos plantados eles pegaram (`domain/quality/defects`). */
   defects?: DefectScore;
+  /** Onde a tarefa está, pelo git: já em homologação, já em produção (`domain/delivery/branch-health`). */
+  reach?: TaskReach;
   /** Concluída há muito tempo: o que os agentes fizeram nela foi para o arquivo (`domain/tasks/archive`). */
   archivedAt?: string;
   /** Quando a pessoa trouxe de volta do arquivo: fica inteira por um tempo. */

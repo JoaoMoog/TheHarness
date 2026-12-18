@@ -268,6 +268,8 @@ export function chatRequestTitle(request: ChatRequest, snapshot: Pick<Snapshot, 
       return t.cardsAhead.storyTitle(request.cardId, request.progress);
     case 'lane-send':
       return t.esteira.request.title(request.title);
+    case 'branch-delete':
+      return t.branches.request.title(request.repository, request.branches.map((each) => each.name));
   }
 }
 
@@ -302,6 +304,8 @@ export function chatRequestEffect(request: ChatRequest): string {
       return t.cardsAhead.storyEffect;
     case 'lane-send':
       return t.esteira.actions.approveHint;
+    case 'branch-delete':
+      return t.branches.request.effect;
   }
 }
 

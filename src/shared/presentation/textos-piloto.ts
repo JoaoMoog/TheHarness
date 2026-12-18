@@ -124,6 +124,7 @@ export const pilotTexts = {
     'card-draft': 'Criar card',
     'card-story': 'Card em dia',
     'lane-send': 'Esteira',
+    'branch-delete': 'Branches mortas',
   } satisfies Record<ChatRequestDraft['kind'], string>,
   history: {
     answered: (who: string) => `${who} respondeu no Teams (o piloto leu).`,

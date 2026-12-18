@@ -1143,6 +1143,46 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       }
     },
 
+    async branchReach({ path, branch, targets, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 3 * 60_000 });
+      const wanted = [...new Set([branch, ...targets])];
+      const fetched = await inRepo(['fetch', '--quiet', 'origin', ...wanted.map((name) => `+refs/heads/${name}:refs/remotes/origin/${name}`)], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      const out: Record<string, boolean> = {};
+      for (const target of targets) {
+        // Todo o trabalho da branch já está no destino: a ponta dela é ancestral da ponta do destino.
+        const ran = await inRepo(['merge-base', '--is-ancestor', `origin/${branch}`, `origin/${target}`]);
+        if (ran.code === 0) out[target] = true;
+        else if (ran.code === 1) out[target] = false;
+      }
+      return out;
+    },
+
+    async remoteBranches({ path, production, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd: path, signal, config, timeoutMs: 3 * 60_000 });
+      const fetched = await inRepo(['fetch', '--quiet', '--prune', 'origin'], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      const merged = new Set(
+        (await inRepo(['branch', '-r', '--format=%(refname:short)', '--merged', `origin/${production}`])).stdout
+          .split(/\r?\n/)
+          .map((line) => line.trim().replace(/^origin\//, ''))
+          .filter(Boolean),
+      );
+      const listed = await inRepo(['for-each-ref', '--format=%(refname:short)%09%(objectname)%09%(committerdate:iso-strict)%09%(authorname)', 'refs/remotes/origin']);
+      return listed.stdout
+        .split(/\r?\n/)
+        .map((line) => line.split('\t'))
+        .flatMap(([ref, sha, date, author]) => {
+          const name = (ref ?? '').replace(/^origin\//, '');
+          if (!name || name === 'HEAD' || name === 'origin' || !sha || !date) return [];
+          return [{ name, sha, lastCommitAt: new Date(date).toISOString(), author: author ?? '', merged: merged.has(name) }];
+        });
+    },
+
     async plantDefects({ path, branch, base, command, max, signal }) {
       const git = options.git?.() ?? null;
       if (!git) throw new FixError('git-missing');

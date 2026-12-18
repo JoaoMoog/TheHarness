@@ -145,10 +145,12 @@ export type ChatRequestDraft =
    * Aprovado, a branch é enviada, o PR abre como rascunho e a pipeline da dev
    * roda (`pipelines` é o que a pista mostra; vale o que estiver nela na hora).
    */
-  | { kind: 'lane-send'; taskId: string; title: string; branch: string; pipelines: string };
+  | { kind: 'lane-send'; taskId: string; title: string; branch: string; pipelines: string }
+  /** Branches mortas (18/12): apagar do servidor as que a pessoa marcou, só se ninguém mexeu nelas depois. */
+  | { kind: 'branch-delete'; repositoryId: string; repository: string; branches: Array<{ name: string; sha: string; why: 'merged' | 'old' }> };
 
 /** De onde veio o pedido: a conversa, uma receita, o modo daily, a retrospectiva, as notas ou o cartão de entrega. */
-export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain' | 'reorganize' | 'vscode-session' | 'real-time' | 'agent-solve' | 'card-trail' | 'card-drafts' | 'card-story' | 'card-pilot' | 'esteira';
+export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain' | 'reorganize' | 'vscode-session' | 'real-time' | 'agent-solve' | 'card-trail' | 'card-drafts' | 'card-story' | 'card-pilot' | 'esteira' | 'dead-branches';
 
 /** Os pedidos que nasceram juntos (uma receita rodada): a caixa "Para aprovar" mostra como um lote. */
 export interface RequestBatch {

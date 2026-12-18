@@ -1,5 +1,6 @@
 import type { ArtifactLink } from '../domain/tasks/trail';
 import type { SecurityAlert } from '../domain/quality/security-alerts';
+import type { RemoteBranch } from '../domain/delivery/branch-health';
 import type { DefectRun } from '../domain/quality/defects';
 import type { TodayCandidate } from '../domain/control/thread';
 import type { LogLeak } from '../domain/delivery/log-secrets';
@@ -420,6 +421,8 @@ export interface AzureService {
   usualReviewers?(org: string, project: string, repository: string, signal?: AbortSignal): Promise<Array<{ id: string; name: string }>>;
   /** As branches de um repositório, sem "refs/heads/". */
   branches?(org: string, project: string, repository: string): Promise<string[]>;
+  /** Apaga branches do servidor, só se a ponta ainda for o commit dado (ninguém mexeu depois). Só com o "Aprovar" da pessoa. */
+  deleteBranches?(org: string, project: string, repository: string, branches: ReadonlyArray<{ name: string; sha: string }>): Promise<void>;
   /** Em que pé está um pull request: aberto, juntado ou abandonado. */
   pullRequestStatus?(org: string, project: string, repository: string, id: number): Promise<'active' | 'completed' | 'abandoned'>;
   /**
@@ -635,6 +638,13 @@ export interface ReposService {
    * roda de novo. Nada é enviado; a pasta some no fim.
    */
   plantDefects?(input: { path: string; branch: string; base: string; command?: string; max?: number; signal?: AbortSignal }): Promise<DefectRun>;
+  /**
+   * Onde está uma branch: se todo o trabalho dela já está em cada uma das
+   * branches dadas (homologação, produção). Só lê: busca no servidor e compara.
+   */
+  branchReach?(input: { path: string; branch: string; targets: string[]; signal?: AbortSignal }): Promise<Record<string, boolean>>;
+  /** As branches do servidor, com o último commit e se já estão todas em produção. Só lê. */
+  remoteBranches?(input: { path: string; production: string; signal?: AbortSignal }): Promise<RemoteBranch[]>;
   /** Sugestões de comando de teste para um repositório que o app não soube testar sozinho (`domain/quality/test-command`). */
   suggestTestCommands?(input: { path: string }): Promise<string[]>;
   /**

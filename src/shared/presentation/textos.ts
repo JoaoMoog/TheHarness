@@ -96,6 +96,7 @@ import { mascotTexts } from './textos-mascotes';
 import { esteiraTexts } from './textos-esteira';
 import { subidasTexts } from './textos-subidas';
 import { agendarTexts } from './textos-agendar';
+import { branchesTexts } from './textos-branches';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -132,6 +133,8 @@ export const t = {
   subidas: subidasTexts,
   /** Agendar subidas: o lugar próprio do menu para marcar homologação e produção (`textos-agendar.ts`). */
   agendar: agendarTexts,
+  /** Onde está cada subida (o git confere) e as branches mortas (`textos-branches.ts`). */
+  branches: branchesTexts,
   agentList: agentListTexts,
   /** A Sala de controle (`textos-control.ts`). */
   control: controlTexts,

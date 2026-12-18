@@ -14,6 +14,7 @@ import { attentionLine, attentionTone } from '@/components/attention';
 import type { Kind } from '@/components/kind';
 import { Button, CancelButton, Code, EmptyNote, Modal, Pill, ToneIcon, closeDialogThen } from '@/components/kit';
 import { RouteLine } from '@/components/journey';
+import { CheckReachButton, ReachBadges, ReachLine } from '@/components/release-board';
 import { RunFailure, RunStatusPill, StageBar } from '@/components/pipeline';
 import { ReleaseDetail } from '@/components/release-detail';
 import { RequestCard } from '@/components/requests';
@@ -109,6 +110,7 @@ function TaskPeek({ taskId }: { taskId: string }): ReactNode {
       </div>
       <RouteLine task={task} now={now} />
       {task.summary ? <p className="text-sm">{task.summary}</p> : null}
+      <ReachLine task={task} />
       {task.stoppedAt ? (
         <p className="rounded-md border-l-2 border-kind-card bg-muted px-3 py-2 text-sm">
           <strong className="font-semibold">{t.control.tasks.stopped}</strong> {task.stoppedAt.note}
@@ -152,7 +154,28 @@ function ReleasePeek({ releaseId }: { releaseId: string }): ReactNode {
   const { snapshot } = useApp();
   const release = (snapshot.releases ?? []).find((each) => each.id === releaseId);
   if (!release) return null;
-  return <ReleaseDetail release={release} />;
+  const mine = snapshot.tasks.filter((task) => release.taskIds.includes(task.id) && task.repositories.some((entry) => entry.branch));
+  return (
+    <div className="flex flex-col gap-4">
+      <ReleaseDetail release={release} />
+      {mine.length > 0 ? (
+        <section className="flex flex-col gap-2" data-release-reach>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">{t.branches.reach.title}</h3>
+            <CheckReachButton taskIds={mine.map((task) => task.id)} label={t.branches.reach.checkAll} />
+          </div>
+          <ul className="flex flex-col gap-1 text-sm">
+            {mine.map((task) => (
+              <li key={task.id} className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 truncate">{task.cardId === undefined ? '' : `#${task.cardId} · `}{task.title}</span>
+                <ReachBadges task={task} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
 }
 
 function ReviewPeek({ reviewId }: { reviewId: string }): ReactNode {

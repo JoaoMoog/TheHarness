@@ -1620,6 +1620,22 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       return list.flatMap((ref) => (ref.name?.startsWith('refs/heads/') ? [ref.name.slice('refs/heads/'.length)] : []));
     },
 
+    async deleteBranches(org, project, repository, branches) {
+      if (branches.length === 0) return;
+      // Apaga só se a ponta ainda é o commit que a pessoa viu: quem mexeu depois mantém a branch.
+      const { data } = await http.json<{ value?: Array<{ name?: string; success?: boolean; customMessage?: string }> }>(
+        `${base(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository)}/refs?${API}`,
+        {
+          auth: await auth(),
+          method: 'POST',
+          body: branches.map((branch) => ({ name: `refs/heads/${branch.name}`, oldObjectId: branch.sha, newObjectId: '0000000000000000000000000000000000000000' })),
+          repeat: 'change',
+        },
+      );
+      const failed = (data.value ?? []).filter((each) => each.success === false);
+      if (failed.length > 0) throw new Error(failed.map((each) => `${(each.name ?? '').replace('refs/heads/', '')}: ${each.customMessage ?? 'o Azure recusou'}`).join('; ').slice(0, 300));
+    },
+
     async pullRequestInfo(org, project, repository, id) {
       const { data } = await http.json<{ status?: string; lastMergeSourceCommit?: { commitId?: string }; lastMergeCommit?: { commitId?: string } }>(
         `${pullRequestsAt(org, project, repository)}/${id}?${API}`,

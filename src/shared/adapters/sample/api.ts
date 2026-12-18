@@ -26,6 +26,7 @@ import { esteiraActions } from '../../application/ai/esteira';
 import { resumeActions } from '../../application/ai/resume';
 import { promotionActions } from '../../application/delivery/promotion';
 import { rehearsalActions } from '../../application/delivery/rehearsal';
+import { branchHealthActions } from '../../application/delivery/branch-health';
 import { queueAhead } from '../../domain/delivery/rehearsal';
 import { releaseActions } from '../../application/delivery/release';
 import { RELEASE_ACTIVE } from '../../domain/delivery/release';
@@ -396,6 +397,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const learning = learningActions({ read: () => snapshot, write: (next) => update(next), context });
   // A Subida para produção roda o mesmo código do app: o Git e o Azure é que são de mentira.
   const rehearsals = rehearsalActions({ read: () => snapshot, write: (next) => update(next), context, services });
+  const branchHealth = branchHealthActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const { refreshRun, retryFlakyRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services, failureExplained: (runId) => void agents.fixBrokenBuild(runId) });
   // A esteira: o mesmo código do app, com a IA, o Git, a dev e as pipelines de mentira.
   const lanes = esteiraActions({
@@ -866,6 +868,9 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     async plantDefects(taskId) {
       await rehearsals.plantDefects(taskId);
     },
+    checkReach: (taskIds) => branchHealth.checkReach(taskIds),
+    findDeadBranches: () => branchHealth.findDeadBranches(),
+    askDeleteBranches: (input) => branchHealth.askDeleteBranches(input),
 
     async promote({ taskId, environment, scheduledFor, noticeOverride, queue }: PromoteInput) {
       // A fila da homologação: com alguém na frente, espera; na vez, o ensaio da junção decide se sobe.
