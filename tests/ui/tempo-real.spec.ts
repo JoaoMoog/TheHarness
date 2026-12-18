@@ -35,9 +35,9 @@ test.describe('tempo real', () => {
   });
 
   test('o modal das sessões resume o dia', async ({ page }) => {
-    await page.goto('/#sala');
+    await page.goto('/#tarefas');
     await page.getByRole('heading', { level: 1 }).first().waitFor();
-    await page.getByTestId('sessions-notice').first().getByRole('button', { name: 'Ver sessões' }).click();
+    await page.locator('[data-kpi="sessions"]').click();
     const dialog = page.getByRole('dialog', { name: 'Sessões do VS Code' });
     await expect(dialog.getByTestId('real-time-summary')).toContainText(/Tempo real de hoje: .* h em/);
   });

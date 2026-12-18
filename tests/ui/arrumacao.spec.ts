@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAsk, openMoreActions, openSideTab, openTab, showMoreOptions, showQuietBlocks } from './tabs';
+import { openAsk, openMoreActions, openTab, showMoreOptions, showQuietBlocks } from './tabs';
 
 /**
  * A arrumação das telas: a Sala equilibrada (abas na esquerda, blocos que
@@ -8,25 +8,20 @@ import { openAsk, openMoreActions, openSideTab, openTab, showMoreOptions, showQu
  */
 
 test.describe('Sala equilibrada', () => {
-  test('a coluna da esquerda fica em abas, e os serviços do Datadog ficam à direita', async ({ page }) => {
+  test('a coluna da esquerda é o painel dos ambientes e o time, sem Minhas tarefas; os serviços do Datadog ficam à direita', async ({ page }) => {
     await page.goto('/#sala');
-    const tabs = page.getByRole('tablist', { name: 'Partes da coluna da esquerda' });
-    // Parado e prazos foi para a caixa "Precisa de mim" (0.29.0): na coluna ficam as tarefas e o time.
-    await expect(tabs.getByRole('tab')).toHaveText(['Minhas tarefas', 'O time']);
-    await expect(page.getByRole('region', { name: 'Minhas tarefas' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'O time agora' })).toHaveCount(0);
-
-    await openSideTab(page, 'O time');
+    // Desde a 0.115.0, sem abas: os ambientes, as próximas subidas e o time numa linha por pessoa.
+    const left = page.locator('[data-room-left]');
+    await expect(left.getByRole('heading', { name: 'Ambientes' })).toBeVisible();
+    await expect(left.getByRole('heading', { name: 'Próximas subidas' })).toBeVisible();
+    await expect(left.getByRole('heading', { name: 'O time' })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Partes da coluna da esquerda' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Minhas tarefas' })).toHaveCount(0);
     // Os serviços do Datadog continuam na tela, do lado direito (o Meu dia saiu na 0.86.0; a Saúde por repositório, na 0.109.0).
     await showQuietBlocks(page);
     await expect(page.getByRole('heading', { name: 'Serviços no Datadog' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Saúde por repositório' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Meu dia' })).toHaveCount(0);
-
-    // A aba escolhida fica lembrada.
-    await page.reload();
-    await expect(tabs.getByRole('tab', { name: 'O time' })).toHaveAttribute('aria-selected', 'true');
   });
 
   test('um bloco recolhe com um clique, e o app lembra', async ({ page }) => {
@@ -76,9 +71,9 @@ test.describe('atalhos de teclado', () => {
     await expect(page.getByRole('dialog', { name: 'Novo pedido ou card' })).toHaveCount(0);
   });
 
-  test('J e K andam pelas tarefas da Sala, e Enter abre a escolhida', async ({ page }) => {
-    await page.goto('/#sala');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+  test('J e K andam pelas tarefas da tela Tarefas, e Enter abre a escolhida', async ({ page }) => {
+    await page.goto('/#tarefas');
+    await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
     await page.keyboard.press('j');
     const first = page.locator('[data-shortcut-task]').first();
     await expect(first).toBeFocused();
@@ -86,7 +81,7 @@ test.describe('atalhos de teclado', () => {
     await expect(page.locator('[data-shortcut-task]').nth(1)).toBeFocused();
     await page.keyboard.press('k');
     await expect(first).toBeFocused();
-    const title = ((await first.textContent()) ?? '').replace(/^#\d+ /, '');
+    const title = ((await first.getAttribute('aria-label')) ?? '').replace(/^Abrir a tarefa: (#\d+ )?/, '');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   });

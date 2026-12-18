@@ -50,7 +50,7 @@ test.describe('resolver com o agente', () => {
     await expect(page.getByTestId('task-detail').locator('[data-solve-waiting]')).toContainText('esperando Ana Souza');
 
     // Na Sala de uma coisa por vez: "Antes de começar".
-    await page.evaluate(() => localStorage.removeItem('maestro-lembrar:sala-inteira'));
+    await page.evaluate(() => localStorage.setItem('maestro-lembrar:sala-inteira', '0'));
     await page.goto('/#sala');
     const before = page.locator('[data-before-start]');
     await expect(before).toContainText('Antes de começar');
@@ -75,7 +75,7 @@ test.describe('resolver com o agente', () => {
     await ask.getByRole('button', { name: 'Deixar pendente' }).click();
     await expect(page.getByText('Pendência guardada. Ela aparece na Sala, em "Antes de começar".')).toBeVisible();
 
-    await page.evaluate(() => localStorage.removeItem('maestro-lembrar:sala-inteira'));
+    await page.evaluate(() => localStorage.setItem('maestro-lembrar:sala-inteira', '0'));
     await page.goto('/#sala');
     const before = page.locator('[data-before-start]');
     await expect(before).toContainText('falta uma resposta');

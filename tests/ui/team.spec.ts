@@ -50,6 +50,10 @@ test.describe('o time na Sala de controle', () => {
     const panel = page.getByRole('region', { name: 'O time agora' });
     await panel.getByRole('button', { name: 'Ver o que Bruno Teixeira está fazendo' }).click();
     await page.getByRole('dialog', { name: 'Bruno Teixeira' }).getByRole('button', { name: 'Tirar do time' }).click();
+    // Na Sala, a linha da pessoa sai; o time todo (num modal) diz quem ficou de fora.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-team-line="Bruno Teixeira"]')).toHaveCount(0);
+    await openSideTab(page, 'O time');
     await expect(panel.getByRole('button', { name: 'Ver o que Bruno Teixeira está fazendo' })).toHaveCount(0);
     await panel.getByRole('button', { name: '1 pessoa fora do time' }).click();
     const roster = page.getByRole('dialog', { name: 'Quem é do time' });
@@ -57,7 +61,7 @@ test.describe('o time na Sala de controle', () => {
     await expect(bruno).not.toBeChecked();
     await bruno.check();
     await roster.getByRole('button', { name: 'Pronto' }).click();
-    await expect(panel.getByRole('button', { name: 'Ver o que Bruno Teixeira está fazendo' })).toBeVisible();
+    await expect(page.locator('[data-team-line="Bruno Teixeira"]')).toBeVisible();
   });
 
   test('o aviso de homologação aparece no alto e um novo é marcado para o time', async ({ page }) => {

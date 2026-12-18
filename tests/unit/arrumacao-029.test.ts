@@ -63,7 +63,7 @@ describe('Funções: esconder o que não usa', () => {
     expect(isScreenHidden('costs', hidden)).toBe(true);
     expect(isBlockHidden('awsCost', hidden)).toBe(true);
     expect(isScreenHidden('agents', hidden)).toBe(false);
-    expect(shownBlocks(['awsCost', 'tasks'], hidden)).toEqual(['tasks']);
+    expect(shownBlocks(['awsCost', 'team'], hidden)).toEqual(['team']);
     expect(toggleFunction(hidden, 'costs', true)).toEqual([]);
   });
 

@@ -23,7 +23,7 @@ import { AttachDialog, ImageDialog } from './pending';
 import { CaptureDialog } from './requests';
 import { SearchDialog } from './search';
 import { StartDialog } from './work';
-import { HomologNoticeDialog, TeamPersonDialog, TeamRosterDialog } from './team';
+import { HomologNoticeDialog, TeamDialog, TeamPersonDialog, TeamRosterDialog } from './team';
 import { AgentFlowDialog } from './flow';
 import { EsteiraStartDialog } from './esteira';
 import { ReleaseBoardDialog } from './release-board';
@@ -100,6 +100,8 @@ export function Overlays(): ReactNode {
       return <TeamPersonDialog key={overlay.personKey} personKey={overlay.personKey} />;
     case 'team-roster':
       return <TeamRosterDialog />;
+    case 'team':
+      return <TeamDialog />;
     case 'peek':
       return <PeekDialog key={JSON.stringify(overlay.target)} target={overlay.target} />;
     case 'peek-list':

@@ -26,17 +26,17 @@ export const tourTexts = {
         'Aqui embaixo, no menu da esquerda, ficam as conexões: verde ligada, vermelho com problema. Conecte o Azure DevOps primeiro: é de lá que vêm os seus cards, repositórios e pipelines.',
       ],
     },
-    tasks: {
-      title: 'Suas tarefas',
-      body: ['Os seus cards do Azure, em árvore (iniciativa, épico, feature), e os pedidos que chegaram. "Ver todas" abre a tela Tarefas, com filtros, busca e o detalhe de cada uma.'],
+    environments: {
+      title: 'Os ambientes',
+      body: ['O que está em desenvolvimento, homologação e produção, o que está subindo e o que parou. Embaixo, as próximas subidas da semana. Suas tarefas ficam na tela Tarefas, no menu.'],
     },
     needsMe: {
       title: 'Agora',
       body: ['A coisa mais importante do momento, com o botão que resolve. Resolveu, aparece a próxima; "Depois" tira da frente só por hoje.'],
     },
-    startTask: {
-      title: 'Começar uma tarefa',
-      body: ['Aqui fica a tarefa em que você está e o próximo passo dela. "Começar" cria a branch e abre o código; o Maestro acompanha daí até a produção.'],
+    team: {
+      title: 'O time',
+      body: ['Uma linha por pessoa: no que cada um está mexendo agora. Um clique mostra tudo da pessoa; "Ver o time todo" abre as frentes e as branches.'],
     },
     alerts: {
       title: 'O sino',

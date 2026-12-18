@@ -7,11 +7,13 @@ test.describe('a ajuda de cada bloco', () => {
   test('o "?" de um bloco da Sala explica o bloco e leva à palavra no glossário', async ({ page }) => {
     await page.goto('/');
     await showQuietBlocks(page);
-    for (const block of ['Minhas tarefas', 'Agora e Precisa de mim']) {
+    for (const block of ['Agora e Precisa de mim']) {
       await expect(page.getByRole('button', { name: `O que é ${block}?` })).toBeVisible();
     }
+    // O time inteiro abre num modal (0.115.0), com o "?" dele.
     await openSideTab(page, 'O time');
     await expect(page.getByRole('button', { name: 'O que é O time agora?' })).toBeVisible();
+    await page.keyboard.press('Escape');
     // A Saúde por repositório saiu na 0.109.0: os serviços do Datadog explicam o bloco deles do mesmo jeito.
     await page.getByRole('button', { name: 'O que é Serviços no Datadog?' }).click();
     const tip = page.getByRole('dialog', { name: 'Serviços no Datadog' });
@@ -29,9 +31,9 @@ test.describe('a ajuda de cada bloco', () => {
 
   test('o "?" fecha com Esc e devolve o foco ao botão', async ({ page }) => {
     await page.goto('/');
-    const button = page.getByRole('button', { name: 'O que é Minhas tarefas?' });
+    const button = page.getByRole('button', { name: 'O que é Agora e Precisa de mim?' });
     await button.click();
-    await expect(page.getByRole('dialog', { name: 'Minhas tarefas' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Agora e Precisa de mim' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(button).toBeFocused();

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { gotoTasks } from './tabs';
 
 /**
  * A conversa com o Maestro (0.48.0): o botão do canto e o Ctrl J abrem um modal
@@ -105,7 +106,9 @@ test.describe('a conversa com o Maestro', () => {
     await expect(chat(page).locator('[data-chat-subject]')).toContainText('Sobre:');
     await chat(page).getByRole('button', { name: 'Fechar a conversa' }).click();
 
-    const row = page.locator('[data-tour="tasks"] li[data-ask]').first();
+    // As tarefas moram na tela Tarefas desde a 0.115.0.
+    await gotoTasks(page);
+    const row = page.locator('li[data-board-task][data-ask]').first();
     await row.click({ button: 'right', position: { x: 4, y: 4 } });
     const menu = page.getByRole('menu');
     await menu.getByRole('menuitem', { name: 'Perguntar ao Maestro sobre isto' }).click();

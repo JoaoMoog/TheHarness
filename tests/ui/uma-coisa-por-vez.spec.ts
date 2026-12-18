@@ -8,8 +8,21 @@ import { passSwitch } from './tabs';
  * guarda o fio, e a tarefa deixada volta quando a pessoa quiser.
  */
 
-// Sem a Sala inteira lembrada (os outros testes partem dela): como vem para quem abre.
-test.use({ storageState: { cookies: [], origins: [{ origin: 'http://localhost:5184', localStorage: [{ name: 'maestro-sala-do-meu-jeito', value: JSON.stringify({ mode: 'complete' }) }] }] } });
+// Com "uma coisa por vez" escolhida (desde a 0.115.0 a Sala abre no painel inteiro).
+test.use({
+  storageState: {
+    cookies: [],
+    origins: [
+      {
+        origin: 'http://localhost:5184',
+        localStorage: [
+          { name: 'maestro-sala-do-meu-jeito', value: JSON.stringify({ mode: 'complete' }) },
+          { name: 'maestro-lembrar:sala-inteira', value: '0' },
+        ],
+      },
+    ],
+  },
+});
 
 const room = (page: Page) => page.locator('[data-one-thing]');
 

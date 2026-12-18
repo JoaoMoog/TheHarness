@@ -65,16 +65,17 @@ export function canCollapse(block: RoomBlockId): boolean {
 // repetiam o sino e o "Agora". Um jeito guardado com eles só os perde (`readLayout`).
 // Na 0.86.0 saíram o Meu dia ('myDay') e os Projetos ('forecasts'): ninguém usava, e deixavam um buraco ao lado das tarefas.
 // Na 0.109.0 saiu a Saúde por repositório ('health'): os indicadores no alto da Sala dizem o que importa dela.
-export type RoomBlockId = 'needsMe' | 'tasks' | 'team' | 'incidents' | 'services' | 'awsCost';
+// Na 0.115.0 saiu Minhas tarefas ('tasks'): a Sala virou um painel dos ambientes, e as tarefas têm a tela delas.
+export type RoomBlockId = 'needsMe' | 'team' | 'incidents' | 'services' | 'awsCost';
 export type RoomColumn = 'top' | 'side' | 'main';
 export type RoomMode = 'simple' | 'complete' | 'custom';
 
-export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'needsMe', 'tasks', 'team', 'services', 'awsCost'];
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'needsMe', 'team', 'services', 'awsCost'];
 export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
 
 export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
   needsMe: 'top',
-  tasks: 'side',
+  // Na 0.115.0 o time ficou na coluna da esquerda, embaixo do painel dos ambientes: uma linha por pessoa.
   team: 'side',
   incidents: 'top',
   services: 'main',
@@ -87,7 +88,8 @@ export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
  */
 // A Sala simples (0.61.0): o "Agora" (com os erros em produção) e as tarefas. O resto está a um clique,
 // no "O que eu vejo" ou na Sala completa.
-export const SIMPLE_BLOCKS: readonly RoomBlockId[] = ['needsMe', 'tasks', 'incidents'];
+// Na 0.115.0 o time entrou no Simples: uma linha por pessoa, para saber quem está fazendo o quê.
+export const SIMPLE_BLOCKS: readonly RoomBlockId[] = ['needsMe', 'incidents', 'team'];
 
 export interface RoomLayout {
   mode: RoomMode;

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openReviews } from './tabs';
+import { openReviews, taskDetail } from './tabs';
 
 test.describe('"explica pra mim"', () => {
   test('um pull request de colega é explicado em linguagem simples, com o impacto', async ({ page }) => {
@@ -17,8 +17,8 @@ test.describe('"explica pra mim"', () => {
   });
 
   test('uma execução que falhou é explicada pelo log, sem precisar lê-lo', async ({ page }) => {
-    await page.goto('/#sala');
-    await page.getByRole('list', { name: 'As outras' }).getByRole('listitem').filter({ hasText: 'Aprovação em lote' }).getByRole('link', { name: 'Ver por que quebrou' }).click();
+    await page.goto('/#tarefas');
+    await (await taskDetail(page, 'Aprovação em lote')).getByRole('link', { name: 'Ver por que quebrou' }).click();
     const why = page.getByRole('region', { name: 'Por que quebrou' });
     await why.getByRole('button', { name: /^Explica pra mim a falha/ }).click();
     const card = why.getByRole('region', { name: 'Em linguagem simples' });

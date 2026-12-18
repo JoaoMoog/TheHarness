@@ -159,13 +159,13 @@ test.describe('O que eu vejo (0.36.0)', () => {
     await page.goto('/#custos');
     await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
     await page.goto('/#sala');
-    // Sem O time, a coluna da esquerda fica só com as tarefas, sem abas.
-    await expect(page.getByRole('tab', { name: 'O time' })).toHaveCount(0);
+    // Sem O time, a coluna da esquerda fica só com os ambientes e as próximas subidas.
+    await expect(page.locator('[data-room-left]').getByRole('heading', { name: 'O time', exact: true })).toHaveCount(0);
 
     await page.goto('/#ajustes-funcoes');
     await page.getByRole('button', { name: 'Mostrar tudo' }).click();
     await page.goto('/#sala');
-    await expect(page.getByRole('tab', { name: 'O time' })).toBeVisible();
+    await expect(page.locator('[data-room-left]').getByRole('heading', { name: 'O time', exact: true })).toBeVisible();
   });
 
   test('na primeira vez, "Qual é o seu perfil?" monta a Sala; "Agora não" deixa tudo', async ({ page }) => {

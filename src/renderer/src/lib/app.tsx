@@ -46,6 +46,8 @@ export type Overlay =
   | { kind: 'team-person'; personKey: string }
   /** A visão do líder: quem é e quem não é do time. */
   | { kind: 'team-roster' }
+  /** O time inteiro (as frentes, os cards e as branches de cada um), aberto pela lista curta da Sala. */
+  | { kind: 'team' }
   /** O detalhe de algo da Sala de controle, por cima da tela. */
   | { kind: 'peek'; target: RoomTarget }
   /** A lista por trás de um número da Sala de controle. */

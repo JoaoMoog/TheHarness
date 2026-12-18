@@ -108,7 +108,6 @@ export const roomLayoutTexts = {
   column: { top: 'No topo', side: 'Na coluna da esquerda', main: 'Na área principal' },
   block: {
     needsMe: 'Agora · a coisa mais importante e as próximas',
-    tasks: 'Minhas tarefas e pedidos',
     team: 'O time agora',
     incidents: 'Erros em produção',
     services: 'Serviços no Datadog',

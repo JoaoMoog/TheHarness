@@ -18,6 +18,26 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.115.0',
+    items: [
+      {
+        title: 'A Sala virou o painel dos ambientes',
+        text: 'Logo abaixo dos indicadores, os três ambientes: quantas tarefas estão em desenvolvimento, homologação e produção, o que está subindo e o que parou. Ao lado, as próximas subidas da semana num calendário. Um clique leva às Subidas.',
+        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'O time numa linha por pessoa',
+        text: 'Na Sala, cada pessoa do time numa linha só, com o que está fazendo agora. Um clique mostra tudo da pessoa; "Ver o time todo" abre as frentes e as branches num modal.',
+        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Minhas tarefas mora na tela Tarefas',
+        text: 'A lista saiu da Sala: as tarefas ficam na tela Tarefas, agora com o botão do próximo passo em cada linha (Começar, Criar card, Subir). A tarefa de agora continua em "Voltar para uma coisa por vez".',
+        go: { label: 'Ver Tarefas', to: { screen: 'tasks' } },
+      },
+    ],
+  },
+  {
     version: '0.114.0',
     items: [
       {

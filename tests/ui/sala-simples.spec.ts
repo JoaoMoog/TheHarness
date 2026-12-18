@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAsk } from './tabs';
+import { openAsk, taskDetail, toOneThing } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -66,6 +66,7 @@ test.describe('a Sala mais simples', () => {
 
   test('cada tarefa mostra o caminho até a produção e só o próximo passo; o resto fica em "Mais"', async ({ page }) => {
     await page.goto('/');
+    await toOneThing(page);
     const current = page.getByRole('region', { name: /^Você está em: / });
     await expect(current.locator('[data-trail]')).toBeVisible();
     await expect(current.getByRole('list', { name: /^Caminho até produção: / })).toBeVisible();
@@ -74,8 +75,8 @@ test.describe('a Sala mais simples', () => {
     const more = page.getByRole('dialog', { name: /^Mais ações de / });
     await expect(more.getByRole('button', { name: /^Concluir/ })).toBeVisible();
     await page.keyboard.press('Escape');
-    // As tarefas em andamento da lista também mostram o caminho.
-    await expect(page.locator('[data-trail]').nth(1)).toBeVisible();
+    // As outras tarefas em andamento mostram o caminho no detalhe da tela Tarefas.
+    await expect((await taskDetail(page, 'Aprovação em lote')).locator('[data-trail]')).toBeVisible();
   });
 
   test('pedir ao Maestro é no campo da busca: o pedido aparece antes de fazer, e nada acontece sem confirmar', async ({ page }) => {

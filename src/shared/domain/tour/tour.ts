@@ -11,7 +11,8 @@
  * apresentar cada bloco da Sala (eram até 22). O resto fica para o "?" de cada
  * bloco, que já explica o que ele é e o que fazer.
  */
-export type TourStopId = 'connections' | 'tasks' | 'needsMe' | 'startTask' | 'alerts' | 'help';
+// Na 0.115.0 a Sala virou um painel: "Suas tarefas" e "Começar uma tarefa" deram lugar aos ambientes e ao time.
+export type TourStopId = 'connections' | 'environments' | 'needsMe' | 'team' | 'alerts' | 'help';
 
 export interface TourStop {
   id: TourStopId;
@@ -19,8 +20,8 @@ export interface TourStop {
   centered: boolean;
 }
 
-/** A ordem do passeio: conectar, ver as tarefas, o Agora, começar uma tarefa, o sino e o "?". */
-export const TOUR_ORDER: readonly TourStopId[] = ['connections', 'tasks', 'needsMe', 'startTask', 'alerts', 'help'];
+/** A ordem do passeio: conectar, os ambientes, o Agora, o time, o sino e o "?". */
+export const TOUR_ORDER: readonly TourStopId[] = ['connections', 'environments', 'needsMe', 'team', 'alerts', 'help'];
 
 /** O máximo de paradas do passeio: ele é curto de propósito. */
 export const TOUR_MAX_STOPS = 6;
@@ -36,7 +37,8 @@ export function tourStops(isOnScreen: (id: TourStopId) => boolean): TourStop[] {
 }
 
 /** A versão do passeio. Quando ele mudar bastante, subir o número faz quem já viu ver de novo. */
-export const TOUR_VERSION = 2;
+// 3 (0.115.0): a Sala virou o painel dos ambientes.
+export const TOUR_VERSION = 3;
 
 /**
  * Abre sozinho só para uma pessoa que nunca viu esta versão. Um navegador

@@ -40,6 +40,34 @@ export const clarezaTexts = {
       next: 'Abrir as subidas',
     },
   },
+  /**
+   * O painel da Sala (0.115.0, pedido do João: "transforma essa sala de controle em um dashboard"):
+   * os três ambientes, a semana das subidas e o time numa linha por pessoa.
+   */
+  dashboard: {
+    label: 'Painel dos ambientes',
+    environments: 'Ambientes',
+    environmentsHint: 'O que está em cada ambiente agora, o que está subindo e o que parou. Um clique abre as subidas.',
+    here: (count: number) => plural(count, '1 tarefa', `${count} tarefas`),
+    hereProd: (count: number, days: number) => `${plural(count, '1 subiu', `${count} subiram`)} em ${days} dias`,
+    moving: (count: number) => plural(count, '1 subindo', `${count} subindo`),
+    stuck: (count: number) => plural(count, '1 parou', `${count} pararam`),
+    empty: 'nada aqui',
+    openEnvironment: (name: string) => `Abrir as subidas de ${name}`,
+    openTask: (title: string) => `Abrir a tarefa ${title}`,
+    week: 'Próximas subidas',
+    weekHint: 'Os próximos dias úteis: subidas, correções urgentes e o que entra em homologação.',
+    openWeek: 'Ver as subidas',
+    free: 'livre',
+    frozen: 'fechada',
+    more: (count: number) => `+${count}`,
+    team: 'O time',
+    teamAll: 'Ver o time todo',
+    teamNothing: 'sem nada aberto',
+    teamFailed: (count: number) => plural(count, '1 falha', `${count} falhas`),
+    teamEmpty: 'Ninguém do time mexeu em nada nos últimos dias.',
+    teamMore: (count: number) => `+${count} no time todo`,
+  },
   /** "a, b e c". */
   list: joinParts,
   day: {

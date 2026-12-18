@@ -14,7 +14,7 @@ describe('o passeio da primeira vez', () => {
   });
 
   it('é curto (0.36.0): 6 paradas que levam ao primeiro uso, na ordem', () => {
-    expect(TOUR_ORDER).toEqual(['connections', 'tasks', 'needsMe', 'startTask', 'alerts', 'help']);
+    expect(TOUR_ORDER).toEqual(['connections', 'environments', 'needsMe', 'team', 'alerts', 'help']);
     expect(tourStops(() => true)).toHaveLength(TOUR_MAX_STOPS);
   });
 
@@ -23,8 +23,8 @@ describe('o passeio da primeira vez', () => {
   });
 
   it('pula a parada cuja parte não está na tela, e mantém a ordem', () => {
-    const onScreen = new Set(['alerts', 'tasks', 'connections']);
-    expect(tourStops((id) => onScreen.has(id)).map((stop) => stop.id)).toEqual(['connections', 'tasks', 'alerts']);
+    const onScreen = new Set(['alerts', 'environments', 'connections']);
+    expect(tourStops((id) => onScreen.has(id)).map((stop) => stop.id)).toEqual(['connections', 'environments', 'alerts']);
   });
 
   it('cada parada tem título e texto', () => {

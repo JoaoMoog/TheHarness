@@ -12,7 +12,7 @@ import { Button, Modal, cx, useDismiss } from '@/components/kit';
 import { useNow } from '@/components/now';
 import { useApp } from '@/lib/app';
 import { useRoomLayout } from '@/lib/room-layout';
-import { NoticeBanner, TeamPanel } from '@/components/team';
+import { NoticeBanner } from '@/components/team';
 import { FocusRoom, FocusSummary, useFocusMode } from '@/components/focus-mode';
 import { SetupBanner } from '@/components/help';
 import { PinnedBlocks } from '@/components/habits';
@@ -20,11 +20,11 @@ import { AwsCostPanel } from '@/components/aws-cost';
 import { shownBlocks } from '@shared/domain/settings/functions';
 import { useHiddenFunctions } from '@/lib/functions';
 import { t } from '@/textos';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { readRemembered, useRemembered, useRememberedFlag } from '@/lib/remembered';
+import { readRemembered, useRememberedFlag } from '@/lib/remembered';
 import { c } from './shared';
 import { ActionBar, LiveClock } from './actions';
-import { CurrentTask, MyTasks } from './my-tasks';
+import { CurrentTask } from './my-tasks';
+import { EnvironmentsPanel, TeamLines, WeekPanel } from './dashboard';
 import { RoomKpis } from './kpis';
 import { DatadogServices } from '@/components/datadog-services';
 import { CleanupSuggestion } from './cleanup';
@@ -46,8 +46,8 @@ const sizeNames = t.organize.room.resize.names;
 /** O que cada bloco da Sala mostra. */
 const ROOM_BLOCK_VIEW: Record<RoomBlockId, (props: { shown: readonly RoomBlockId[] }) => ReactNode> = {
   needsMe: NowCard,
-  tasks: MyTasks,
-  team: TeamPanel,
+  // O time numa linha por pessoa (0.115.0); o painel inteiro abre num modal.
+  team: TeamLines,
   // Mora dentro do "Agora" (NowCard): veja INSIDE_NOW.
   incidents: () => null,
   // A Saúde por repositório saiu na 0.109.0: os serviços do Datadog ficam sozinhos.
@@ -229,36 +229,20 @@ function RoomBlock({ block, shown = [], sized = true }: { block: RoomBlockId; sh
 }
 
 /**
- * A coluna da esquerda em abas: Minhas tarefas e O time, um de cada vez. A aba aberta fica lembrada. Com um bloco só, não há abas.
+ * A coluna da esquerda é o painel dos ambientes (0.115.0, pedido do João: "transforma essa sala de controle
+ * em um dashboard"): os três ambientes e a semana das subidas. Minhas tarefas saiu: as tarefas têm a tela delas.
  */
-function SideColumn({ blocks }: { blocks: readonly RoomBlockId[] }): ReactNode {
-  const [tab, setTab] = useRemembered('sala-coluna', blocks);
-  const r = t.organize.room;
-  // A coluna inteira muda de tamanho junto: a largura vai para a grade da Sala (0.103.0).
-  const sideName = r.resize.names.side!;
-  if (blocks.length === 1) {
-    return (
-      <SizedBlock id="side" name={sideName} column>
-        <RoomBlock block={blocks[0]!} sized={false} />
-      </SizedBlock>
-    );
-  }
+function DashboardColumn({ blocks }: { blocks: readonly RoomBlockId[] }): ReactNode {
   return (
-    <SizedBlock id="side" name={sideName} column>
-      <Tabs value={tab} onValueChange={(value) => setTab(value as RoomBlockId)} className="flex min-w-0 flex-col gap-3">
-        <TabsList aria-label={r.sideLabel} data-tour="sideTabs" className="h-9 shrink-0 overflow-x-auto [scrollbar-width:none]">
-          {blocks.map((block) => (
-            <TabsTrigger key={block} value={block} data-side-tab={block} onClick={() => markBlockUsed(block)} className="shrink-0 whitespace-nowrap">
-              {r.side[block] ?? t.roomLayout.block[block]}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+    <SizedBlock id="side" name={t.organize.room.resize.names.side!} column>
+      <div data-room-dashboard className="flex min-w-0 flex-col gap-4">
+        <EnvironmentsPanel />
+        <WeekPanel />
+        {/* O time, numa linha por pessoa, embaixo dos ambientes (0.115.0). */}
         {blocks.map((block) => (
-          <TabsContent key={block} value={block} className="min-w-0">
-            <RoomBlock block={block} sized={false} />
-          </TabsContent>
+          <RoomBlock key={block} block={block} sized={false} />
         ))}
-      </Tabs>
+      </div>
     </SizedBlock>
   );
 }
@@ -322,8 +306,9 @@ export function ControlRoomScreen(): ReactNode {
   const allShown = shownBlocks(chosen, off);
   const oneThing = useOneThing();
   const [whole] = useWholeRoom();
-  // Uma coisa por vez (o padrão): a tarefa atual, o próximo passo e as de hoje. "Ver a Sala inteira" mostra o resto.
-  const single = oneThing && !whole && !starting;
+  // Uma coisa por vez: a tarefa atual, o próximo passo e as de hoje. Desde a 0.115.0 a Sala abre no painel; sem o Azure
+  // (ainda sem ambientes nem pipelines), a Sala é a tarefa atual e as de hoje, com os Primeiros passos em cima.
+  const single = starting || (oneThing && !whole);
   // A Sala inteira cabe numa tela só (0.110.0, pedido do João: "ver todas as funcionalidades sem precisar scrollar"):
   // na tela larga, as colunas ocupam o resto da altura e cada uma rola por dentro.
   const fit = !single && !focusing;
@@ -351,7 +336,10 @@ export function ControlRoomScreen(): ReactNode {
         {focusing || starting ? null : <RoomKpis />}
       </header>
       {single && !focusing ? (
-        <OneThingRoom task={task} />
+        <>
+          {starting ? <SetupBanner /> : null}
+          <OneThingRoom task={task} />
+        </>
       ) : focusing ? (
         // No modo foco, só o bloco e a tarefa atual: o resto espera o fim.
         <FocusRoom>{task ? <CurrentTask task={task} single /> : undefined}</FocusRoom>
@@ -365,13 +353,13 @@ export function ControlRoomScreen(): ReactNode {
           <SetupBanner />
           <FocusSummary />
           {(() => {
-            // Três colunas na tela larga (0.110.0): as tarefas, o "Agora" no meio e o resto (Datadog, custo, o que foi fixado, "Tudo certo") à direita.
-            // Cada coluna rola por dentro, para a Sala inteira caber na tela sem rolar a página.
+            // O painel (0.115.0): os ambientes, a semana e o time à esquerda, o "Agora" no meio e o resto à direita.
+            // Cada coluna rola por dentro, para a Sala inteira caber na tela sem rolar a página (0.110.0).
             const now = starting ? [] : top;
             const extras = !starting;
+            const left = !starting;
             const third = main.length > 0 || extras;
-            if (side.length === 0 && now.length === 0 && main.length === 0) return null;
-            const tabsOffset = side.length > 1;
+            if (!left && now.length === 0 && main.length === 0) return null;
             // No notebook (xl), o "Agora" e o resto dividem a coluna da direita; no monitor grande (2xl), cada um tem a sua.
             const both = now.length > 0 && third;
             return (
@@ -379,19 +367,19 @@ export function ControlRoomScreen(): ReactNode {
                 data-room-grid
                 className={cx(
                   'grid grid-cols-1 items-start gap-4 xl:min-h-0 xl:flex-1 xl:grid-rows-[minmax(0,1fr)] xl:items-stretch',
-                  side.length > 0
-                    ? cx('xl:grid-cols-[var(--sala-esquerda,minmax(22rem,30rem))_minmax(0,1fr)]', both && '2xl:grid-cols-[var(--sala-esquerda,minmax(22rem,30rem))_minmax(0,1.5fr)_minmax(0,1fr)]')
+                  left
+                    ? cx('xl:grid-cols-[var(--sala-esquerda,minmax(26rem,34rem))_minmax(0,1fr)]', both && '2xl:grid-cols-[var(--sala-esquerda,minmax(26rem,38rem))_minmax(0,1.3fr)_minmax(0,1fr)]')
                     : both && '2xl:grid-cols-2',
                 )}
               >
-                {side.length > 0 ? (
+                {left ? (
                   <div data-room-left className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:pr-3">
-                    <SideColumn blocks={side} />
+                    <DashboardColumn blocks={side} />
                   </div>
                 ) : null}
-                <div className={cx('flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:pr-1 2xl:contents', tabsOffset && 'xl:mt-12')}>
+                <div className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:pr-1 2xl:contents">
                   {now.length > 0 ? (
-                    <div data-room-now className={cx('flex min-w-0 flex-col gap-4 2xl:min-h-0 2xl:overflow-y-auto 2xl:pr-1', tabsOffset && '2xl:mt-12')}>
+                    <div data-room-now className="flex min-w-0 flex-col gap-4 2xl:min-h-0 2xl:overflow-y-auto 2xl:pr-1">
                       {now.map((block) => (
                         <div key={block} className="min-w-0">
                           <RoomBlock block={block} shown={allShown} />
@@ -400,7 +388,7 @@ export function ControlRoomScreen(): ReactNode {
                     </div>
                   ) : null}
                   {third ? (
-                    <div data-room-right className={cx('flex min-w-0 flex-col gap-4 2xl:min-h-0 2xl:overflow-y-auto 2xl:pr-1', tabsOffset && '2xl:mt-12')}>
+                    <div data-room-right className="flex min-w-0 flex-col gap-4 2xl:min-h-0 2xl:overflow-y-auto 2xl:pr-1">
                       {main.map((block) => (
                         <div key={block} className="min-w-0">
                           <RoomBlock block={block} shown={allShown} />

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAgent, openConnection, openTab, openMyTasks } from './tabs';
+import { gotoTasks, openAgent, openConnection, openTab, openMyTasks } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -142,8 +142,7 @@ test.describe('conectar com um botão', () => {
     await expect(allowed).toHaveAttribute('aria-checked', 'false');
 
     // Uma tarefa desse sistema não pode mais ir para a IA, e diz por quê.
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
-    await page.getByRole('list', { name: 'As outras' }).getByRole('link', { name: /Filtro por centro de custo/ }).click();
+    await (await gotoTasks(page)).getByRole('link', { name: /Filtro por centro de custo/ }).click();
     const panel = await openAgent(page, 'prevalidator');
     await expect(panel.getByRole('button', { name: 'Pré-validar de novo' })).toHaveCount(0);
   });
@@ -236,9 +235,9 @@ test.describe('a pré-validação e o Cérebro', () => {
   });
 
   test('um card novo é pré-validado com um clique, e o resultado fica na tarefa', async ({ page }) => {
-    await page.goto('/#sala');
-    // O card que chegou diz isso na linha da tarefa, na Sala.
-    const arrived = page.getByRole('list', { name: 'As outras' }).getByRole('listitem').filter({ hasText: 'Aviso de pagamento recusado' });
+    await page.goto('/#tarefas');
+    // O card que chegou diz isso na linha da tarefa, na tela Tarefas.
+    const arrived = (await gotoTasks(page)).getByRole('listitem').filter({ hasText: 'Aviso de pagamento recusado' });
     await expect(arrived).toContainText('Card novo');
     await arrived.getByRole('link', { name: /Aviso de pagamento recusado/ }).click();
     const panel = await openAgent(page, 'prevalidator');
@@ -335,15 +334,15 @@ test.describe('a pré-validação e o Cérebro', () => {
   });
 
   test('"Criar card no Azure" num pedido traz a tarefa pelo card, e o Copilot se oferece para ler os pedidos sozinho', async ({ page }) => {
-    await page.goto('/#sala');
-    await page.getByRole('list', { name: 'As outras' }).getByRole('listitem').filter({ hasText: 'Precisamos que o aprovador veja o histórico' }).getByRole('button').first().click();
+    await page.goto('/#tarefas');
+    await (await gotoTasks(page, 'requests')).getByRole('listitem').filter({ hasText: 'Precisamos que o aprovador veja o histórico' }).getByRole('button').first().click();
     const request = page.getByRole('dialog', { name: 'Pedidos soltos' });
     await request.getByRole('button', { name: 'Criar card no Azure' }).click();
     const draft = page.getByRole('dialog', { name: 'Confira antes de criar' });
     await draft.getByLabel('Título').fill('Histórico de aprovações na tela do aprovador');
     await draft.getByRole('button', { name: 'Criar o card no Azure' }).click();
     await page.getByRole('dialog', { name: 'Card criado' }).getByRole('button', { name: 'Fechar' }).first().click();
-    await expect(page.getByRole('list', { name: 'As outras' }).getByRole('link', { name: /Histórico de aprovações na tela do aprovador/ })).toBeVisible({ timeout: 10_000 });
+    await expect((await gotoTasks(page)).getByRole('link', { name: /Histórico de aprovações na tela do aprovador/ })).toBeVisible({ timeout: 10_000 });
 
     // Com a IA lá, o próximo passo é oferecido onde ela foi conectada.
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Ajustes' }).click();
@@ -377,8 +376,9 @@ test.describe('os agentes da tarefa', () => {
     await expect(panel).toContainText('2 arquivos mudaram');
     await expect(panel.getByRole('heading', { name: 'Confira antes de aprovar' })).toBeVisible();
 
-    // Na Sala, a tarefa diz que a correção espera revisão, com o link do pull request.
+    // Na Sala de uma coisa por vez, a tarefa diz que a correção espera revisão, com o link do pull request.
     await page.goto('/#sala');
+    await page.getByRole('button', { name: 'Voltar para uma coisa por vez' }).click();
     const card = page.getByRole('region', { name: 'Você está em: Limite do PIX por horário' });
     await expect(card).toContainText('Correção da IA pronta: falta você revisar');
     await expect(card.getByRole('link', { name: 'Abrir o pull request da correção' })).toBeVisible();
@@ -404,9 +404,8 @@ test.describe('seus cards no Azure', () => {
     await expect(refresh).toHaveAttribute('title', /Seus cards do Azure, conferidos há 5 min/);
     await refresh.click();
     await expect(page.getByRole('status')).toContainText('1 card novo chegou.');
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
 
-    const card = page.getByRole('list', { name: 'As outras' }).getByRole('link', { name: /Exportar o extrato em CSV/ });
+    const card = (await gotoTasks(page)).getByRole('link', { name: /Exportar o extrato em CSV/ });
     await expect(card).toBeVisible();
     await card.click();
     await expect(page.getByRole('heading', { level: 1, name: 'Exportar o extrato em CSV' })).toBeVisible();

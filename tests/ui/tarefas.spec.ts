@@ -4,9 +4,9 @@ import AxeBuilder from '@axe-core/playwright';
 /** A tela "Tarefas" (0.77.0): a lista inteira para manejar, com filtros, busca, páginas e o detalhe da escolhida. */
 
 test.describe('a tela Tarefas', () => {
-  test('fica no menu lateral, abre pelo "Ver todas" da Sala e mostra o detalhe da tarefa de agora', async ({ page }) => {
+  test('fica no menu lateral, abre pelo indicador "Tarefas agora" da Sala e mostra o detalhe da tarefa de agora', async ({ page }) => {
     await page.goto('/#sala');
-    await page.getByRole('link', { name: 'Ver todas' }).click();
+    await page.locator('[data-kpi="tasks"]').click();
     await expect(page).toHaveURL(/#tarefas$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Tarefas' })).toHaveAttribute('aria-current', 'page');
@@ -55,7 +55,7 @@ test.describe('a tela Tarefas', () => {
 
   test('a tela de uma tarefa acende Tarefas no menu', async ({ page }) => {
     await page.goto('/#tarefas');
-    await page.getByRole('list', { name: 'Lista de tarefas' }).getByRole('link', { name: /Abrir a tarefa: Limite do PIX/ }).click();
+    await page.getByRole('list', { name: 'Lista de tarefas' }).getByRole('link', { name: /Abrir a tarefa: (#\d+ )?Limite do PIX/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Limite do PIX por horário' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Tarefas' })).toHaveAttribute('aria-current', 'page');
   });

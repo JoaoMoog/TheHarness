@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openMyTasks, openNote, openTab, openTaskMore, passSwitch, showMoreOptions } from './tabs';
+import { gotoTasks, openMyTasks, openNote, openTab, openTaskMore, passSwitch, showMoreOptions, taskDetail } from './tabs';
 import type { Locator, Page } from '@playwright/test';
 
 /** Um dia daqui a `days` dias (ou o primeiro com aquele dia da semana, 0 = domingo), em Brasília: "2026-12-12" e "12/12". */
@@ -20,15 +20,16 @@ async function paste(target: Locator, text: string): Promise<void> {
   }, text);
 }
 
-/** A lista de "Minhas tarefas" na Sala: as tarefas, em árvore, e os pedidos soltos no fim. */
-const myList = (page: Page): Locator => page.getByRole('list', { name: 'As outras' });
-/** Uma linha da lista (uma tarefa ou um pedido solto), achada por qualquer texto dela. */
-const looseRequest = (page: Page, text: string): Locator => myList(page).getByRole('listitem').filter({ hasText: text });
+/** A lista das tarefas na tela Tarefas (Minhas tarefas saiu da Sala na 0.115.0): as tarefas, em árvore. */
+const myList = (page: Page): Locator => page.getByRole('list', { name: 'Lista de tarefas' });
+/** Os pedidos ainda sem tarefa, no lugar deles na tela Tarefas. */
+const requestList = (page: Page): Locator => page.getByRole('list', { name: 'Pedidos ainda sem tarefa' });
 /** Um pedido solto, achado pelo texto como foi escrito (a linha mostra o título que a IA sugeriu, quando há). */
 const requestRow = (page: Page, text: string): Locator =>
-  myList(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: new RegExp(`^Criar card no Azure: .*${text}`) }) });
+  requestList(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: new RegExp(`^Criar card no Azure: .*${text}`) }) });
 /** Abre um pedido solto na janela dele, com tudo o que dá para fazer com ele. */
 async function openRequest(page: Page, text: string): Promise<Locator> {
+  await gotoTasks(page, 'requests');
   await requestRow(page, text).getByRole('button').first().click();
   return page.getByRole('dialog', { name: 'Pedidos soltos' });
 }
@@ -49,7 +50,7 @@ test.describe('pedidos', () => {
     // O modal fecha: o pedido já está na lista.
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('navigation').getByText('4 pedidos novos')).toBeAttached();
-    await expect(myList(page)).toContainText('Incluir o CNPJ no cabeçalho do extrato.');
+    await expect(await gotoTasks(page, 'requests')).toContainText('Incluir o CNPJ no cabeçalho do extrato.');
   });
 
   test('Enter numa caixa vazia não guarda nada', async ({ page }) => {
@@ -112,7 +113,7 @@ test.describe('pedidos', () => {
     await expect(saved).toContainText('Anotação');
   });
 
-  test('um pedido anotado vai parar na lista de Minhas tarefas', async ({ page }) => {
+  test('um pedido anotado vai parar nos pedidos da tela Tarefas', async ({ page }) => {
     await page.goto('/#sala');
     const opener = page.getByRole('button', { name: 'Novo pedido ou card' });
     await opener.click();
@@ -126,8 +127,8 @@ test.describe('pedidos', () => {
     await expect(page.getByRole('status')).toContainText('Pedido guardado na caixa de entrada.');
     await expect(opener).toBeFocused();
 
-    await expect(myList(page).getByText('Trocar o texto do botão de pagar')).toBeVisible();
     await expect(page.getByRole('navigation').getByText('4 pedidos novos')).toBeAttached();
+    await expect((await gotoTasks(page, 'requests')).getByText('Trocar o texto do botão de pagar')).toBeVisible();
   });
 
   test('um pedido só precisa do texto', async ({ page }) => {
@@ -173,11 +174,12 @@ test.describe('pedidos', () => {
     await done.getByRole('button', { name: 'Fechar' }).first().click();
     // O pedido saiu, e o card chegou como tarefa, com o número do Azure.
     await expect(requestRow(page, 'Cliente pediu para exportar')).toHaveCount(0);
-    await expect(myList(page).getByRole('link', { name: /^#52\d\d Cliente pediu/ })).toBeVisible({ timeout: 10_000 });
+    await expect((await gotoTasks(page)).getByRole('link', { name: /^Abrir a tarefa: #52\d\d Cliente pediu/ })).toBeVisible({ timeout: 10_000 });
   });
 
   test('uma tarefa que ficou só no Maestro avisa, vira card com um clique ou é excluída', async ({ page }) => {
-    await page.goto('/?cenario=sem-card#sala');
+    await page.goto('/?cenario=sem-card#tarefas');
+    await gotoTasks(page);
     await expect(page.getByTestId('no-card-notice')).toContainText('1 tarefa só no Maestro, sem card no Azure');
     const row = myList(page).getByRole('listitem').filter({ hasText: 'Trocar o texto do botão de pagar' });
     await expect(row.getByTestId('no-card-badge')).toHaveText('Só no Maestro');
@@ -194,8 +196,8 @@ test.describe('pedidos', () => {
   });
 
   test('excluir uma tarefa com card: só do Maestro, ou também no Azure (vai para a Lixeira)', async ({ page }) => {
-    await page.goto('/#sala');
-    await myList(page).getByRole('link', { name: /^#4498 / }).click();
+    await page.goto('/#tarefas');
+    await (await gotoTasks(page)).getByRole('link', { name: /^Abrir a tarefa: #4498 / }).click();
     await openTaskMore(page);
     await page.getByRole('button', { name: 'Excluir tarefa' }).click();
 
@@ -209,12 +211,12 @@ test.describe('pedidos', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
     await expect(page.getByRole('status')).toContainText('O card #4498 foi para a Lixeira do Azure DevOps.');
-    await expect(myList(page).getByRole('link', { name: /^#4498 / })).toHaveCount(0);
+    await expect((await gotoTasks(page)).getByRole('link', { name: /^Abrir a tarefa: #4498 / })).toHaveCount(0);
   });
 
   test('excluir uma tarefa só do Maestro: ela some e o card não volta na leitura seguinte', async ({ page }) => {
-    await page.goto('/?cenario=sem-card#sala');
-    const row = myList(page).getByRole('listitem').filter({ hasText: 'Trocar o texto do botão de pagar' });
+    await page.goto('/?cenario=sem-card#tarefas');
+    const row = (await gotoTasks(page)).getByRole('listitem').filter({ hasText: 'Trocar o texto do botão de pagar' });
     await row.getByRole('button', { name: 'Excluir tarefa: Trocar o texto do botão de pagar' }).click();
     const dialog = page.getByRole('dialog', { name: 'Excluir esta tarefa?' });
     await expect(dialog).toContainText('Ela existe só no Maestro');
@@ -242,8 +244,8 @@ test.describe('começar uma tarefa', () => {
     await draft.getByRole('button', { name: 'Criar o card no Azure' }).click();
     await page.getByRole('dialog', { name: 'Card criado' }).getByRole('button', { name: 'Fechar' }).first().click();
 
-    // O card chega como tarefa, e é começada pela lista.
-    const row = myList(page).getByRole('listitem').filter({ hasText: 'Incluir o CNPJ no cabeçalho do extrato' });
+    // O card chega como tarefa, e é começada pela lista da tela Tarefas.
+    const row = (await gotoTasks(page)).getByRole('listitem').filter({ hasText: 'Incluir o CNPJ no cabeçalho do extrato' });
     await expect(row).toBeVisible({ timeout: 10_000 });
     await row.getByRole('button', { name: /^Começar/ }).click();
     await passSwitch(page);
@@ -258,9 +260,9 @@ test.describe('começar uma tarefa', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('uma tarefa é começada pela lista da Sala, com a branch que a pessoa quiser', async ({ page }) => {
-    await page.goto('/#sala');
-    await myList(page).getByRole('button', { name: 'Começar: Filtro por centro de custo' }).click();
+  test('uma tarefa é começada pela lista da tela Tarefas, com a branch que a pessoa quiser', async ({ page }) => {
+    await page.goto('/#tarefas');
+    await (await gotoTasks(page)).getByRole('button', { name: 'Começar: Filtro por centro de custo' }).click();
     await passSwitch(page);
 
     const dialog = page.getByRole('dialog', { name: 'Começar tarefa' });
@@ -299,8 +301,9 @@ test.describe('começar uma tarefa', () => {
     await openTab(page, 'Detalhes');
     await expect(page.getByText('bugfix/5133-filtro')).toBeVisible();
 
-    // Começada, ela vira a tarefa atual na Sala.
+    // Começada, ela vira a tarefa atual na Sala de uma coisa por vez.
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+    await page.getByRole('button', { name: 'Voltar para uma coisa por vez' }).click();
     await expect(page.getByRole('region', { name: /^Você está em: .*Filtro por centro de custo/ })).toBeVisible();
   });
 
@@ -322,8 +325,8 @@ test.describe('começar uma tarefa', () => {
   });
 
   test('fechar a janela de começar devolve o foco ao botão que a abriu', async ({ page }) => {
-    await page.goto('/#sala');
-    const start = page.getByRole('button', { name: 'Começar: Aviso de pagamento recusado' });
+    await page.goto('/#tarefas');
+    const start = (await gotoTasks(page)).getByRole('button', { name: 'Começar: Aviso de pagamento recusado' });
     await start.click();
     await passSwitch(page);
     await expect(page.getByRole('dialog', { name: 'Começar tarefa' })).toContainText('Aviso de pagamento recusado');
@@ -331,9 +334,9 @@ test.describe('começar uma tarefa', () => {
     await expect(start).toBeFocused();
   });
 
-  test('uma tarefa da lista da Sala abre a tela dela', async ({ page }) => {
-    await page.goto('/#sala');
-    await myList(page).getByRole('link', { name: /Aprovação em lote/ }).click();
+  test('uma tarefa da lista da tela Tarefas abre a tela dela', async ({ page }) => {
+    await page.goto('/#tarefas');
+    await (await gotoTasks(page)).getByRole('link', { name: /Aprovação em lote/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Aprovação em lote' })).toBeVisible();
   });
 
@@ -359,6 +362,7 @@ test.describe('começar uma tarefa', () => {
     await expect(page.getByText('rascunho', { exact: true })).toHaveCount(0);
 
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+    await page.getByRole('button', { name: 'Voltar para uma coisa por vez' }).click();
     await expect(page.getByRole('region', { name: /^Você está em/ })).toContainText('Subi para homologação. Falta avisar a Marina.');
 
     // Uma tarefa começada sem ele: nada para escrever aqui.
@@ -633,9 +637,9 @@ test.describe('pipelines', () => {
   });
 
   test('uma execução que falhou diz por quê, e a IA corrige a tarefa a partir do log', async ({ page }) => {
-    await page.goto('/#sala');
-    // Na Sala, a falha já vem explicada na linha da tarefa.
-    const card = looseRequest(page, 'Aprovação em lote');
+    await page.goto('/#tarefas');
+    // Na tela Tarefas, a falha já vem explicada no detalhe da tarefa.
+    const card = await taskDetail(page, 'Aprovação em lote');
     await expect(card).toContainText('Falhou: O teste "aprova em lote só os pedidos selecionados" falhou');
     await card.getByRole('link', { name: 'Ver por que quebrou' }).click();
 
@@ -655,14 +659,14 @@ test.describe('pipelines', () => {
   });
 
   test('a branch que ficou para trás da develop é atualizada pela linha da tarefa; a que daria conflito só avisa', async ({ page }) => {
-    await page.goto('/#sala');
-    const behind = looseRequest(page, 'Arquivo de retorno processado duas vezes');
+    await page.goto('/#tarefas');
+    const behind = await taskDetail(page, 'Arquivo de retorno processado duas vezes');
     await expect(behind).toContainText('portal-conciliacao: 8 commits atrás da develop');
     await behind.getByRole('button', { name: 'Atualizar com a develop' }).click();
     await expect(page.getByText('portal-conciliacao: a develop entrou na sua branch. Nada foi enviado ao servidor.')).toBeVisible();
     await expect(behind).not.toContainText('commits atrás da develop');
 
-    const conflict = looseRequest(page, 'Erro ao gerar segunda via de boleto');
+    const conflict = await taskDetail(page, 'Erro ao gerar segunda via de boleto');
     await expect(conflict).toContainText('portal-api: juntar com a develop vai dar conflito em 2 arquivos');
     await expect(conflict.getByRole('button', { name: /Atualizar com a/ })).toHaveCount(0);
   });
@@ -768,7 +772,6 @@ test.describe('configuração', () => {
     await expect(page.locator('output')).toHaveText('4');
 
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
-    await expect(page.getByRole('heading', { level: 2, name: 'Minhas tarefas' })).toBeVisible();
     await expect((await openMyTasks(page)).locator('[data-kpi="board"]')).not.toContainText('acima do limite');
   });
 });

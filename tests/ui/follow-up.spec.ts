@@ -45,7 +45,7 @@ test.describe('Parado e prazos', () => {
     await expect(panel(page).getByText('#7310 andou')).toHaveCount(0);
   });
 
-  test('o filtro mostra só o que espera alguém, e a tarefa travada ganha o selo em Minhas tarefas', async ({ page }) => {
+  test('o filtro mostra só o que espera alguém, e a tarefa travada ganha o selo na tela Tarefas', async ({ page }) => {
     await clockAt(page);
     await page.goto('/');
     await openNeeds(page, 'Prazos');
@@ -53,7 +53,7 @@ test.describe('Parado e prazos', () => {
     await expect(panel(page).getByTestId('follow-up')).toHaveCount(2);
     await page.keyboard.press('Escape');
     await openSideTab(page, 'Minhas tarefas');
-    await expect(page.getByRole('region', { name: 'Minhas tarefas' }).getByText('travada por Rafael Souza')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Lista de tarefas' }).getByText('travada por Rafael Souza')).toBeVisible();
   });
 
   test('na tarefa, "Esperando alguém" lê o card de outro time e o mostra; "Destravar" tira', async ({ page }) => {
@@ -96,7 +96,7 @@ test.describe('modo foco', () => {
     await expect(room).toContainText('Modo foco até 11:00');
     await expect(room).toContainText('faltam 1 h');
     // Só o bloco: o resto da Sala espera.
-    await expect(page.getByRole('region', { name: 'Minhas tarefas' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Ambientes', exact: true })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Parado e prazos' })).toHaveCount(0);
     await expect(page.getByText('Foco até 11:00', { exact: true })).toBeVisible();
     await expect(page.getByText('Foco até 11:00. Os avisos esperam.')).toBeVisible();
@@ -106,7 +106,7 @@ test.describe('modo foco', () => {
     await room.getByRole('button', { name: 'Terminar foco' }).click();
     const summary = page.getByRole('region', { name: 'Enquanto você estava em foco' });
     await expect(summary).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Minhas tarefas' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ambientes', exact: true })).toBeVisible();
     await summary.getByRole('button', { name: 'Visto' }).click();
     await expect(summary).toHaveCount(0);
   });

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openConnection, openMyTasks } from './tabs';
+import { gotoTasks, openConnection, openMyTasks } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -39,8 +39,8 @@ test('o Microsoft 365 entra uma vez para o calendário e o Teams, e as mensagens
   await m365.getByLabel('Quando um pedido do Teams ou do e-mail vira tarefa').selectOption('fazer');
   await expect(page.getByRole('status')).toContainText('Vale para os próximos pedidos do Teams e do e-mail.');
 
-  await page.goto('/#sala');
-  const mine = page.getByRole('list', { name: 'As outras' });
+  await page.goto('/#tarefas');
+  const mine = await gotoTasks(page, 'requests');
   const bug = mine.getByRole('listitem').filter({ hasText: 'data de vencimento errada' });
   await expect(bug).toContainText('Bug');
   await expect(bug).toContainText('Rápida');

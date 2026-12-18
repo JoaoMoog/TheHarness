@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * "Reorganizar o board" (0.71.0): o botão ao lado de "Minhas tarefas" abre uma
+ * "Reorganizar o board" (0.71.0): o botão no "Mais" da tela Tarefas (antes ao lado de "Minhas tarefas", na Sala) abre uma
  * conversa com o Maestro como PO. Ele conta o panorama, pergunta card a card
  * e, no fim, mostra as mudanças propostas: nada vai para o Azure sem o
  * "Aprovar" da pessoa, ali ou em "Para aprovar". O exemplo "board" traz um
@@ -10,8 +10,9 @@ import { expect, test } from '@playwright/test';
 
 test.describe('reorganizar o board', () => {
   test('conversa como PO: responde com botões e por escrito, revisa e aplica no Azure', async ({ page }) => {
-    await page.goto('/?cenario=board#sala');
+    await page.goto('/?cenario=board#tarefas');
     await page.getByRole('heading', { level: 1 }).first().waitFor();
+    await page.locator('[data-tasks-more]').click();
     await page.getByTestId('reorganize-open').first().click();
     const dialog = page.getByRole('dialog', { name: 'Reorganizar o board' });
     await expect(dialog).toContainText('Olhei seus 9 cards', { timeout: 15_000 });
@@ -50,8 +51,9 @@ test.describe('reorganizar o board', () => {
   });
 
   test('"Deixar para depois" guarda o lote em Para aprovar, no sino', async ({ page }) => {
-    await page.goto('/?cenario=board#sala');
+    await page.goto('/?cenario=board#tarefas');
     await page.getByRole('heading', { level: 1 }).first().waitFor();
+    await page.locator('[data-tasks-more]').click();
     await page.getByTestId('reorganize-open').first().click();
     const dialog = page.getByRole('dialog', { name: 'Reorganizar o board' });
     await dialog.getByRole('button', { name: 'Concluir (vai para “Resolved”)' }).click({ timeout: 15_000 });
@@ -67,9 +69,10 @@ test.describe('reorganizar o board', () => {
   });
 
   test('"Não sou responsável" fica lembrado: o card não volta na próxima conversa, e dá para esquecer', async ({ page }) => {
-    await page.goto('/?cenario=board#sala');
+    await page.goto('/?cenario=board#tarefas');
     await page.getByRole('heading', { level: 1 }).first().waitFor();
     const open = async () => {
+      await page.locator('[data-tasks-more]').click();
       await page.getByTestId('reorganize-open').first().click();
       const dialog = page.getByRole('dialog', { name: 'Reorganizar o board' });
       await expect(dialog.locator('[data-reorganize-maestro]').nth(1)).toBeVisible({ timeout: 15_000 });

@@ -14,7 +14,7 @@ const VOLUME = '/?cenario=volume';
 test.use({ viewport: { width: 1920, height: 1200 } });
 
 test.describe('a Sala compacta', () => {
-  test('o "Agora" fica numa coluna ao lado das tarefas, com os erros em produção em cima da fila, cada um numa linha', async ({ page }) => {
+  test('o "Agora" fica numa coluna ao lado do painel dos ambientes, com os erros em produção em cima da fila, cada um numa linha', async ({ page }) => {
     await page.goto(VOLUME);
     const now = page.getByRole('region', { name: 'Agora' });
     const incidents = now.getByRole('region', { name: /^Erros em produção/ });
@@ -25,8 +25,8 @@ test.describe('a Sala compacta', () => {
     const below = (await front.boundingBox())!;
     // Um embaixo do outro, com a largura toda (0.65.0).
     expect(below.y).toBeGreaterThan(top.y + top.height - 1);
-    // Numa coluna ao lado de Minhas tarefas, começando na mesma linha (0.110.0: a Sala cabe numa tela, sem rolar).
-    const tasks = (await page.getByRole('region', { name: 'Minhas tarefas' }).boundingBox())!;
+    // Numa coluna ao lado do painel dos ambientes (0.115.0), começando na mesma linha (0.110.0: a Sala cabe numa tela, sem rolar).
+    const tasks = (await page.locator('[data-room-dashboard]').boundingBox())!;
     const nowBox = (await now.boundingBox())!;
     expect(nowBox.x).toBeGreaterThan(tasks.x + tasks.width);
     expect(Math.abs(nowBox.y - tasks.y)).toBeLessThan(2);
@@ -40,9 +40,9 @@ test.describe('a Sala compacta', () => {
     await expect(now.locator('[data-now-next]').first()).not.toContainText(/^Aviso/);
   });
 
-  test('anotar pedido tem um lugar só: o botão do alto; Minhas tarefas não repete a caixa', async ({ page }) => {
+  test('anotar pedido tem um lugar só: o botão do alto', async ({ page }) => {
     await page.goto(VOLUME);
-    await expect(page.getByRole('region', { name: 'Minhas tarefas' })).toBeVisible();
+    await expect(page.locator('[data-room-dashboard]')).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Anotar um pedido' })).toHaveCount(0);
     await page.getByRole('main').getByRole('button', { name: 'Novo pedido ou card' }).click();
     await expect(page.getByRole('dialog', { name: 'Novo pedido ou card' })).toBeVisible();

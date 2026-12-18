@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { passSwitch } from './tabs';
+import { passSwitch, toOneThing } from './tabs';
 
 /**
  * Os mascotes (18/12): cada agente é um personagem com nome, e depois de
@@ -27,6 +27,8 @@ test.describe('mascotes dos agentes', () => {
   test('depois de "Fazer agora", a equipe aparece embaixo do card na Sala, e o da vez fala', async ({ page }) => {
     await startFlow(page);
     await page.goto('/#sala');
+    // A tarefa atual mora na Sala de uma coisa por vez (0.115.0).
+    await toOneThing(page);
     const current = page.getByRole('region', { name: `Você está em: ${TITLE}` });
     const crew = current.getByRole('region', { name: `Agentes trabalhando em ${TITLE}` });
     await expect(crew).toBeVisible();

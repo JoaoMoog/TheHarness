@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openTab } from './tabs';
+import { openTab, taskDetail } from './tabs';
 
 /**
  * Novidades de dezembro, ideias 7 a 12: dossiê da tarefa, segredo no log da
@@ -29,8 +29,8 @@ test('os 4 números de entrega aparecem no alto da Qualidade e mostram as Subida
 
 test('segredo no log da pipeline: aviso vermelho com o trecho escondido e "Já resolvi"', async ({ page }) => {
   await clockAt(page);
-  await page.goto('/#sala');
-  await page.getByRole('list', { name: 'As outras' }).getByRole('listitem').filter({ hasText: 'Aprovação em lote' }).getByRole('link', { name: 'Ver por que quebrou' }).click();
+  await page.goto('/#tarefas');
+  await (await taskDetail(page, 'Aprovação em lote')).getByRole('link', { name: 'Ver por que quebrou' }).click();
   const leak = page.getByRole('region', { name: 'Senha ou chave no log da pipeline' });
   await expect(leak).toContainText('db-hml.approver.interno');
   await expect(leak).not.toContainText('Xk123');
@@ -64,8 +64,8 @@ test('alertas de segurança do Azure na aba Qualidade, com "Pedir correção"', 
 
 test('teste de tela que quebrou ganha "Consertar o teste de tela"', async ({ page }) => {
   await clockAt(page);
-  await page.goto('/?cenario=entregas#sala');
-  await page.getByRole('list', { name: 'As outras' }).getByRole('listitem').filter({ hasText: 'Aprovação em lote' }).getByRole('link', { name: 'Ver por que quebrou' }).click();
+  await page.goto('/?cenario=entregas#tarefas');
+  await (await taskDetail(page, 'Aprovação em lote')).getByRole('link', { name: 'Ver por que quebrou' }).click();
   await expect(page.getByText('Quebrou um teste de tela: tests/aprovacao.spec.ts').first()).toBeVisible();
   await expect(page.getByRole('button', { name: /^Consertar o teste de tela da tarefa/ }).first()).toBeVisible();
 });

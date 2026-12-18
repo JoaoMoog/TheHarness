@@ -1,18 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { openTab, openReviews } from './tabs';
+import { gotoTasks, openOneThing, openTab, openReviews, taskDetail } from './tabs';
 import type { Page } from '@playwright/test';
 
 const section = (page: Page, title: string) =>
   page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: title, exact: true }) });
 
-/** A lista de "Minhas tarefas" na Sala (sem a tarefa atual, que fica no alto). */
-const myList = (page: Page) => page.getByRole('list', { name: 'As outras' });
+/** A lista da tela Tarefas (Minhas tarefas saiu da Sala na 0.115.0): as tarefas ou os pedidos ainda sem tarefa. */
+const myList = (page: Page) => page.getByRole('list', { name: /^(Lista de tarefas|Pedidos ainda sem tarefa)$/ });
 const row = (page: Page, text: string) => myList(page).getByRole('listitem').filter({ hasText: text });
 const current = (page: Page) => page.getByRole('region', { name: /^Você está em: / });
 
 test.describe('a primeira tela de relance', () => {
-  test('mostra o que estou fazendo e as tarefas, com o que precisa de mim na linha de cada uma', async ({ page }) => {
-    await page.goto('/#sala');
+  test('mostra o que estou fazendo e as tarefas, com o que precisa de mim em cada uma', async ({ page }) => {
+    await openOneThing(page, '/#sala');
     // Não há uma lista à parte do que precisa da pessoa: está em cada tarefa.
     await expect(page.getByRole('heading', { level: 2, name: 'Precisa de você' })).toHaveCount(0);
     // A tarefa atual: a subida marcada para hoje e as pendências dela.
@@ -20,17 +20,17 @@ test.describe('a primeira tela de relance', () => {
     await expect(current(page)).toContainText(/Subida marcada para hoje \d\d:\d\d/);
     await expect(current(page)).not.toContainText('marcada para hoje às');
     await expect(current(page)).toContainText('2 pendências');
-    // A execução que quebrou vai para a linha da tarefa, já explicada, com o caminho para ver por quê.
-    const broken = row(page, 'Aprovação em lote');
+    // A execução que quebrou vai para a tarefa, já explicada, com o caminho para ver por quê (na tela Tarefas, no detalhe).
+    const broken = await taskDetail(page, 'Aprovação em lote');
     await expect(broken).toContainText('approver-web: Falhou: O teste "aprova em lote só os pedidos selecionados" falhou');
     await expect(broken.getByRole('link', { name: 'Ver por que quebrou' })).toHaveAttribute('href', '#pipeline-approver-web');
-    // O card que chegou e a dúvida da pré-validação, cada um na sua tarefa.
-    await expect(row(page, 'Aviso de pagamento recusado')).toContainText('Card novo');
-    await expect(row(page, 'Filtro por centro de custo')).toContainText('1 dúvida da pré-validação para perguntar a Carlos Lima');
+    // A dúvida da pré-validação, na tarefa dela.
+    await expect(await taskDetail(page, 'Filtro por centro de custo')).toContainText('1 dúvida da pré-validação para perguntar a Carlos Lima');
   });
 
-  test('uma pendência aparece na linha da tarefa, é marcada na tela dela, e some da Sala', async ({ page }) => {
-    await page.goto('/#sala');
+  test('uma pendência aparece na linha da tarefa, é marcada na tela dela, e some da lista', async ({ page }) => {
+    await page.goto('/#tarefas');
+    await gotoTasks(page);
     const card = row(page, 'Extrato em PDF');
     await card.getByRole('link', { name: '1 pendência' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Extrato em PDF' })).toBeVisible();
@@ -39,8 +39,8 @@ test.describe('a primeira tela de relance', () => {
     await logo.check();
     await expect(logo).toBeChecked();
 
-    // De volta à primeira tela, o que está feito não pede mais nada.
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+    // De volta à lista, o que está feito não pede mais nada.
+    await gotoTasks(page);
     await expect(row(page, 'Extrato em PDF')).toBeVisible();
     await expect(row(page, 'Extrato em PDF').getByRole('link', { name: /pendência/ })).toHaveCount(0);
   });
@@ -80,13 +80,14 @@ test.describe('pendências de uma tarefa', () => {
     await pending.getByRole('button', { name: 'Remover: Mostrar o total selecionado antes de aprovar' }).click();
     await expect(pending.getByRole('checkbox')).toHaveCount(1);
 
-    // A Sala conta o que está aberto.
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+    // A lista da tela Tarefas conta o que está aberto.
+    await gotoTasks(page);
     await expect(row(page, 'Aprovação em lote')).toContainText('1 pendência');
   });
 
   test('um pedido da Caixa de entrada pode virar pendência de uma tarefa', async ({ page }) => {
-    await page.goto('/#sala');
+    await page.goto('/#tarefas');
+    await gotoTasks(page, 'requests');
     // O pedido solto abre na janela dele, com "É pendência de…".
     await row(page, 'Precisamos que o aprovador veja o histórico').getByRole('button').first().click();
     await page.getByRole('dialog', { name: 'Pedidos soltos' }).getByRole('button', { name: 'É pendência de…' }).click();

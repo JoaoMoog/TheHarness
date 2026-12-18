@@ -11,7 +11,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const places = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Lugares do app' }).first();
 
 test.describe('a primeira vez', () => {
-  test('sem conexão: menu na lateral, os Primeiros passos e as tarefas, e nenhum bloco vazio', async ({ page }) => {
+  test('sem conexão: menu na lateral, os Primeiros passos e a tarefa de agora, e nenhum bloco vazio', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1200 });
     await page.goto('/?dados=locais');
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
@@ -25,7 +25,9 @@ test.describe('a primeira vez', () => {
     const steps = page.getByTestId('setup-banner');
     await expect(steps).toContainText('Primeiros passos');
     await expect(steps.getByRole('listitem')).toHaveCount(3);
-    await expect(page.getByRole('region', { name: 'Minhas tarefas' }).or(page.getByRole('heading', { name: 'Minhas tarefas' })).first()).toBeVisible();
+    // Sem o Azure, a Sala é a tarefa atual e as de hoje (0.115.0): o painel dos ambientes espera a conexão.
+    await expect(page.locator('[data-one-thing]')).toBeVisible();
+    await expect(page.locator('[data-environments]')).toHaveCount(0);
     // Os blocos que só diriam "conecte" ficam para depois de conectar.
     await expect(page.getByRole('list', { name: 'Os números de agora' })).toHaveCount(0);
     await expect(page.locator('[data-room-block="timeline"]')).toHaveCount(0);

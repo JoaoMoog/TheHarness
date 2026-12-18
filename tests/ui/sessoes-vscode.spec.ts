@@ -10,12 +10,13 @@ import { expect, test } from '@playwright/test';
  */
 
 test.describe('sessões do VS Code', () => {
-  test('a faixa abre nas grandes sem card; "não precisa" tira da lista; criar card abre o rascunho', async ({ page }) => {
-    await page.goto('/#sala');
+  test('o indicador abre nas grandes sem card; "não precisa" tira da lista; criar card abre o rascunho', async ({ page }) => {
+    await page.goto('/#tarefas');
     await page.getByRole('heading', { level: 1 }).first().waitFor();
-    const notice = page.getByTestId('sessions-notice').first();
-    await expect(notice).toContainText('2 sessões grandes do VS Code sem card');
-    await notice.getByRole('button', { name: 'Ver sessões' }).click();
+    // As sessões têm o lugar delas no alto da tela Tarefas (0.109.0); a faixa na Sala saiu com Minhas tarefas (0.115.0).
+    const notice = page.locator('[data-kpi="sessions"]');
+    await expect(notice).toContainText('2 grandes sem card');
+    await notice.click();
 
     const dialog = page.getByRole('dialog', { name: 'Sessões do VS Code' });
     await expect(dialog.locator('[data-session]')).toHaveCount(2);
@@ -65,8 +66,8 @@ test.describe('sessões do VS Code', () => {
   });
 
   test('o sistema sai do repositório; trocar refaz o card; o "Fica dentro de" filtra por Épico e por busca', async ({ page }) => {
-    await page.goto('/#sala');
-    await page.getByTestId('sessions-notice').first().getByRole('button', { name: 'Ver sessões' }).click();
+    await page.goto('/#tarefas');
+    await page.locator('[data-kpi="sessions"]').click();
     await page.getByRole('dialog', { name: 'Sessões do VS Code' }).locator('[data-session="sessao-cliente-http"]').getByRole('button', { name: 'Criar card' }).click();
     const draft = page.getByRole('dialog', { name: 'Confira antes de criar' });
     // A sessão mexeu no approver-api: o card vai para o Approver, e a tela diz por quê.
@@ -109,8 +110,8 @@ test.describe('sessões do VS Code', () => {
   });
 
   test('sem uma Feature que sirva, a IA propõe uma nova, e o card fica dentro dela', async ({ page }) => {
-    await page.goto('/#sala');
-    await page.getByTestId('sessions-notice').first().getByRole('button', { name: 'Ver sessões' }).click();
+    await page.goto('/#tarefas');
+    await page.locator('[data-kpi="sessions"]').click();
     await page.getByRole('dialog', { name: 'Sessões do VS Code' }).locator('[data-session="sessao-cliente-http"]').getByRole('button', { name: 'Criar card' }).click();
     const draft = page.getByRole('dialog', { name: 'Confira antes de criar' });
     await expect(draft.getByTestId('spoken-proposed')).toBeVisible();
@@ -121,9 +122,9 @@ test.describe('sessões do VS Code', () => {
   });
 
   test('todas as sessões: ligadas pelo card e pela branch, e registrar no card com aprovação', async ({ page }) => {
-    await page.goto('/#sala');
+    await page.goto('/#tarefas');
     await page.getByRole('heading', { level: 1 }).first().waitFor();
-    await page.getByTestId('sessions-notice').first().getByRole('button', { name: 'Ver sessões' }).click();
+    await page.locator('[data-kpi="sessions"]').click();
     const dialog = page.getByRole('dialog', { name: 'Sessões do VS Code' });
     await dialog.locator('label', { has: page.getByRole('radio', { name: 'Com card' }) }).click();
     const limite = dialog.locator('[data-session="sessao-limite-noite"]');
@@ -150,8 +151,8 @@ test.describe('sessões do VS Code', () => {
   for (const theme of ['light', 'dark'] as const) {
     test(`acessível no tema ${theme === 'light' ? 'claro' : 'escuro'}: o card completo para conferir`, async ({ page }) => {
       await page.addInitScript((choice) => localStorage.setItem('harness-theme', choice), theme);
-      await page.goto('/#sala');
-      await page.getByTestId('sessions-notice').first().getByRole('button', { name: 'Ver sessões' }).click();
+      await page.goto('/#tarefas');
+      await page.locator('[data-kpi="sessions"]').click();
       await page.getByRole('dialog', { name: 'Sessões do VS Code' }).locator('[data-session="sessao-estornos"]').getByRole('button', { name: 'Criar card' }).click();
       const draft = page.getByRole('dialog', { name: 'Confira antes de criar' });
       await expect(draft.getByTestId('spoken-planning')).toBeVisible();
@@ -162,8 +163,8 @@ test.describe('sessões do VS Code', () => {
 
     test(`acessível no tema ${theme === 'light' ? 'claro' : 'escuro'}: o modal aberto, com os detalhes`, async ({ page }) => {
       await page.addInitScript((choice) => localStorage.setItem('harness-theme', choice), theme);
-      await page.goto('/#sala');
-      await page.getByTestId('sessions-notice').first().getByRole('button', { name: 'Ver sessões' }).click();
+      await page.goto('/#tarefas');
+      await page.locator('[data-kpi="sessions"]').click();
       const dialog = page.getByRole('dialog', { name: 'Sessões do VS Code' });
       await dialog.locator('[data-session="sessao-estornos"]').getByText('Ver o que foi pedido').click();
       await page.waitForTimeout(400);

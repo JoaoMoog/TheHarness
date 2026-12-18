@@ -5,7 +5,7 @@ import { noticeProjects, noticeState } from '@shared/domain/delivery/homolog-not
 import { dayAndTime, toDateTimeInputValue } from '@shared/presentation/format/dates';
 import { Avatar, Button, CancelButton, Field, Modal, Select, Switch, TextInput } from '@/components/kit';
 import { ListSearch, Pager } from '@/components/pager';
-import { PulseLabel, WorkLine, useCrossings, useTeamMembers } from '@/components/team';
+import { PulseLabel, TeamPanel, WorkLine, useCrossings, useTeamMembers } from '@/components/team';
 import { setInTeam, setOnlyChosen } from '@shared/domain/delivery/team-view';
 import type { TeamRoster } from '@shared/domain/delivery/team-view';
 import { timeAgo } from '@shared/presentation/format/dates';
@@ -248,6 +248,16 @@ export function TeamPersonDialog({ personKey }: { personKey: string }): ReactNod
 /* -------------------------------------- a visão do líder: quem é do time */
 
 const ROSTER_PAGE = 10;
+
+/** O time inteiro num modal (0.115.0): na Sala fica uma linha por pessoa, e aqui as frentes, os cards e as branches. */
+export function TeamDialog(): ReactNode {
+  const { close } = useApp();
+  return (
+    <Modal title={t.clareza.dashboard.team} width="lg" onClose={close}>
+      <TeamPanel />
+    </Modal>
+  );
+}
 
 /** "Quem é do time": marcar e desmarcar cada pessoa que apareceu no Azure, ou ficar só com quem foi marcado. */
 export function TeamRosterDialog(): ReactNode {

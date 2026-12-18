@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openNeeds, openTab } from './tabs';
+import { openNeeds, openTab, toOneThing } from './tabs';
 
 test.describe('"novidades" e "o card mudou"', () => {
   test('as novidades ficam na caixa "Precisa de mim"; a IA resume sozinha e diz por onde começar', async ({ page }) => {
@@ -35,6 +35,7 @@ test.describe('"novidades" e "o card mudou"', () => {
 
   test('na Sala, a tarefa cujo card mudou tem uma etiqueta', async ({ page }) => {
     await page.goto('/#sala');
+    await toOneThing(page);
     const card = page.getByRole('region', { name: 'Você está em: Limite do PIX por horário' });
     await expect(card.getByText('Card mudou')).toBeVisible();
   });

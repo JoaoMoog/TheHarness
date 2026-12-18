@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { passSwitch, showMoreOptions } from './tabs';
+import { passSwitch, showMoreOptions, toOneThing } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -8,12 +8,13 @@ import type { Page } from '@playwright/test';
  * Nada é cronometrado.
  */
 
-/** Na Sala, a tarefa atual fica no alto de "Minhas tarefas". */
+/** Na Sala de uma coisa por vez, a tarefa atual (Minhas tarefas saiu da Sala na 0.115.0). */
 const nowCard = (page: Page) => page.getByRole('region', { name: /^Você está em: / });
 
 test.describe('a tarefa em que a pessoa está', () => {
   test('aparece na Sala e na barra de cima, com onde a pessoa parou', async ({ page }) => {
     await page.goto('/#sala');
+    await toOneThing(page);
     const card = nowCard(page);
     await expect(card.getByRole('link', { name: /Limite do PIX por horário/ })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: /Agora: Limite do PIX por horário/ })).toBeVisible();
@@ -24,6 +25,7 @@ test.describe('a tarefa em que a pessoa está', () => {
 
   test('"Por onde começo?" dá uma tarefa, o porquê e o primeiro passo; outra se pedir; começar a torna a atual', async ({ page }) => {
     await page.goto('/#sala');
+    await toOneThing(page);
     // "Por onde começo?" fica no "Mais" da tarefa atual: o botão à vista é só o próximo passo.
     await nowCard(page).getByRole('button', { name: /^Mais ações de / }).click();
     await page.getByRole('dialog', { name: /^Mais ações de / }).getByRole('button', { name: 'Por onde começo?' }).click();
@@ -52,6 +54,7 @@ test.describe('a tarefa em que a pessoa está', () => {
     await expect(strip).toContainText('Você está nesta tarefa agora.');
     await expect(page.getByRole('banner').getByRole('link', { name: /Agora: Erro ao gerar segunda via de boleto/ })).toBeVisible();
     await page.goto('/#sala');
+    await toOneThing(page);
     await expect(nowCard(page)).toContainText('Erro ao gerar segunda via de boleto');
   });
 
@@ -61,15 +64,16 @@ test.describe('a tarefa em que a pessoa está', () => {
     await page.clock.install({ time: new Date('2026-11-25T12:50:00Z') });
     await page.clock.pauseAt(new Date('2026-11-25T13:00:00Z'));
     await page.goto('/#sala');
+    await toOneThing(page);
     const card = nowCard(page);
-    await expect(card).toContainText('Livre até 10:45 (45 min) · depois: Refinamento do backlog');
-    await expect(card).toContainText('Ainda hoje: 10:45 Refinamento do backlog · 12:45 Revisão da sprint');
+    // Na Sala de uma coisa por vez, a barra do tempo que falta até a próxima reunião.
+    await expect(card).toContainText('Faltam 45 min até Refinamento do backlog às 10:45');
     // A reunião que a pessoa recusou não ocupa tempo e não aparece.
     await expect(card).not.toContainText('Apresentação da área');
 
-    // Durante uma reunião: até quando, e qual.
+    // Durante uma reunião, não há tempo livre para contar.
     await page.clock.fastForward('50:00');
-    await expect(card).toContainText('Em reunião até 11:45: Refinamento do backlog');
+    await expect(card.locator('[data-time-bar]')).toHaveCount(0);
   });
 
   test('o protótipo simula uma reunião: nada pergunta nada enquanto ela dura; o fim dela lembra a pessoa da tarefa em que está', async ({ page }) => {

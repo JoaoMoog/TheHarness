@@ -203,7 +203,7 @@ export const chatTexts = {
       hotfix: { title: 'Fazer um hotfix', steps: ['O hotfix começa num erro em produção: clique em "Hotfix" no erro do "Agora", ou abra a tarefa e use "Hotfix".'] },
       'week-plan': { title: 'Planejar a semana', steps: ['O Plano da semana fica em "Mais ações". Clique aqui.'] },
       glossary: { title: 'O que quer dizer cada palavra', steps: ['Clique em qualquer "?" ao lado de um título: lá embaixo tem "Abrir o glossário".'] },
-      'my-tasks': { title: 'Suas tarefas', steps: ['Suas tarefas ficam neste bloco da Sala.'] },
+      'my-tasks': { title: 'Suas tarefas', steps: ['Suas tarefas ficam na tela Tarefas, no menu.'] },
       search: { title: 'Buscar no app', steps: ['A busca abre com Ctrl K, ou clicando neste campo.'] },
       tour: { title: 'O passeio pelo app', steps: ['O passeio fica neste "?" do alto, em "Passeio pelo app".'] },
       releases: { title: 'Ver as Subidas', steps: ['As Subidas ficam em Entregas. Clique aqui.'] },

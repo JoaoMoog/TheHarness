@@ -42,7 +42,8 @@ export const GUIDE_STEPS: Readonly<Record<GuidePlaceId, readonly GuideStep[]>> =
   hotfix: [{ targets: ['[data-tour="incidents"]'], route: ROOM }],
   'week-plan': [{ targets: ['[data-guide="more-actions"]'], route: ROOM }],
   glossary: [{ targets: ['[data-help]'] }],
-  'my-tasks': [{ targets: ['[data-tour="tasks"]'], route: ROOM }],
+  // Minhas tarefas saiu da Sala na 0.115.0: as tarefas moram na tela Tarefas, pelo menu.
+  'my-tasks': [{ targets: [place('tasks'), '[data-guide="menu"]'] }],
   search: [{ targets: ['[data-guide="search"]'] }],
   tour: [{ targets: ['[data-tour="help"]'] }],
   releases: [{ targets: [place('delivery'), '[data-guide="menu"]'] }],

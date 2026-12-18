@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { gotoTasks } from './tabs';
 
 /**
  * Anexos no pedido e no card (0.93.0): o clipe do "Novo pedido ou card", os
@@ -35,15 +36,15 @@ test.describe('anexos no pedido e no card', () => {
     await expect(chips.getByRole('listitem')).toHaveCount(1);
   });
 
-  test('guardado, o pedido mostra o anexo em Minhas tarefas', async ({ page }) => {
+  test('guardado, o pedido mostra o anexo nos pedidos da tela Tarefas', async ({ page }) => {
     const dialog = await openCapture(page);
     await dialog.getByRole('textbox').fill('Conferir o contrato novo do cliente Acme');
     await dialog.getByTestId('attach-input').setInputFiles([PDF]);
     await expect(dialog.getByRole('list', { name: 'Anexos' })).toContainText('contrato.pdf');
     await dialog.getByRole('button', { name: 'Guardar pedido' }).click();
     await expect(dialog).toHaveCount(0);
-    // O pedido aberto em Minhas tarefas mostra o anexo.
-    await page.getByText('Conferir o contrato novo do cliente Acme').first().click();
+    // O pedido aberto na tela Tarefas mostra o anexo.
+    await (await gotoTasks(page, 'requests')).getByText('Conferir o contrato novo do cliente Acme').first().click();
     await expect(page.getByRole('list', { name: 'Anexos' }).filter({ hasText: 'contrato.pdf' }).first()).toBeVisible();
   });
 

@@ -94,10 +94,10 @@ test.describe('andar pelo app', () => {
   });
 
   test('uma tela nova abre no topo, não onde a anterior estava rolada', async ({ page }) => {
-    // A Sala cabe numa tela na tela larga (0.110.0): no celular ela ainda rola.
+    // A lista da tela Tarefas é longa no celular.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/#sala');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await page.goto('/#tarefas');
+    await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
     const main = page.getByRole('main');
     await main.evaluate((element) => element.scrollTo({ top: 500 }));
     await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
@@ -135,7 +135,7 @@ test.describe('andar pelo app', () => {
   });
 
   test('escolher um sistema restringe todas as listas a ele', async ({ page }) => {
-    await page.goto('/#sala');
+    await page.goto('/#tarefas');
     await expect(page.getByRole('link', { name: /Extrato em PDF/ }).first()).toBeVisible();
 
     await page.getByLabel('Sistema').selectOption({ label: 'Approver' });

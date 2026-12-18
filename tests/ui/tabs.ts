@@ -10,8 +10,16 @@ export async function openTab(page: Page, name: string): Promise<void> {
 }
 
 /** Abre uma aba da coluna da esquerda da Sala: Minhas tarefas ou O time. */
+/**
+ * Desde a 0.115.0 a Sala é um painel: Minhas tarefas saiu (as tarefas têm a tela delas) e o time é uma linha por
+ * pessoa, com o painel inteiro num modal. "Minhas tarefas" leva à tela Tarefas; "O time" abre o time todo.
+ */
 export async function openSideTab(page: Page, name: 'Minhas tarefas' | 'O time'): Promise<void> {
-  await page.getByRole('tablist', { name: 'Partes da coluna da esquerda' }).getByRole('tab', { name, exact: true }).click();
+  if (name === 'Minhas tarefas') {
+    await openMyTasks(page);
+    return;
+  }
+  await page.getByRole('button', { name: 'Ver o time todo' }).click();
 }
 
 /**
@@ -84,9 +92,44 @@ export async function openAsk(page: Page): Promise<Locator> {
 }
 
 /** A tela Tarefas ("Ver todas" na Sala): filtrar, recolher, atualizar do Azure e o aviso do limite moram ali (0.77.0). */
+/**
+ * A tela Tarefas, no lugar pedido (0.115.0: Minhas tarefas saiu da Sala, e a lista dela mora aqui). Devolve a lista:
+ * as tarefas do board ("Lista de tarefas") ou os pedidos ainda sem tarefa.
+ */
+export async function gotoTasks(page: Page, place: 'board' | 'requests' = 'board'): Promise<Locator> {
+  if (!page.url().endsWith('#tarefas')) await page.evaluate(() => (window.location.hash = '#tarefas'));
+  await page.getByRole('main').getByRole('heading', { level: 1, name: 'Tarefas' }).waitFor();
+  const tile = page.locator(`[data-kpi="${place}"]`);
+  if ((await tile.getAttribute('aria-pressed')) !== 'true') await tile.click();
+  return page.getByRole('list', { name: place === 'board' ? 'Lista de tarefas' : 'Pedidos ainda sem tarefa' });
+}
+
+/** Escolhe uma tarefa na tela Tarefas e devolve o detalhe dela ao lado (os avisos, o caminho, o card). */
+export async function taskDetail(page: Page, title: string): Promise<Locator> {
+  const list = await gotoTasks(page);
+  const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // A linha certa é a do link "Abrir a tarefa: título"; o botão que escolhe é o que fica marcado (aria-pressed).
+  const row = list.getByRole('listitem').filter({ has: page.getByRole('link', { name: new RegExp(`^Abrir a tarefa: (#\\d+ )?${escaped}$`) }) });
+  await row.locator('button[aria-pressed]').first().click();
+  return page.getByTestId('task-detail').filter({ hasText: title }).first();
+}
+
+/** Na Sala aberta no painel, volta para "uma coisa por vez": a tarefa atual ("Você está em"), o próximo passo e as de hoje. */
+export async function toOneThing(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Voltar para uma coisa por vez' }).click();
+  await page.locator('[data-one-thing]').waitFor();
+}
+
+/** A Sala de "uma coisa por vez": a tarefa atual ("Você está em"), o próximo passo e as de hoje. */
+export async function openOneThing(page: Page, path = '/'): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('maestro-lembrar:sala-inteira', '0'));
+  await page.goto(path);
+  await page.locator('[data-one-thing]').waitFor();
+}
+
 export async function openMyTasks(page: Page): Promise<Locator> {
-  // "Ver todas" leva à tela Tarefas (0.77.0), com a lista inteira, os filtros e o aviso do limite.
-  await page.getByRole('link', { name: 'Ver todas' }).first().click();
+  // Minhas tarefas saiu da Sala (0.115.0): as tarefas moram na tela Tarefas, com a lista inteira.
+  if (!page.url().endsWith('#tarefas')) await page.evaluate(() => (window.location.hash = '#tarefas'));
   const screen = page.getByRole('main');
   await screen.getByRole('heading', { level: 1, name: 'Tarefas' }).waitFor();
   return screen;

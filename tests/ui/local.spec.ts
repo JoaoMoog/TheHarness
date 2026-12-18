@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openConnection, openNote, openTab, openTaskMore } from './tabs';
+import { gotoTasks, openConnection, openNote, openTab, openTaskMore } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -21,10 +21,12 @@ async function note(page: Page, text: string): Promise<void> {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-/** Uma linha da lista de "Minhas tarefas" na Sala: uma tarefa ou um pedido solto. */
-const row = (page: Page, text: string) => page.getByRole('list', { name: 'As outras' }).getByRole('listitem').filter({ hasText: text });
+/** Uma linha da tela Tarefas (Minhas tarefas saiu da Sala na 0.115.0): uma tarefa ou um pedido solto. */
+const row = (page: Page, text: string) =>
+  page.getByRole('list', { name: /^(Lista de tarefas|Pedidos ainda sem tarefa)$/ }).getByRole('listitem').filter({ hasText: text });
 /** Abre um pedido solto na janela dele. */
 async function openRequest(page: Page, text: string) {
+  await gotoTasks(page, 'requests');
   await row(page, text).getByRole('button').first().click();
   return page.getByRole('dialog', { name: 'Pedidos soltos' });
 }
@@ -57,7 +59,7 @@ test.describe('o app sem nada conectado', () => {
     await page.goto(LOCAL);
     await note(page, 'No extrato em PDF, o total precisa vir em negrito.');
     await note(page, 'E a data de emissão no rodapé.');
-    // Os pedidos ficam na lista de "Minhas tarefas", na mesma tela.
+    // Os pedidos ficam na tela Tarefas, no lugar deles.
 
     // Nada aqui oferece a IA: não há nenhuma conectada.
     await expect(page.getByText(/créditos/)).toHaveCount(0);
@@ -74,11 +76,12 @@ test.describe('o app sem nada conectado', () => {
     await page.getByRole('dialog', { name: 'É pendência de qual tarefa?' }).getByRole('button').filter({ hasText: 'total precisa vir em negrito' }).click();
     await expect(row(page, 'data de emissão no rodapé')).toHaveCount(0);
 
-    // Começada pela lista: sem nada conectado, nenhuma janela pergunta sobre repositórios.
-    // O "Agora" também sugere começar esta tarefa: aqui, o botão é o da lista.
-    await page.getByRole('region', { name: 'Minhas tarefas' }).getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
+    // Começada pela lista da tela Tarefas: sem nada conectado, nenhuma janela pergunta sobre repositórios.
+    await (await gotoTasks(page)).getByRole('button', { name: 'Começar: No extrato em PDF, o total precisa vir em negrito' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('status').getByText('Tarefa iniciada.')).toBeVisible();
+    // Sem conexão, a Sala é a tarefa atual e as de hoje.
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
 
     // Ela vira a tarefa atual, que diz o que está pendente e pode ser concluída à mão.
     await expect(current(page)).toContainText('No extrato em PDF, o total precisa vir em negrito');
@@ -111,9 +114,7 @@ test.describe('o app sem nada conectado', () => {
     // E desfeito, se foi engano.
     await openTab(page, 'Resumo');
     await progress.getByText('Fazendo', { exact: true }).click();
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
-    await expect(page.getByRole('main')).toContainText('No extrato em PDF, o total precisa vir em negrito');
+    await expect(await gotoTasks(page)).toContainText('No extrato em PDF, o total precisa vir em negrito');
   });
 
   test('uma tarefa é corrigida onde está, e "Não era tarefa" a manda de volta para os pedidos', async ({ page }) => {
@@ -148,6 +149,7 @@ test.describe('o app sem nada conectado', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
     await expect(page.getByRole('status')).toContainText('O pedido voltou para os Pedidos.');
     // Volta com o que a tarefa dizia (o título corrigido).
+    await gotoTasks(page, 'requests');
     await expect(row(page, 'Histórico de aprovações na tela do aprovador')).toBeVisible();
   });
 
@@ -165,6 +167,7 @@ test.describe('o app sem nada conectado', () => {
     await expect(dialog.getByRole('radio')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Excluir', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await gotoTasks(page);
     await expect(row(page, 'margem do recibo')).toHaveCount(0);
   });
 
@@ -174,13 +177,14 @@ test.describe('o app sem nada conectado', () => {
     await (await openRequest(page, 'Trocar o texto do botão de pagar')).getByRole('button', { name: 'Virar tarefa' }).click();
     await expect(page.getByRole('region', { name: 'Pedido que você acabou de anotar' })).toContainText('Tarefa criada');
 
-    // O "Agora" também sugere começar esta tarefa: aqui, o botão é o da lista.
-    await page.getByRole('region', { name: 'Minhas tarefas' }).getByRole('button', { name: 'Começar: Trocar o texto do botão de pagar' }).click();
+    await (await gotoTasks(page)).getByRole('button', { name: 'Começar: Trocar o texto do botão de pagar' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
     await expect(current(page)).toContainText('Trocar o texto do botão de pagar');
 
     await current(page).getByRole('button', { name: 'Concluir: Trocar o texto do botão de pagar' }).click();
     await expect(page.getByRole('status').getByText('Tarefa concluída.')).toBeVisible();
     await expect(current(page)).toHaveCount(0);
+    await gotoTasks(page);
     await expect(row(page, 'Trocar o texto do botão de pagar')).toHaveCount(0);
   });
 

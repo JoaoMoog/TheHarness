@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { gotoTasks } from './tabs';
 
 test.describe('o estado do card e os filhos', () => {
   test('na tarefa, os filhos aparecem com o estado de cada um, e concluir com filhos abertos pede "mesmo assim"', async ({ page }) => {
@@ -46,9 +47,9 @@ test.describe('o estado do card e os filhos', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'filhos abertos' })).toHaveCount(0);
   });
 
-  test('na Sala de controle, clicar numa Iniciativa abre o card no app: o que faz, estado e filhos, sem ir ao Azure', async ({ page }) => {
-    await page.goto('/');
-    const list = page.getByRole('list', { name: 'As outras' });
+  test('na tela Tarefas, clicar numa Iniciativa abre o card no app: o que faz, estado e filhos, sem ir ao Azure', async ({ page }) => {
+    await page.goto('/#tarefas');
+    const list = await gotoTasks(page);
     // O título do card de cima não é mais um link para o Azure (0.86.0).
     await expect(list.locator('a[href*="_workitems"]')).toHaveCount(0);
     await list.getByRole('button', { name: 'Pagamentos instantâneos 2027', exact: true }).click();

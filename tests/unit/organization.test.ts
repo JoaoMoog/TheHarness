@@ -146,7 +146,8 @@ describe('Sala do meu jeito', () => {
     expect(new Set(all)).toEqual(new Set(ROOM_BLOCKS));
     const simple = setMode(COMPLETE_LAYOUT, 'simple');
     expect(visibleBlocks(simple, 'top')).toEqual(['incidents', 'needsMe']);
-    expect(visibleBlocks(simple, 'side')).toEqual(['tasks']);
+    // Na 0.115.0 o time entrou no Simples, uma linha por pessoa; Minhas tarefas saiu da Sala.
+    expect(visibleBlocks(simple, 'side')).toEqual(['team']);
     expect(visibleBlocks(simple, 'main')).toEqual([]);
     expect(hiddenCount(simple)).toBe(ROOM_BLOCKS.length - 3);
   });
@@ -154,36 +155,36 @@ describe('Sala do meu jeito', () => {
   it('esconder um bloco passa para "Do meu jeito", partindo do que se via', () => {
     const fromSimple = toggleBlock(setMode(COMPLETE_LAYOUT, 'simple'), 'services', false);
     expect(fromSimple.mode).toBe('custom');
-    expect(visibleBlocks(fromSimple, 'side')).toEqual(['tasks']);
+    // Na 0.115.0 a coluna da esquerda virou o painel dos ambientes, com o time embaixo.
+    expect(visibleBlocks(fromSimple, 'side')).toEqual(['team']);
     expect(visibleBlocks(fromSimple, 'main')).toEqual([]);
     const shownAgain = toggleBlock(fromSimple, 'awsCost', true);
     expect(visibleBlocks(shownAgain, 'main')).toEqual(['awsCost']);
   });
 
   it('reordena dentro do lugar do bloco, e para nas pontas', () => {
-    const down = moveBlock(COMPLETE_LAYOUT, 'tasks', 1);
-    expect(down.mode).toBe('custom');
-    expect(visibleBlocks(down, 'side')).toEqual(['team', 'tasks']);
-    expect(visibleBlocks(down, 'main')).toEqual(visibleBlocks(COMPLETE_LAYOUT, 'main'));
-    expect(moveBlock(COMPLETE_LAYOUT, 'tasks', -1)).toBe(COMPLETE_LAYOUT);
+    expect(moveBlock(COMPLETE_LAYOUT, 'team', -1)).toBe(COMPLETE_LAYOUT);
     expect(moveBlock(COMPLETE_LAYOUT, 'awsCost', 1)).toBe(COMPLETE_LAYOUT);
     const upOnce = moveBlock(COMPLETE_LAYOUT, 'awsCost', -1);
+    expect(upOnce.mode).toBe('custom');
     expect(visibleBlocks(upOnce, 'main')).toEqual(['awsCost', 'services']);
+    expect(visibleBlocks(upOnce, 'side')).toEqual(['team']);
   });
 
   it('voltar a "Do meu jeito" recupera o que foi escolhido', () => {
     const mine = toggleBlock(COMPLETE_LAYOUT, 'team', false);
     const back = setMode(setMode(mine, 'simple'), 'custom');
-    expect(visibleBlocks(back, 'side')).toEqual(['tasks']);
+    expect(visibleBlocks(back, 'side')).toEqual([]);
+    expect(visibleBlocks(back, 'main')).toEqual(['services', 'awsCost']);
   });
 
-  it('Sala equilibrada: à esquerda só as abas das tarefas; sem Meu dia e Projetos (0.86.0), e só os fixos não recolhem', () => {
-    expect(visibleBlocks(COMPLETE_LAYOUT, 'side')).toEqual(['tasks', 'team']);
+  it('Sala como painel (0.115.0): a esquerda é dos ambientes e do time, sem Minhas tarefas, e só os fixos não recolhem', () => {
+    expect(visibleBlocks(COMPLETE_LAYOUT, 'side')).toEqual(['team']);
     // A Saúde por repositório saiu na 0.109.0.
     expect(visibleBlocks(COMPLETE_LAYOUT, 'main')).toEqual(['services', 'awsCost']);
+    expect(canCollapse('team')).toBe(false);
     expect(canCollapse('services')).toBe(true);
     expect(canCollapse('awsCost')).toBe(true);
-    expect(canCollapse('tasks')).toBe(false);
     expect(canCollapse('needsMe')).toBe(false);
     expect(canCollapse('incidents')).toBe(false);
   });
@@ -191,7 +192,8 @@ describe('Sala do meu jeito', () => {
   it('lê o que foi guardado sem perder blocos: os desconhecidos saem, os que faltam entram', () => {
     // 'feed', 'timeline' e 'stats' saíram da Sala na 0.64.0: um jeito guardado com eles só os perde.
     // A Saúde por repositório ('health') saiu na 0.109.0: some do mesmo jeito.
-    const read = normalizeLayout({ mode: 'custom', order: ['services', 'nada', 'feed', 'tasks', 'services', 'stats', 'health'], hidden: ['team', 'nada', 'timeline', 'health'] });
+    // Minhas tarefas ('tasks') saiu na 0.115.0: também some.
+    const read = normalizeLayout({ mode: 'custom', order: ['services', 'nada', 'feed', 'tasks', 'services', 'stats', 'health'], hidden: ['team', 'nada', 'timeline', 'health', 'tasks'] });
     expect(read.mode).toBe('custom');
     expect(read.order[0]).toBe('services');
     expect(new Set(read.order)).toEqual(new Set(ROOM_BLOCKS));

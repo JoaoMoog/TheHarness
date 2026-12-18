@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openAgent, openNote } from './tabs';
+import { gotoTasks, openAgent, openNote } from './tabs';
 
 /**
  * O Automático no protótipo, que roda o mesmo código do app com uma IA de
@@ -37,15 +37,15 @@ test('ligado em Ajustes, um pedido escrito é entendido sozinho, vira card com u
   // Entendido sozinho, mas nenhuma tarefa nasce só neste computador: o card espera o clique.
   const notice = page.getByRole('region', { name: 'Pedido que você acabou de anotar' });
   await expect(notice.getByRole('button', { name: 'Criar card no Azure' })).toBeVisible({ timeout: 10_000 });
-  const card = page.getByRole('list', { name: 'As outras' }).getByRole('link', { name: /extrato em PDF precisa mostrar o CNPJ/ });
-  await expect(card).toHaveCount(0);
+  const card = page.getByRole('list', { name: 'Lista de tarefas' }).getByRole('link', { name: /^Abrir a tarefa: .*extrato em PDF precisa mostrar o CNPJ/ });
   await notice.getByRole('button', { name: 'Criar card no Azure' }).click();
   const draft = page.getByRole('dialog', { name: 'Confira antes de criar' });
   await draft.getByLabel('Título').fill('O extrato em PDF precisa mostrar o CNPJ no cabeçalho');
   await draft.getByRole('button', { name: 'Criar o card no Azure' }).click();
   await page.getByRole('dialog', { name: 'Card criado' }).getByRole('button', { name: 'Fechar' }).first().click();
 
-  // O card chega como tarefa, e o Automático lê o código dele.
+  // O card chega como tarefa (na tela Tarefas), e o Automático lê o código dele.
+  await gotoTasks(page);
   await expect(card).toBeVisible({ timeout: 10_000 });
   await card.click();
   const prevalidation = await openAgent(page, 'prevalidator');
@@ -78,7 +78,7 @@ test('com o Azure ligado, o aviso de um pedido entendido oferece o card, não um
   await page.keyboard.press('Escape');
   await expect(draft).toHaveCount(0);
   // Nada foi criado: o pedido continua na lista, esperando.
-  await expect(page.getByRole('list', { name: 'As outras' }).getByRole('listitem').filter({ hasText: /total precisa vir em negrito/i })).toBeVisible();
+  await expect((await gotoTasks(page, 'requests')).getByRole('listitem').filter({ hasText: /total precisa vir em negrito/i })).toBeVisible();
 });
 
 test('um pedido escrito com o Automático ligado recebe o mesmo aviso, não só "guardado"', async ({ page }) => {

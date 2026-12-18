@@ -24,7 +24,7 @@ import { minutesWord } from '@shared/presentation/textos-foco';
 import { Button, TextInput, cx } from '@/components/kit';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useApp, useStartTask } from '@/lib/app';
-import { readRemembered, useRememberedFlag, writeRemembered } from '@/lib/remembered';
+import { readRemembered, useRemembered, writeRemembered } from '@/lib/remembered';
 import { focusModeOn } from '@shared/domain/control/focus-mode';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -452,7 +452,10 @@ function useGoTo(): (task: Task) => void {
 }
 
 export function useWholeRoom(): [boolean, (whole: boolean) => void] {
-  return useRememberedFlag('sala-inteira');
+  // Desde a 0.115.0 a Sala abre no painel inteiro (pedido do João: "transforma essa sala de controle em um dashboard");
+  // "uma coisa por vez" fica a um clique, e a escolha continua lembrada.
+  const [value, change] = useRemembered('sala-inteira', ['0', '1'] as const, '1');
+  return [value === '1', useCallback((next: boolean) => change(next ? '1' : '0'), [change])];
 }
 
 export function WholeRoomToggle(): ReactNode {
