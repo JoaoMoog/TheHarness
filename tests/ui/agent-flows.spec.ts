@@ -63,13 +63,13 @@ test.describe('fluxos de agentes', () => {
     await ask.getByRole('button', { name: 'Eu mesmo faço' }).click();
     await expect(page.getByRole('region', { name: 'Agora' })).toContainText('Você está nesta tarefa agora.');
     await page.goto('/#agentes');
-    await page.getByRole('tab', { name: 'Fluxos', exact: true }).click();
+    await page.getByRole('tab', { name: /^Agora/ }).click();
     await expect(page.getByRole('switch', { name: 'Perguntar ao clicar em "Fazer agora"' })).not.toBeChecked();
   });
 
   test('editar um agente e o modelo padrão: as regras aparecem como vão para a IA', async ({ page }) => {
     await page.goto('/#agentes');
-    await page.getByRole('tab', { name: 'Agentes e modelos' }).click();
+    await page.getByRole('tab', { name: 'Equipe' }).click();
     await page.getByRole('button', { name: 'Editar Corretor' }).click();
     const dialog = page.getByRole('dialog', { name: 'O jeito do Corretor' });
     await dialog.getByRole('textbox', { name: 'O que ele não deve fazer' }).fill('Não mexer em migrations.\nNão trocar bibliotecas.');
@@ -88,7 +88,7 @@ test.describe('fluxos de agentes', () => {
 
   test('cada agente tem um nível (Econômico, Equilibrado, Caprichado), e dá para fixar um modelo no "Editar"', async ({ page }) => {
     await page.goto('/#agentes');
-    await page.getByRole('tab', { name: 'Agentes e modelos' }).click();
+    await page.getByRole('tab', { name: 'Equipe' }).click();
     const panel = page.getByRole('region', { name: 'Modelos de IA' });
     await expect(panel).toContainText('na sua conta do GitHub Copilot');
     // Pesado no Caprichado (a Fusion High); leve no Econômico (o mais barato da lista); o especialista em teste a pessoa já fixou.
@@ -128,7 +128,7 @@ test.describe('fluxos de agentes', () => {
 
   test('editar um fluxo: tirar um passo, marcar "esperar meu ok" e salvar', async ({ page }) => {
     await page.goto('/#agentes');
-    await page.getByRole('tab', { name: 'Fluxos', exact: true }).click();
+    await page.getByRole('tab', { name: /^Agora/ }).click();
     const flows = page.getByRole('region', { name: 'Fluxos de agentes' });
     await flows.getByRole('button', { name: 'Editar: Fluxo de bug' }).click();
     const form = flows.getByRole('form', { name: 'Editar: Fluxo de bug' });

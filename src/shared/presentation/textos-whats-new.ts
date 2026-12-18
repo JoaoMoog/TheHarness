@@ -18,6 +18,24 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.99.0',
+    items: [
+      {
+        title: 'Conexões em cartões pequenos',
+        text: 'Cada conexão virou um cartão com uma bolinha de como está e uma linha só. Um clique abre o resto (entrar, testar, sair) num modal.',
+        go: { label: 'Ver as conexões', to: { screen: 'connections' } },
+      },
+      {
+        title: 'Menos coisa em cada tela',
+        text: 'Agentes tem duas abas (Agora e Equipe). Em Tarefas, os filtros ficam numa linha e os botões no "Mais". Custos mostra um gráfico só e a AWS recolhida. Os blocos de Qualidade recolhem com o número no título.',
+      },
+      {
+        title: 'Ajustes e tarefa mais curtos',
+        text: 'O que quase ninguém muda nos Ajustes foi para "Mais opções" em cada grupo. Na tarefa, o estado no Azure e a revisão ocupam uma linha cada; os filhos e o resumo da revisão abrem num clique.',
+      },
+    ],
+  },
+  {
     version: '0.98.0',
     items: [
       {

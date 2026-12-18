@@ -40,7 +40,10 @@ test.describe('a tela Tarefas', () => {
   test('em lista, as que precisam de atenção; concluídas à parte', async ({ page }) => {
     await page.goto('/#tarefas');
     await page.getByRole('radio', { name: 'Lista' }).check({ force: true });
+    // "Precisam de atenção" mora no "Filtros", ao lado da busca (18/12).
+    await page.locator('[data-tasks-filters]').click();
     await page.getByRole('button', { name: 'Precisam de atenção' }).click();
+    await page.keyboard.press('Escape');
     const list = page.getByRole('list', { name: 'Lista de tarefas' });
     const rows = list.getByRole('listitem');
     await expect(rows.first()).toBeVisible();

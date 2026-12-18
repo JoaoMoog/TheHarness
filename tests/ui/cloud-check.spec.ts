@@ -28,7 +28,7 @@ test.describe('Conferir CloudFormation', () => {
 
   test('o especialista está na tela Agentes, com o texto de deve e não deve', async ({ page }) => {
     await page.goto('/#agentes');
-    await page.getByRole('tab', { name: 'Agentes e modelos' }).click();
+    await page.getByRole('tab', { name: 'Equipe' }).click();
     await expect(page.getByRole('button', { name: 'Editar Especialista em CloudFormation' })).toBeVisible();
   });
 });

@@ -19,7 +19,7 @@ import { HelpTip } from '@/components/help';
 import { KIND_BAR, KindLegend, OriginGuessRow, TaskLink, kindOf, useHoursPerDay } from '@/components/learning';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
-import { writeRemembered } from '@/lib/remembered';
+import { useFold, writeRemembered } from '@/lib/remembered';
 import { t } from '@/textos';
 
 /**
@@ -75,9 +75,17 @@ function ReadyPanel(): ReactNode {
   const missingRows = rows?.filter((row) => !row.gate.report.ready) ?? [];
   const shown = pageOf(missingRows, page, READY_PAGE);
   const missingItems = missingRows.reduce((sum, row) => sum + row.gate.report.missing.length, 0);
+  const [open, setOpen] = useFold('qualidade:pronto', true);
   return (
-    <Panel aria-labelledby={headingId} data-tour="ready">
-      <PanelHeader id={headingId} title={r.title} action={missingRows.length > READY_PAGE ? <Pager label={r.title} page={shown} onPage={setPage} /> : undefined} />
+    <Panel aria-labelledby={headingId} data-tour="ready" className={open ? undefined : 'gap-0 pb-1'}>
+      <PanelHeader
+        id={headingId}
+        title={r.title}
+        fold={{ open, onToggle: setOpen }}
+        summary={rows && missingItems > 0 ? <Pill tone="warn">{t.learning.folds.missing(missingItems)}</Pill> : rows && rows.length > 0 ? <Pill tone="ok">{t.learning.folds.allReady}</Pill> : null}
+        action={open && missingRows.length > READY_PAGE ? <Pager label={r.title} page={shown} onPage={setPage} /> : undefined}
+      />
+      {open ? (
       <div className="flex flex-col gap-4 px-5 pb-5">
         <p className="max-w-[70ch] text-sm text-muted-foreground">{r.intro}</p>
         {rows === undefined ? (
@@ -127,6 +135,7 @@ function ReadyPanel(): ReactNode {
           </>
         )}
       </div>
+      ) : null}
     </Panel>
   );
 }
@@ -140,13 +149,16 @@ function FlowPanel(): ReactNode {
   const headingId = useId();
   const [period, setPeriod] = useState<Period>('7');
   const report = useMemo(() => flowReport(snapshot, now, Number(period)), [snapshot, now, period]);
+  const [open, setOpen] = useFold('qualidade:espera', false);
   return (
-    <Panel aria-labelledby={headingId}>
+    <Panel aria-labelledby={headingId} className={open ? undefined : 'gap-0 pb-1'}>
       <PanelHeader
         id={headingId}
         title={f.title}
+        fold={{ open, onToggle: setOpen }}
+        summary={report.hasData ? <Pill tone={report.waitShare >= 0.5 ? 'warn' : 'neutral'}>{t.learning.folds.waiting(Math.round(report.waitShare * 100))}</Pill> : null}
         action={
-          <Segmented
+          !open ? undefined : <Segmented
             size="sm"
             label={t.learning.period.label}
             value={period}
@@ -158,6 +170,7 @@ function FlowPanel(): ReactNode {
           />
         }
       />
+      {open ? (
       <div className="flex flex-col gap-5 px-5 pb-5">
         <p className="max-w-[70ch] text-sm text-muted-foreground">{f.intro}</p>
         {report.hasData ? (
@@ -167,6 +180,7 @@ function FlowPanel(): ReactNode {
         )}
         {report.since ? <p className="text-caption text-muted-foreground">{f.since(shortDate(new Date(report.since)))}</p> : null}
       </div>
+      ) : null}
     </Panel>
   );
 }
@@ -355,9 +369,18 @@ function ReworkPanel(): ReactNode {
   const cases = pageOf(report.cases, page, CASES_PAGE);
   const systemName = (id?: string) => snapshot.systems.find((system) => system.id === id)?.name ?? t.learning.flow.noSystem;
   const nothing = report.cases.length === 0 && report.bySystem.every((system) => system.delivered === 0);
+  const [open, setOpen] = useFold('qualidade:bugs', false);
+  const toLook = report.cases.length + report.toConfirm.length;
   return (
-    <Panel aria-labelledby={headingId} className="min-w-0">
-      <PanelHeader id={headingId} title={r.title} action={<HelpTip topic="rework" />} />
+    <Panel aria-labelledby={headingId} className={cx('min-w-0', !open && 'gap-0 pb-1')}>
+      <PanelHeader
+        id={headingId}
+        title={r.title}
+        fold={{ open, onToggle: setOpen }}
+        summary={toLook > 0 ? <Pill tone={report.toConfirm.length > 0 ? 'warn' : 'neutral'}>{t.learning.folds.cases(report.cases.length, report.toConfirm.length)}</Pill> : null}
+        action={<HelpTip topic="rework" />}
+      />
+      {open ? (
       <div className="flex flex-col gap-5 px-5 pb-5">
         <p className="text-sm text-muted-foreground">{r.intro}</p>
         {nothing ? (
@@ -456,6 +479,7 @@ function ReworkPanel(): ReactNode {
           </>
         )}
       </div>
+      ) : null}
     </Panel>
   );
 }
@@ -470,9 +494,17 @@ function LessonsPanel(): ReactNode {
   const suggested = candidates.filter((candidate) => !candidate.decided);
   const adopted = candidates.filter((candidate) => candidate.decided?.status === 'adopted');
   const dismissed = candidates.filter((candidate) => candidate.decided?.status === 'dismissed');
+  const [open, setOpen] = useFold('qualidade:regras', false);
   return (
-    <Panel aria-labelledby={headingId} className="min-w-0">
-      <PanelHeader id={headingId} title={s.title} action={<HelpTip topic="lessons" />} />
+    <Panel aria-labelledby={headingId} className={cx('min-w-0', !open && 'gap-0 pb-1')}>
+      <PanelHeader
+        id={headingId}
+        title={s.title}
+        fold={{ open, onToggle: setOpen }}
+        summary={suggested.length > 0 ? <Pill tone="info">{t.learning.folds.toDecide(suggested.length)}</Pill> : adopted.length > 0 ? <Pill tone="neutral">{t.learning.folds.adopted(adopted.length)}</Pill> : null}
+        action={<HelpTip topic="lessons" />}
+      />
+      {open ? (
       <div className="flex flex-col gap-5 px-5 pb-5">
         <p className="text-sm text-muted-foreground">{s.intro}</p>
         <section className="flex flex-col gap-2" aria-label={s.suggestedTitle}>
@@ -506,6 +538,7 @@ function LessonsPanel(): ReactNode {
           </Disclosure>
         ) : null}
       </div>
+      ) : null}
     </Panel>
   );
 }

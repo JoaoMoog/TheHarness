@@ -26,9 +26,7 @@ export const organizeTexts = {
   agents: {
     label: 'Partes da tela de Agentes',
     now: 'Agora',
-    flows: 'Fluxos',
-    team: 'Agentes e modelos',
-    alone: 'O que fazem sozinhos',
+    team: 'Equipe',
     spend: 'Gastos',
     working: (count: number) => `${count} ${plural(count, 'agente trabalhando', 'agentes trabalhando')}`,
   },

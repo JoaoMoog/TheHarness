@@ -29,6 +29,11 @@ export type QuestionUnit = 'credits' | 'minutes' | 'errors' | 'dollars' | 'lines
 export interface QuestionGroup {
   id: QuestionGroupId;
   questions: readonly Question[];
+  /**
+   * As perguntas que quase ninguém muda (18/12, "compactar"): ficam em "Mais
+   * opções" dentro do grupo. Uma que já saiu do padrão abre o "Mais opções".
+   */
+  rare?: readonly string[];
 }
 
 const choice = (variable: string, answers?: readonly string[]): Question => ({
@@ -49,12 +54,14 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
   {
     id: 'ai',
     questions: [choice('RESUMO_IA'), choice('BUILD_CORRECAO_IA'), choice('REVISAO_IA')],
+    rare: ['BUILD_CORRECAO_IA', 'REVISAO_IA'],
   },
   {
     id: 'quality',
     // Só as duas que mudam o dia a dia (0.68.0). O tamanho do PR, os testes do que mudou e a revisão
     // pelo risco ficam no padrão; um valor já dado a eles continua valendo.
     questions: [choice('PRONTO_ANTES_HML'), choice('CRITERIOS_VIRAM_TESTES')],
+    rare: ['CRITERIOS_VIRAM_TESTES'],
   },
   {
     id: 'spend',
@@ -64,6 +71,7 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
   {
     id: 'health',
     questions: [number('SAUDE_JANELA_MINUTOS', 'minutes', 24 * 60), number('SAUDE_LIMITE_ERROS', 'errors', 10_000)],
+    rare: ['SAUDE_LIMITE_ERROS'],
   },
   {
     id: 'requests',

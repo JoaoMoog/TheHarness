@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openNote, openTab, openMyTasks, passSwitch, openTaskMore } from './tabs';
+import { openMyTasks, openNote, openTab, openTaskMore, passSwitch, showMoreOptions } from './tabs';
 import type { Locator, Page } from '@playwright/test';
 
 /** Um dia daqui a `days` dias (ou o primeiro com aquele dia da semana, 0 = domingo), em Brasília: "2026-12-12" e "12/12". */
@@ -311,6 +311,8 @@ test.describe('começar uma tarefa', () => {
     await page.getByRole('button', { name: 'Pedir revisão' }).click();
     await expect(page.getByRole('status')).toContainText('Revisão concluída.', { timeout: 15_000 });
     const review = page.getByRole('region', { name: 'Revisão' });
+    // A revisão que passou fica numa linha: o título abre o resto.
+    await review.getByRole('button', { name: 'Revisão', exact: true }).click();
     await expect(review).toContainText('Testes neste computador');
     await expect(review).toContainText('portal-api');
     await expect(review).toContainText('dotnet test');
@@ -729,6 +731,7 @@ test.describe('configuração', () => {
 
   test('um atalho é trocado apertando as teclas novas, e uma tecla sozinha é recusada', async ({ page }) => {
     await page.goto('/#ajustes');
+    await showMoreOptions(page);
     const change = page.getByRole('button', { name: 'Trocar: Atalho para anotar pedido' });
     await expect(page.getByText('Ctrl + Alt + A', { exact: true })).toBeVisible();
 

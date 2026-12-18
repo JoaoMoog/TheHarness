@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { showMoreOptions } from './tabs';
 import type { Page } from '@playwright/test';
 
 /** O passeio da primeira vez pela Sala de controle. */
@@ -56,6 +57,7 @@ test.describe('o passeio da primeira vez', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await page.goto('/#ajustes');
+    await showMoreOptions(page);
     await page.getByRole('button', { name: 'Ver o passeio' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
     await expect(page.getByRole('dialog', { name: 'Boas-vindas! Comece pelas conexões' })).toBeVisible();

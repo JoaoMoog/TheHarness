@@ -134,3 +134,27 @@ export async function passSwitch(page: Page): Promise<void> {
 export async function openTaskMore(page: Page): Promise<void> {
   await page.locator('[data-task-more]').click();
 }
+
+/**
+ * Em Conexões, cada conexão é um cartão pequeno (18/12): o cartão inteiro, com
+ * entrar, testar e sair, abre num modal com o nome dela. Fecha o que estiver
+ * aberto antes.
+ */
+export async function openConnection(page: Page, name: string): Promise<Locator> {
+  const dialog = page.getByRole('dialog', { name, exact: true });
+  if (await dialog.isVisible()) return dialog;
+  if ((await page.getByRole('dialog').count()) > 0) {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  await page.locator('[data-connection-tile]').filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) }).getByRole('button').click();
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** Nos Ajustes, abre todos os "Mais opções" fechados (o que quase ninguém muda fica lá, 18/12). */
+export async function showMoreOptions(page: Page): Promise<void> {
+  const closed = page.locator('[data-more-options] > button[aria-expanded="false"]');
+  await expect(page.locator('[data-more-options]').first()).toBeVisible();
+  while ((await closed.count()) > 0) await closed.first().click();
+}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { passSwitch } from './tabs';
+import { passSwitch, showMoreOptions } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -76,6 +76,7 @@ test.describe('a tarefa em que a pessoa está', () => {
     await page.clock.install({ time: new Date('2026-11-25T12:50:00Z') });
     await page.clock.pauseAt(new Date('2026-11-25T13:00:00Z'));
     await page.goto('/#ajustes');
+    await showMoreOptions(page);
     await page.getByRole('button', { name: 'Simular reunião' }).click();
     await expect(page.getByText('Reunião simulada: acaba em 8 segundos.')).toBeVisible();
     const corner = page.getByRole('region', { name: 'Agora' });
@@ -93,6 +94,7 @@ test.describe('a tarefa em que a pessoa está', () => {
 
   test('Ajustes diz o que o app faz sozinho com a tarefa atual e guarda a escolha; o atalho do check-in saiu', async ({ page }) => {
     await page.goto('/#ajustes');
+    await showMoreOptions(page);
     const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Tarefa atual' }) });
     await expect(panel.getByRole('switch', { name: 'Seguir a branch' })).toBeChecked();
     await expect(panel.getByRole('switch', { name: 'Som nos avisos' })).not.toBeChecked();
@@ -108,6 +110,7 @@ test.describe('a tarefa em que a pessoa está', () => {
 
   test('o protótipo simula uma troca de branch: o canto diz qual é a tarefa atual e que o card mudou, com "Desfazer"; ele não pergunta nada', async ({ page }) => {
     await page.goto('/#ajustes');
+    await showMoreOptions(page);
     await page.getByRole('button', { name: 'Simular troca de branch' }).click();
     const corner = page.getByRole('region', { name: 'Agora' });
     await expect(corner).toContainText(/^Agora: /);

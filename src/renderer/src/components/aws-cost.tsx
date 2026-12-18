@@ -9,6 +9,7 @@ import { HelpTip } from '@/components/help';
 import { Pager } from '@/components/pager';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
+import { writeRemembered } from '@/lib/remembered';
 import { t } from '@/textos';
 
 const PAGE = 6;
@@ -198,7 +199,8 @@ export function AwsCostPanel(): ReactNode {
             c.needsTag
           )}
         </p>
-        <a href={hrefFor({ screen: 'costs' })} className="text-sm font-medium text-primary hover:underline">
+        {/* Em Custos a AWS fica recolhida (18/12): quem vem por aqui quer ver ela aberta. */}
+        <a href={hrefFor({ screen: 'costs' })} onClick={() => writeRemembered('custos-aws', 'open')} className="text-sm font-medium text-primary hover:underline">
           {c.seeInCosts}
         </a>
       </div>

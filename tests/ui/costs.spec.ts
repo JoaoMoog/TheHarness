@@ -11,17 +11,23 @@ test.describe('painel de custos', () => {
     await expect(page.getByRole('heading', { name: 'Gasto com IA' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Previsão para o mês' })).toBeVisible();
     await expect(page.getByRole('meter', { name: /usado/ })).toBeVisible();
+    // Um gráfico só (18/12): o acumulado, e o por dia num clique.
     await expect(page.getByRole('img', { name: 'Acumulado no mês' })).toBeVisible();
+    await page.getByRole('group', { name: 'Como ver o gasto' }).getByText('Por dia', { exact: true }).click();
     await expect(page.getByRole('img', { name: 'Gasto por dia' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Acumulado no mês' })).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Por trabalho da IA' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Por sistema', exact: true }).getByText('Portal de Pagamentos MM')).toBeVisible();
-    // A AWS inteira, pela tag de custo, ligada ao mesmo sistema.
+    // A AWS inteira, pela tag de custo, ligada ao mesmo sistema: recolhida, com o total na linha.
+    const fold = page.getByRole('region', { name: 'AWS', exact: true });
+    await expect(fold.getByRole('button', { name: /^Custo da AWS/ })).toContainText('no período');
+    await fold.getByRole('button', { name: /^Custo da AWS/ }).click();
     const aws = page.getByRole('region', { name: 'Custo da AWS' });
     await expect(aws.getByRole('heading', { name: 'AWS no período' })).toBeVisible();
     await expect(aws.getByText(/IA e AWS juntas no período/)).toBeVisible();
     await expect(aws.getByRole('list', { name: 'Por sistema (tag de custo)' }).getByText('Portal de Pagamentos MM')).toBeVisible();
     // A tabela tem os mesmos números do gráfico.
-    const daily = page.getByRole('region', { name: 'Gasto por dia' });
+    const daily = page.locator('[data-costs-chart="daily"]');
     await daily.getByRole('button', { name: 'Ver em tabela' }).click();
     await expect(daily.getByRole('columnheader', { name: 'GitHub Copilot' })).toBeVisible();
     // A lista de tarefas leva à tarefa.

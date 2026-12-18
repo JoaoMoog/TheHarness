@@ -3,7 +3,7 @@ import { RotateCcw } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { QUESTION_GROUPS, answersOf, checkAnswer, currentAnswer } from '@shared/domain/settings/questions';
 import type { Question, QuestionGroupId } from '@shared/domain/settings/questions';
-import { Button, Panel, TextInput, cx } from '@/components/kit';
+import { Button, MoreOptions, Panel, TextInput, cx } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -149,6 +149,30 @@ function meaningOf(unit: Extract<Question, { kind: 'number' }>['unit'], value: n
   return meaning === `${value.toLocaleString('pt-BR')} ${q.unitWord[unit]}` ? null : meaning;
 }
 
+function OneQuestion({ question }: { question: Question }): ReactNode {
+  return question.kind === 'choice' ? <ChoiceQuestion question={question} /> : <NumberQuestion question={question} />;
+}
+
+/** As perguntas de um grupo: as do dia a dia à vista, as raras em "Mais opções" (abre sozinho se alguma já mudou). */
+function GroupQuestions({ questions, rare }: { questions: readonly Question[]; rare: readonly string[] }): ReactNode {
+  const { snapshot } = useApp();
+  const common = questions.filter((question) => !rare.includes(question.variable));
+  const more = questions.filter((question) => rare.includes(question.variable));
+  const changed = more.some((question) => currentAnswer(snapshot.variables, question.variable).changed);
+  return (
+    <>
+      {common.map((question) => (
+        <OneQuestion key={question.variable} question={question} />
+      ))}
+      <MoreOptions count={more.length} defaultOpen={changed}>
+        {more.map((question) => (
+          <OneQuestion key={question.variable} question={question} />
+        ))}
+      </MoreOptions>
+    </>
+  );
+}
+
 function QuestionTitle({ question, htmlFor }: { question: Question; htmlFor?: string }): ReactNode {
   const ask = q.ask[question.variable] ?? question.variable;
   return (
@@ -201,9 +225,7 @@ export function QuestionsPanel(): ReactNode {
                   <h3 id={`questions-${group.id}`} className="px-5 pt-4 pb-3 font-heading text-base font-semibold">
                     {q.group[group.id]}
                   </h3>
-                  {group.questions.map((question) =>
-                    question.kind === 'choice' ? <ChoiceQuestion key={question.variable} question={question} /> : <NumberQuestion key={question.variable} question={question} />,
-                  )}
+                  <GroupQuestions questions={group.questions} rare={group.rare ?? []} />
                 </Panel>
               );
             })}

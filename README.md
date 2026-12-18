@@ -25,10 +25,16 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.98.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.99.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.99.0
+
+- **Conexões em cartões pequenos.** Cada conexão virou um cartão com uma bolinha de como está e uma linha só. Um clique abre o resto (entrar, testar, sair) num modal.
+- **Menos coisa em cada tela.** Agentes tem duas abas (Agora e Equipe). Em Tarefas, os filtros ficam numa linha e os botões no "Mais". Custos mostra um gráfico só e a AWS recolhida. Os blocos de Qualidade recolhem com o número no título.
+- **Ajustes e tarefa mais curtos.** O que quase ninguém muda nos Ajustes foi para "Mais opções" em cada grupo. Na tarefa, o estado no Azure e a revisão ocupam uma linha cada; os filhos e o resumo da revisão abrem num clique.
 
 ### 0.98.0
 

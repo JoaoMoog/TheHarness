@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openMoreActions, openSideTab, openTab, showQuietBlocks, openAsk } from './tabs';
+import { openAsk, openMoreActions, openSideTab, openTab, showMoreOptions, showQuietBlocks } from './tabs';
 
 /**
  * A arrumação das telas: a Sala equilibrada (abas na esquerda, blocos que
@@ -119,15 +119,16 @@ test.describe('o jeito da tela', () => {
 
   test('ao abrir de novo, o app volta à tela e à aba onde estava', async ({ page }) => {
     await page.goto('/#agentes');
-    await openTab(page, 'O que fazem sozinhos');
+    await openTab(page, 'Equipe');
 
     // Abrir sem endereço é o app abrindo de novo.
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'O que fazem sozinhos' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Equipe' })).toHaveAttribute('aria-selected', 'true');
 
     // Quem preferir começa sempre pela Sala.
     await page.goto('/#ajustes');
+    await showMoreOptions(page);
     await page.getByRole('group', { name: 'Ao abrir o app' }).getByText('Abrir na Sala', { exact: true }).click();
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();

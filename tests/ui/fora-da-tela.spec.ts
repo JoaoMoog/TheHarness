@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { showMoreOptions } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -59,6 +60,7 @@ test.describe('a lupa sobre o texto copiado', () => {
 test.describe('o bom dia falado saiu (0.66.0)', () => {
   test('não está na busca nem nos Ajustes', async ({ page }) => {
     await page.goto('/#ajustes');
+    await showMoreOptions(page);
     await expect(page.getByText('Lupa sobre o texto copiado', { exact: true })).toBeVisible();
     await expect(page.getByText('Bom dia falado', { exact: true })).toHaveCount(0);
   });

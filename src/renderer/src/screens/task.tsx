@@ -61,7 +61,7 @@ import { t } from '@/textos';
 import { TaskCodeSessions, TaskRealTime } from '@/components/task-sessions';
 import { ScreenTabPanel, ScreenTabs, TabDot } from '@/components/screen-tabs';
 import { ArchivedNotice } from '@/components/archived-task';
-import { useRemembered } from '@/lib/remembered';
+import { useFold, useRemembered } from '@/lib/remembered';
 import { FLOW_AGENTS, workRunning } from '@shared/domain/ai/flows';
 import { ConcludeButton, FocusStrip } from '@/components/now';
 import { AgentCrew, TeamPeek } from '@/components/agent-crew';
@@ -554,17 +554,30 @@ function Review({ task }: { task: Task }): ReactNode {
   const review = task.review;
   const findings = review.findings ?? [];
   const tests = review.tests ?? [];
+  // Uma linha só (18/12, "compactar"): o estado e o começo do resumo; o resto abre no título.
+  const [folded, setOpen] = useFold('tarefa:revisao', false);
+  const bodyId = useId();
+  // O que pede uma ação (teste que falhou, repositório sem comando de teste, bloqueio) fica sempre aberto.
+  const attention =
+    review.status === 'changes-requested' || tests.some((each) => each.status === 'failed' || each.reason === 'no-command') || findings.some((finding) => finding.severity === 'blocker');
+  const open = folded || attention;
+  const foldable = Boolean(review.summary) && !attention;
   return (
-    <Panel aria-label={t.route.step.review}>
-      <PanelHeader title={t.route.step.review} action={<Pill tone={REVIEW_TONE[review.status]}>{t.review[review.status]}</Pill>} />
+    <Panel aria-label={t.route.step.review} data-review-line>
+      <PanelHeader
+        title={t.route.step.review}
+        action={<Pill tone={REVIEW_TONE[review.status]}>{t.review[review.status]}</Pill>}
+        {...(foldable ? { fold: { open, onToggle: setOpen, controls: bodyId } } : {})}
+        summary={foldable && !open ? <span className="line-clamp-1 max-w-[40rem] text-sm text-muted-foreground">{review.summary}</span> : undefined}
+      />
       {review.running ? (
         <p aria-live="polite" className="mx-5 mb-3 flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
           <Loader2 aria-hidden className="size-4 shrink-0 animate-spin text-primary" />
           {review.running === 'quick' ? t.quality.quick.runningQuick : review.running === 'full' ? t.quality.quick.runningFull : t.quality.quick.runningAi}
         </p>
       ) : null}
-      {review.summary ? (
-        <div className="flex flex-col gap-3 px-5 pb-5">
+      {review.summary && open ? (
+        <div id={bodyId} className="flex flex-col gap-3 px-5 pb-5">
           <p>{review.summary}</p>
           {tests.length > 0 ? (
             <section className="flex flex-col gap-1.5">

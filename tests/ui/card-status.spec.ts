@@ -6,6 +6,10 @@ test.describe('o estado do card e os filhos', () => {
     const panel = page.getByRole('region', { name: 'Estado no Azure e filhos' });
     await expect(panel.getByText('Active', { exact: true }).first()).toBeVisible();
 
+    // Na tarefa, o estado fica numa linha; os filhos abrem pelo botão com a contagem (18/12).
+    const toggle = panel.getByRole('button', { name: /^Filhos/ });
+    await expect(toggle).toContainText('4 · 3 abertos');
+    await toggle.click();
     const children = panel.getByRole('region', { name: /Filhos/ });
     await expect(children).toContainText('4 · 3 abertos');
     await expect(children).toContainText('Ainda faltam 3 filhos terminarem.');
@@ -35,7 +39,7 @@ test.describe('o estado do card e os filhos', () => {
   test('um card sem filhos abertos muda direto, e a tarefa acompanha', async ({ page }) => {
     await page.goto('/#tarefa-4498');
     const panel = page.getByRole('region', { name: 'Estado no Azure e filhos' });
-    await expect(panel).toContainText('Este card não tem filhos no Azure.');
+    await expect(panel.getByRole('button', { name: /^Filhos/ })).toContainText('nenhum');
     await panel.getByLabel('Mudar para').selectOption('Resolved');
     await panel.getByRole('button', { name: 'Mudar estado' }).click();
     await expect(page.getByText('Card #4498 agora está em “Resolved”.')).toBeVisible();

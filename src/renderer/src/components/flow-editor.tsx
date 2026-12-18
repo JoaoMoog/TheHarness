@@ -192,7 +192,8 @@ export function FlowsPanel(): ReactNode {
                 </Button>
               </span>
               <span className="text-caption text-muted-foreground">{t.flows.kindLong[flow.kind]}</span>
-              <div className="overflow-x-auto pb-1">
+              {/* No celular a trilha rola para o lado: dá para chegar nela pelo teclado. */}
+              <div className="overflow-x-auto pb-1" tabIndex={0} role="region" aria-label={flow.name}>
                 <div className="min-w-[30rem]">
                   <FlowTrack steps={stepsOfFlow(flow)} kind={flow.kind} describe />
                 </div>

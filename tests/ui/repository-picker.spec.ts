@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openConnection } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -7,12 +8,12 @@ import type { Page } from '@playwright/test';
  * de tudo que o app faz com código.
  */
 
-const card = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) });
+const card = (page: Page, name: string) => openConnection(page, name);
 const system = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 
 test('ao conectar, um projeto novo com muitos repositórios pergunta quais usar', async ({ page }) => {
   await page.goto('/#conexoes');
-  const azure = card(page, 'Azure DevOps');
+  const azure = await card(page, 'Azure DevOps');
   await azure.getByRole('button', { name: 'Desconectar' }).click();
   await azure.getByRole('button', { name: 'Conectar' }).click();
 

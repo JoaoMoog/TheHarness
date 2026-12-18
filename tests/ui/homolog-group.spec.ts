@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openConnection } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -7,12 +8,12 @@ import type { Page } from '@playwright/test';
  * (o Teams de mentira responde "aprovado" um pouco depois do post).
  */
 
-const card = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) });
+const card = (page: Page, name: string) => openConnection(page, name);
 
 async function connectTeamsAndChooseGroup(page: Page): Promise<void> {
   await page.goto('/#conexoes');
   // O Teams entra pelo login do Microsoft 365: nos dados de exemplo, o calendário já entrou; o Teams ainda não.
-  const teams = card(page, 'Microsoft 365');
+  const teams = await card(page, 'Microsoft 365');
   await teams.getByRole('button', { name: 'Conectar de novo' }).click();
   await expect(teams).toContainText('Teams: lendo as suas conversas', { timeout: 10_000 });
   const settings = teams.getByTestId('homolog-group-settings');

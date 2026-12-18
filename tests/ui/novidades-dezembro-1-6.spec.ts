@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { showMoreOptions } from './tabs';
 
 /**
  * Novidades de dezembro, ideias 1 a 6: quem pega o card (com certeza),
@@ -32,7 +33,7 @@ test.describe('novidades de dezembro, ideias 1 a 6', () => {
 
   test('comparar modelos: os dois leem o card e "Usar" troca o modelo do agente', async ({ page }) => {
     await page.goto('/#agentes');
-    await page.getByRole('tab', { name: 'Agentes e modelos' }).click();
+    await page.getByRole('tab', { name: 'Equipe' }).click();
     await page.getByRole('button', { name: 'Comparar com outro modelo: Pré-validador' }).click();
     const modal = page.getByRole('dialog', { name: 'Comparar modelos · Pré-validador' });
     await expect(modal).toContainText('Só leitura');
@@ -59,6 +60,7 @@ test.describe('novidades de dezembro, ideias 1 a 6', () => {
 
   test('Ajustes: o endereço do VS Code só aceita este computador', async ({ page }) => {
     await page.goto('/#ajustes');
+    await showMoreOptions(page);
     const address = page.getByLabel('Endereço do host');
     await address.fill('ws://192.168.0.20:8123');
     await expect(page.getByText('Só endereço deste computador (127.0.0.1 ou localhost).')).toBeVisible();

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, ChartColumn, CheckCircle2, ChevronRight, Cloud, TrendingUp } from 'lucide-react';
+import { useRemembered } from '@/lib/remembered';
 import { costDashboard, COST_PERIODS } from '@shared/domain/costs/dashboard';
 import type { CostDashboard, CostPeriod, BudgetState } from '@shared/domain/costs/dashboard';
 import { taskRoute } from '@shared/contracts/routes';
@@ -116,7 +117,7 @@ function BudgetBanner({ board }: { board: CostDashboard }): ReactNode {
   );
 }
 
-function Cumulative({ board }: { board: CostDashboard }): ReactNode {
+function Cumulative({ board, bare = false }: { board: CostDashboard; bare?: boolean }): ReactNode {
   if (board.cumulative.length === 0) return null;
   const hasForecast = board.cumulative.some((point) => point.forecast !== undefined);
   const items = [
@@ -124,9 +125,7 @@ function Cumulative({ board }: { board: CostDashboard }): ReactNode {
     ...(hasForecast && board.forecast !== undefined ? [{ label: c.cumulative.forecast, color: 'var(--cost-copilot)', value: usd(board.forecast), dashed: true }] : []),
     ...(board.budget ? [{ label: c.cumulative.budget, color: 'var(--muted-foreground)', value: usd(board.budget.limit), dashed: true }] : []),
   ];
-  return (
-    <Panel aria-labelledby="costs-cumulative-title">
-      <PanelHeader title={c.cumulative.title} id="costs-cumulative-title" />
+  const body = (
       <div className="flex flex-col gap-3 px-5 pb-5">
         <p className="text-caption text-muted-foreground">{c.cumulative.hint}</p>
         <Legend items={items} />
@@ -154,11 +153,17 @@ function Cumulative({ board }: { board: CostDashboard }): ReactNode {
           }
         />
       </div>
+  );
+  if (bare) return body;
+  return (
+    <Panel aria-labelledby="costs-cumulative-title">
+      <PanelHeader title={c.cumulative.title} id="costs-cumulative-title" />
+      {body}
     </Panel>
   );
 }
 
-function Daily({ board }: { board: CostDashboard }): ReactNode {
+function Daily({ board, bare = false }: { board: CostDashboard; bare?: boolean }): ReactNode {
   const weekly = board.period === 'quarter';
   const title = weekly ? c.daily.titleWeek : c.daily.title;
   const totals = Object.fromEntries(board.byProvider.map((slice) => [slice.key, slice.dollars]));
@@ -166,9 +171,7 @@ function Daily({ board }: { board: CostDashboard }): ReactNode {
   const used = PROVIDER_ORDER.filter((provider) => (totals[provider] ?? 0) > 0);
   const shown = used.length > 0 ? used : (['copilot'] as const);
   const legend = shown.map((provider) => ({ label: c.providers[provider], color: PROVIDER_COLOR[provider], value: usd(totals[provider] ?? 0) }));
-  return (
-    <Panel aria-labelledby="costs-daily-title">
-      <PanelHeader title={title} id="costs-daily-title" />
+  const body = (
       <div className="flex flex-col gap-3 px-5 pb-5">
         <p className="text-caption text-muted-foreground">{weekly ? c.daily.hintWeek : c.daily.hint}</p>
         {board.total === 0 ? (
@@ -212,6 +215,12 @@ function Daily({ board }: { board: CostDashboard }): ReactNode {
           </>
         )}
       </div>
+  );
+  if (bare) return body;
+  return (
+    <Panel aria-labelledby="costs-daily-title">
+      <PanelHeader title={title} id="costs-daily-title" />
+      {body}
     </Panel>
   );
 }
@@ -401,6 +410,79 @@ function How({ board }: { board: CostDashboard }): ReactNode {
   );
 }
 
+type ChartView = 'cumulative' | 'daily';
+const CHART_VIEWS: readonly ChartView[] = ['cumulative', 'daily'];
+
+/**
+ * Um gráfico só (18/12, pedido do João: "compactar"): o acumulado e o gasto
+ * por dia viraram duas vistas do mesmo bloco, com a escolha lembrada. Sem
+ * acumulado (últimos 3 meses), fica só o por semana.
+ */
+function SpendChart({ board }: { board: CostDashboard }): ReactNode {
+  const [view, setView] = useRemembered<ChartView>('custos-grafico', CHART_VIEWS);
+  const weekly = board.period === 'quarter';
+  const both = board.cumulative.length > 0;
+  const shown: ChartView = both ? view : 'daily';
+  const dailyTitle = weekly ? c.daily.titleWeek : c.daily.title;
+  const title = shown === 'cumulative' ? c.cumulative.title : dailyTitle;
+  return (
+    <Panel aria-labelledby="costs-chart-title" data-costs-chart={shown}>
+      <PanelHeader
+        title={title}
+        id="costs-chart-title"
+        action={
+          both ? (
+            <Segmented
+              size="sm"
+              label={c.chartLabel}
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'cumulative', label: c.chartViews.cumulative, icon: <TrendingUp aria-hidden /> },
+                { value: 'daily', label: c.chartViews.daily, icon: <ChartColumn aria-hidden /> },
+              ]}
+            />
+          ) : undefined
+        }
+      />
+      {shown === 'cumulative' ? <Cumulative board={board} bare /> : <Daily board={board} bare />}
+    </Panel>
+  );
+}
+
+/**
+ * A AWS recolhida (18/12): fechada, só o total do período numa linha; aberta,
+ * o custo por sistema e a semana. A escolha fica lembrada.
+ */
+function AwsFold({ board }: { board: CostDashboard }): ReactNode {
+  const [open, setOpen] = useRemembered<'open' | 'closed'>('custos-aws', ['closed', 'open']);
+  const aws = board.aws;
+  const shown = open === 'open';
+  return (
+    <section aria-label={c.aws.fold} className="flex flex-col gap-4" data-aws-fold={open}>
+      <button
+        type="button"
+        aria-expanded={shown}
+        onClick={() => setOpen(shown ? 'closed' : 'open')}
+        className="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-left hover:border-border-strong"
+      >
+        <ChevronRight aria-hidden className={cx('size-4 shrink-0 text-muted-foreground transition-transform', shown && 'rotate-90')} />
+        <Cloud aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <span className="font-medium">{c.aws.title}</span>
+        <span className="ml-auto text-sm text-muted-foreground tabular-nums">
+          {aws.state === 'read' ? c.aws.foldTotal(usd(aws.total), usd(aws.total + board.total)) : aws.state === 'off' ? c.aws.foldOff : c.aws.foldWaiting}
+        </span>
+      </button>
+      {shown ? (
+        <>
+          <Aws board={board} />
+          <AwsWeekPanel />
+        </>
+      ) : null}
+    </section>
+  );
+}
+
 export function CostsScreen(): ReactNode {
   const { snapshot, now } = useApp();
   const [period, setPeriod] = useState<CostPeriod>('month');
@@ -431,10 +513,7 @@ export function CostsScreen(): ReactNode {
         </Panel>
       ) : null}
       {empty ? (
-        <>
-          <Aws board={board} />
-          <AwsWeekPanel />
-        </>
+        <AwsFold board={board} />
       ) : (
         <>
           <p className="-mt-2 text-caption text-muted-foreground tabular-nums">
@@ -443,13 +522,9 @@ export function CostsScreen(): ReactNode {
           </p>
           <BudgetBanner board={board} />
           <Tiles board={board} />
-          <div className={cx('grid grid-cols-1 gap-4', board.cumulative.length > 0 && 'xl:grid-cols-2')}>
-            <Cumulative board={board} />
-            <Daily board={board} />
-          </div>
+          <SpendChart board={board} />
           <CopilotUsage />
-          <Aws board={board} />
-          <AwsWeekPanel />
+          <AwsFold board={board} />
           <Breakdowns board={board} />
           <CostByWorkPanel />
           <Tasks board={board} />

@@ -1,5 +1,5 @@
 import { CompareButton } from '@/components/compare-models';
-import { BookSearch, ClipboardCheck, CloudCog, Database, FileSearch, FlaskConical, History, ListChecks, PenLine, Pencil, ScanSearch, ShieldCheck, SlidersHorizontal, Workflow, Wrench } from 'lucide-react';
+import { Activity, BookSearch, ClipboardCheck, CloudCog, Database, FileSearch, FlaskConical, History, ListChecks, PenLine, Pencil, ScanSearch, ShieldCheck, SlidersHorizontal, Users, Workflow, Wrench } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { AgentId } from '@shared/domain/model';
@@ -80,7 +80,7 @@ function Team(): ReactNode {
   );
 }
 
-function Activity(): ReactNode {
+function RecentWork(): ReactNode {
   const { snapshot, now } = useApp();
   const activities = activityOf(snapshot);
   return (
@@ -143,14 +143,15 @@ export function AgentsScreen(): ReactNode {
   );
 }
 
-type AgentsTab = 'now' | 'flows' | 'team' | 'alone';
-const AGENTS_TABS: readonly AgentsTab[] = ['now', 'flows', 'team', 'alone'];
+type AgentsTab = 'now' | 'team';
+const AGENTS_TABS: readonly AgentsTab[] = ['now', 'team'];
 
 /**
- * A tela de Agentes em abas curtas, em vez de uma página só: Agora (quem está
- * trabalhando e o que fizeram), Fluxos, Agentes e modelos, O que fazem
- * sozinhos. A aba aberta fica lembrada. Os Gastos foram para Custos (0.29.0):
- * aqui fica só o resumo do mês, com o link.
+ * A tela de Agentes em duas abas (eram quatro até 18/12, pedido do João:
+ * "compactar"): Agora (quem está trabalhando, o que fizeram e os fluxos que
+ * eles seguem) e Equipe (cada agente com cara, nome e modelo, e o que fazem
+ * sozinhos). A aba aberta fica lembrada; as antigas caem em Agora. Os Gastos
+ * ficam em Custos: aqui só o resumo do mês, com o link.
  */
 function AgentTabs(): ReactNode {
   const { snapshot } = useApp();
@@ -163,25 +164,19 @@ function AgentTabs(): ReactNode {
       value={tab}
       onChange={setTab}
       tabs={[
-        { value: 'now', label: o.now, badge: working > 0 ? working : undefined, badgeLabel: o.working(working) },
-        { value: 'flows', label: o.flows },
-        { value: 'team', label: o.team },
-        { value: 'alone', label: o.alone },
+        { value: 'now', label: o.now, icon: <Activity aria-hidden />, badge: working > 0 ? working : undefined, badgeLabel: o.working(working) },
+        { value: 'team', label: o.team, icon: <Users aria-hidden /> },
       ]}
     >
       <ScreenTabPanel value="now">
         <AgentQueuePanel />
         <LiveAgentsPanel />
-        <Activity />
-      </ScreenTabPanel>
-      <ScreenTabPanel value="flows">
+        <RecentWork />
         <FlowsPanel />
       </ScreenTabPanel>
       <ScreenTabPanel value="team">
         <Team />
         <ModelsPanel />
-      </ScreenTabPanel>
-      <ScreenTabPanel value="alone">
         <AutopilotPanel />
       </ScreenTabPanel>
     </ScreenTabs>

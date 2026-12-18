@@ -9,6 +9,11 @@ import { openTab } from './tabs';
  */
 
 /** Quinta-feira, 10 de dezembro de 2026, 15:00 em São Paulo. */
+/** Abre um bloco recolhido da Qualidade (18/12: só "Antes da homologação" começa aberto). */
+async function unfold(page: Page, name: string): Promise<void> {
+  await page.getByRole('region', { name }).getByRole('button', { name, exact: true }).click();
+}
+
 async function clockAt(page: Page, iso = '2026-12-10T18:00:00Z'): Promise<void> {
   await page.clock.install({ time: new Date(iso) });
   await page.clock.resume();
@@ -24,6 +29,9 @@ test.describe('onde o trabalho espera', () => {
     await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Qualidade' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Antes da homologação' })).toBeVisible();
     const flow = page.getByRole('region', { name: 'Onde o trabalho espera' });
+    // Recolhido, ainda diz quanto do tempo foi espera.
+    await expect(flow).toContainText('do tempo esperando');
+    await unfold(page, 'Onde o trabalho espera');
     await expect(flow).toContainText('Do tempo foi espera');
     await expect(flow).toContainText('Maior gargalo');
     await expect(flow.getByRole('region', { name: 'Horas úteis em cada etapa no período' }).getByRole('listitem').first()).toBeVisible();
@@ -41,6 +49,8 @@ test.describe('bugs que voltaram', () => {
     await clockAt(page);
     await page.goto('/#aprender');
     const rework = page.getByRole('region', { name: 'Bugs que voltaram' });
+    await expect(rework).toContainText('para confirmar');
+    await unfold(page, 'Bugs que voltaram');
     const confirm = rework.getByRole('region', {
       name: 'Confirme de onde veio',
     });
@@ -78,6 +88,8 @@ test.describe('regras que a revisão aprendeu', () => {
     const lessons = page.getByRole('region', {
       name: 'Regras que a revisão aprendeu',
     });
+    await expect(lessons).toContainText('para decidir');
+    await unfold(page, 'Regras que a revisão aprendeu');
     const suggested = lessons.getByRole('region', { name: 'Sugeridas' });
     const nulls = suggested.getByRole('article').filter({ hasText: 'Valor nulo ou vazio sem tratar' });
     await expect(nulls).toContainText('Apareceu 3 vezes, em 3 lugares');

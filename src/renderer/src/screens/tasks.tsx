@@ -1,5 +1,5 @@
 import { SolveButton, SolveWaitingLine } from '@/components/agent-solve';
-import { CircleDot, Code2, ExternalLink, FilterX, GitBranch, GitCommitHorizontal, GitPullRequest, ListTree, Lock, Rows3, Trash2, TriangleAlert, X } from 'lucide-react';
+import { CircleDot, Code2, Ellipsis, SlidersHorizontal, ExternalLink, FilterX, GitBranch, GitCommitHorizontal, GitPullRequest, ListTree, Lock, Rows3, Trash2, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Task } from '@shared/domain/model';
@@ -14,6 +14,7 @@ import { matches, pageOf } from '@shared/kernel/page';
 import { dueInfo, timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
 import { Button, Code, Modal, Panel, ScreenHeader, Select, Segmented, cx } from '@/components/kit';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ListSearch, Pager } from '@/components/pager';
 import { HelpTip } from '@/components/help';
 import { CardTreePath, CardTypeBadge } from '@/components/card-tree';
@@ -457,7 +458,7 @@ function TaskDetail({ task, onClose }: { task: Task; onClose?: () => void }): Re
 /** Os estados como botões, cada um com quantas tarefas tem: um clique filtra. */
 function StageChips({ value, counts, stages, onChange }: { value: BoardStage; counts: Record<BoardStage, number>; stages: readonly BoardStage[]; onChange: (stage: BoardStage) => void }): ReactNode {
   return (
-    <div role="group" aria-label={s.stagesLabel} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+    <div role="group" aria-label={s.stagesLabel} className="-mx-1 flex max-w-full gap-1 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
       {stages.map((stage) => (
         <button
           key={stage}
@@ -465,7 +466,7 @@ function StageChips({ value, counts, stages, onChange }: { value: BoardStage; co
           aria-pressed={value === stage}
           onClick={() => onChange(stage)}
           className={cx(
-            'inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm whitespace-nowrap',
+            'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-caption whitespace-nowrap',
             value === stage ? 'border-primary bg-accent font-medium text-foreground' : 'border-border text-muted-foreground hover:border-border-strong hover:text-foreground',
           )}
         >
@@ -528,13 +529,7 @@ export function TasksScreen(): ReactNode {
         title={s.title}
         help={<HelpTip topic="tasks" />}
         intro={s.intro}
-        actions={
-          <>
-            <ReorganizeButton />
-            <CodeSessionsButton />
-            {features.cards ? <RefreshCards size="sm" /> : null}
-          </>
-        }
+        actions={<TasksMore />}
       />
 
       {overLimit ? (
@@ -544,66 +539,42 @@ export function TasksScreen(): ReactNode {
         </p>
       ) : null}
 
-      <div className="flex flex-col gap-3">
+      {/* Estados, busca, filtros e o jeito de mostrar numa linha só (18/12): os filtros que se usam menos ficam no "Filtros". */}
+      <div className="flex flex-wrap items-center gap-2">
         <StageChips value={filter.stage} counts={counts} stages={stages} onChange={(stage) => change({ stage })} />
-        <div className="flex flex-wrap items-center gap-2">
-          <ListSearch label={s.search} value={filter.query} onChange={(query) => change({ query })} className="max-w-md min-w-52" />
-          {types.length > 1 ? (
-            <Select aria-label={s.type} value={filter.type ?? ''} onChange={(event) => change({ type: event.target.value || null })} wrapperClassName="w-auto" className="h-7 text-caption">
-              <option value="">{s.allTypes}</option>
-              {types.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </Select>
-          ) : null}
-          <button
-            type="button"
-            aria-pressed={filter.attention}
-            title={s.attentionHint}
-            onClick={() => change({ attention: !filter.attention })}
-            className={cx(
-              'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-caption',
-              filter.attention ? 'border-warning bg-warning-soft font-medium text-warning' : 'border-border text-muted-foreground hover:border-border-strong',
-            )}
-          >
-            <TriangleAlert aria-hidden className="size-3.5" />
-            {s.attention}
-          </button>
-          <EffortFilterButtons value={filter.effort} onChange={(effort) => change({ effort })} />
-          {filtered ? (
-            <Button size="sm" variant="ghost" icon={<FilterX aria-hidden className="size-3.5" />} onClick={() => change({ query: '', type: null, effort: 'all', attention: false })}>
-              {s.clear}
-            </Button>
-          ) : null}
-          <span className="ml-auto flex items-center gap-2">
-            {asTree && treeShown ? <ExpandAllButton rows={rows} collapsed={collapsed} /> : null}
-            {done ? null : (
-              <Segmented
-                size="sm"
-                label={s.view}
-                value={view}
-                onChange={(next) => {
-                  setView(next);
-                  setPage(0);
-                }}
-                options={[
-                  { value: 'tree', label: s.views.tree, icon: <ListTree aria-hidden /> },
-                  { value: 'list', label: s.views.list, icon: <Rows3 aria-hidden /> },
-                ]}
-              />
-            )}
-          </span>
-        </div>
+        <ListSearch label={s.search} value={filter.query} onChange={(query) => change({ query })} className="max-w-sm min-w-52 flex-1" />
+        <FiltersButton filter={filter} types={types} onChange={change} />
+        {filtered ? (
+          <Button size="sm" variant="ghost" icon={<FilterX aria-hidden className="size-3.5" />} onClick={() => change({ query: '', type: null, effort: 'all', attention: false })}>
+            {s.clear}
+          </Button>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
         <Panel aria-labelledby={listId} className="gap-0 py-0">
-          <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
             <h2 id={listId} className="text-sm font-medium">
               {s.stages[filter.stage]} <span className="font-normal text-muted-foreground">· {s.shown(shownTasks, total)}</span>
             </h2>
+            <span className="ml-auto flex flex-wrap items-center gap-2">
+              {asTree && treeShown ? <ExpandAllButton rows={rows} collapsed={collapsed} /> : null}
+              {done ? null : (
+                <Segmented
+                  size="sm"
+                  label={s.view}
+                  value={view}
+                  onChange={(next) => {
+                    setView(next);
+                    setPage(0);
+                  }}
+                  options={[
+                    { value: 'tree', label: s.views.tree, icon: <ListTree aria-hidden /> },
+                    { value: 'list', label: s.views.list, icon: <Rows3 aria-hidden /> },
+                  ]}
+                />
+              )}
+            </span>
             {treeShown ? (
               <Pager label={s.pagerTree} page={treeShown.page} onPage={setPage} />
             ) : listShown ? (
@@ -672,5 +643,73 @@ export function TasksScreen(): ReactNode {
         ) : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * "Filtros", ao lado da busca (18/12): o tipo do card, "Precisam de atenção" e
+ * o tamanho ficam num balão, com quantos estão ligados no botão.
+ */
+function FiltersButton({ filter, types, onChange }: { filter: BoardFilter; types: readonly string[]; onChange: (patch: Partial<BoardFilter>) => void }): ReactNode {
+  const on = (filter.type !== null ? 1 : 0) + (filter.effort !== 'all' ? 1 : 0) + (filter.attention ? 1 : 0);
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button size="sm" variant={on > 0 ? 'secondary' : 'ghost'} icon={<SlidersHorizontal aria-hidden className="size-3.5" />} aria-label={on > 0 ? s.filtersOn(on) : s.filters} data-tasks-filters>
+          {s.filters}
+          {on > 0 ? (
+            <span aria-hidden className="rounded bg-primary px-1.5 text-caption text-primary-foreground tabular-nums">
+              {on}
+            </span>
+          ) : null}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="flex w-[min(20rem,calc(100vw-1.5rem))] flex-col gap-3 p-3" aria-label={s.filters}>
+        {types.length > 1 ? (
+          <Select aria-label={s.type} value={filter.type ?? ''} onChange={(event) => onChange({ type: event.target.value || null })} className="h-8 text-caption">
+            <option value="">{s.allTypes}</option>
+            {types.map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
+          </Select>
+        ) : null}
+        <button
+          type="button"
+          aria-pressed={filter.attention}
+          title={s.attentionHint}
+          onClick={() => onChange({ attention: !filter.attention })}
+          className={cx(
+            'inline-flex h-8 cursor-pointer items-center gap-1.5 self-start rounded-md border px-2.5 text-caption',
+            filter.attention ? 'border-warning bg-warning-soft font-medium text-warning' : 'border-border text-muted-foreground hover:border-border-strong',
+          )}
+        >
+          <TriangleAlert aria-hidden className="size-3.5" />
+          {s.attention}
+        </button>
+        <EffortFilterButtons value={filter.effort} onChange={(effort) => onChange({ effort })} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** "Mais", no alto da tela Tarefas (18/12): Reorganizar, Sessões do VS Code e Atualizar cards num balão. */
+function TasksMore(): ReactNode {
+  const { features, snapshot } = useApp();
+  if (!features.cardsMove && !snapshot.codeSessions && !features.cards) return null;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button size="sm" variant="ghost" icon={<Ellipsis aria-hidden className="size-4" />} aria-label={s.moreLabel} data-tasks-more>
+          <span className="max-sm:sr-only">{s.more}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex w-[min(16rem,calc(100vw-1.5rem))] flex-col p-1.5 [&>button]:w-full [&>button]:justify-start" aria-label={s.moreLabel}>
+        <ReorganizeButton />
+        <CodeSessionsButton />
+        {features.cards ? <RefreshCards size="sm" /> : null}
+      </PopoverContent>
+    </Popover>
   );
 }

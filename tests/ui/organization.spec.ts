@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { showQuietBlocks } from './tabs';
+import { showMoreOptions, showQuietBlocks } from './tabs';
 
 /**
  * A organização do app: o menu com quatro lugares (e as abas de dentro de cada
@@ -72,6 +72,7 @@ test.describe('o menu com cinco lugares', () => {
 test.describe('Ajustes em perguntas', () => {
   test('responder uma pergunta guarda a resposta, e dá para voltar ao padrão', async ({ page }) => {
     await page.goto('/#ajustes');
+    await showMoreOptions(page);
     const questions = page.getByRole('region', { name: 'Como o Maestro trabalha para você' });
     await expect(questions).toBeVisible();
 

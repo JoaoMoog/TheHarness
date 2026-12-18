@@ -207,6 +207,26 @@ export function Disclosure({ summary, children, className, defaultOpen = false }
   );
 }
 
+/**
+ * "Mais opções": as linhas que quase ninguém muda, no fim de um cartão de
+ * ajustes (18/12, "compactar"). Fica fechado, a não ser que alguma delas já
+ * tenha saído do padrão.
+ */
+export function MoreOptions({ count, children, defaultOpen = false }: { count: number; children: ReactNode; defaultOpen?: boolean }): ReactNode {
+  const [open, setOpen] = useState(defaultOpen);
+  if (count === 0) return null;
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} data-more-options>
+      <CollapsibleTrigger className="group flex w-full cursor-pointer items-center gap-1.5 px-5 py-3 text-left text-sm text-muted-foreground hover:text-foreground">
+        <ChevronRight aria-hidden className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
+        <span>{t.common.moreOptions}</span>
+        <span className="rounded-full bg-muted px-1.5 text-caption tabular-nums">{count}</span>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="divide-y divide-border border-t border-border">{children}</CollapsibleContent>
+    </Collapsible>
+  );
+}
+
 /* --------------------------------------------------------- título da tela */
 
 export function ScreenHeader({

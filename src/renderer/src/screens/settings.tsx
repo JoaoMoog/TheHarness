@@ -14,7 +14,7 @@ import { usd } from '@shared/presentation/textos-costs';
 import { LOCAL_AI_FILES_PAGE, memoryToWork, sizeLabel, wordsPerSecond } from '@shared/domain/ai/local-ai';
 import { shortcutFromPress } from '@shared/kernel/shortcut';
 import { VoiceTestCard } from '@/components/voice-test';
-import { Button, Disclosure, Panel, ScreenHeader, Segmented, Switch, TextInput, cx } from '@/components/kit';
+import { Button, Disclosure, MoreOptions, Panel, ScreenHeader, Segmented, Switch, TextInput, cx } from '@/components/kit';
 import { AppUpdatePanel } from '@/components/app-update';
 import { SettingsTransferPanel } from '@/components/settings-transfer';
 import { TeamKitPanel } from '@/components/room-role';
@@ -391,23 +391,6 @@ function CurrentTaskPanel(): ReactNode {
         <p className="text-sm text-muted-foreground">{t.settings.currentHint}</p>
       </header>
       <OneThingRows />
-      <Row title={t.settings.followBranch} hint={t.settings.followBranchHint} titleId={ids.branch}>
-        <div className="flex items-center gap-3">
-          {snapshot.isSampleData ? (
-            <Button size="sm" onClick={() => void pretendSwitch()}>
-              {t.settings.pretendSwitch}
-            </Button>
-          ) : null}
-          <Switch checked={settings.followBranch} onChange={(followBranch) => save({ followBranch })} labelledBy={ids.branch} />
-        </div>
-      </Row>
-      {features.cardsMove || snapshot.isSampleData ? (
-        <>
-          <Row title={t.settings.cardNotes} hint={t.settings.cardNotesHint} titleId={ids.notes}>
-            <Switch checked={settings.cardNotes} onChange={(cardNotes) => save({ cardNotes })} labelledBy={ids.notes} />
-          </Row>
-        </>
-      ) : null}
       <Row title={t.settings.workday} hint={t.settings.workdayHint} titleId={ids.workday}>
         <div role="group" aria-labelledby={ids.workday} className="flex items-center gap-2 text-sm">
           <label className="flex items-center gap-2">
@@ -421,20 +404,40 @@ function CurrentTaskPanel(): ReactNode {
         </div>
       </Row>
       <WorkdaysRow />
-      <Row title={t.settings.meetings} hint={t.settings.meetingsHint} titleId={ids.meetings}>
-        {snapshot.isSampleData ? (
-          <Button size="sm" onClick={pretendMeeting}>
-            {t.settings.pretendMeeting}
-          </Button>
-        ) : features.calendar ? null : (
-          <a href="#conexoes" className="text-sm font-medium text-primary hover:underline">
-            {t.settings.connectCalendar}
-          </a>
-        )}
-      </Row>
-      <Row title={t.settings.sound} hint={t.settings.soundHint} titleId={ids.sound}>
-        <Switch checked={settings.sound} onChange={(sound) => save({ sound })} labelledBy={ids.sound} />
-      </Row>
+      {/* O que quase ninguém muda (18/12): seguir a branch, o comentário no card, as reuniões e o som. */}
+      <MoreOptions count={(features.cardsMove || snapshot.isSampleData ? 1 : 0) + 3}>
+        <Row title={t.settings.followBranch} hint={t.settings.followBranchHint} titleId={ids.branch}>
+          <div className="flex items-center gap-3">
+            {snapshot.isSampleData ? (
+              <Button size="sm" onClick={() => void pretendSwitch()}>
+                {t.settings.pretendSwitch}
+              </Button>
+            ) : null}
+            <Switch checked={settings.followBranch} onChange={(followBranch) => save({ followBranch })} labelledBy={ids.branch} />
+          </div>
+        </Row>
+        {features.cardsMove || snapshot.isSampleData ? (
+          <>
+            <Row title={t.settings.cardNotes} hint={t.settings.cardNotesHint} titleId={ids.notes}>
+              <Switch checked={settings.cardNotes} onChange={(cardNotes) => save({ cardNotes })} labelledBy={ids.notes} />
+            </Row>
+          </>
+        ) : null}
+        <Row title={t.settings.meetings} hint={t.settings.meetingsHint} titleId={ids.meetings}>
+          {snapshot.isSampleData ? (
+            <Button size="sm" onClick={pretendMeeting}>
+              {t.settings.pretendMeeting}
+            </Button>
+          ) : features.calendar ? null : (
+            <a href="#conexoes" className="text-sm font-medium text-primary hover:underline">
+              {t.settings.connectCalendar}
+            </a>
+          )}
+        </Row>
+        <Row title={t.settings.sound} hint={t.settings.soundHint} titleId={ids.sound}>
+          <Switch checked={settings.sound} onChange={(sound) => save({ sound })} labelledBy={ids.sound} />
+        </Row>
+      </MoreOptions>
     </Panel>
   );
 }
@@ -565,25 +568,6 @@ function AgentSupportPanel(): ReactNode {
       <Row title={a.memory} hint={a.memoryHint} titleId={ids.memory}>
         <Switch checked={settings.agentMemory !== false} onChange={(agentMemory) => save({ agentMemory })} labelledBy={ids.memory} />
       </Row>
-      <Row title={a.skills} hint={a.skillsHint} titleId={ids.skills}>
-        {api.openBrainFolder ? (
-          <Button size="sm" icon={<FolderOpen aria-hidden className="size-4" />} onClick={() => void api.openBrainFolder?.()}>
-            {a.openBrainFolder}
-          </Button>
-        ) : null}
-      </Row>
-      <Row title={a.mcp} hint={a.mcpHint} titleId={ids.mcp}>
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {on && api.mcpConfig ? (
-            <Button size="sm" icon={<Copy aria-hidden className="size-4" />} onClick={() => void copy().catch(() => notify(a.mcpStarting))}>
-              {a.mcpCopy}
-            </Button>
-          ) : null}
-          <Switch checked={on} onChange={(mcpServer) => save({ mcpServer })} labelledBy={ids.mcp} />
-        </div>
-        {on && url ? <p className="basis-full text-caption text-muted-foreground">{a.mcpWhere(url)}</p> : null}
-        {on ? <p className="basis-full text-caption text-muted-foreground">{t.dezembro.mcpApps.hint}</p> : null}
-      </Row>
       <Row title={t.sessions.setting} hint={t.sessions.settingHint} titleId={ids.sessions}>
         <Switch checked={settings.codeSessions !== false} onChange={(codeSessions) => save({ codeSessions })} labelledBy={ids.sessions} />
       </Row>
@@ -592,10 +576,32 @@ function AgentSupportPanel(): ReactNode {
           <Switch checked={settings.realTimeTeams === true} onChange={(realTimeTeams) => save({ realTimeTeams })} labelledBy={ids.realTeams} />
         </Row>
       ) : null}
-      <Row title={t.cardsAhead.setting} hint={t.cardsAhead.settingHint} titleId={ids.drafts}>
-        <Switch checked={settings.cardDraftsAhead !== false} onChange={(cardDraftsAhead) => save({ cardDraftsAhead })} labelledBy={ids.drafts} />
-      </Row>
-      <VsCodeHostRow />
+      {/* O que quase ninguém muda (18/12): skills, o Maestro no VS Code, rascunhos e os agentes do VS Code. */}
+      <MoreOptions count={4}>
+        <Row title={a.skills} hint={a.skillsHint} titleId={ids.skills}>
+          {api.openBrainFolder ? (
+            <Button size="sm" icon={<FolderOpen aria-hidden className="size-4" />} onClick={() => void api.openBrainFolder?.()}>
+              {a.openBrainFolder}
+            </Button>
+          ) : null}
+        </Row>
+        <Row title={a.mcp} hint={a.mcpHint} titleId={ids.mcp}>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {on && api.mcpConfig ? (
+              <Button size="sm" icon={<Copy aria-hidden className="size-4" />} onClick={() => void copy().catch(() => notify(a.mcpStarting))}>
+                {a.mcpCopy}
+              </Button>
+            ) : null}
+            <Switch checked={on} onChange={(mcpServer) => save({ mcpServer })} labelledBy={ids.mcp} />
+          </div>
+          {on && url ? <p className="basis-full text-caption text-muted-foreground">{a.mcpWhere(url)}</p> : null}
+          {on ? <p className="basis-full text-caption text-muted-foreground">{t.dezembro.mcpApps.hint}</p> : null}
+        </Row>
+        <Row title={t.cardsAhead.setting} hint={t.cardsAhead.settingHint} titleId={ids.drafts}>
+          <Switch checked={settings.cardDraftsAhead !== false} onChange={(cardDraftsAhead) => save({ cardDraftsAhead })} labelledBy={ids.drafts} />
+        </Row>
+        <VsCodeHostRow />
+      </MoreOptions>
     </Panel>
   );
 }
@@ -925,32 +931,6 @@ function GeneralSettings(): ReactNode {
           </div>
         </Row>
 
-        <Row title={o.restore.title} hint={o.restore.hint}>
-          <Segmented label={o.restore.label} value={openAt} options={OPEN_AT.map((value) => ({ value, label: o.restore[value] }))} onChange={setOpenAt} />
-        </Row>
-
-        <Row title={t.tour.again} hint={t.tour.againHint}>
-          <Button icon={<CircleHelp aria-hidden className="size-4" />} onClick={replayTour}>
-            {t.tour.replay}
-          </Button>
-        </Row>
-
-        <Row title={t.settings.capture} hint={t.settings.captureHint}>
-          <Shortcut id="capture" name={t.settings.capture} keys={settings.captureShortcut} onChange={(captureShortcut) => save({ captureShortcut })} />
-        </Row>
-
-        <Row title={t.foraDaTela.magnifier.shortcut} hint={t.foraDaTela.magnifier.shortcutHint}>
-          <Shortcut id="magnifier" name={t.foraDaTela.magnifier.shortcut} keys={magnifierKeys(settings)} onChange={(magnifierShortcut) => save({ magnifierShortcut })} />
-        </Row>
-
-        <Row title={t.settings.startup} hint={t.settings.startupHint} titleId={startupId}>
-          <Switch
-            checked={settings.startWithSystem}
-            onChange={(startWithSystem) => save({ startWithSystem })}
-            labelledBy={startupId}
-          />
-        </Row>
-
         <Row title={t.settings.limit} hint={t.settings.limitHint} titleId={limitId}>
           <div role="group" aria-labelledby={limitId} className="flex items-center gap-2">
             <button
@@ -974,6 +954,35 @@ function GeneralSettings(): ReactNode {
             </button>
           </div>
         </Row>
+
+        {/* O que quase ninguém muda (18/12): o atalho, o passeio, abrir com o Windows. */}
+        <MoreOptions count={5}>
+          <Row title={o.restore.title} hint={o.restore.hint}>
+            <Segmented label={o.restore.label} value={openAt} options={OPEN_AT.map((value) => ({ value, label: o.restore[value] }))} onChange={setOpenAt} />
+          </Row>
+
+          <Row title={t.tour.again} hint={t.tour.againHint}>
+            <Button icon={<CircleHelp aria-hidden className="size-4" />} onClick={replayTour}>
+              {t.tour.replay}
+            </Button>
+          </Row>
+
+          <Row title={t.settings.capture} hint={t.settings.captureHint}>
+            <Shortcut id="capture" name={t.settings.capture} keys={settings.captureShortcut} onChange={(captureShortcut) => save({ captureShortcut })} />
+          </Row>
+
+          <Row title={t.foraDaTela.magnifier.shortcut} hint={t.foraDaTela.magnifier.shortcutHint}>
+            <Shortcut id="magnifier" name={t.foraDaTela.magnifier.shortcut} keys={magnifierKeys(settings)} onChange={(magnifierShortcut) => save({ magnifierShortcut })} />
+          </Row>
+
+          <Row title={t.settings.startup} hint={t.settings.startupHint} titleId={startupId}>
+            <Switch
+              checked={settings.startWithSystem}
+              onChange={(startWithSystem) => save({ startWithSystem })}
+              labelledBy={startupId}
+            />
+          </Row>
+        </MoreOptions>
 
       </Panel>
 

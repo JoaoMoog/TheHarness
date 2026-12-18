@@ -76,6 +76,9 @@ export const costsTexts = {
     tip: 'Para gastar menos: em Agentes, troque o modelo dos agentes que mais gastam por um mais barato, ou deixe o Automático em "Propor".',
   },
 
+  /** O gráfico único (18/12): acumulado ou por dia, um de cada vez. */
+  chartLabel: 'Como ver o gasto',
+  chartViews: { cumulative: 'Acumulado', daily: 'Por dia' },
   cumulative: {
     title: 'Acumulado no mês',
     hint: 'O gasto somado dia a dia. A linha tracejada é a previsão; a de traço e ponto, o orçamento.',
@@ -158,6 +161,11 @@ export const costsTexts = {
 
   aws: {
     title: 'Custo da AWS',
+    /** A AWS recolhida (18/12): o total numa linha, o resto ao abrir. */
+    fold: 'AWS',
+    foldTotal: (aws: string, together: string) => `${aws} no período · ${together} com a IA`,
+    foldOff: 'Não ligado',
+    foldWaiting: 'Ainda não lido',
     hint: 'A conta inteira da AWS (servidores, banco, CloudWatch...), pelo Cost Explorer, separada pela tag de custo de cada recurso.',
     off: 'O custo da AWS não está ligado. Diga qual tag de custo os recursos usam (AWS_CUSTO_TAG, por exemplo "sistema") em Ajustes › Avançado, com a AWS conectada.',
     openAdvanced: 'Abrir o Avançado',

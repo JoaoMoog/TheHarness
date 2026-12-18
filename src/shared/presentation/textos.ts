@@ -235,6 +235,7 @@ export const t = {
   appName: 'Maestro',
 
   common: {
+    moreOptions: 'Mais opções',
     cancel: 'Cancelar',
     close: 'Fechar',
     save: 'Salvar',
@@ -1679,6 +1680,17 @@ export const t = {
   connections: {
     title: 'Conexões',
     intro: 'O que o app precisa para trabalhar por você.',
+    /** Os cartões pequenos (18/12): um clique abre o cartão inteiro num modal. */
+    tilesLabel: 'Conexões do app',
+    tileOpen: (name: string, status: string, action: string) => `${action} ${name} (${status.toLowerCase()})`,
+    tileAction: {
+      connected: 'Ver',
+      connecting: 'Continuar',
+      attention: 'Resolver',
+      disconnected: 'Conectar',
+      manual: 'Conectar',
+      unavailable: 'Ver',
+    } satisfies Record<ConnectionStatus, string>,
     name: {
       copilot: 'GitHub Copilot',
       bedrock: 'AWS',

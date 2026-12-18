@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAgent, openTab, openMyTasks } from './tabs';
+import { openAgent, openConnection, openTab, openMyTasks } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -8,12 +8,12 @@ import type { Page } from '@playwright/test';
  * mostra (o mesmo código do app, com serviços de mentira do lado de fora).
  */
 
-const card = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) });
+const card = (page: Page, name: string) => openConnection(page, name);
 
 test.describe('conectar com um botão', () => {
   test('o Azure DevOps faz login, pergunta quais projetos e acha os repositórios no computador', async ({ page }) => {
     await page.goto('/#conexoes');
-    const azure = card(page, 'Azure DevOps');
+    const azure = await card(page, 'Azure DevOps');
     await expect(azure).toContainText('Conectado como voce@empresa.com.br pelo Azure CLI');
     await azure.getByRole('button', { name: 'Desconectar' }).click();
     await expect(azure.getByText('Desconectado')).toBeVisible();
@@ -32,7 +32,7 @@ test.describe('conectar com um botão', () => {
 
     await expect(azure.getByText('Conectado', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { level: 3, name: 'Testes Internos' })).toBeVisible();
-    const repositories = card(page, 'Pastas do computador');
+    const repositories = await card(page, 'Pastas do computador');
     await expect(repositories).toContainText('repositórios no computador');
 
     // O repositório do projeto novo não está no computador: um botão clona e já liga ao sistema.
@@ -44,7 +44,7 @@ test.describe('conectar com um botão', () => {
 
   test('o GitHub Copilot baixa o motor uma vez, faz login no GitHub e pode ser testado', async ({ page }) => {
     await page.goto('/#conexoes');
-    const copilot = card(page, 'GitHub Copilot');
+    const copilot = await card(page, 'GitHub Copilot');
     await expect(copilot).toContainText('312 créditos de IA usados este mês');
     await copilot.getByRole('button', { name: 'Testar IA' }).click();
     await expect(page.getByRole('status')).toContainText('O Copilot respondeu. A IA está liberada para você.');
@@ -80,7 +80,7 @@ test.describe('conectar com um botão', () => {
 
   test('a AWS entra pelo login da AWS no navegador, com um botão só, e não é IA', async ({ page }) => {
     await page.goto('/#conexoes');
-    const aws = card(page, 'AWS');
+    const aws = await card(page, 'AWS');
     await expect(aws.getByText('Desconectado')).toBeVisible();
     await expect(aws).toContainText('Produção e custos');
     // Região e perfil ficam guardados em "Outras formas de entrar"; o caminho principal não pede nada, nem modelo de IA.
@@ -95,7 +95,7 @@ test.describe('conectar com um botão', () => {
 
   test('a AWS ainda entra com a região e o perfil; o Testar só confere a conta', async ({ page }) => {
     await page.goto('/#conexoes');
-    const aws = card(page, 'AWS');
+    const aws = await card(page, 'AWS');
     await expect(aws.getByText('Desconectado')).toBeVisible();
     await aws.getByText('Outras formas de entrar e opções').click();
     await expect(aws.getByLabel('Chave do Bedrock (opcional)')).toHaveCount(0);
@@ -112,7 +112,7 @@ test.describe('conectar com um botão', () => {
 
   test("o calendário do Microsoft 365 faz login com o aplicativo da TI, pelo navegador ou com um código", async ({ page }) => {
     await page.goto('/#conexoes');
-    const calendar = card(page, 'Microsoft 365');
+    const calendar = await card(page, 'Microsoft 365');
     await expect(calendar).toContainText('Conectado como voce@empresa.com.br pelo navegador');
     await expect(calendar).toContainText('O app só lê o calendário. O nome das reuniões fica neste computador e não vai para a IA.');
     await calendar.getByRole('button', { name: 'Desconectar' }).click();
@@ -189,7 +189,7 @@ test.describe('Ajustes › Avançado', () => {
 test.describe('o token pessoal saiu do Avançado', () => {
   test('fica em "Outras formas de entrar", no cartão do Azure DevOps, e nunca mais aparece', async ({ page }) => {
     await page.goto('/#conexoes');
-    const azure = page.locator('#connection-azure');
+    const azure = await openConnection(page, 'Azure DevOps');
     await azure.getByRole('button', { name: 'Desconectar' }).click();
     await azure.getByText('Outras formas de entrar').click();
     const token = azure.getByLabel('Token pessoal do Azure DevOps');
@@ -348,9 +348,11 @@ test.describe('a pré-validação e o Cérebro', () => {
     // Com a IA lá, o próximo passo é oferecido onde ela foi conectada.
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Ajustes' }).click();
     await page.getByRole('navigation', { name: 'Partes de Ajustes' }).getByRole('link', { name: 'Conexões' }).click();
-    await page.getByRole('button', { name: 'Ligar o Automático' }).click();
+    const copilot = await openConnection(page, 'GitHub Copilot');
+    await copilot.getByRole('button', { name: 'Ligar o Automático' }).click();
     await expect(page.getByRole('status')).toContainText('Automático ligado.');
-    await expect(page.getByRole('button', { name: 'Ligar o Automático' })).toHaveCount(0);
+    await expect(copilot.getByRole('button', { name: 'Ligar o Automático' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Ajustes' }).click();
     await expect(page.getByRole('switch', { name: 'Automático' })).toBeChecked();
   });
@@ -383,7 +385,7 @@ test.describe('os agentes da tarefa', () => {
 
     // A aba Agentes conta o que eles fizeram.
     await page.goto('/#agentes');
-    await openTab(page, 'Agentes e modelos');
+    await openTab(page, 'Equipe');
     await expect(page.getByRole('heading', { level: 2, name: 'Corretor' })).toBeVisible();
     await openTab(page, 'Agora');
     await expect(page.getByText(/Corrigiu “Limite do PIX por horário” na branch fix\/4521-/)).toBeVisible();
@@ -396,7 +398,9 @@ test.describe('seus cards no Azure', () => {
     await page.clock.install({ time: new Date('2026-11-25T15:00:00Z') });
     await page.goto('/#sala');
     // O botão fica na tela Tarefas (0.77.0) e diz, ao passar o mouse, quando os cards foram lidos.
-    const refresh = (await openMyTasks(page)).getByRole('button', { name: 'Atualizar cards' });
+    // "Atualizar cards" mora no "Mais" da tela Tarefas (18/12).
+    await (await openMyTasks(page)).locator('[data-tasks-more]').click();
+    const refresh = page.getByRole('button', { name: 'Atualizar cards' });
     await expect(refresh).toHaveAttribute('title', /Seus cards do Azure, conferidos há 5 min/);
     await refresh.click();
     await expect(page.getByRole('status')).toContainText('1 card novo chegou.');
@@ -415,7 +419,8 @@ test.describe('seus cards no Azure', () => {
 
     // Pedir de novo não traz nada novo.
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
-    await (await openMyTasks(page)).getByRole('button', { name: 'Atualizar cards' }).click();
+    await (await openMyTasks(page)).locator('[data-tasks-more]').click();
+    await page.getByRole('button', { name: 'Atualizar cards' }).click();
     await expect(page.getByRole('status')).toContainText('Cards atualizados.');
   });
 });

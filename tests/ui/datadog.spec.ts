@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { showServices } from './tabs';
+import { openConnection, showServices } from './tabs';
 
 test.describe('Datadog', () => {
   test('a Sala mostra os serviços que pedem atenção primeiro, com os erros da última hora', async ({ page }) => {
@@ -36,7 +36,7 @@ test.describe('Datadog', () => {
 
   test('em Conexões, entra pelo endereço do Datadog no navegador, ou com um token, e desconecta', async ({ page }) => {
     await page.goto('/#conexoes');
-    const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Datadog' }) });
+    const card = await openConnection(page, 'Datadog');
     await expect(card.getByText('Conectado', { exact: true })).toBeVisible();
     await expect(card.getByText('38 ferramentas do MCP para os agentes')).toBeVisible();
     await expect(card.getByText('O app só lê o Datadog.', { exact: false })).toBeVisible();

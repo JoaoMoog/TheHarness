@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openMyTasks } from './tabs';
+import { openConnection, openMyTasks } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -8,13 +8,13 @@ import type { Page } from '@playwright/test';
  * protótipo os mostra (o mesmo código do app, com o Teams de mentira).
  */
 
-const card = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) });
+const card = (page: Page, name: string) => openConnection(page, name);
 
 test('o Microsoft 365 entra uma vez para o calendário e o Teams, e as mensagens viram pedidos com o tipo e o tamanho', async ({ page }) => {
   await page.goto('/#conexoes');
   // Um cartão só: o Teams não aparece mais sozinho.
-  await expect(card(page, 'Teams')).toHaveCount(0);
-  const m365 = card(page, 'Microsoft 365');
+  await expect(page.locator('[data-connection-tile="teams"]')).toHaveCount(0);
+  const m365 = await card(page, 'Microsoft 365');
   // Nos dados de exemplo, o calendário já entrou antes, separado: o Teams ainda não entrou com este login.
   await expect(m365).toContainText('Teams: ainda não entrou com este login');
   await m365.getByRole('button', { name: 'Desconectar' }).click();
@@ -51,7 +51,9 @@ test('o Microsoft 365 entra uma vez para o calendário e o Teams, e as mensagens
   // Rápidas e demoradas separadas com um clique.
   // Na tela Tarefas (0.77.0).
   const screen = await openMyTasks(page);
-  await screen.getByRole('group', { name: 'Mostrar tarefas' }).getByRole('button', { name: 'Rápidas' }).click();
+  await screen.locator('[data-tasks-filters]').click();
+  await page.getByRole('group', { name: 'Mostrar tarefas' }).getByRole('button', { name: 'Rápidas' }).click();
+  await page.keyboard.press('Escape');
   // Os pedidos ainda sem tarefa ficam embaixo da lista, e seguem o mesmo filtro.
   const list = screen;
   await expect(list.getByRole('listitem').filter({ hasText: 'data de vencimento errada' })).toBeVisible();

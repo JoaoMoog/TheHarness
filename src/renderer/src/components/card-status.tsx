@@ -1,4 +1,4 @@
-import { CalendarClock, ExternalLink, ListTree, Lock, RefreshCw } from 'lucide-react';
+import { CalendarClock, ChevronDown, ExternalLink, ListTree, Lock, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CardChild, CardStatus } from '@shared/domain/tasks/cards';
@@ -81,15 +81,22 @@ export function CardStatusView({ cardId, version, bare = false }: { cardId: numb
       </>
     );
   if (bare) return <div className="flex flex-col gap-4">{body}</div>;
+  // Na tarefa, uma linha só (18/12, "compactar"): o título, o estado, mudar e os filhos, que abrem embaixo.
   return (
-    <Panel aria-labelledby={id} className="flex flex-col gap-4 px-5 py-4">
-      <header>
-        <h2 id={id} className="text-base font-semibold">
-          {s.title}
-        </h2>
-        <p className="text-sm text-muted-foreground">{s.hint}</p>
-      </header>
-      {body}
+    <Panel aria-labelledby={id} className="flex flex-col gap-3 px-5 py-3" data-card-status-line>
+      {loaded.kind === 'ready' ? (
+        <>
+          <StateChooser status={loaded.status} onChanged={put} onStale={again} inline title={<h2 id={id} className="text-base font-semibold" title={s.hint}>{s.title}</h2>} />
+          <ForecastLine status={loaded.status} />
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h2 id={id} className="text-base font-semibold">
+            {s.title}
+          </h2>
+          {body}
+        </div>
+      )}
     </Panel>
   );
 }
@@ -196,7 +203,24 @@ function ForecastLine({ status }: { status: CardStatus }): ReactNode {
 }
 
 /** `typeShown`: o tipo já aparece no alto da janela (no "O que é e o que faz"), então aqui fica só o estado. */
-function StateChooser({ status, onChanged, onStale, typeShown = false }: { status: CardStatus; onChanged: (status: CardStatus) => void; onStale: () => void; typeShown?: boolean }): ReactNode {
+function StateChooser({
+  status,
+  onChanged,
+  onStale,
+  typeShown = false,
+  inline = false,
+  title,
+}: {
+  status: CardStatus;
+  onChanged: (status: CardStatus) => void;
+  onStale: () => void;
+  typeShown?: boolean;
+  /** Numa linha só, com o título na frente e os filhos num botão que abre a lista embaixo. */
+  inline?: boolean;
+  title?: ReactNode;
+}): ReactNode {
+  const [showChildren, setShowChildren] = useState(false);
+  const childrenId = useId();
   const { api, features, notify } = useApp();
   const [chosen, setChosen] = useState(status.moves[0]?.name ?? '');
   const [asking, setAsking] = useState(false);
@@ -245,9 +269,10 @@ function StateChooser({ status, onChanged, onStale, typeShown = false }: { statu
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-        <div className="flex flex-col gap-1">
-          <span className="text-caption text-muted-foreground">{s.now}</span>
+      <div className={cx('flex flex-wrap gap-x-4 gap-y-3', inline ? 'items-center' : 'items-end')}>
+        {title}
+        <div className={cx('flex gap-1', inline ? 'items-center' : 'flex-col')}>
+          <span className={inline ? 'sr-only' : 'text-caption text-muted-foreground'}>{s.now}</span>
           <span className="flex items-center gap-2">
             {typeShown ? null : <CardTypeBadge type={status.type} />}
             <Pill tone={toneOf(status)}>{status.state}</Pill>
@@ -255,9 +280,9 @@ function StateChooser({ status, onChanged, onStale, typeShown = false }: { statu
         </div>
         {features.cardsMove ? (
           status.moves.length > 0 ? (
-            <div className="flex flex-wrap items-end gap-2">
+            <div className={cx('flex flex-wrap gap-2', inline ? 'items-center' : 'items-end')}>
               <label htmlFor={selectId} className="flex flex-col gap-1">
-                <span className="text-caption text-muted-foreground">{s.moveTo}</span>
+                <span className={inline ? 'sr-only' : 'text-caption text-muted-foreground'}>{s.moveTo}</span>
                 <Select
                   id={selectId}
                   value={chosen}
@@ -275,7 +300,7 @@ function StateChooser({ status, onChanged, onStale, typeShown = false }: { statu
                   ))}
                 </Select>
               </label>
-              <Button variant="primary" busy={busy && !asking} disabled={!target || asking} onClick={start}>
+              <Button variant={inline ? 'secondary' : 'primary'} busy={busy && !asking} disabled={!target || asking} onClick={start}>
                 {s.change}
               </Button>
             </div>
@@ -285,7 +310,30 @@ function StateChooser({ status, onChanged, onStale, typeShown = false }: { statu
         ) : (
           <p className="text-sm text-muted-foreground">{s.readOnly}</p>
         )}
+        {inline ? (
+          <button
+            type="button"
+            aria-expanded={showChildren}
+            aria-controls={childrenId}
+            onClick={() => setShowChildren((value) => !value)}
+            className={cx(
+              'ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm hover:bg-muted',
+              open.length > 0 ? 'text-warning' : 'text-muted-foreground',
+            )}
+            data-card-children-toggle
+          >
+            <ListTree aria-hidden className="size-4" />
+            <span className="font-medium">{s.children}</span>
+            <span className="text-caption">{s.childrenCount(status.children.length, open.length)}</span>
+            <ChevronDown aria-hidden className={cx('size-4 transition-transform', showChildren && 'rotate-180')} />
+          </button>
+        ) : null}
       </div>
+      {inline && showChildren ? (
+        <div id={childrenId}>
+          <Children status={status} />
+        </div>
+      ) : null}
       {asking && target ? (
         <div role="alert" className="flex flex-col gap-2 rounded-md border border-warning/50 bg-warning-soft px-3 py-2.5 text-sm">
           <p className="flex items-center gap-1.5 font-semibold text-warning">

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openConnection } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -6,7 +7,7 @@ import type { Page } from '@playwright/test';
  * (ou ao conectar), ele não vira sistema e os cards de todos moram nele.
  */
 
-const card = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) });
+const card = (page: Page, name: string) => openConnection(page, name);
 const system = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const panel = (page: Page) => page.getByRole('region', { name: 'Algum projeto só guarda os cards dos outros?' });
 
@@ -53,7 +54,7 @@ test('em Sistemas, o projeto dos cards vale para todos e fica fora do código', 
 
 test('ao conectar, o projeto dos cards fica marcado como "só guarda os cards" e não vira sistema', async ({ page }) => {
   await page.goto('/#conexoes');
-  const azure = card(page, 'Azure DevOps');
+  const azure = await card(page, 'Azure DevOps');
   await azure.getByRole('button', { name: 'Desconectar' }).click();
   await azure.getByRole('button', { name: 'Conectar' }).click();
 

@@ -12,7 +12,7 @@ import { t } from '@/textos';
 export type GithubLogin = 'github' | 'ghe' | 'entra';
 export const GITHUB_LOGINS: readonly GithubLogin[] = ['github', 'ghe', 'entra'];
 
-const ICON: Record<ConnectionId, LucideIcon> = {
+export const CONNECTION_ICON: Record<ConnectionId, LucideIcon> = {
   copilot: Sparkles,
   bedrock: Cloud,
   azure: Plug,
@@ -43,7 +43,7 @@ export function NotCloned(): ReactNode {
 
 /** O topo de todo cartão de conexão: o que ela é, para que serve e como está. */
 export function CardHeader({ connection }: { connection: Connection }): ReactNode {
-  const Icon = ICON[connection.id];
+  const Icon = CONNECTION_ICON[connection.id];
   return (
     <div className="flex items-start justify-between gap-3">
       <span className="flex min-w-0 items-center gap-3">

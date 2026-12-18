@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openNote, openTab, openTaskMore } from './tabs';
+import { openConnection, openNote, openTab, openTaskMore } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -188,9 +188,12 @@ test.describe('o app sem nada conectado', () => {
     await page.goto(`${LOCAL}#conexoes`);
     await expect(page.getByText('Por enquanto o app funciona sozinho')).toBeVisible();
     // Azure DevOps, GitHub Copilot, AWS, Microsoft 365, as pastas do computador e o Datadog.
-    await expect(page.getByText('Ainda não disponível')).toHaveCount(6);
-    await expect(page.getByText('Vai ler as suas reuniões, para pausar a tarefa e saber quanto tempo livre você tem.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Testar' })).toHaveCount(0);
+    await expect(page.locator('[data-connection-tile][data-status="unavailable"]')).toHaveCount(6);
+    const calendar = await openConnection(page, 'Microsoft 365');
+    await expect(calendar.getByText('Vai ler as suas reuniões, para pausar a tarefa e saber quanto tempo livre você tem.')).toBeVisible();
+    await expect(calendar.getByText('Ainda não disponível')).toBeVisible();
+    await expect(calendar.getByRole('button', { name: 'Testar' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('heading', { level: 2, name: 'Sistemas' })).toHaveCount(0);
 
     await page.goto(`${LOCAL}#ajustes`);

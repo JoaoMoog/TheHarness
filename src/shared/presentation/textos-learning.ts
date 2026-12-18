@@ -51,6 +51,16 @@ export const learningTexts = {
   intro: 'O que falta nas tarefas antes da homologação, onde o trabalho fica esperando, o que voltou com bug e o que a revisão aprendeu. Tudo com o que o Maestro já registra, sem preencher nada.',
   /** O nome da aba, no menu de Inteligência. Era "Aprender" até a 0.29.0. */
   tab: 'Qualidade',
+  /** O que cada bloco recolhido ainda diz ao lado do título (18/12). */
+  folds: {
+    missing: (count: number) => `${count} ${plural(count, 'item faltando', 'itens faltando')}`,
+    allReady: 'Tudo pronto',
+    waiting: (share: number) => `${share}% do tempo esperando`,
+    cases: (cases: number, toConfirm: number) =>
+      [cases > 0 ? `${cases} ${plural(cases, 'caso', 'casos')}` : '', toConfirm > 0 ? `${toConfirm} para confirmar` : ''].filter(Boolean).join(' · '),
+    toDecide: (count: number) => `${count} para decidir`,
+    adopted: (count: number) => `${count} ${plural(count, 'regra do time', 'regras do time')}`,
+  },
 
   /** As tarefas abertas e a lista de pronto de cada uma: a aba Qualidade de cada tarefa, vista de cima. */
   ready: {

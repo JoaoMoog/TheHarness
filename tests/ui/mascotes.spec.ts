@@ -53,7 +53,7 @@ test.describe('mascotes dos agentes', () => {
 
   test('na tela Agentes, cada um tem cara e nome; a conversa é o Maestro', async ({ page }) => {
     await page.goto('/#agentes');
-    await page.getByRole('tab', { name: 'Agentes e modelos' }).click();
+    await page.getByRole('tab', { name: 'Equipe' }).click();
     await expect(page.getByRole('heading', { level: 2, name: /^Zeca/ })).toContainText('Corretor');
     await expect(page.getByRole('heading', { level: 2, name: /^Maestrinho/ })).toContainText('Ajudante de leitura');
     await expect(page.locator('[data-chat-button] svg[data-mascot="maestro"]')).toBeVisible();
