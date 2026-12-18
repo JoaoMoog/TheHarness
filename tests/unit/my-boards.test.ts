@@ -51,6 +51,15 @@ describe('meus boards', () => {
     expect(snapshot.systems).toHaveLength(2);
   });
 
+  it('com um board escolhido, o Cérebro mostra só as notas dos sistemas dele (e as que valem para todos)', () => {
+    const base = buildSampleSnapshot(NOW);
+    const approver = base.systems.find((system) => system.name === 'Approver')!;
+    expect(base.brain.some((note) => note.systemId === approver.id)).toBe(true);
+    const scoped = scopeToMyBoards(withBoards(base, [{ project: 'Gestão de Demandas', board: 'pagamentos' }]));
+    expect(scoped.brain.some((note) => note.systemId === approver.id)).toBe(false);
+    expect(scoped.brain.some((note) => !note.systemId)).toBe(base.brain.some((note) => !note.systemId));
+  });
+
   it('a tarefa atual nunca some, mesmo de outro board', () => {
     const base = buildSampleSnapshot(NOW);
     const approver = base.systems.find((system) => system.name === 'Approver')!;

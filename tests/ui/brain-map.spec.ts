@@ -67,3 +67,22 @@ test.describe('o mapa do Cérebro', () => {
     await expect(page.locator('[data-lit="writing"]').first()).toBeAttached();
   });
 });
+
+test('com um board escolhido em "Meus boards", o Cérebro abre só com os sistemas dele (antes a tela ficava branca)', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/#tarefas');
+  await page.getByTestId('my-boards').click();
+  const panel = page.getByTestId('my-boards-panel');
+  await panel.locator('[data-board="Approver"]').getByRole('checkbox').click();
+  await expect(page.getByTestId('my-boards')).toHaveAttribute('data-chosen', '1');
+  await page.keyboard.press('Escape');
+
+  await page.goto('/#cerebro');
+  const map = page.getByRole('group', { name: 'Mapa do Cérebro' });
+  await expect(map).toBeVisible();
+  await expect(map.getByRole('button', { name: 'Sistema Portal de Pagamentos MM' })).toBeVisible();
+  await expect(map.getByRole('button', { name: 'Sistema Approver' })).toHaveCount(0);
+  await expect(page.locator('[data-screen-error]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.117.1',
+    items: [
+      {
+        title: 'O Cérebro abre com "Meus boards" escolhido',
+        text: 'Com um board escolhido no cabeçalho, o Cérebro ficava todo branco. Agora ele abre com as notas dos sistemas do seu board. E se alguma tela der erro, aparece um aviso no lugar dela, com "Tentar de novo", em vez de a tela ficar branca.',
+        go: { label: 'Ver o Cérebro', to: { screen: 'brain' } },
+      },
+    ],
+  },
+  {
     version: '0.117.0',
     items: [
       {

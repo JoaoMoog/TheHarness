@@ -47,6 +47,24 @@ describe('o mapa do Cérebro', () => {
     expect(new Set(graph.links.map((link) => link.id)).size).toBe(graph.links.length);
   });
 
+  it('uma nota de um sistema que não está no mapa (saiu, ou é de outro board) vai para o meio, sem derrubar a tela', () => {
+    const snapshot: Snapshot = {
+      ...sample(),
+      brain: [
+        note('a', 'O PDF do extrato é gerado no portal-api.', { systemId: 'portal', repositoryIds: ['portal-api'] }),
+        note('b', 'O lote fecha às 18h.', { systemId: 'sistema-que-saiu', repositoryIds: ['repo-que-saiu'] }),
+      ],
+    };
+    const graph = brainGraph(snapshot, LABELS);
+    const ids = new Set(graph.nodes.map((node) => node.id));
+    expect(ids.has(HUB_ID)).toBe(true);
+    expect(graph.links.some((link) => link.kind === 'about' && [link.source, link.target].includes(noteNode('b')) && [link.source, link.target].includes(HUB_ID))).toBe(true);
+    for (const link of graph.links) {
+      expect(ids.has(link.source)).toBe(true);
+      expect(ids.has(link.target)).toBe(true);
+    }
+  });
+
   it('deixa as arquivadas de fora, põe no meio o que vale para todos e liga duas notas que discordam', () => {
     const snapshot: Snapshot = {
       ...sample(),

@@ -269,6 +269,15 @@ export const t = {
     requestedBy: (name: string) => `Pedido por ${name}`,
   },
 
+  /** Uma tela que deu erro ao desenhar: o aviso no lugar dela, em vez da tela branca. */
+  screenError: {
+    title: 'Esta tela não abriu',
+    intro: 'Algo nos dados desta tela fez ela falhar. O resto do app continua funcionando.',
+    detail: 'O que deu errado (copie e mande para quem cuida do Maestro):',
+    retry: 'Tentar de novo',
+    home: 'Ir para a Sala',
+  },
+
   /** As páginas de uma lista longa. */
   pager: {
     label: (section: string) => `Páginas de ${section}`,

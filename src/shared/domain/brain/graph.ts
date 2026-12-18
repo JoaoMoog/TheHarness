@@ -93,7 +93,7 @@ export function brainGraph(snapshot: Pick<Snapshot, 'brain' | 'systems' | 'repos
     }
   }
 
-  const loose = notes.some((note) => !note.systemId && note.repositoryIds.every((id) => !repositoryById.has(id)));
+  const loose = notes.some((note) => !(note.systemId && nodes.has(systemNode(note.systemId))) && note.repositoryIds.every((id) => !repositoryById.has(id)));
   if (loose) add({ id: HUB_ID, kind: 'hub', label: labels.hub, ref: HUB_ID });
 
   for (const note of notes) {
@@ -109,7 +109,11 @@ export function brainGraph(snapshot: Pick<Snapshot, 'brain' | 'systems' | 'repos
         link(id, repositoryNode(repositoryId), 'about');
       }
     } else if (group) link(id, systemNode(group), 'about');
-    else link(id, HUB_ID, 'about');
+    else {
+      // Sem sistema nem repositório no mapa (um sistema que saiu, ou de um board que não é o seu): fica no meio.
+      add({ id: HUB_ID, kind: 'hub', label: labels.hub, ref: HUB_ID });
+      link(id, HUB_ID, 'about');
+    }
 
     // Os arquivos citados: dois avisos sobre o mesmo arquivo ficam perto um do outro.
     const where = repositories[0] ?? '';
@@ -140,11 +144,13 @@ export function brainGraph(snapshot: Pick<Snapshot, 'brain' | 'systems' | 'repos
   // Os sistemas de lado a lado ficam ligados ao meio, para o mapa ser um só (como os dois lados do cérebro).
   if (nodes.has(HUB_ID)) for (const system of snapshot.systems) link(HUB_ID, systemNode(system.id), 'part-of');
 
-  for (const each of links.values()) {
+  // Uma ligação só entra com as duas pontas no mapa: uma ponta que falta derrubava a tela inteira.
+  const drawn = [...links.values()].filter((each) => nodes.has(each.source) && nodes.has(each.target));
+  for (const each of drawn) {
     nodes.get(each.source)!.degree += 1;
     nodes.get(each.target)!.degree += 1;
   }
-  return { nodes: [...nodes.values()], links: [...links.values()] };
+  return { nodes: [...nodes.values()], links: drawn };
 }
 
 /** Quantas palavras de assunto duas notas precisam ter em comum para ficarem ligadas. */

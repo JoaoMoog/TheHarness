@@ -6,6 +6,7 @@ import type { MaestroApi } from '@shared/contracts/api';
 import { isScreenAvailable } from '@shared/domain/connections/features';
 import { isScreenHidden } from '@shared/domain/settings/functions';
 import { useHiddenFunctions } from '@/lib/functions';
+import { ScreenErrorBoundary } from '@/components/screen-error';
 import { HOME, hashFor, modalLinkOf, parseHash, placeOf } from '@shared/contracts/routes';
 import type { Route } from '@shared/contracts/routes';
 import { Shell, availableTabs } from '@/components/shell';
@@ -108,7 +109,10 @@ function Root(): ReactNode {
   return (
     <>
       <Shell route={route}>
-        <Screen route={route} />
+        {/* Uma tela que quebra mostra o erro no lugar dela; trocar de tela começa de novo. */}
+        <ScreenErrorBoundary key={target}>
+          <Screen route={route} />
+        </ScreenErrorBoundary>
       </Shell>
       <Overlays />
       <KeyboardShortcuts />

@@ -156,6 +156,8 @@ export function scopeToMyBoards<S extends Snapshot>(snapshot: S): S {
     systems,
     tasks,
     inbox: snapshot.inbox.filter((item) => keep(item.systemId)),
+    // O Cérebro: as notas dos sistemas dos outros boards saem junto com eles.
+    brain: snapshot.brain.filter((note) => keep(note.systemId)),
     pending: snapshot.pending.filter((item) => taskIds.has(item.taskId) || !snapshot.tasks.some((task) => task.id === item.taskId)),
     repositories,
     pipelines,
