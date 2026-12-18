@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.119.0</title>
+<title>Guia do Maestro 0.119.1</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -200,6 +200,10 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.119.1</h3>
+<ul class="news">
+<li><b>Indicadores com o nome inteiro.</b> No notebook, o nome de um indicador que não cabe numa linha passa para a segunda, em vez de ficar cortado. Os números continuam alinhados.</li>
+</ul>
 <h3>0.119.0</h3>
 <ul class="news">
 <li><b>A Sala ficou arrumada e fixa.</b> Cada cartão tem o seu lugar. No monitor grande são três colunas: ambientes e próximas subidas, o &quot;Agora&quot; e o time. No notebook o time fica embaixo das subidas. Mover os cartões à mão saiu; aumentar e diminuir pelo canto continua.</li>
@@ -219,12 +223,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>&quot;+ Subir&quot;: branch, pipeline e etapas.</b> Escolha para onde, a branch (da tarefa ou qualquer outra), a pipeline e as etapas que rodam. Homologação já vem até a etapa de homologação e sobe na hora, sem horário. Produção sobe das 18 h em diante; antes disso a Subida fica marcada como emergencial e pede o motivo.</li>
 <li><b>Só sobe o que deve.</b> Ao montar a Subida, o Maestro confere cada commit: merge vindo de homologação, card que não está na Subida ou tarefa sem de acordo seguram a Subida até você ver e aceitar com um motivo.</li>
 <li><b>Pipelines ficou separado.</b> O lugar Pipelines continua no menu, com a última execução de cada uma. As bibliotecas, os ambientes de teste por PR, o histórico e as branches mortas estão nas partes da Gestão de release.</li>
-</ul>
-<h3>0.115.0</h3>
-<ul class="news">
-<li><b>A Sala virou o painel dos ambientes.</b> Logo abaixo dos indicadores, os três ambientes: quantas tarefas estão em desenvolvimento, homologação e produção, o que está subindo e o que parou. Ao lado, as próximas subidas da semana num calendário. Um clique leva às Subidas.</li>
-<li><b>O time numa linha por pessoa.</b> Na Sala, cada pessoa do time numa linha só, com o que está fazendo agora. Um clique mostra tudo da pessoa; &quot;Ver o time todo&quot; abre as frentes e as branches num modal.</li>
-<li><b>Minhas tarefas mora na tela Tarefas.</b> A lista saiu da Sala: as tarefas ficam na tela Tarefas, agora com o botão do próximo passo em cada linha (Começar, Criar card, Subir). A tarefa de agora continua em &quot;Voltar para uma coisa por vez&quot;.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -340,7 +338,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.119.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.119.1. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

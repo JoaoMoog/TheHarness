@@ -54,13 +54,15 @@ export function KpiTile({ id, icon, label, value, detail, tone = 'neutral', hint
         selected && 'border-primary bg-accent/40 ring-1 ring-primary hover:border-primary',
       )}
     >
-      <span className="flex min-w-0 items-center gap-1.5 text-caption font-medium text-muted-foreground">
-        <span aria-hidden className="shrink-0 [&_svg]:size-3.5">
+      {/* O nome inteiro, mesmo no notebook com sete indicadores: quebra em duas linhas em vez de cortar, e o número
+          desce para a base, alinhado com os vizinhos. */}
+      <span className="flex min-w-0 items-start gap-1.5 text-caption leading-tight font-medium text-muted-foreground">
+        <span aria-hidden className="mt-px shrink-0 [&_svg]:size-3.5">
           {icon}
         </span>
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
       </span>
-      <span className={cx('font-heading text-[1.75rem] leading-none font-semibold tabular-nums', TONE_VALUE[tone])}>{value}</span>
+      <span className={cx('mt-auto font-heading text-[1.75rem] leading-none font-semibold tabular-nums', TONE_VALUE[tone])}>{value}</span>
       <span className="truncate text-caption text-muted-foreground">{detail ?? '\u00a0'}</span>
       {/* O nome que o leitor de tela lê é o próprio texto do indicador, com o que o clique faz no fim. */}
       <span className="sr-only">. {hint}</span>

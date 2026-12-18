@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.119.1',
+    items: [
+      {
+        title: 'Indicadores com o nome inteiro',
+        text: 'No notebook, o nome de um indicador que não cabe numa linha passa para a segunda, em vez de ficar cortado. Os números continuam alinhados.',
+        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.119.0',
     items: [
       {
