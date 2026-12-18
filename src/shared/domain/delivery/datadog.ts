@@ -1,4 +1,4 @@
-import type { DatadogMonitor, DatadogMonitorState, DatadogServiceHealth, Variable } from '../model';
+import type { DatadogMonitor, DatadogMonitorGroup, DatadogMonitorState, DatadogServiceHealth, Variable } from '../model';
 import { variableValue } from '../connections/variables';
 
 /**
@@ -175,7 +175,7 @@ export function servicesHealth(input: {
       health.monitors += 1;
       if (monitor.state === 'other') continue;
       health.state = worse(health.state, monitor.state);
-      if (monitor.state === 'alert' || monitor.state === 'warn') health.firing.push(monitor.name);
+      if (monitor.state === 'alert' || monitor.state === 'warn') health.firing.push(...firingTitles(monitor));
     }
   }
   if (input.errors) {
@@ -205,20 +205,97 @@ export function serviceNeedsAttention(service: Pick<DatadogServiceHealth, 'state
 }
 
 /**
+ * As etiquetas de um grupo do Datadog como chave → valor:
+ * "queuename:pedidos-dlq,functionname:pagar" → { queuename: 'pedidos-dlq', functionname: 'pagar' }.
+ * O grupo "*" (monitor sem grupos) não tem nenhuma. As chaves ficam em minúsculas.
+ */
+export function groupTags(group: string | undefined): Record<string, string> {
+  const tags: Record<string, string> = {};
+  for (const part of (group ?? '').split(',')) {
+    const colon = part.indexOf(':');
+    if (colon <= 0) continue;
+    const key = part.slice(0, colon).trim().toLowerCase();
+    const value = part.slice(colon + 1).trim();
+    if (key && value && !(key in tags)) tags[key] = value;
+  }
+  return tags;
+}
+
+const TEMPLATE = /\{\{\s*([^{}]*?)\s*\}\}/g;
+
+/**
+ * O nome do monitor como a pessoa precisa ler: as variáveis do Datadog
+ * ({{queuename.name}}, {{functionname.name}}, {{host.name}}) trocadas pelos
+ * valores do grupo que disparou. As que não têm valor aqui ({{value}},
+ * {{#is_alert}}…) saem, sem deixar parênteses vazios. Quando o nome não usa
+ * nenhuma etiqueta do grupo, os valores do grupo vêm no fim, para dois grupos
+ * do mesmo monitor não parecerem o mesmo erro.
+ */
+export function monitorTitle(name: string, group?: string): string {
+  const tags = groupTags(group);
+  const used = new Set<string>();
+  const filled = name.replace(TEMPLATE, (_all, inner: string) => {
+    const path = inner.trim().toLowerCase();
+    if (/^[#/^]/.test(path)) return '';
+    const key = path.replace(/\.(name|value)$/, '');
+    const value = tags[key];
+    if (value === undefined) return '';
+    used.add(key);
+    return value;
+  });
+  let title = filled
+    .replace(/\(\s*\)|\[\s*\]|"\s*"|'\s*'/g, '')
+    .replace(/\s+([,.:;])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s\-–—:|·,]+|[\s\-–—:|·,]+$/g, '')
+    .trim();
+  const rest = Object.entries(tags).filter(([key]) => !used.has(key) && key !== 'service' && key !== 'env');
+  if (used.size === 0 && rest.length > 0) title = `${title} · ${rest.map(([, value]) => value).join(' · ')}`.trim();
+  return title || name;
+}
+
+/** Os serviços que um grupo diz (service:…), além dos do monitor. */
+function servicesOf(monitor: DatadogMonitor, group?: DatadogMonitorGroup): string[] {
+  const from = group ? groupTags(group.name)['service'] : undefined;
+  return from && !monitor.services.includes(from) ? [...monitor.services, from] : monitor.services;
+}
+
+/** Os grupos de um monitor que pedem atenção (alerta, aviso, sem dados). */
+const troubled = (monitor: DatadogMonitor): DatadogMonitorGroup[] => (monitor.groups ?? []).filter((group) => group.state === 'alert' || group.state === 'warn' || group.state === 'nodata');
+
+/**
+ * Os nomes que a saúde dos serviços mostra de um monitor em alerta ou aviso:
+ * um por grupo que dispara, com os valores do grupo; sem grupos lidos, o nome
+ * sem as variáveis.
+ */
+export function firingTitles(monitor: DatadogMonitor): string[] {
+  const groups = troubled(monitor).filter((group) => group.state === 'alert' || group.state === 'warn');
+  return groups.length > 0 ? groups.map((group) => monitorTitle(monitor.name, group.name)) : [monitorTitle(monitor.name)];
+}
+
+const alarmState = (state: DatadogMonitorState): 'OK' | 'ALARM' | 'INSUFFICIENT_DATA' => (state === 'alert' ? 'ALARM' : state === 'nodata' ? 'INSUFFICIENT_DATA' : 'OK');
+
+/**
  * Os monitores em alerta, do jeito que o erro em produção os lê: o mesmo
- * formato dos alarmes do CloudWatch, com o endereço do monitor. Os em aviso
- * não viram erro em produção: só aparecem na saúde dos serviços.
+ * formato dos alarmes do CloudWatch, com o endereço do monitor. Um monitor
+ * com grupos vira um alarme por grupo, com o nome já com os valores (a fila,
+ * a função), e os grupos que voltaram ao normal entram como OK, para o erro
+ * deles se fechar. Os em aviso não viram erro em produção: só aparecem na
+ * saúde dos serviços.
  */
 export function datadogAlarms(
   site: string,
   monitors: readonly DatadogMonitor[],
 ): Array<{ name: string; state: 'OK' | 'ALARM' | 'INSUFFICIENT_DATA'; reason?: string; since?: string; link: string; services: string[] }> {
-  return monitors.map((monitor) => ({
-    name: monitor.name,
-    state: monitor.state === 'alert' ? 'ALARM' : monitor.state === 'nodata' ? 'INSUFFICIENT_DATA' : 'OK',
-    ...(monitor.query ? { reason: monitor.query.slice(0, 400) } : {}),
-    ...(monitor.triggeredAt ? { since: monitor.triggeredAt } : {}),
-    link: monitorLink(site, monitor.id),
-    services: monitor.services,
-  }));
+  return monitors.flatMap((monitor) => {
+    const base = { ...(monitor.query ? { reason: monitor.query.slice(0, 400) } : {}), link: monitorLink(site, monitor.id) };
+    const groups = (monitor.groups ?? []).filter((group) => group.name && group.name !== '*');
+    if (monitor.state !== 'ok' && groups.length > 0) {
+      return groups.map((group) => {
+        const since = group.triggeredAt ?? monitor.triggeredAt;
+        return { ...base, name: monitorTitle(monitor.name, group.name), state: alarmState(group.state), ...(since ? { since } : {}), services: servicesOf(monitor, group) };
+      });
+    }
+    return [{ ...base, name: monitorTitle(monitor.name), state: alarmState(monitor.state), ...(monitor.triggeredAt ? { since: monitor.triggeredAt } : {}), services: monitor.services }];
+  });
 }

@@ -50,10 +50,10 @@ export function sampleIncidents(now: Date): ProductionIncident[] {
     },
     {
       id: 'inc-dd-boletos-worker',
-      alarm: '[prod] boletos-worker: fila de retorno parada',
+      alarm: '[prod] boletos-worker: visible message em DLQ retorno-bancario-dlq (processar-retorno)',
       source: 'datadog',
       link: 'https://app.datadoghq.com/monitors/90210',
-      reason: 'max(last_10m):max:aws.sqs.approximate_age_of_oldest_message{queuename:retorno-bancario,env:prod} > 900',
+      reason: 'max(last_10m):max:aws.sqs.approximate_number_of_messages_visible{queuename:*-dlq,env:prod} by {queuename,functionname} > 0',
       since: minutesAgo(now, 41),
       detectedAt: minutesAgo(now, 40),
       logs: [
@@ -249,7 +249,19 @@ export async function pretendUpdate(input: DependencyUpdateInput, delay: number)
  */
 export function sampleDatadogMonitors(now: Date): DatadogMonitor[] {
   return [
-    { id: 90210, name: '[prod] boletos-worker: fila de retorno parada', state: 'alert', services: ['boletos-worker'], triggeredAt: minutesAgo(now, 41), query: 'max(last_10m):max:aws.sqs.approximate_age_of_oldest_message{queuename:retorno-bancario,env:prod} > 900' },
+    {
+      id: 90210,
+      // O nome com as variáveis do Datadog, como a pessoa escreveu o monitor; o grupo diz a fila e a função.
+      name: '[prod] boletos-worker: visible message em DLQ {{queuename.name}} ({{functionname.name}})',
+      state: 'alert',
+      services: ['boletos-worker'],
+      triggeredAt: minutesAgo(now, 41),
+      query: 'max(last_10m):max:aws.sqs.approximate_number_of_messages_visible{queuename:*-dlq,env:prod} by {queuename,functionname} > 0',
+      groups: [
+        { name: 'queuename:retorno-bancario-dlq,functionname:processar-retorno', state: 'alert', triggeredAt: minutesAgo(now, 41) },
+        { name: 'queuename:remessa-dlq,functionname:gerar-remessa', state: 'ok' },
+      ],
+    },
     { id: 90211, name: '[prod] portal-api: latência p95 acima de 800 ms', state: 'warn', services: ['portal-api'], triggeredAt: minutesAgo(now, 12), query: 'avg(last_5m):p95:trace.http.request{service:portal-api,env:prod} > 0.8' },
     { id: 90212, name: '[prod] portal-api: taxa de erro 5xx', state: 'ok', services: ['portal-api'], query: 'sum(last_5m):trace.http.request.errors{service:portal-api,env:prod}.as_count() > 20' },
     { id: 90213, name: '[prod] approver-api: taxa de erro', state: 'ok', services: ['approver-api'] },

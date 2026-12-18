@@ -70,17 +70,44 @@ export function newFirings(
     .filter((alarm) => !seen.has(incidentKey(alarm.name, alarm.since)) && new Date(alarm.since).getTime() >= floor);
 }
 
-/** Os erros que voltaram ao normal: o alarme deles não está mais em alarme. */
+/**
+ * Os erros que voltaram ao normal: o alarme deles não está mais em alarme.
+ * Pelo endereço também (o monitor do Datadog): um monitor sem nenhum grupo em
+ * alarme fecha os erros dele, mesmo os que tinham outro nome.
+ */
 export function withCleared(
   incidents: readonly ProductionIncident[],
-  alarms: ReadonlyArray<{ name: string; state: AlarmState }>,
+  alarms: ReadonlyArray<{ name: string; state: AlarmState; link?: string }>,
   now: string,
 ): ProductionIncident[] {
   const firing = new Set(alarms.filter((alarm) => alarm.state === 'ALARM').map((alarm) => alarm.name));
   const watched = new Set(alarms.map((alarm) => alarm.name));
-  return incidents.map((incident) =>
-    !incident.clearedAt && watched.has(incident.alarm) && !firing.has(incident.alarm) ? { ...incident, clearedAt: now } : incident,
-  );
+  const links = new Set(alarms.flatMap((alarm) => (alarm.link ? [alarm.link] : [])));
+  const firingLinks = new Set(alarms.flatMap((alarm) => (alarm.link && alarm.state === 'ALARM' ? [alarm.link] : [])));
+  const over = (incident: ProductionIncident): boolean =>
+    (watched.has(incident.alarm) && !firing.has(incident.alarm)) || (Boolean(incident.link) && links.has(incident.link!) && !firingLinks.has(incident.link!));
+  return incidents.map((incident) => (!incident.clearedAt && over(incident) ? { ...incident, clearedAt: now } : incident));
+}
+
+/**
+ * Os erros do Datadog guardados antes de o nome trazer os valores do grupo
+ * (ainda com "{{queuename.name}}"): cada um ganha o nome de um grupo do mesmo
+ * monitor que está em alarme e ainda não tem erro aberto, com o horário dele.
+ * Os que sobram, sem grupo para ficar, se fecham.
+ */
+export function withTemplatesFilled(
+  incidents: readonly ProductionIncident[],
+  alarms: ReadonlyArray<{ name: string; state: AlarmState; since?: string; link?: string }>,
+  now: string,
+): ProductionIncident[] {
+  const open = new Set(incidents.filter((incident) => !incident.clearedAt).map((incident) => incident.alarm));
+  return incidents.map((incident) => {
+    if (incident.clearedAt || !incident.link || !incident.alarm.includes('{{')) return incident;
+    const alarm = alarms.find((each) => each.link === incident.link && each.state === 'ALARM' && !open.has(each.name));
+    if (!alarm) return alarms.some((each) => each.link === incident.link) ? { ...incident, clearedAt: now } : incident;
+    open.add(alarm.name);
+    return { ...incident, alarm: alarm.name, ...(alarm.since ? { since: alarm.since } : {}) };
+  });
 }
 
 /** A Subida que mais provavelmente causou: a última que ficou no ar antes do disparo, há até três dias. */

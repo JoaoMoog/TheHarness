@@ -6,7 +6,7 @@ import { incidentActions } from '@shared/application/delivery/incidents';
 import { connectedActions } from '@shared/application/connections/connected';
 import { ConnectError } from '@shared/application/ports';
 import type { DatadogService, Services } from '@shared/application/ports';
-import { appBase, datadogAlarms, datadogConfig, errorQuery, errorsRising, mcpUrl, monitorLink, monitorState, serviceLogsLink, servicesHealth, servicesOfTags } from '@shared/domain/delivery/datadog';
+import { appBase, datadogAlarms, datadogConfig, firingTitles, groupTags, monitorTitle, errorQuery, errorsRising, mcpUrl, monitorLink, monitorState, serviceLogsLink, servicesHealth, servicesOfTags } from '@shared/domain/delivery/datadog';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 import { migrate, toPersisted } from '@shared/application/persisted';
 import { authHeaders, createDatadogService, datadogProblem, isReadOnlyTool, parseCounts, parseMonitors, timeOf } from '../../src/main/adapters/datadog/datadog';
@@ -95,6 +95,43 @@ describe('as regras do Datadog', () => {
       { name: 'latência', state: 'OK', link: 'https://app.datadoghq.eu/monitors/8', services: [] },
       { name: 'sem dados', state: 'INSUFFICIENT_DATA', link: 'https://app.datadoghq.eu/monitors/9', services: [] },
     ]);
+  });
+
+  it('as variáveis do nome ({{queuename.name}}) viram os valores do grupo que disparou', () => {
+    expect(groupTags('queuename:pedidos-dlq,functionname:pagar,url:http://x')).toEqual({ queuename: 'pedidos-dlq', functionname: 'pagar', url: 'http://x' });
+    expect(groupTags('*')).toEqual({});
+    const name = 'Visible message em DLQ {{queuename.name}} ({{ functionName.name }})';
+    expect(monitorTitle(name, 'queuename:pedidos-dlq,functionname:pagar')).toBe('Visible message em DLQ pedidos-dlq (pagar)');
+    // Sem o grupo, as variáveis saem sem deixar parênteses vazios.
+    expect(monitorTitle(name)).toBe('Visible message em DLQ');
+    expect(monitorTitle('{{#is_alert}}Erro{{/is_alert}} em {{host.name}} - {{value}}', 'host:web-01')).toBe('Erro em web-01');
+    // O nome sem variáveis ganha os valores do grupo, para dois grupos não parecerem o mesmo erro.
+    expect(monitorTitle('Fila com mensagens', 'queuename:a,env:prod')).toBe('Fila com mensagens · a');
+    expect(monitorTitle('CPU alta', '*')).toBe('CPU alta');
+  });
+
+  it('um monitor com grupos vira um alarme por grupo, e a saúde diz cada fila', () => {
+    const dlq = monitor({
+      id: 5,
+      name: 'Visible message em DLQ {{queuename.name}}',
+      state: 'alert',
+      services: ['filas'],
+      triggeredAt: ago(2),
+      groups: [
+        { name: 'queuename:pedidos-dlq,service:pedidos', state: 'alert', triggeredAt: ago(3) },
+        { name: 'queuename:pix-dlq', state: 'warn', triggeredAt: ago(30) },
+        { name: 'queuename:boletos-dlq', state: 'ok' },
+      ],
+    });
+    expect(datadogAlarms('datadoghq.com', [dlq])).toEqual([
+      { name: 'Visible message em DLQ pedidos-dlq', state: 'ALARM', since: ago(3), link: 'https://app.datadoghq.com/monitors/5', services: ['filas', 'pedidos'] },
+      { name: 'Visible message em DLQ pix-dlq', state: 'OK', since: ago(30), link: 'https://app.datadoghq.com/monitors/5', services: ['filas'] },
+      { name: 'Visible message em DLQ boletos-dlq', state: 'OK', since: ago(2), link: 'https://app.datadoghq.com/monitors/5', services: ['filas'] },
+    ]);
+    expect(firingTitles(dlq)).toEqual(['Visible message em DLQ pedidos-dlq', 'Visible message em DLQ pix-dlq']);
+    expect(servicesHealth({ monitors: [dlq] })[0]!.firing).toEqual(['Visible message em DLQ pedidos-dlq', 'Visible message em DLQ pix-dlq']);
+    // Sem os grupos lidos, um alarme só, sem as chaves.
+    expect(datadogAlarms('datadoghq.com', [{ ...dlq, groups: undefined }]).map((alarm) => alarm.name)).toEqual(['Visible message em DLQ']);
   });
 });
 
@@ -203,6 +240,17 @@ function fakeDatadog(options: { api?: (path: string, body: unknown) => Response;
         metadata: { page: 0, page_count: 1, per_page: 100, total_count: 2 },
       });
     }
+    if (path === '/api/v1/monitor/11?group_states=all') {
+      return Response.json({
+        id: 11,
+        state: {
+          groups: {
+            'queuename:pix-dlq': { status: 'OK', last_triggered_ts: 0 },
+            'queuename:boletos-dlq,functionname:gerar-boleto': { name: 'queuename:boletos-dlq,functionname:gerar-boleto', status: 'Alert', last_triggered_ts: Math.floor(NOW.getTime() / 1000) - 300 },
+          },
+        },
+      });
+    }
     if (path === '/api/v2/logs/analytics/aggregate') return Response.json({ data: { buckets: [{ by: { service: 'portal-api' }, computes: { c0: 41 } }, { by: { service: '' }, computes: { c0: 3 } }] } });
     if (path === '/api/v2/logs/events/search') return Response.json({ data: [{ attributes: { message: ' ERROR um ' } }, { attributes: { message: 'ERROR dois' } }], meta: { page: { after: 'x' } } });
     return new Response('{}', { status: 404 });
@@ -266,12 +314,25 @@ describe('o Datadog de verdade', () => {
     const datadog = createDatadogService({ settings: () => ({ site: 'datadoghq.com', apiKey: 'a', appKey: 'b' }), fetch: fake.fetch });
     const monitors = await datadog.monitors({ query: 'team:pagamentos' });
     expect(monitors).toEqual([
-      { id: 11, name: '[prod] fila parada', state: 'alert', services: ['boletos-worker'], triggeredAt: ago(10), query: 'max(last_10m):x > 900' },
+      {
+        id: 11,
+        name: '[prod] fila parada',
+        state: 'alert',
+        services: ['boletos-worker'],
+        triggeredAt: ago(10),
+        query: 'max(last_10m):x > 900',
+        groups: [
+          { name: 'queuename:boletos-dlq,functionname:gerar-boleto', state: 'alert', triggeredAt: ago(5) },
+          { name: 'queuename:pix-dlq', state: 'ok' },
+        ],
+      },
       { id: 12, name: '[prod] latência', state: 'ok', services: ['portal-api'] },
     ]);
     expect(fake.apiCalls[0]!.path).toBe('/api/v1/monitor/search?page=0&per_page=100&query=team%3Apagamentos');
+    // Os grupos só dos que pedem atenção.
+    expect(fake.apiCalls.map((call) => call.path).filter((path) => path.includes('group_states'))).toEqual(['/api/v1/monitor/11?group_states=all']);
     expect(await datadog.errorCounts({ query: 'status:error', from: ago(60), to: ago(0) })).toEqual({ 'portal-api': 41 });
-    expect(fake.apiCalls[1]!.body).toMatchObject({ filter: { query: 'status:error', from: ago(60), to: ago(0) }, group_by: [{ facet: 'service' }] });
+    expect(fake.apiCalls[2]!.body).toMatchObject({ filter: { query: 'status:error', from: ago(60), to: ago(0) }, group_by: [{ facet: 'service' }] });
     expect(await datadog.errorLogs({ query: 'status:error service:x', from: ago(60), to: ago(0) })).toEqual({ count: 2, samples: ['ERROR um', 'ERROR dois'], more: true });
   });
 

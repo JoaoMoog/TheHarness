@@ -3,7 +3,7 @@ import type { HealthLogErrors, IncidentSource, ProductionIncident } from '../../
 import { datadogAlarms, datadogConfig, errorQuery } from '../../domain/delivery/datadog';
 import { datadogConnected } from './datadog';
 import { openedWar } from '../../domain/delivery/war-room';
-import { causeOf, incidentConfig, incidentDraft, keepIncidents, LOGS_BEFORE_MINUTES, newFirings, suspectRelease, systemOfIncident, withCleared } from '../../domain/delivery/incident';
+import { causeOf, incidentConfig, incidentDraft, keepIncidents, LOGS_BEFORE_MINUTES, newFirings, suspectRelease, systemOfIncident, withCleared, withTemplatesFilled } from '../../domain/delivery/incident';
 import { changeTask } from '../../domain/connections/connected-state';
 import * as change from '../../domain/tasks/transitions';
 import type { ChangeContext } from '../../domain/tasks/transitions';
@@ -114,7 +114,7 @@ export function incidentActions(host: IncidentsHost): IncidentActions {
     const now = host.context().now;
     const alarms = await alarmsNow();
     if (disposed) return;
-    write({ ...read(), incidents: withCleared(incidentsOf(read()), alarms, now) });
+    write({ ...read(), incidents: withCleared(withTemplatesFilled(incidentsOf(read()), alarms, now), alarms, now) });
     const floor = new Date(new Date(now).getTime() - OLDEST_FIRING_MS).toISOString();
     const byName = new Map(alarms.map((alarm) => [alarm.name, alarm]));
     for (const firing of newFirings(alarms, incidentsOf(read()), now, floor)) {

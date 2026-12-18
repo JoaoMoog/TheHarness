@@ -1,4 +1,4 @@
-import type { DatadogMonitor } from '@shared/domain/model';
+import type { DatadogMonitor, DatadogMonitorGroup } from '@shared/domain/model';
 import { ConnectError } from '@shared/application/ports';
 import type { DatadogService } from '@shared/application/ports';
 import { apiBase, isDatadogSite, mcpUrl, monitorState, servicesOfTags } from '@shared/domain/delivery/datadog';
@@ -51,6 +51,11 @@ export interface RealDatadogService extends DatadogService {
 const TIMEOUT_MS = 30_000;
 /** Páginas de monitores (100 cada): mais do que isso fica de fora. */
 const MONITOR_PAGES = 5;
+/** De quantos monitores que pedem atenção lemos os grupos (a fila, a função…), e quantos por vez. */
+const GROUPED_MONITORS = 30;
+const GROUP_READS_AT_ONCE = 5;
+/** Os grupos de um monitor que guardamos: os que pedem atenção primeiro. */
+const GROUPS_PER_MONITOR = 200;
 /** Quantos logs de erro contar perto de um disparo: mais do que isso é "muitos". */
 const LOG_LIMIT = 100;
 /** As ferramentas do MCP ficam guardadas por um tempo: a lista quase não muda. */
@@ -126,6 +131,25 @@ export function parseMonitors(body: unknown): { monitors: DatadogMonitor[]; page
     ];
   });
   return { monitors, pages: typeof value.metadata?.page_count === 'number' ? value.metadata.page_count : 1 };
+}
+
+/**
+ * Os grupos de um monitor (GET /api/v1/monitor/{id}?group_states=all): a
+ * chave de cada um ("queuename:pedidos-dlq,functionname:pagar"), o estado e
+ * quando disparou. Os que pedem atenção vêm primeiro.
+ */
+export function parseGroups(body: unknown): DatadogMonitorGroup[] {
+  const groups = ((body ?? {}) as { state?: { groups?: Record<string, Record<string, unknown>> } }).state?.groups ?? {};
+  const rank = (group: DatadogMonitorGroup): number => (group.state === 'alert' ? 0 : group.state === 'warn' ? 1 : group.state === 'nodata' ? 2 : 3);
+  return Object.entries(groups)
+    .flatMap(([key, raw]): DatadogMonitorGroup[] => {
+      const name = typeof raw?.['name'] === 'string' && raw['name'] ? raw['name'] : key;
+      if (!name) return [];
+      const triggeredAt = timeOf(raw?.['last_triggered_ts']);
+      return [{ name, state: monitorState(typeof raw?.['status'] === 'string' ? raw['status'] : undefined), ...(triggeredAt ? { triggeredAt } : {}) }];
+    })
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, GROUPS_PER_MONITOR);
 }
 
 /** A contagem por serviço de uma resposta do POST /api/v2/logs/analytics/aggregate. */
@@ -242,6 +266,21 @@ export function createDatadogService(options: DatadogOptions): RealDatadogServic
         const result = await monitorsPage(query, page, 100);
         found.push(...result.monitors);
         if (page + 1 >= result.pages || result.monitors.length < 100) break;
+      }
+      // Dos que pedem atenção, os grupos: é deles que vêm a fila, a função, o host do nome.
+      // Um grupo que não deu para ler deixa o monitor como veio.
+      const troubled = found.filter((monitor) => monitor.state === 'alert' || monitor.state === 'warn' || monitor.state === 'nodata').slice(0, GROUPED_MONITORS);
+      for (let at = 0; at < troubled.length; at += GROUP_READS_AT_ONCE) {
+        await Promise.all(
+          troubled.slice(at, at + GROUP_READS_AT_ONCE).map(async (monitor) => {
+            try {
+              const groups = parseGroups(await api(`/api/v1/monitor/${monitor.id}?group_states=all`));
+              if (groups.length > 0) monitor.groups = groups;
+            } catch {
+              /* fica sem os grupos */
+            }
+          }),
+        );
       }
       return found;
     },

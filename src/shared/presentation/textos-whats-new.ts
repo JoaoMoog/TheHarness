@@ -18,6 +18,15 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.102.1',
+    items: [
+      {
+        title: 'Erros do Datadog dizem a fila e a função',
+        text: 'O nome do monitor vem com os valores do grupo que disparou ({{queuename.name}} vira a fila de verdade). Cada fila em alerta é um erro próprio, e o nome cabe em até duas linhas.',
+      },
+    ],
+  },
+  {
     version: '0.102.0',
     items: [
       {

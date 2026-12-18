@@ -29,7 +29,7 @@ test.describe('Datadog', () => {
   test('o monitor em alerta aparece em "Erros em produção", com o link para o Datadog', async ({ page }) => {
     await page.goto('/#sala');
     const panel = page.getByRole('region', { name: 'Erros em produção' });
-    const item = panel.getByRole('listitem').filter({ hasText: 'boletos-worker: fila de retorno parada' });
+    const item = panel.getByRole('listitem').filter({ hasText: 'visible message em DLQ retorno-bancario-dlq (processar-retorno)' });
     await expect(item.getByText(/^Datadog · há/)).toBeVisible();
     await expect(item.getByRole('link', { name: 'Abrir no Datadog' })).toHaveAttribute('href', 'https://app.datadoghq.com/monitors/90210');
   });

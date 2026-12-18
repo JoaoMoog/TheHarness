@@ -65,7 +65,7 @@ function IncidentRow({ group, compact = false }: { group: IncidentGroup; compact
     >
       <div className="flex min-w-0 flex-1 items-start gap-2">
         <span aria-hidden className={cx('mt-1.5 size-2 shrink-0 rounded-full', incident.status === 'new' && group.active ? 'bg-destructive' : 'bg-muted-foreground/40')} />
-        {/* No "Agora", o nome e os fatos numa linha só: o nome inteiro fica ao passar o mouse. */}
+        {/* No "Agora", o nome e os fatos curtos: o nome cabe em até duas linhas (a fila, a função do Datadog vêm no fim) e inteiro ao passar o mouse. */}
         <div className={cx('flex min-w-0 flex-1', compact ? 'flex-col 2xl:flex-row 2xl:items-baseline 2xl:gap-2' : 'flex-col')}>
           <span className="flex min-w-0 items-center gap-2">
             <button
@@ -73,7 +73,7 @@ function IncidentRow({ group, compact = false }: { group: IncidentGroup; compact
               onClick={() => open({ kind: 'incident', incidentId: incident.id })}
               aria-label={t.warRoom.openNamed(incident.alarm)}
               title={incident.alarm}
-              className="min-w-0 cursor-pointer truncate text-left text-sm font-medium hover:underline hover:underline-offset-2"
+              className="line-clamp-2 min-w-0 cursor-pointer text-left text-sm font-medium break-words hover:underline hover:underline-offset-2"
             >
               {incident.alarm}
             </button>

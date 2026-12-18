@@ -176,8 +176,17 @@ export async function startFakeDatadog(options = {}) {
     if (request.method === 'GET' && path === '/api/v1/monitor/search') {
       const page = Number(url.searchParams.get('page') ?? 0);
       const perPage = Number(url.searchParams.get('per_page') ?? 30);
-      const slice = monitors.slice(page * perPage, page * perPage + perPage);
+      const slice = monitors.slice(page * perPage, page * perPage + perPage).map(({ groups: _groups, ...rest }) => rest);
       return json(200, { monitors: slice, metadata: { page, per_page: perPage, page_count: Math.max(1, Math.ceil(monitors.length / perPage)), total_count: monitors.length } });
+    }
+
+    // Um monitor com os grupos dele (a fila, a função…): `groups` no monitor do teste.
+    const one = request.method === 'GET' ? /^\/api\/v1\/monitor\/(\d+)$/.exec(path) : null;
+    if (one) {
+      const monitor = monitors.find((each) => String(each.id) === one[1]);
+      if (!monitor) return json(404, { errors: ['Monitor not found'] });
+      const { groups, ...rest } = monitor;
+      return json(200, { ...rest, state: { groups: groups ?? {} } });
     }
 
     if (request.method === 'POST' && path === '/api/v2/logs/analytics/aggregate') {

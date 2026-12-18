@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.102.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.102.1**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.102.1
+
+- **Erros do Datadog dizem a fila e a função.** O nome do monitor vem com os valores do grupo que disparou ({{queuename.name}} vira a fila de verdade). Cada fila em alerta é um erro próprio, e o nome cabe em até duas linhas.
 
 ### 0.102.0
 

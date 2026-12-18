@@ -3,7 +3,7 @@ import type { Snapshot } from '@shared/contracts/api';
 import type { ProductionIncident, Release, Variable } from '@shared/domain/model';
 import { incidentActions } from '@shared/application/delivery/incidents';
 import type { CloudWatchAlarm, HealthService, Services } from '@shared/application/ports';
-import { causeOf, incidentConfig, incidentDraft, incidentGroups, isIncidentActive, keepIncidents, needsYou, newFirings, suspectRelease, systemOfIncident, withCleared } from '@shared/domain/delivery/incident';
+import { causeOf, incidentConfig, incidentDraft, incidentGroups, isIncidentActive, keepIncidents, needsYou, newFirings, suspectRelease, systemOfIncident, withCleared, withTemplatesFilled } from '@shared/domain/delivery/incident';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 import { migrate, toPersisted } from '@shared/application/persisted';
 
@@ -79,6 +79,32 @@ describe('as regras do erro em produção', () => {
     expect(needsYou(cleared[0]!)).toBe(false);
     // Um alarme que não veio na lista (outro prefixo) não diz nada.
     expect(withCleared([incident()], [], NOW.toISOString())[0]!.clearedAt).toBeUndefined();
+  });
+
+  it('um monitor do Datadog sem nenhum grupo em alarme fecha os erros dele, pelo endereço', () => {
+    const link = 'https://app.datadoghq.com/monitors/5';
+    const fila = incident({ alarm: 'DLQ pedidos-dlq', link, source: 'datadog' });
+    expect(withCleared([fila], [{ name: 'DLQ', state: 'OK', link }], NOW.toISOString())[0]!.clearedAt).toBe(NOW.toISOString());
+    // Outro grupo do mesmo monitor ainda em alarme não segura este, que voltou ao normal.
+    const alarms = [
+      { name: 'DLQ pedidos-dlq', state: 'OK' as const, link },
+      { name: 'DLQ pix-dlq', state: 'ALARM' as const, link },
+    ];
+    expect(withCleared([fila], alarms, NOW.toISOString())[0]!.clearedAt).toBe(NOW.toISOString());
+  });
+
+  it('o erro guardado com "{{queuename.name}}" ganha o nome do grupo em alarme', () => {
+    const link = 'https://app.datadoghq.com/monitors/5';
+    const old = incident({ alarm: 'DLQ {{queuename.name}}', link, source: 'datadog' });
+    const alarms = [{ name: 'DLQ pedidos-dlq', state: 'ALARM' as const, since: ago(4), link }];
+    const [filled] = withTemplatesFilled([old], alarms, NOW.toISOString());
+    expect(filled).toMatchObject({ alarm: 'DLQ pedidos-dlq', since: ago(4) });
+    expect(filled!.clearedAt).toBeUndefined();
+    // Já tem erro aberto para esse grupo: o antigo se fecha.
+    const twice = withTemplatesFilled([old, incident({ id: 'inc-2', alarm: 'DLQ pedidos-dlq', link, source: 'datadog' })], alarms, NOW.toISOString());
+    expect(twice[0]!.clearedAt).toBe(NOW.toISOString());
+    // E o mesmo disparo não vira outro erro.
+    expect(newFirings(alarms, [filled!], NOW.toISOString())).toEqual([]);
   });
 
   it('a provável causa é a última Subida antes do disparo, há até três dias, e o commit que combina com os erros', () => {

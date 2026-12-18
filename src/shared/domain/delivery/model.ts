@@ -613,6 +613,18 @@ export interface DatadogMonitor {
   triggeredAt?: string;
   /** A consulta do monitor, para dizer o que ele olha. */
   query?: string;
+  /**
+   * Os grupos do monitor (um por fila, função, host…), lidos só dos monitores
+   * que pedem atenção. `name` é a chave do Datadog: "queuename:pedidos-dlq,functionname:pagar".
+   */
+  groups?: DatadogMonitorGroup[];
+}
+
+/** Um grupo de um monitor do Datadog e como ele está. */
+export interface DatadogMonitorGroup {
+  name: string;
+  state: DatadogMonitorState;
+  triggeredAt?: string;
 }
 
 /** A saúde de um serviço no Datadog: o pior estado dos monitores dele e os erros nos logs da última hora. */
