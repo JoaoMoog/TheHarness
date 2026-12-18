@@ -12,7 +12,7 @@ import { Step } from './connectable';
 
 /** Datadog conectado: o que o Maestro faz com ele, o ambiente olhado e "Ler agora". */
 function DatadogWork(): ReactNode {
-  const { api, snapshot, notify } = useApp();
+  const { api, fullSnapshot: snapshot, notify } = useApp();
   const envId = useId();
   const w = t.connections.datadog;
   const [env, setEnv] = useState(() => variableValue(snapshot.variables, 'DATADOG_AMBIENTE') ?? '');
@@ -78,7 +78,7 @@ function DatadogWork(): ReactNode {
  * volta para a tela.
  */
 export function DatadogCard({ connection }: { connection: Connection & { id: ConnectableId } }): ReactNode {
-  const { api, snapshot, now, notify } = useApp();
+  const { api, fullSnapshot: snapshot, now, notify } = useApp();
   const w = t.connections.datadog;
   const [busy, setBusy] = useState<'connect' | 'test' | 'disconnect' | null>(null);
   const urlId = useId();

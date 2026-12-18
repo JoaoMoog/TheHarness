@@ -98,7 +98,7 @@ function ConnectionTile({ connection, onOpen }: { connection: Connection; onOpen
 }
 
 export function ConnectionsScreen(): ReactNode {
-  const { snapshot, features } = useApp();
+  const { fullSnapshot: snapshot, features } = useApp();
   const nothingYet = snapshot.connections.every((connection) => connection.status === 'unavailable' || connection.status === 'manual');
   const shown = connectionsAsShown(snapshot.connections);
   const connections = ORDER.flatMap((id) => shown.find((connection) => connection.id === id) ?? []);

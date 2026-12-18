@@ -15,6 +15,7 @@ import type { ModalLink } from '@shared/contracts/routes';
 import { rehearsalError, rehearsalText } from '@/lib/rehearsal';
 import { workTasks } from '@shared/domain/tasks/card-tree';
 import { asksBeforeSwitch } from '@shared/domain/control/thread';
+import { scopeToMyBoards } from '@shared/domain/connections/my-boards';
 
 /** A única camada que pode estar aberta de cada vez, e do que ela trata. */
 export type Overlay =
@@ -158,7 +159,10 @@ export interface Toast {
 
 interface AppState {
   api: MaestroApi;
+  /** O app pelos boards da pessoa ("Meus boards", no cabeçalho): o que é dos outros boards fica de fora. */
   snapshot: Snapshot;
+  /** Tudo, de todos os boards: para Conexões, onde os sistemas se configuram. */
+  fullSnapshot: Snapshot;
   /** O que o app consegue fazer agora; veja `domain/connections/features`. */
   features: Features;
   /** Atualizado a cada minuto, para o "há 5 min" não ficar velho. */
@@ -213,7 +217,9 @@ const TOAST_MS = 4500;
 let toastSequence = 0;
 
 export function AppProvider({ api, children }: { api: MaestroApi; children: ReactNode }): ReactNode {
-  const snapshot = useSyncExternalStore(api.subscribe, api.getSnapshot);
+  const fullSnapshot = useSyncExternalStore(api.subscribe, api.getSnapshot);
+  // Meus boards: as telas veem só o que é dos sistemas dos boards escolhidos.
+  const snapshot = useMemo(() => scopeToMyBoards(fullSnapshot), [fullSnapshot]);
   const [now, setNow] = useState(() => new Date());
   // O sistema escolhido no filtro fica lembrado: o app volta com ele ao abrir.
   const [storedSystem, storeSystem] = useRememberedText('sistema');
@@ -273,6 +279,7 @@ export function AppProvider({ api, children }: { api: MaestroApi; children: Reac
     () => ({
       api: asking,
       snapshot,
+      fullSnapshot,
       features,
       now,
       systemId,
@@ -288,7 +295,7 @@ export function AppProvider({ api, children }: { api: MaestroApi; children: Reac
       setFocusNotice,
       passSwitch,
     }),
-    [asking, snapshot, features, now, systemId, overlay, close, toasts, notify, picked, focusNotice, passSwitch],
+    [asking, snapshot, fullSnapshot, features, now, systemId, overlay, close, toasts, notify, picked, focusNotice, passSwitch],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

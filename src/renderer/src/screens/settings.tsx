@@ -66,7 +66,7 @@ function Row({
  */
 /** Os dois atalhos que valem no sistema todo: um não pode ser igual ao outro. */
 function useShortcutsInUse(): Array<{ id: 'capture' | 'magnifier'; name: string; keys: string }> {
-  const { snapshot } = useApp();
+  const { fullSnapshot: snapshot } = useApp();
   const { settings } = snapshot;
   return [
     { id: 'capture', name: t.settings.capture, keys: settings.captureShortcut },
@@ -182,7 +182,7 @@ export function SettingsScreen({ part }: { part?: SettingsPart }): ReactNode {
  * na tela.
  */
 function OnThisPage(): ReactNode {
-  const { snapshot, features } = useApp();
+  const { fullSnapshot: snapshot, features } = useApp();
   const o = t.settings.onThisPage;
   const parts: Array<{ id: string; label: string }> = [
     { id: 'automatic-title', label: o.automatic },
@@ -294,7 +294,7 @@ function useCurrentPart(ids: readonly string[]): [string | null, (id: string) =>
  * computador quando ele trabalha. Desligado até a pessoa ligar.
  */
 function AutomaticPanel(): ReactNode {
-  const { api, snapshot, features, now } = useApp();
+  const { api, fullSnapshot: snapshot, features, now } = useApp();
   const budget = automaticBudget(snapshot, now);
 
   let status: ReactNode;
@@ -355,7 +355,7 @@ const PRETEND_MEETING_MS = 8000;
 
 /** O que o app faz sozinho com a tarefa atual. */
 function CurrentTaskPanel(): ReactNode {
-  const { api, snapshot, features, setFocusNotice, notify } = useApp();
+  const { api, fullSnapshot: snapshot, features, setFocusNotice, notify } = useApp();
   const settings = snapshot.settings;
   const [day, setDay] = useState(settings.workday);
   const ids = { branch: useId(), notes: useId(), workday: useId(), meetings: useId(), sound: useId() };
@@ -447,7 +447,7 @@ function CurrentTaskPanel(): ReactNode {
  * horários em que os avisos que não são urgentes chegam juntos.
  */
 function OneThingRows(): ReactNode {
-  const { api, snapshot } = useApp();
+  const { api, fullSnapshot: snapshot } = useApp();
   const f = t.foco.settings;
   const ids = { one: useId(), times: useId() };
   const on = oneThingOn(snapshot.settings);
@@ -489,7 +489,7 @@ function OneThingRows(): ReactNode {
 
 /** Os dias de trabalho: contam o tempo de cada tarefa e dizem qual foi o "ontem" da daily. */
 function WorkdaysRow(): ReactNode {
-  const { api, snapshot } = useApp();
+  const { api, fullSnapshot: snapshot } = useApp();
   const w = t.workdays;
   const titleId = useId();
   const chosen = workdaysOf(snapshot.settings);
@@ -525,7 +525,7 @@ function WorkdaysRow(): ReactNode {
  * Cérebro, as skills do projeto e o Maestro consultado pelo Copilot do VS Code.
  */
 function AgentSupportPanel(): ReactNode {
-  const { api, snapshot, features, notify } = useApp();
+  const { api, fullSnapshot: snapshot, features, notify } = useApp();
   const ids = { helper: useId(), memory: useId(), skills: useId(), mcp: useId(), sessions: useId(), realTeams: useId(), drafts: useId() };
   const [url, setUrl] = useState<string | null>(null);
   const on = snapshot.settings.mcpServer === true;
@@ -611,7 +611,7 @@ function AgentSupportPanel(): ReactNode {
  * mostra, guardado cifrado como VSCODE_AGENT_HOST. Só endereço deste computador.
  */
 function VsCodeHostRow(): ReactNode {
-  const { api, snapshot, notify } = useApp();
+  const { api, fullSnapshot: snapshot, notify } = useApp();
   const titleId = useId();
   const inputId = useId();
   const [address, setAddress] = useState('');
@@ -676,7 +676,7 @@ function VsCodeHostRow(): ReactNode {
 
 /** O Cérebro: se ele aprende sozinho, e se também com as mensagens de outras pessoas. */
 function BrainPanel(): ReactNode {
-  const { api, snapshot, features } = useApp();
+  const { api, fullSnapshot: snapshot, features } = useApp();
   const ids = { alone: useId(), messages: useId() };
   if (!features.brain && !snapshot.isSampleData) return null;
   const settings = snapshot.settings;
@@ -737,7 +737,7 @@ function choiceLines(choice: LocalAiChoice): string[] {
  * mesmo sem o Copilot: a voz funciona sem ele.
  */
 function LocalAiPanel(): ReactNode {
-  const { api, snapshot, features, now } = useApp();
+  const { api, fullSnapshot: snapshot, features, now } = useApp();
   const ids = { search: useId(), gardener: useId(), voice: useId(), how: useId() };
   const localAi = snapshot.localAi;
   if (!localAi) return null;
@@ -878,7 +878,7 @@ function LocalAiPanel(): ReactNode {
 }
 
 function GeneralSettings(): ReactNode {
-  const { api, snapshot, features } = useApp();
+  const { api, fullSnapshot: snapshot, features } = useApp();
   const [theme, setTheme] = useThemeChoice();
   const density = useDensity();
   const [openAt, setOpenAt] = useOpenAt();

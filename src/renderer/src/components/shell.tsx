@@ -57,6 +57,7 @@ import { AlertsButton } from '@/components/alerts';
 import { useNeedsMe } from '@/components/needs-me';
 import { UpdateReadyButton } from '@/components/app-update';
 import { FocusModeBadge } from '@/components/focus-mode';
+import { MyBoardsButton } from '@/components/my-boards';
 import { useRememberedFlag } from '@/lib/remembered';
 import { requestCardText } from '@shared/domain/tasks/card-required';
 
@@ -692,6 +693,9 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
           </Select>
         </>
       )}
+
+      {/* Meus boards: em quais boards do projeto dos cards a pessoa trabalha. Separa o app inteiro. */}
+      <MyBoardsButton compact={!isWide} />
 
       {/* A busca fica em todas as telas (na Sala, a caixa "Peça ao Maestro" é da conversa); o anotar, na Sala, fica na própria tela. */}
       <Tooltip label={t.topbar.search}>{search}</Tooltip>

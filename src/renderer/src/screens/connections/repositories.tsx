@@ -10,7 +10,7 @@ import { CardHeader, NotCloned } from './shared';
 
 /** Onde os repositórios estão neste computador. */
 export function RepositoriesCard({ connection }: { connection: Connection }): ReactNode {
-  const { api, snapshot, now, notify } = useApp();
+  const { api, fullSnapshot: snapshot, now, notify } = useApp();
   const [busy, setBusy] = useState(false);
   const azure = snapshot.connections.find((candidate) => candidate.id === 'azure');
   const inSystems = new Set(snapshot.systems.flatMap((system) => system.repositoryIds));

@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.105.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.106.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.106.0
+
+- **Meus boards, no alto da tela.** Marque em quais boards do projeto dos cards você trabalha. Tarefas, card novo, time, pipelines e Subidas passam a mostrar só o que é deles. "Todos" volta a mostrar tudo.
 
 ### 0.105.0
 

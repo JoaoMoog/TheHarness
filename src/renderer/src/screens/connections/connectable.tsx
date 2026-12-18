@@ -204,7 +204,7 @@ export function Step({ connection }: { connection: Connection & { id: Connectabl
  * dito, com o que pedir à TI; o Teams conectado traz o que o agente faz.
  */
 function Microsoft365Reach(): ReactNode {
-  const { api, snapshot } = useApp();
+  const { api, fullSnapshot: snapshot } = useApp();
   const [busy, setBusy] = useState(false);
   const m = t.connections.m365;
   const calendar = snapshot.connections.find((each) => each.id === 'calendar');
@@ -275,7 +275,7 @@ function Microsoft365Reach(): ReactNode {
 
 /** Azure DevOps e GitHub Copilot: conectados com um botão. */
 export function ConnectableCard({ connection }: { connection: Connection & { id: ConnectableId } }): ReactNode {
-  const { api, snapshot, now, notify } = useApp();
+  const { api, fullSnapshot: snapshot, now, notify } = useApp();
   const [busy, setBusy] = useState<'connect' | 'test' | 'disconnect' | null>(null);
   const orgId = useId();
   const [org, setOrg] = useState(() => variableValue(snapshot.variables, 'AZURE_DEVOPS_ORG') ?? '');
@@ -541,7 +541,7 @@ function TokenWay({
   onConnect: () => Promise<void>;
   busy: boolean;
 }): ReactNode {
-  const { api, snapshot, notify } = useApp();
+  const { api, fullSnapshot: snapshot, notify } = useApp();
   const tokenId = useId();
   const [token, setToken] = useState('');
   if (!api.setSecret) return null;

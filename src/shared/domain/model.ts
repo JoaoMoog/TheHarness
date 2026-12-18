@@ -105,6 +105,11 @@ export interface Settings {
    * (`domain/connections/cards-project`). Ausente: cada projeto guarda os seus.
    */
   cardsProject?: string;
+  /**
+   * Os boards em que a pessoa trabalha (`domain/connections/my-boards`): o app
+   * mostra só o que é dos sistemas deles. Ausente: todos.
+   */
+  myBoards?: Array<{ project: string; board: string }>;
   /** Abre "Novo pedido ou card" de qualquer janela. */
   captureShortcut: string;
   startWithSystem: boolean;

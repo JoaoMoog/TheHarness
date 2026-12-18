@@ -321,6 +321,23 @@ export const t = {
     toLight: 'Usar tema claro',
   },
 
+  /** "Meus boards", no cabeçalho: em quais boards do projeto dos cards a pessoa trabalha. */
+  myBoards: {
+    label: 'Meus boards',
+    /** O botão: quantos estão escolhidos. */
+    button: (chosen: number, total: number) => (chosen >= total ? 'Todos os boards' : chosen === 1 ? '1 board' : `${chosen} boards`),
+    title: 'Em quais boards você trabalha?',
+    hint: 'O Maestro mostra só o que é deles: tarefas, cards, time, pipelines e Subidas.',
+    all: 'Todos',
+    defaultTeam: 'Time padrão',
+    /** Tarefas abertas da pessoa naquele board. */
+    open: (count: number) => (count === 1 ? '1 tarefa' : `${count} tarefas`),
+    hidden: (count: number) => (count === 1 ? '1 tarefa sua está num board fora da escolha' : `${count} tarefas suas estão em boards fora da escolha`),
+    unlinked: (count: number) => (count === 1 ? '1 board do projeto sem sistema' : `${count} boards do projeto sem sistema`),
+    link: 'Ligar',
+    saved: (chosen: number, total: number) => (chosen >= total ? 'Mostrando todos os boards.' : chosen === 1 ? 'Mostrando 1 board.' : `Mostrando ${chosen} boards.`),
+  },
+
   windowControls: {
     label: 'Janela',
     minimize: 'Minimizar',

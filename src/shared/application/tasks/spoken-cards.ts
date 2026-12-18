@@ -1,3 +1,4 @@
+import { scopeToMyBoards } from '../../domain/connections/my-boards';
 import { learnHabits, pickOf, withHabits } from '../../domain/tasks/pilot';
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import { withOutsideSpend } from '../../domain/costs/spend-log';
@@ -101,7 +102,8 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
   function whereOf(systemId: string | undefined): { org: string; project: string; board: string; systemId: string } | null {
     const snapshot = read();
     const org = variableValue(snapshot.variables, 'AZURE_DEVOPS_ORG');
-    const system = snapshot.systems.find((each) => each.id === systemId) ?? (systemId ? undefined : snapshot.systems[0]);
+    // Sem sistema dito, o primeiro dos boards da pessoa ("Meus boards").
+    const system = snapshot.systems.find((each) => each.id === systemId) ?? (systemId ? undefined : scopeToMyBoards(snapshot).systems[0]);
     if (!services.azure || !org || !system?.cards.azureProject || !snapshot.features.cardsCreate) return null;
     return { org, project: system.cards.azureProject, board: system.cards.board, systemId: system.id };
   }
@@ -158,7 +160,9 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
       // O que a pessoa anexou agora vale mais que os anexos do pedido guardado.
       const images = (given ?? request?.images ?? task?.origin?.request.images ?? []).slice(0, IMAGES_MAX);
       const files = (givenFiles ?? request?.files ?? task?.origin?.request.files ?? []).slice(0, FILES_MAX);
-      const system = snapshot.systems.find((each) => each.id === systemId) ?? (systemId ? undefined : snapshot.systems.length === 1 ? snapshot.systems[0] : undefined);
+      // Sem sistema dito, e com um board só escolhido (ou um sistema só), é dele.
+      const mine = scopeToMyBoards(snapshot).systems;
+      const system = snapshot.systems.find((each) => each.id === systemId) ?? (systemId ? undefined : mine.length === 1 ? mine[0] : undefined);
       const where = whereOf(system?.id);
       const types = where ? (await cardTypesIn(snapshot, services, where.project)).map((type) => type.name) : [];
       const board = where ? await patternOf(where) : undefined;

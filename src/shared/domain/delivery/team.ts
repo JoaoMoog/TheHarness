@@ -84,6 +84,8 @@ export interface TeamCard {
   assignedTo?: string;
   /** O e-mail (ou login) de quem tem o card: é por ele que o card encontra os commits da pessoa. */
   assignedToEmail?: string;
+  /** A área do card ("Gestão\\Pagamentos"): diz de qual board ele é. */
+  area?: string;
   /** Da raiz até o pai (Épico, Feature...). */
   path: CardAncestor[];
 }

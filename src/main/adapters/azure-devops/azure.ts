@@ -2079,6 +2079,7 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
           changedAt: card.changedAt,
           ...(card.assignedTo ? { assignedTo: card.assignedTo } : {}),
           ...(card.assignedToEmail ? { assignedToEmail: card.assignedToEmail } : {}),
+          ...(card.area ? { area: card.area } : {}),
           path: paths.get(card.id) ?? [],
         }),
       );

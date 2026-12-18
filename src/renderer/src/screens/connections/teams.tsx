@@ -53,7 +53,7 @@ export function EntraGuide(): ReactNode {
 
 /** Teams conectado: o que o agente faz com as mensagens, e se o card no board é criado sozinho. */
 export function TeamsWork(): ReactNode {
-  const { api, snapshot, notify } = useApp();
+  const { api, fullSnapshot: snapshot, notify } = useApp();
   const id = useId();
   const w = t.connections.teams;
   const card = variableValue(snapshot.variables, 'TEAMS_CARD') === 'fazer' ? 'fazer' : 'propor';
@@ -83,7 +83,7 @@ export function TeamsWork(): ReactNode {
 
 
 export function TeamsCard({ connection }: { connection: Connection }): ReactNode {
-  const { snapshot } = useApp();
+  const { fullSnapshot: snapshot } = useApp();
   return (
     <li id={`connection-${connection.id}`} className="flex scroll-mt-4 flex-col gap-3 rounded-lg border border-border bg-card p-5">
       <CardHeader connection={connection} />

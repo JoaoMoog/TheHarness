@@ -18,7 +18,7 @@ import { cardsProjectOf } from '@shared/domain/connections/cards-project';
  * sistema passam a morar nele.
  */
 export function CardsProjectPanel(): ReactNode {
-  const { api, snapshot, notify } = useApp();
+  const { api, fullSnapshot: snapshot, notify } = useApp();
   const current = cardsProjectOf(snapshot) ?? '';
   const [draft, setDraft] = useState(current);
   const [saving, setSaving] = useState(false);
@@ -122,7 +122,7 @@ function Where({
 }
 
 function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode {
-  const { api, snapshot, features, notify } = useApp();
+  const { api, fullSnapshot: snapshot, features, notify } = useApp();
   const [draft, setDraft] = useState(repository);
   const dirty = JSON.stringify(withTestCommand(draft, draft.testCommand ?? '')) !== JSON.stringify(repository);
 
@@ -191,7 +191,7 @@ function RepositoryRow({ repository }: { repository: RepositoryDef }): ReactNode
 }
 
 export function SystemCard({ system }: { system: SystemDef }): ReactNode {
-  const { api, snapshot, features, notify } = useApp();
+  const { api, fullSnapshot: snapshot, features, notify } = useApp();
   const [draft, setDraft] = useState(system);
   const aiId = useId();
   // A chave da IA fica guardada no instante em que é virada; só o resto espera o "Salvar".

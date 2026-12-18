@@ -54,7 +54,7 @@ function Status({ row }: { row: UsageRow }): ReactNode {
  * bateria. Em tela estreita, cada serviço vira um cartão.
  */
 export function UsagePanel(): ReactNode {
-  const { api, snapshot, now, notify } = useApp();
+  const { api, fullSnapshot: snapshot, now, notify } = useApp();
   const titleId = useId();
   const batteryId = useId();
   const report = useMemo(() => usageReport(snapshot.requestUsage, now, startOfDay(now)), [snapshot.requestUsage, now]);

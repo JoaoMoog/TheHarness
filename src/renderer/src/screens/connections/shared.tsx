@@ -62,7 +62,7 @@ export function CardHeader({ connection }: { connection: Connection }): ReactNod
 
 /** O que deu errado, dito com clareza, e o que fazer a respeito. */
 export function Problem({ connection }: { connection: Connection }): ReactNode {
-  const { api, notify, snapshot } = useApp();
+  const { api, notify, fullSnapshot: snapshot } = useApp();
   if (!connection.problem) return null;
   const kind = connection.problem.kind;
   const [title, todo] = t.connections.problem[kind];

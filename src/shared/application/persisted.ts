@@ -1228,6 +1228,7 @@ export function readSettings(value: unknown): Settings {
   return {
     captureShortcut: text(value['captureShortcut'], DEFAULT_SETTINGS.captureShortcut),
     ...(text(value['cardsProject']).trim() ? { cardsProject: text(value['cardsProject']).trim().slice(0, 200) } : {}),
+    ...readMyBoards(value['myBoards']),
     startWithSystem: value['startWithSystem'] === true,
     maxTasksInProgress: Number.isInteger(limit) && limit >= 1 && limit <= 20 ? limit : DEFAULT_SETTINGS.maxTasksInProgress,
     tasksFolder: text(value['tasksFolder']),
@@ -1319,6 +1320,20 @@ function appSettings(
 }
 
 /** A lista de pronto de cada tipo de card, só quando a pessoa mudou alguma. */
+/** Os boards em que a pessoa trabalha: só pares de textos, sem repetir, até 50. */
+function readMyBoards(value: unknown): Pick<Settings, 'myBoards'> {
+  if (!Array.isArray(value)) return {};
+  const boards: Array<{ project: string; board: string }> = [];
+  for (const entry of value.slice(0, 50)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const project = text((entry as Record<string, unknown>)['project']).trim().slice(0, 200);
+    const board = text((entry as Record<string, unknown>)['board']).trim().slice(0, 200);
+    if (!project || boards.some((each) => each.project === project && each.board === board)) continue;
+    boards.push({ project, board });
+  }
+  return boards.length > 0 ? { myBoards: boards } : {};
+}
+
 function optionalQualitySettings(value: Record<string, unknown>): Pick<Settings, 'doneLists'> {
   const lists = readDoneLists(value['doneLists']);
   return lists ? { doneLists: lists } : {};

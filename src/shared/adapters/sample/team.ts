@@ -184,6 +184,8 @@ export function sampleTeamCards(now: Date): TeamCard[] {
   const card = (id: number, type: string, title: string, state: string, who: string, email: string, minutes: number, path: TeamCard['path']): TeamCard => ({
     id,
     project: 'Gestão de Demandas',
+    // O board de cada card: a aprovação é do Approver; o resto, de Pagamentos.
+    area: path === approval ? 'Gestão de Demandas\\Approver' : 'Gestão de Demandas\\Pagamentos',
     type,
     title,
     state,

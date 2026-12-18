@@ -18,6 +18,15 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.106.0',
+    items: [
+      {
+        title: 'Meus boards, no alto da tela',
+        text: 'Marque em quais boards do projeto dos cards você trabalha. Tarefas, card novo, time, pipelines e Subidas passam a mostrar só o que é deles. "Todos" volta a mostrar tudo.',
+      },
+    ],
+  },
+  {
     version: '0.105.0',
     items: [
       {
