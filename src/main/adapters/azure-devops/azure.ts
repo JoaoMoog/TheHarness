@@ -14,6 +14,7 @@ import { advsecBase, readAzureAlert } from '@shared/domain/quality/security-aler
 import { MAX_DEPTH, aboutOf, movesFrom, pathsOf, sortChildren } from '@shared/domain/tasks/cards';
 import { BOARD_SAMPLE_MAX, boardPatternOf } from '@shared/domain/tasks/board-pattern';
 import type { BoardContainer, BoardIteration, BoardPattern, BoardSample } from '@shared/domain/tasks/board-pattern';
+import type { BoardCard } from '@shared/domain/tasks/board-cards';
 import { TEAM_BRANCHES_PER_REPOSITORY, TEAM_CARDS_MAX as TEAM_WORK_CARDS_MAX, TEAM_FILES_PER_BRANCH } from '@shared/domain/delivery/team';
 import type { FoundBranch, TeamBuild, TeamCard, TeamPullRequest } from '@shared/domain/delivery/team';
 import { NOTICE_TAG, noticeCardType, noticeDescription, noticeTitle, readNoticeText } from '@shared/domain/delivery/homolog-notice';
@@ -57,6 +58,10 @@ const PARENT_SEARCH_MAX = 40;
 const ITEMS_PER_CALL = 200;
 /** Os estados de quem já terminou, nos processos em inglês e nos traduzidos. */
 const CLOSED_WIQL = "('Closed', 'Done', 'Removed', 'Resolved', 'Completed', 'Cut', 'Concluído', 'Concluido', 'Fechado', 'Removido', 'Resolvido', 'Finalizado', 'Cancelado')";
+/** Os estados de quem saiu do board (não é uma coluna): removido, cortado, cancelado. */
+const GONE_WIQL = "('Removed', 'Cut', 'Removido', 'Cancelado')";
+/** Quantos cards de cima já prontos (a coluna Done) vêm, os mexidos por último primeiro. */
+const BOARD_DONE_MAX = 300;
 /** Os tipos que nunca são um card de cima: histórias, bugs, tasks e os escondidos (Test Case...). */
 const NOT_CONTAINER_WIQL =
   "[System.WorkItemType] NOT IN GROUP 'Microsoft.RequirementCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.BugCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.TaskCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.HiddenCategory'";
@@ -759,6 +764,47 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       }
       // Um estado de "feito" com outro nome (num processo da empresa) sai pela categoria.
       return cards.filter((card) => card.category === 'proposed' || card.category === 'in-progress');
+    },
+
+    async boardCards(org, projects, signal) {
+      // Os cards de cima do board (18/12): as Iniciativas e os Épicos de todas as colunas, de qualquer pessoa.
+      // Antes a árvore só tinha o que ficava acima das tarefas da pessoa. Os prontos vêm também (a coluna Done),
+      // os mexidos por último primeiro; os removidos e cancelados não são coluna e ficam de fora.
+      const at = base(org);
+      const authorization = await auth(signal);
+      const portfolio = `[System.TeamProject] = @project AND ${NOT_CONTAINER_WIQL} AND [System.WorkItemType] NOT IN GROUP 'Microsoft.FeatureCategory'`;
+      const fields = ['System.Id', 'System.WorkItemType', 'System.Title', 'System.State', 'System.BoardColumn', 'System.Parent', 'System.AreaPath', 'System.TeamProject'];
+      const cards: BoardCard[] = [];
+      for (const project of projects) {
+        const [open, done] = await Promise.all([
+          idsOf(at, project, `SELECT [System.Id] FROM WorkItems WHERE ${portfolio} AND [System.State] NOT IN ${CLOSED_WIQL} ORDER BY [System.ChangedDate] DESC`, authorization, signal),
+          idsOf(at, project, `SELECT [System.Id] FROM WorkItems WHERE ${portfolio} AND [System.State] IN ${CLOSED_WIQL} AND [System.State] NOT IN ${GONE_WIQL} ORDER BY [System.ChangedDate] DESC`, authorization, signal).catch(
+            () => [] as number[],
+          ),
+        ]);
+        const ids = [...new Set([...open, ...done.slice(0, BOARD_DONE_MAX)])];
+        for (const entry of await itemsOf(at, ids, fields, authorization, signal)) {
+          const got = entry.fields!;
+          const state = String(got['System.State'] ?? '');
+          const parent = got['System.Parent'];
+          const column = String(got['System.BoardColumn'] ?? '').trim();
+          const area = String(got['System.AreaPath'] ?? '');
+          const home = String(got['System.TeamProject'] ?? project);
+          cards.push({
+            id: entry.id,
+            type: String(got['System.WorkItemType'] ?? ''),
+            title: String(got['System.Title'] ?? ''),
+            url: `${at}/${encodeURIComponent(home)}/_workitems/edit/${entry.id}`,
+            project: home,
+            state,
+            ...(column ? { column } : {}),
+            ...(area ? { area } : {}),
+            ...(typeof parent === 'number' ? { parentId: parent } : {}),
+            ...(CLOSED_STATE.test(state) || CLOSED_WIQL.includes(`'${state}'`) ? { closed: true as const } : {}),
+          });
+        }
+      }
+      return cards;
     },
 
     async card(org, id) {

@@ -51,6 +51,7 @@ import type { OrganizeInput } from '../domain/tasks/organize';
 import type { TeamsMessage } from '../domain/tasks/teams';
 import type { MailMessage } from '../domain/tasks/email';
 import type { PostReaction } from '../domain/delivery/homolog-group';
+import type { BoardCard } from '../domain/tasks/board-cards';
 import type { AzureCard, CardFieldChange, CardState, CardStatus, CardTarget, CardTypeInfo } from '../domain/tasks/cards';
 import type { BoardContainer, BoardPattern } from '../domain/tasks/board-pattern';
 import type { ReviewAnswer } from '../domain/review/pr-review';
@@ -269,6 +270,8 @@ export interface AzureService {
   myCards(org: string, projects: string[], signal?: AbortSignal): Promise<AzureCard[]>;
   /** Os cards abertos do time (histórias e bugs de qualquer pessoa ou de ninguém), mexidos nos últimos 60 dias: o plano da semana e o primeiro dia. */
   teamCards?(org: string, projects: string[], signal?: AbortSignal): Promise<AzureCard[]>;
+  /** As Iniciativas e os Épicos dos projetos, de todas as colunas (abertos e prontos), de qualquer pessoa. Só leitura. */
+  boardCards?(org: string, projects: string[], signal?: AbortSignal): Promise<BoardCard[]>;
   /** Um card, pelo número: para ligar uma tarefa a um card que já existe. */
   card(org: string, id: number): Promise<AzureCard>;
   /** Para onde vai um card do quadro de um time: lido das configurações do time, guardado depois da primeira vez. */

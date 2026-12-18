@@ -23,6 +23,7 @@ import type {
 } from '../../domain/model';
 import { fileOf } from '../../domain/brain/brain-file';
 import { sampleNotices, sampleTeam } from './team';
+import type { BoardCard } from '../../domain/tasks/board-cards';
 import { recoverAudit } from '../../domain/delivery/audit';
 import { taskBranchName } from '../../domain/tasks/naming';
 import type { PrEnvironment } from '../../domain/delivery/pr-environments';
@@ -454,6 +455,37 @@ const PIX_EPIC = above(3100, 'Epic', 'PIX empresarial');
 const BILLING_EPIC = above(3150, 'Epic', 'Cobrança registrada');
 const PORTAL_INITIATIVE = above(3002, 'Initiative', 'Portal do cliente');
 const SELF_SERVICE_EPIC = above(3300, 'Epic', 'Autoatendimento');
+
+/**
+ * As Iniciativas e os Épicos do board do exemplo, de todas as colunas (18/12):
+ * os de cima das tarefas da pessoa e outros sem tarefa dela, abertos e prontos.
+ */
+export function sampleBoardCards(): BoardCard[] {
+  const board = (card: CardAncestor, state: string, column: string, area: string, parentId?: number, closed?: true): BoardCard => ({
+    ...card,
+    project: 'Gestão de Demandas',
+    state,
+    column,
+    area: `Gestão de Demandas${area ? `\\${area}` : ''}`,
+    ...(parentId !== undefined ? { parentId } : {}),
+    ...(closed ? { closed } : {}),
+  });
+  return [
+    board(PIX_INITIATIVE, 'Active', '0.4', ''),
+    board(PIX_EPIC, 'Active', '0.6', 'Pagamentos', 3001),
+    board(BILLING_EPIC, 'New', 'Backlog', 'Pagamentos', 3001),
+    board(PORTAL_INITIATIVE, 'Active', 'Have doing', ''),
+    board(SELF_SERVICE_EPIC, 'Active', '0.2', 'Approver', 3002),
+    board(above(3003, 'Initiative', 'Open Finance'), 'New', 'Backlog', ''),
+    board(above(3004, 'Initiative', 'Antifraude nas transferências'), 'Active', '0.0', ''),
+    board(above(3005, 'Initiative', 'Novo app do lojista'), 'Active', '0.8', ''),
+    board(above(3160, 'Epic', 'Boleto híbrido'), 'New', 'Backlog', 'Pagamentos', 3001),
+    board(above(3430, 'Epic', 'Consentimento de dados'), 'New', 'Backlog', '', 3003),
+    board(above(3420, 'Epic', 'Regras de risco em tempo real'), 'Active', '0.2', '', 3004),
+    board(above(3006, 'Initiative', 'Migração do legado de cartões'), 'Done', 'Have done', '', undefined, true),
+    board(above(3007, 'Initiative', 'LGPD 2026'), 'Done', 'Done', '', undefined, true),
+  ];
+}
 
 /** O tipo dos cards do exemplo que não são User Story. */
 const CARD_TYPES: Partial<Record<number, string>> = { 3260: 'Feature', 4540: 'Bug' };
@@ -964,7 +996,7 @@ function sampleAudit(snapshot: Snapshot): AuditEntry[] {
 
 export function buildSampleSnapshot(now: Date): Snapshot {
   const snapshot = buildSampleSnapshotWithoutAudit(now);
-  const full: Snapshot = withSampleSpend({ ...snapshot, audit: sampleAudit(snapshot), team: sampleTeam(now, snapshot.repositories), homologNotices: sampleNotices(now), pipelineRuns: { checkedAt: minutesAgo(now, 1), runs: samplePipelineRuns(now) } }, now);
+  const full: Snapshot = withSampleSpend({ ...snapshot, audit: sampleAudit(snapshot), team: sampleTeam(now, snapshot.repositories), boardCards: { checkedAt: minutesAgo(now, 2), cards: sampleBoardCards() }, homologNotices: sampleNotices(now), pipelineRuns: { checkedAt: minutesAgo(now, 1), runs: samplePipelineRuns(now) } }, now);
   return withSampleUsage({ ...full, alerts: sampleAlerts(full, now), doneForYou: sampleDone(full, now) }, now);
 }
 

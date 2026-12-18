@@ -162,6 +162,13 @@ export function cardActions(host: CardsHost): CardActions {
     const azureNow = connected.connectionOf(applied.snapshot, 'azure');
     write(connected.patchConnection(applied.snapshot, 'azure', { status: azureNow?.status ?? 'connected', checkedAt: context.now, cardsReadAt: context.now }));
     if (applied.arrived.length > 0) host.arrived(applied.arrived);
+
+    // As Iniciativas e os Épicos do board, de todas as colunas (18/12): a árvore de Tarefas mostra todos, não só os
+    // que ficam acima das tarefas da pessoa. Sem resposta, fica o que se sabia; os cards da pessoa já entraram.
+    if (azure.boardCards) {
+      const found = await azure.boardCards(org, projects).catch(() => undefined);
+      if (found) write({ ...read(), boardCards: { checkedAt: host.context().now, cards: found } });
+    }
   }
 
   async function targetOf(org: string, project: string, board: string): Promise<CardTarget> {

@@ -1,3 +1,4 @@
+import { sampleBoardCards } from './snapshot';
 import { FILE_BYTES_MAX, acceptedFile, cleanFileName, typeOfFile } from '../../domain/tasks/attachments';
 import { agentsMdByRules } from '../../domain/brain/agents-md';
 import { sampleBuildSummaries } from './pipelines';
@@ -482,6 +483,10 @@ export function createFakeServices(options: FakeServicesOptions): Services {
           card(5146, 'Pagamentos', 'Bug', 'Mensagem de erro do resumo do pedido', 'A mensagem de erro do resumo do pedido aparece em inglês.', { priority: 3 }),
           card(5133, 'Approver', 'User Story', 'Filtro por centro de custo', 'Na lista de pedidos, permitir filtrar pelo centro de custo.', { assignedTo: 'Você' }),
         ];
+      },
+      async boardCards() {
+        await abortable(delay);
+        return sampleBoardCards();
       },
       async myCards() {
         await abortable(delay);

@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.111.0',
+    items: [
+      {
+        title: 'Todas as Iniciativas e Épicos do board',
+        text: 'A árvore de Tarefas traz todas as Iniciativas e Épicos do board, de todas as colunas (Backlog até Done), mesmo sem tarefa sua dentro. Cada um mostra a coluna em que está; os prontos ficam no fim.',
+        go: { label: 'Ver Tarefas', to: { screen: 'tasks' } },
+      },
+    ],
+  },
+  {
     version: '0.110.0',
     items: [
       {

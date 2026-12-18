@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.110.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.111.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.111.0
+
+- **Todas as Iniciativas e Épicos do board.** A árvore de Tarefas traz todas as Iniciativas e Épicos do board, de todas as colunas (Backlog até Done), mesmo sem tarefa sua dentro. Cada um mostra a coluna em que está; os prontos ficam no fim.
 
 ### 0.110.0
 

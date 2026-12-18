@@ -51,6 +51,9 @@ export const tasksScreenTexts = {
   filtersOn: (count: number) => `Filtros, ${count} ${count === 1 ? 'ligado' : 'ligados'}`,
   more: 'Mais',
   moreLabel: 'Mais ações das tarefas',
+  /** 18/12: quantas Iniciativas e Épicos do board estão na árvore, de todas as colunas (com tarefa sua ou não). */
+  fromBoard: (initiatives: number, epics: number) => `${plural(initiatives, 'Iniciativa', 'Iniciativas')} e ${plural(epics, 'Épico', 'Épicos')} do board`,
+  fromBoardHint: 'Todas as Iniciativas e Épicos do board, de todas as colunas (Backlog até Done), com tarefa sua ou não. Os prontos ficam no fim.',
   shown: (shown: number, total: number) => (shown === total ? plural(total, 'tarefa', 'tarefas') : `${shown} de ${plural(total, 'tarefa', 'tarefas')}`),
   listLabel: 'Lista de tarefas',
   noneFound: 'Nenhuma tarefa com esses filtros.',

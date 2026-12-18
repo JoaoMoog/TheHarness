@@ -36,6 +36,7 @@ import type {
 import type { Features } from './connections/features';
 import type { Briefing } from './tasks/news';
 import type { TeamActivity } from './delivery/team';
+import type { BoardCardsReading } from './tasks/board-cards';
 import type { HomologNotice } from './delivery/homolog-notice';
 import type { Alert } from './control/alerts';
 import type { DoneEntry } from './control/done';
@@ -87,6 +88,8 @@ export interface Snapshot {
   reviewRequests?: ReviewRequest[];
   /** O que o time está fazendo: as branches de cada pessoa, lidas do Azure DevOps de tempos em tempos. Só na memória. */
   team?: TeamActivity;
+  /** As Iniciativas e os Épicos do board, de todas as colunas e de qualquer pessoa (`domain/tasks/board-cards`). Só na memória. */
+  boardCards?: BoardCardsReading;
   /** As últimas execuções de cada pipeline, de todo mundo, lidas do Azure DevOps (`application/delivery/pipeline-history`). Só na memória. */
   pipelineRuns?: { checkedAt: string; runs: PipelineRun[]; problems?: string[] };
   /** Os avisos de homologação do time (cards no Azure DevOps): valendo, por vir e os que acabaram há pouco. Só na memória. */

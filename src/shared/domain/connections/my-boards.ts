@@ -2,6 +2,7 @@ import type { Snapshot } from '../snapshot';
 import type { Settings, SystemDef } from '../model';
 import { cardsProjectOf } from './cards-project';
 import { systemOfCard } from '../tasks/cards';
+import { boardSystemOf } from '../tasks/board-cards';
 
 /**
  * "Meus boards" (18/12): o projeto que guarda os cards tem vários boards (os
@@ -163,6 +164,19 @@ export function scopeToMyBoards<S extends Snapshot>(snapshot: S): S {
     ...(snapshot.reviewRequests ? { reviewRequests: snapshot.reviewRequests.filter((review) => !hiddenRepo(review.repositoryId, review.repository, review.project)) } : {}),
     ...(snapshot.pipelineRuns ? { pipelineRuns: { ...snapshot.pipelineRuns, runs: snapshot.pipelineRuns.runs.filter((run) => !theirPipelines.has(run.pipelineId)) } } : {}),
     ...(team ? { team } : {}),
+    // As Iniciativas e os Épicos: os dos projetos de cards dos boards da pessoa, menos os que a área diz serem de outro board.
+    ...(snapshot.boardCards
+      ? {
+          boardCards: {
+            ...snapshot.boardCards,
+            cards: snapshot.boardCards.cards.filter((card) => {
+              if (!systems.some((system) => system.cards.azureProject === card.project)) return false;
+              const owner = boardSystemOf(snapshot.systems, card);
+              return !owner || mine.has(owner.id);
+            }),
+          },
+        }
+      : {}),
   };
 }
 

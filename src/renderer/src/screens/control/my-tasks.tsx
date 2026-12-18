@@ -396,10 +396,18 @@ export function Skipped({ skipped }: { skipped: readonly CardAncestor[] }): Reac
 export function TreeCardRow({ row, systemName, collapsed }: { row: TreeRow<Task>; systemName?: string; collapsed?: Collapsed }): ReactNode {
   const { open } = useApp();
   const card = row.card!;
+  // Do board (18/12): a coluna em que está ("Backlog", "0.4", "Done"); sem coluna, o estado.
+  const column = card.column ?? card.state;
+  const inside = row.inside > 0 ? c.tasks.tree.inside(row.inside) : undefined;
   return (
-    <li className="relative flex items-center gap-2 py-2 pr-4" style={indentOf(row.depth, collapsed !== undefined)} aria-label={`${card.type} ${card.title}, ${c.tasks.tree.inside(row.inside)}`}>
+    <li
+      className="relative flex items-center gap-2 py-2 pr-4"
+      style={indentOf(row.depth, collapsed !== undefined)}
+      aria-label={[`${card.type} ${card.title}`, column, inside].filter(Boolean).join(', ')}
+      data-board-card={card.state !== undefined ? card.id : undefined}
+    >
       <TreeGuides depth={row.depth} toggles={collapsed !== undefined} />
-      <TreeToggle rowKey={row.key} title={card.title} inside={row.inside} collapsed={collapsed} />
+      <TreeToggle rowKey={row.key} title={card.title} inside={Math.max(row.inside, row.below ?? 0)} collapsed={collapsed} />
       <ListTree aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1">
         <Skipped skipped={row.skipped} />
@@ -408,13 +416,21 @@ export function TreeCardRow({ row, systemName, collapsed }: { row: TreeRow<Task>
           data-card-open={card.id}
           title={t.cardStatus.seeFor(card.title)}
           onClick={() => open({ kind: 'card-status', cardId: card.id, title: card.title })}
-          className="line-clamp-2 cursor-pointer text-left text-sm font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className={cx(
+            'line-clamp-2 cursor-pointer text-left text-sm font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+            card.closed && 'font-medium text-muted-foreground',
+          )}
         >
           {card.title}
         </button>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-muted-foreground">
           <CardTypeBadge type={card.type} />
-          <span>{[systemName, c.tasks.tree.inside(row.inside)].filter(Boolean).join(' · ')}</span>
+          {column ? (
+            <span title={c.tasks.tree.column(column)} data-board-column className={cx('rounded border px-1.5 leading-4', card.closed ? 'border-success/40 text-success' : 'border-border text-foreground')}>
+              {column}
+            </span>
+          ) : null}
+          <span>{[systemName, inside].filter(Boolean).join(' · ')}</span>
         </span>
       </span>
     </li>

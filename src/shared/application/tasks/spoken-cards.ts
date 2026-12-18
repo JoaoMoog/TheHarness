@@ -1,3 +1,4 @@
+import { boardParents } from '../../domain/tasks/board-cards';
 import { scopeToMyBoards } from '../../domain/connections/my-boards';
 import { learnHabits, pickOf, withHabits } from '../../domain/tasks/pilot';
 import type { MaestroApi, Snapshot } from '../../contracts/api';
@@ -167,7 +168,7 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
       const types = where ? (await cardTypesIn(snapshot, services, where.project)).map((type) => type.name) : [];
       const board = where ? await patternOf(where) : undefined;
       // Os cards de cima do board escolhido vêm antes: é lá que o card novo mora.
-      const parents = withBoardParents(parentOptions(snapshot.tasks, system?.id), board?.containers);
+      const parents = withBoardParents(parentOptions(snapshot.tasks, system?.id), [...(board?.containers ?? []), ...boardParents(snapshot.boardCards, snapshot.systems, system?.id ?? where?.systemId)]);
       const chosen = system?.id ?? where?.systemId;
       const base = {
         said,
@@ -434,7 +435,7 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
       const where = whereOf(draft.systemId);
       const types = where ? (await cardTypesIn(snapshot, services, where.project)).map((type) => type.name) : [];
       const board = where ? await patternOf(where) : undefined;
-      const parents = withBoardParents(parentOptions(snapshot.tasks, draft.systemId), board?.containers);
+      const parents = withBoardParents(parentOptions(snapshot.tasks, draft.systemId), [...(board?.containers ?? []), ...boardParents(snapshot.boardCards, snapshot.systems, draft.systemId ?? where?.systemId)]);
       return { ...draft, goes: where ? 'azure' : 'inbox', types, parents, ...(board && where ? { board, boardOf: where.systemId } : {}) };
     },
   };

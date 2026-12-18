@@ -1,4 +1,5 @@
 import type { CardAncestor, Task } from '../model';
+import type { BoardCard } from './board-cards';
 
 /**
  * A árvore dos cards do Azure (Iniciativa → Épico → Feature → História →
@@ -89,17 +90,25 @@ export interface TreeRow<T extends Task> {
   /** A tarefa da pessoa nesta linha; ausente num card de cima que não é dela (só agrupa). */
   task?: T;
   /** O card desta linha quando ele não é uma tarefa da pessoa: a Iniciativa, o Épico, a Feature. */
-  card?: CardAncestor;
+  card?: TreeCard;
   /** Os níveis escondidos logo acima desta linha, por não acrescentarem nada (um Épico com uma Feature só). */
   skipped: CardAncestor[];
   /** Quantas tarefas da pessoa, ainda para fazer, estão dentro dela, em qualquer nível. */
   inside: number;
+  /** Quantas linhas logo abaixo dela (cards do board sem tarefa da pessoa contam): se dá para recolher. Ausente = `inside`. */
+  below?: number;
 }
+
+/** Um card de cima na árvore: com o estado e a coluna quando veio do board. */
+export type TreeCard = CardAncestor & Partial<Pick<BoardCard, 'state' | 'column' | 'closed'>>;
+
+/** Se a linha tem algo dentro: dá para recolher e expandir. */
+export const opens = (row: Pick<TreeRow<Task>, 'inside' | 'below'>): boolean => row.inside > 0 || (row.below ?? 0) > 0;
 
 interface TreeNode<T extends Task> {
   key: string;
   task?: T;
-  card?: CardAncestor;
+  card?: TreeCard;
   children: TreeNode<T>[];
 }
 
@@ -113,8 +122,12 @@ interface TreeNode<T extends Task> {
  * pontas, e cada grupo vem na ordem da tarefa mais urgente dentro dele.
  * `fits` filtra as pontas (rápidas, demoradas); um card da pessoa que agrupa
  * outros aparece enquanto houver alguma ponta dentro dele.
+ *
+ * `board` (18/12): as Iniciativas e os Épicos do board, de todas as colunas,
+ * entram também, mesmo sem tarefa da pessoa dentro: depois dos que têm tarefa,
+ * os abertos antes dos prontos.
  */
-export function taskTree<T extends Task>(tasks: readonly T[], fits: (task: T) => boolean = () => true): TreeRow<T>[] {
+export function taskTree<T extends Task>(tasks: readonly T[], fits: (task: T) => boolean = () => true, board: readonly BoardCard[] = []): TreeRow<T>[] {
   const open = tasks.filter((task) => task.stage !== 'done');
   const containers = containerCardIds(open);
   const isContainer = (task: T): boolean => task.cardId !== undefined && containers.has(task.cardId);
@@ -141,6 +154,32 @@ export function taskTree<T extends Task>(tasks: readonly T[], fits: (task: T) =>
     place(leaf.cardId === undefined ? `t${leaf.id}` : `c${leaf.cardId}`, parent, { task: leaf });
   }
 
+  // Os cards do board: cada um debaixo do pai (quando o pai também é do board ou já está na árvore).
+  const fromBoard = new Map(board.map((card) => [card.id, card] as const));
+  const treeCard = (card: BoardCard): TreeCard => ({
+    id: card.id,
+    type: card.type,
+    title: card.title,
+    url: card.url,
+    state: card.state,
+    ...(card.column ? { column: card.column } : {}),
+    ...(card.closed ? { closed: card.closed } : {}),
+  });
+  const placeFromBoard = (card: BoardCard, seen: Set<number>): TreeNode<T> => {
+    const known = nodes.get(`c${card.id}`);
+    if (known) {
+      // Já está pela trilha de uma tarefa: ganha o estado e a coluna.
+      if (known.card) known.card = { ...known.card, ...treeCard(card) };
+      return known;
+    }
+    seen.add(card.id);
+    const above = card.parentId === undefined || seen.has(card.parentId) ? undefined : fromBoard.get(card.parentId);
+    const parent = above ? placeFromBoard(above, seen) : card.parentId !== undefined ? nodes.get(`c${card.parentId}`) : undefined;
+    const mine = byCard.get(card.id);
+    return place(`c${card.id}`, parent, mine ? { task: mine } : { card: treeCard(card) });
+  };
+  for (const card of [...board].sort((a, b) => Number(Boolean(a.closed)) - Number(Boolean(b.closed)))) placeFromBoard(card, new Set());
+
   const due = (task: T): string => task.dueOn ?? '9999';
   const rank = (task: T): string => `${task.priority}${due(task)}`;
   const best = new Map<TreeNode<T>, string>();
@@ -148,8 +187,9 @@ export function taskTree<T extends Task>(tasks: readonly T[], fits: (task: T) =>
   const measure = (node: TreeNode<T>): void => {
     node.children.forEach(measure);
     if (node.children.length === 0) {
-      best.set(node, node.task ? rank(node.task) : '9');
-      count.set(node, 1);
+      // Um card do board sem tarefa da pessoa: depois dos que têm, e os prontos por último.
+      best.set(node, node.task ? rank(node.task) : node.card?.closed ? 'z' : '9');
+      count.set(node, node.task ? 1 : 0);
       return;
     }
     node.children.sort((a, b) => best.get(a)!.localeCompare(best.get(b)!));
@@ -173,6 +213,7 @@ export function taskTree<T extends Task>(tasks: readonly T[], fits: (task: T) =>
       ...(node.card ? { card: node.card } : {}),
       skipped,
       inside: node.children.length === 0 ? 0 : count.get(node)!,
+      ...(node.children.length > 0 ? { below: node.children.length } : {}),
     });
     for (const child of node.children) emit(child, depth + 1, []);
   };
@@ -184,7 +225,7 @@ export function taskTree<T extends Task>(tasks: readonly T[], fits: (task: T) =>
 export const leavesOf = <T extends Task>(rows: readonly TreeRow<T>[]): T[] => rows.flatMap((row) => (row.task && row.inside === 0 ? [row.task] : []));
 
 /** As linhas que têm algo dentro: as que dá para recolher e expandir. */
-export const groupKeys = <T extends Task>(rows: readonly TreeRow<T>[]): string[] => rows.flatMap((row) => (row.inside > 0 ? [row.key] : []));
+export const groupKeys = <T extends Task>(rows: readonly TreeRow<T>[]): string[] => rows.flatMap((row) => (opens(row) ? [row.key] : []));
 
 /**
  * As linhas que aparecem com alguns grupos recolhidos: tudo o que está dentro
@@ -200,7 +241,7 @@ export function visibleRows<T extends Task>(rows: readonly TreeRow<T>[], collaps
       hiddenBelow = undefined;
     }
     shown.push(row);
-    if (row.inside > 0 && collapsed.has(row.key)) hiddenBelow = row.depth;
+    if (opens(row) && collapsed.has(row.key)) hiddenBelow = row.depth;
   }
   return shown;
 }

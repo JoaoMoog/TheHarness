@@ -98,6 +98,8 @@ export const controlTexts = {
       /** Lido em voz alta numa linha da árvore. */
       level: (depth: number) => `nível ${depth + 1}`,
       noSystem: 'sem sistema',
+      /** A coluna do board (ou o estado) de uma Iniciativa ou Épico que veio do board. */
+      column: (column: string) => `Coluna do board: ${column}`,
     },
     next: {
       start: 'Começar',

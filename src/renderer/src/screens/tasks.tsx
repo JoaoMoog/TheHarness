@@ -7,8 +7,10 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Task } from '@shared/domain/model';
 import { ENVIRONMENT_ORDER } from '@shared/domain/model';
-import { isUnder, taskTree, visibleRows, workTasks } from '@shared/domain/tasks/card-tree';
+import { isUnder, levelOf, taskTree, visibleRows, workTasks } from '@shared/domain/tasks/card-tree';
 import type { TreeRow } from '@shared/domain/tasks/card-tree';
+import { boardCardsFor } from '@shared/domain/tasks/board-cards';
+import type { BoardCard } from '@shared/domain/tasks/board-cards';
 import { EMPTY_FILTER, attentionOf, branchesOf, cardTypesOf, doneTasks, fitsBoard, stageCounts, treePage } from '@shared/domain/tasks/task-board';
 import type { AttentionReason, BoardFilter, BoardStage, TaskCommits, TaskRepoCommits } from '@shared/domain/tasks/task-board';
 import { boardStages } from '@shared/domain/connections/features';
@@ -542,7 +544,21 @@ export function TasksScreen(): ReactNode {
   const done = filter.stage === 'done';
   const asTree = view === 'tree' && !done;
 
-  const rows = useMemo(() => (asTree ? taskTree(scoped, fits) : []), [asTree, scoped, filter, now, cardFirst.required]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Todas as Iniciativas e Épicos do board (18/12), não só os de cima das tarefas da pessoa. Com filtro de tarefa
+  // (tipo, tamanho, atenção, um estado só), só as tarefas; com busca, os cards de cima cujo título combina (e os pais deles).
+  const boardCards = useMemo(() => {
+    const all = boardCardsFor(snapshot.boardCards?.cards ?? [], snapshot.systems, systemId);
+    if (filter.stage !== 'open' || filter.type !== null || filter.effort !== 'all' || filter.attention) return [];
+    if (!filter.query.trim()) return all;
+    const byId = new Map(all.map((card) => [card.id, card] as const));
+    const kept = new Map<number, BoardCard>();
+    for (const card of all) {
+      if (!matches(filter.query, card.title, String(card.id), card.column)) continue;
+      for (let at: BoardCard | undefined = card; at && !kept.has(at.id); at = at.parentId === undefined ? undefined : byId.get(at.parentId)) kept.set(at.id, at);
+    }
+    return [...kept.values()];
+  }, [snapshot.boardCards, snapshot.systems, systemId, filter]);
+  const rows = useMemo(() => (asTree ? taskTree(scoped, fits, boardCards) : []), [asTree, scoped, filter, now, cardFirst.required, boardCards]); // eslint-disable-line react-hooks/exhaustive-deps
   const flat = useMemo(() => (asTree ? [] : done ? doneTasks(scoped).filter(fits) : workTasks(scoped.filter((task) => task.stage !== 'done')).filter(fits).sort(byUrgency)), [asTree, done, scoped, filter, now, cardFirst.required]); // eslint-disable-line react-hooks/exhaustive-deps
   const treeShown = asTree ? treePage(visibleRows(rows, collapsed.keys), page, TREE_PAGE) : null;
   const listShown = asTree ? null : pageOf(flat, page, LIST_PAGE);
@@ -682,6 +698,12 @@ export function TasksScreen(): ReactNode {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
             <h2 id={listId} className="text-sm font-medium">
               {s.stages[filter.stage]} <span className="font-normal text-muted-foreground">· {s.shown(shownTasks, total)}</span>
+              {asTree && boardCards.length > 0 ? (
+                <span className="font-normal text-muted-foreground" title={s.fromBoardHint} data-board-count>
+                  {' '}
+                  · {s.fromBoard(boardCards.filter((card) => levelOf(card.type) === 'initiative').length, boardCards.filter((card) => levelOf(card.type) === 'epic').length)}
+                </span>
+              ) : null}
             </h2>
             <span className="ml-auto flex flex-wrap items-center gap-2">
               {asTree && treeShown ? <ExpandAllButton rows={rows} collapsed={collapsed} /> : null}
