@@ -138,6 +138,7 @@ import { readPins } from '../domain/habits/pins';
 import { readRoster } from '../domain/delivery/team-view';
 import { readRetroState } from '../domain/rituals/retro';
 import type { RetroState } from '../domain/rituals/retro';
+import { readTransferSystems } from '../domain/settings/transfer';
 
 /**
  * O que o app guarda de um dia para o outro: só o que a pessoa fez. Todo o
@@ -1251,6 +1252,7 @@ export function readSettings(value: unknown): Settings {
     captureShortcut: text(value['captureShortcut'], DEFAULT_SETTINGS.captureShortcut),
     ...(text(value['cardsProject']).trim() ? { cardsProject: text(value['cardsProject']).trim().slice(0, 200) } : {}),
     ...readMyBoards(value['myBoards']),
+    ...(readTransferSystems(value['sharedSystems']).length > 0 ? { sharedSystems: readTransferSystems(value['sharedSystems']) } : {}),
     startWithSystem: value['startWithSystem'] === true,
     maxTasksInProgress: Number.isInteger(limit) && limit >= 1 && limit <= 20 ? limit : DEFAULT_SETTINGS.maxTasksInProgress,
     tasksFolder: text(value['tasksFolder']),

@@ -13,6 +13,7 @@ import { openChat } from '@/lib/chat';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
 import { KindLegend } from '@/components/kind';
+import { ApplySettingsButton } from '@/components/settings-transfer';
 
 /**
  * A ajuda que mora em cada bloco. `HelpTip` é o "?" ao lado de um título: um
@@ -187,12 +188,17 @@ export function SetupBanner(): ReactNode {
   const left = steps.filter((step) => !step.done).length;
   return (
     <section aria-labelledby="setup-banner" data-testid="setup-banner" className="flex flex-col gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Plug aria-hidden className="size-5 shrink-0 text-primary" />
-        <h2 id="setup-banner" className="font-semibold">
+        <h2 id="setup-banner" className="whitespace-nowrap font-semibold">
           Primeiros passos
         </h2>
-        <span className="text-caption text-muted-foreground">faltam {left} de 3</span>
+        <span className="whitespace-nowrap text-caption text-muted-foreground">faltam {left} de 3</span>
+        {/* Quem recebeu a configuração de um colega aplica aqui e já começa com o Maestro do jeito do time. */}
+        <span className="ml-auto flex flex-wrap items-center gap-x-2">
+          <span className="hidden text-caption text-muted-foreground sm:inline">{t.app.transfer.received}</span>
+          <ApplySettingsButton variant="ghost" size="sm" />
+        </span>
       </div>
       <ol className="grid gap-2 md:grid-cols-3">
         {steps.map((step, index) => (

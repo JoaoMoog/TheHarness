@@ -44,7 +44,8 @@ export type ConnectionStep =
    */
   | {
       kind: 'choose-projects';
-      projects: Array<{ name: string; chosen: boolean; boards?: boolean; repositories?: string[] }>;
+      /** `shared`: veio marcado de uma configuração recebida, com os repositórios dela em `sharedRepositories`. */
+      projects: Array<{ name: string; chosen: boolean; boards?: boolean; repositories?: string[]; shared?: boolean; sharedRepositories?: string[] }>;
       cardsProject?: string;
       /** Todos os projetos da organização, para escolher o que guarda os cards: ele pode não ter time da pessoa nem código. */
       cardsChoices?: string[];

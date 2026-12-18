@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.121.0',
+    items: [
+      {
+        title: 'Compartilhe a sua configuração com o time',
+        text: 'Em Ajustes › Compartilhar, "Exportar configuração" salva num arquivo o seu jeito de trabalhar: projetos, boards, repositórios e branches, agentes, Sala e o resto. Quem recebe clica em "Aplicar configuração" (também nos Primeiros passos) e o Maestro fica igual. Os projetos que faltam já vêm marcados ao entrar no Azure. Logins e tokens nunca vão.',
+        go: { label: 'Ver em Ajustes', to: { screen: 'settings' } },
+      },
+    ],
+  },
+  {
     version: '0.120.0',
     items: [
       {

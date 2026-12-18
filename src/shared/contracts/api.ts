@@ -1146,7 +1146,7 @@ export interface MaestroApi {
   /** Fecha o aviso de segredo da tarefa (o que foi liberado continua liberado). */
   dismissSecretScan(taskId: string): Promise<void>;
   /** Os ajustes num arquivo .json, sem segredos: `local` é o que só a janela guarda (a Sala do meu jeito, o tema). */
-  exportSettings(local: LocalSettings): Promise<{ text: string; fileName: string; removed: number }>;
+  exportSettings(local: LocalSettings, parts?: TransferPartId[]): Promise<{ text: string; fileName: string; removed: number }>;
   /** O que há num arquivo de ajustes, para a pessoa escolher. Nada muda. */
   previewSettingsImport(text: string): Promise<SettingsImportPreview>;
   /** Aplica as partes escolhidas de um arquivo de ajustes. A Sala do meu jeito e o tema, a janela aplica. */

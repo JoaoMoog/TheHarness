@@ -20,10 +20,14 @@ export function Step({ connection }: { connection: Connection & { id: Connectabl
   const { api, notify } = useApp();
   const step = connection.step;
   const [chosen, setChosen] = useState<string[]>(() =>
-    step?.kind === 'choose-projects' ? step.projects.filter((project) => project.chosen).map((project) => project.name) : [],
+    step?.kind === 'choose-projects' ? step.projects.filter((project) => project.chosen || project.shared).map((project) => project.name) : [],
   );
-  // Os repositórios marcados de cada projeto novo, pelo nome; um projeto marcado começa com todos.
-  const [picked, setPicked] = useState<Record<string, string[]>>({});
+  // Os repositórios marcados de cada projeto novo, pelo nome; um projeto marcado começa com todos (ou com os da configuração recebida).
+  const [picked, setPicked] = useState<Record<string, string[]>>(() =>
+    step?.kind === 'choose-projects'
+      ? Object.fromEntries(step.projects.flatMap((project) => (project.sharedRepositories?.length ? [[project.name, project.sharedRepositories]] : [])))
+      : {},
+  );
   // O projeto que só guarda os cards dos outros: não vira sistema.
   const [cardsProject, setCardsProject] = useState(() => (step?.kind === 'choose-projects' ? (step.cardsProject ?? '') : ''));
   const cardsId = useId();
@@ -90,7 +94,11 @@ export function Step({ connection }: { connection: Connection & { id: Connectabl
                   className="focus-visible:outline-none"
                 />
                 <span className="min-w-0 flex-1 font-medium">{project.name}</span>
-                {project.chosen ? <span className="text-caption text-muted-foreground">{t.connections.step.alreadySystem}</span> : null}
+                {project.chosen ? (
+                  <span className="text-caption text-muted-foreground">{t.connections.step.alreadySystem}</span>
+                ) : project.shared ? (
+                  <span className="text-caption text-muted-foreground">{t.connections.step.fromShared}</span>
+                ) : null}
               </label>
               {/* Um projeto novo marcado, com mais de um repositório: a pessoa escolhe quais o app usa. */}
               {!project.chosen && chosen.includes(project.name) && (project.repositories?.length ?? 0) > 1 ? (

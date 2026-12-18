@@ -1964,6 +1964,7 @@ export const t = {
       codeCopied: 'Código copiado. Cole no site do GitHub.',
       chooseProjects: 'Em quais projetos você trabalha? Cada um vira um sistema.',
       alreadySystem: 'já em uso',
+      fromShared: 'da configuração recebida',
       continue: 'Continuar',
       noProjects: 'Marque pelo menos um projeto.',
       /** Depois de marcar um projeto novo: quais repositórios dele o app usa. */

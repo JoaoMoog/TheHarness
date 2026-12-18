@@ -151,9 +151,9 @@ export function appActions(host: AppHost): AppActions {
       );
     },
 
-    async exportSettings(local) {
+    async exportSettings(local, parts) {
       const now = host.context().now;
-      const { text, removed } = exportSettings(read(), local, { appVersion: host.appVersion, now });
+      const { text, removed } = exportSettings(read(), local, { appVersion: host.appVersion, now }, parts);
       return { text, removed, fileName: transferFileName(now) };
     },
 

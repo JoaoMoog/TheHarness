@@ -20,6 +20,7 @@ import { meaningFor } from '../brain/meaning';
 import { CloneError, ConnectError, NotAvailableError, PrevalidationError, isAbort } from '../ports';
 import type { AzureDiscovery, AzureSignIn, RememberIdea, Services } from '../ports';
 import { guideText } from '../../domain/ai/agent-guides';
+import { adoptSharedSystems, sharedChoices } from '../app/settings-transfer';
 
 /** As regras do pré-validador escritas pela pessoa na tela Agentes, quando há alguma. */
 const instructionsFor = (snapshot: { settings: Parameters<typeof guideText>[0] }): { instructions?: string } => {
@@ -157,6 +158,8 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       const before = cards === undefined ? read() : setCardsProject(read(), cards);
       const chosen = connected.chooseProjects(before, discovery, input.projects, input.repositories);
       write(cards === undefined ? chosen : setCardsProject(chosen, cards));
+      // Os sistemas que vieram de uma configuração recebida ficam do jeito do arquivo (branches, board, IA liberada).
+      write(adoptSharedSystems(read()).snapshot);
       write(
         connected.patchConnection(read(), 'azure', {
           status: 'connected',
@@ -209,6 +212,7 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
       found = { signedIn, discovery };
       const inUse = connected.projectsInUse(read());
       const cardsProject = cardsProjectOf(read());
+      const shared = sharedChoices(read());
       const projects = discovery.projects
         .filter((project) => project.boards.length > 0 || project.repositories.length > 0)
         .map((project) => {
@@ -216,11 +220,17 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
             .filter((repository) => repository.project === project.name)
             .map((repository) => repository.name)
             .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+          const fromShared = !inUse.has(project.name) && shared.projects.has(project.name.toLowerCase());
+          const sharedRepositories = fromShared
+            ? repositories.filter((name) => shared.repositories.get(project.name.toLowerCase())?.some((each) => each.toLowerCase() === name.toLowerCase()))
+            : [];
           return {
             name: project.name,
             chosen: inUse.has(project.name),
             ...(project.boards.length > 0 ? { boards: true } : {}),
             ...(repositories.length > 0 ? { repositories } : {}),
+            ...(fromShared ? { shared: true } : {}),
+            ...(sharedRepositories.length > 0 ? { sharedRepositories } : {}),
           };
         });
       write(

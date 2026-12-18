@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { buildSampleSnapshot } from "../../src/shared/adapters/sample/snapshot";
 import {
+  adoptSharedSystems,
   applySettingsBundle,
   exportSettings,
   readSettingsBundle,
+  sharedChoices,
 } from "../../src/shared/application/app/settings-transfer";
+import { readTransferSystems } from "../../src/shared/domain/settings/transfer";
+import { readSettings } from "../../src/shared/application/persisted";
 import {
   compareVersions,
   updateFeedOf,
@@ -97,6 +101,74 @@ describe("levar os ajustes para outro computador", () => {
       here.settings.tasksFolder,
     );
     expect(general.result.applied).toEqual(["general"]);
+  });
+});
+
+describe("compartilhar a configuração com um colega (0.121.0)", () => {
+  const meta = { appVersion: "0.121.0", now: NOW.toISOString() };
+
+  it("exporta só as partes escolhidas; os boards vão com os sistemas", () => {
+    const snapshot = buildSampleSnapshot(NOW);
+    const withBoards = {
+      ...snapshot,
+      settings: { ...snapshot.settings, cardsProject: "Cards", myBoards: [{ project: "Cards", board: "Time A" }] },
+    };
+    const only = readSettingsBundle(exportSettings(withBoards, { theme: "dark" }, meta, ["general"]).text);
+    if (!only.ok) throw new Error("não leu");
+    expect(only.parts.map((part) => part.id)).toEqual(["general"]);
+    const systems = readSettingsBundle(exportSettings(withBoards, {}, meta, ["repositories"]).text);
+    if (!systems.ok) throw new Error("não leu");
+    expect(systems.bundle.parts.boards).toEqual({ cardsProject: "Cards", myBoards: [{ project: "Cards", board: "Time A" }] });
+  });
+
+  it("quem ainda não tem o sistema guarda ele até entrar no Azure, com os projetos já marcados", () => {
+    const from = buildSampleSnapshot(NOW);
+    const { text } = exportSettings(from, {}, meta);
+    const read = readSettingsBundle(text);
+    if (!read.ok) throw new Error("não leu");
+    const fresh = { ...from, systems: [], repositories: [], azureProjects: [] };
+    const applied = applySettingsBundle(fresh, read.bundle, ["repositories"]);
+    expect(applied.result.systems.missing).toEqual(from.systems.map((system) => system.name));
+    expect(applied.snapshot.settings.sharedSystems?.map((each) => each.name)).toEqual(from.systems.map((system) => system.name));
+    // Sobrevive a fechar e abrir o app.
+    expect(readSettings(applied.snapshot.settings).sharedSystems).toEqual(applied.snapshot.settings.sharedSystems);
+
+    const first = from.systems[0]!;
+    const choices = sharedChoices(applied.snapshot);
+    expect(choices.projects.has(first.code.azureProject.toLowerCase())).toBe(true);
+
+    // A pessoa entra no Azure e escolhe o projeto: o sistema nasce com os repositórios padrão; o arquivo põe o resto.
+    const repos = from.repositories.filter((repository) => first.repositoryIds.includes(repository.id));
+    const born = {
+      ...applied.snapshot,
+      repositories: repos.map((repository) => ({ ...repository, id: `novo-${repository.id}`, baseBranch: "qualquer", environmentBranches: { dev: "", hml: "", prod: "" } })),
+      systems: [{ ...first, id: "novo", repositoryIds: [], aiAllowed: false }],
+    };
+    const adopted = adoptSharedSystems(born);
+    expect(adopted.adopted).toEqual([first.name]);
+    const system = adopted.snapshot.systems[0]!;
+    expect(system.aiAllowed).toBe(first.aiAllowed);
+    expect(system.repositoryIds.length).toBe(repos.length);
+    const repo = adopted.snapshot.repositories[0]!;
+    const original = repos.find((each) => each.name === repo.name)!;
+    expect(repo.baseBranch).toBe(original.baseBranch);
+    expect(repo.environmentBranches).toEqual(original.environmentBranches);
+    expect(adopted.snapshot.settings.sharedSystems?.some((each) => each.name === first.name)).toBeFalsy();
+  });
+
+  it("um arquivo estranho não estraga os sistemas guardados", () => {
+    expect(readTransferSystems("x")).toEqual([]);
+    expect(readTransferSystems([null, { name: "" }, { name: 3 }])).toEqual([]);
+    const [one] = readTransferSystems([{ name: " Pagamentos ", repositories: [{ name: "api", environmentBranches: { dev: 1 } }], aiAllowed: "sim", devUrl: "javascript:alert(1)" }]);
+    expect(one).toEqual({
+      name: "Pagamentos",
+      codeProject: "Pagamentos",
+      cardsProject: "",
+      board: "",
+      pipelinesProject: "",
+      aiAllowed: false,
+      repositories: [{ name: "api", baseBranch: "", environmentBranches: { dev: "", hml: "", prod: "" } }],
+    });
   });
 });
 

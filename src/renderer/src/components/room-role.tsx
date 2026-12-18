@@ -66,7 +66,7 @@ export function RolePicker({ name = 'room-role', quietTitle = false }: { name?: 
 /**
  * "Kit para o time", em Ajustes: o arquivo de levar os ajustes, mas com a
  * Sala do papel de quem vai usar no lugar da Sala de quem exporta. Nenhum
- * segredo vai junto (é a mesma exportação de "Levar para outro computador").
+ * segredo vai junto (é a mesma exportação de "Compartilhar configuração").
  */
 export function TeamKitPanel(): ReactNode {
   const { api, now, notify } = useApp();

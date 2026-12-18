@@ -24,7 +24,7 @@ export const rolesTexts = {
     intro: 'Um arquivo para instalar o Maestro de um colega já do seu jeito: a Sala do papel dele, os agentes, os fluxos, o congelamento e os sistemas com os repositórios. Nenhum segredo vai junto.',
     role: 'Papel de quem vai usar',
     download: 'Baixar o kit',
-    how: 'Mande o arquivo para a pessoa. No Maestro dela: Ajustes › Levar para outro computador › Importar, e marque as partes.',
+    how: 'Mande o arquivo para a pessoa. No Maestro dela: Ajustes › Compartilhar › Aplicar configuração, e marque as partes.',
     done: (role: RoomRole, removed: number) =>
       `Kit ${role === 'lead' ? 'do líder' : `do ${rolesTexts.name[role].toLowerCase()}`} baixado.${removed > 0 ? ` ${removed === 1 ? '1 trecho que parecia segredo ficou' : `${removed} trechos que pareciam segredo ficaram`} de fora.` : ''}`,
     fileName: (role: RoomRole, day: string) => `maestro-kit-${role === 'lead' ? 'lider' : 'analista'}-${day}.json`,

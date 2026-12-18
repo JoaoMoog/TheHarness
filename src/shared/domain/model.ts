@@ -5,6 +5,7 @@ import type { SessionDecision } from './vscode/sessions';
 import type { Recipe } from './habits/recipes';
 import type { Pin } from './habits/pins';
 import type { PrEnvSettings } from './delivery/pr-environments';
+import type { TransferSystem } from './settings/transfer';
 /**
  * As palavras sobre as quais o app inteiro é construído. Telas, regras e o
  * motor compartilham estes tipos, então uma mudança aqui é uma mudança em todo
@@ -110,6 +111,12 @@ export interface Settings {
    * mostra só o que é dos sistemas deles. Ausente: todos.
    */
   myBoards?: Array<{ project: string; board: string }>;
+  /**
+   * Sistemas que vieram na configuração de um colega e ainda não existem aqui
+   * (`application/app/settings-transfer`): ao entrar no Azure, os projetos
+   * deles já vêm marcados e nascem do jeito do arquivo. Ausente: nenhum.
+   */
+  sharedSystems?: TransferSystem[];
   /** Abre "Novo pedido ou card" de qualquer janela. */
   captureShortcut: string;
   startWithSystem: boolean;

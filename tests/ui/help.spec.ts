@@ -61,6 +61,21 @@ test.describe('telas vazias que ensinam', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Conexões' })).toBeVisible();
   });
 
+  test('quem recebeu a configuração de um colega aplica pelos Primeiros passos (0.121.0)', async ({ page }) => {
+    await page.goto('/?dados=locais');
+    const banner = page.getByTestId('setup-banner');
+    await expect(banner.getByRole('button', { name: 'Aplicar configuração' })).toBeVisible();
+    await banner.getByTestId('apply-settings-file').setInputFiles({
+      name: 'colega.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ 'maestro-ajustes': 1, appVersion: '0.121.0', exportedAt: '', parts: { general: { maxTasksInProgress: 4 } } })),
+    });
+    const dialog = page.getByRole('dialog', { name: 'Aplicar configuração' });
+    await expect(dialog.getByText('Ajustes gerais', { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Aplicar o que marquei' }).click();
+    await expect(page.getByText('Pronto: 1 parte aplicada.')).toBeVisible();
+  });
+
   test('com tudo conectado, não há aviso de conexão', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
