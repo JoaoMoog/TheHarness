@@ -1,7 +1,7 @@
 import { LooseLinksNotice } from '@/components/trail';
 import { canSolve } from '@/components/agent-solve';
 import { CertaintyChip } from '@/components/certainty';
-import { ArrowUpFromLine, Bot, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, Ellipsis, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, SquareKanban, Trash2, TriangleAlert, ListTodo, Wand2 } from 'lucide-react';
+import { ArrowUpFromLine, Bot, ChevronDown, ChevronsDownUp, ChevronsUpDown, Code2, Compass, Ellipsis, GitPullRequest, ListChecks, ListTree, Lock, Maximize2, MessageSquare, NotebookPen, Send, SquareKanban, Trash2, TriangleAlert, ListTodo, Wand2, X } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { CardAncestor, InboxItem, Task } from '@shared/domain/model';
@@ -20,6 +20,8 @@ import { NextStep } from '@/components/next-step';
 import { RouteTrail, routeApplies } from '@/components/journey';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button, Code, Panel, Pill, cx } from '@/components/kit';
+import { Pager } from '@/components/pager';
+import { pageOf } from '@shared/kernel/page';
 import { ConcludeButton, NextSuggestion, useNow } from '@/components/now';
 import { Today } from '@/components/day';
 import { FromTeams, TaskKind } from '@/components/task-kind';
@@ -536,13 +538,38 @@ function TaskRow({
   );
 }
 
+/** Quantos pedidos soltos cabem numa página: o resto fica nas setas. */
+const LOOSE_PAGE = 5;
+
+/**
+ * Os pedidos soltos (do Teams, do microfone, anotados) em páginas de 5, cada
+ * um com "Criar card" e o X de desconsiderar (18/12, pedido do João).
+ */
+export function LooseRequests({ items }: { items: readonly InboxItem[] }): ReactNode {
+  const [page, setPage] = useState(0);
+  const shown = pageOf(items, page, LOOSE_PAGE);
+  return (
+    <>
+      {shown.items.map((item) => (
+        <LooseRequest key={item.id} item={item} />
+      ))}
+      {shown.pages > 1 ? (
+        <li className="px-4 py-1.5">
+          <Pager label={t.inbox.loosePages} page={shown} onPage={setPage} />
+        </li>
+      ) : null}
+    </>
+  );
+}
+
 export function LooseRequest({ item }: { item: InboxItem }): ReactNode {
-  const { api, setPicked, now, open } = useApp();
+  const { api, setPicked, now, open, notify } = useApp();
   const cardFirst = useCardFirst();
   return (
-    <li className="flex items-center gap-3 px-4 py-2.5">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
       <span aria-hidden className="size-2 shrink-0 rounded-full bg-kind-request" />
-      <span className="min-w-0 flex-1">
+      {/* Na tela estreita, o título fica numa linha e os botões descem para a de baixo. */}
+      <span className="min-w-[14rem] flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
           {/* O pedido inteiro, com "Virar tarefa", "Criar sem a IA", juntar como pendência e descartar, numa janela. */}
           <button
@@ -561,6 +588,7 @@ export function LooseRequest({ item }: { item: InboxItem }): ReactNode {
           <span className="truncate">{[item.chat ? undefined : item.from, timeAgo(item.receivedAt, now)].filter(Boolean).join(' · ')}</span>
         </span>
       </span>
+      <span className="ml-auto flex shrink-0 items-center gap-1">
       <Button
         size="sm"
         className="border-kind-card/70 text-kind-card"
@@ -577,6 +605,18 @@ export function LooseRequest({ item }: { item: InboxItem }): ReactNode {
       >
         {cardFirst.required ? t.cardRequired.makeCard : c.tasks.makeCard}
       </Button>
+      {/* Não é pedido, ou não é para mim: sai da lista, e nada vai para o Azure nem para o Teams. */}
+      <button
+        type="button"
+        title={t.inbox.ignore}
+        aria-label={`${t.inbox.ignore}: ${item.suggestion?.title ?? item.text}`}
+        onClick={() => void api.discardInboxItem(item.id).then(() => notify(t.inbox.ignored))}
+        className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+        data-loose-ignore
+      >
+        <X aria-hidden className="size-4" />
+      </button>
+      </span>
     </li>
   );
 }
@@ -670,9 +710,7 @@ function TaskTreeList({ rows, loose, collapsed, className }: { rows: readonly Tr
           />
         ),
       )}
-      {loose.map((item) => (
-        <LooseRequest key={item.id} item={item} />
-      ))}
+      <LooseRequests items={loose} />
     </ul>
   );
 }

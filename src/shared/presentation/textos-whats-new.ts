@@ -18,6 +18,20 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.102.0',
+    items: [
+      {
+        title: 'Pedido do Teams só de conversa individual',
+        text: 'Grupos ficam de fora (menos o de homologação, que traz as respostas de teste). Mensagem curta sem dizer o trabalho ("viu?", "e aí?") também não entra.',
+      },
+      {
+        title: 'Pedidos soltos em páginas, com o X para desconsiderar',
+        text: 'Em Tarefas e Minhas tarefas, 5 por página. O X tira o pedido da lista sem criar nada; Recusar em "Para aprovar" faz o mesmo.',
+        go: { label: 'Ver as tarefas', to: { screen: 'tasks' } },
+      },
+    ],
+  },
+  {
     version: '0.101.0',
     items: [
       {

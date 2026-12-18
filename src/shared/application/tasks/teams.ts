@@ -93,6 +93,8 @@ export function withTriage(draft: TaskDraft, quick: RequestTriage | null): TaskD
  */
 export function isRequest(batch: Pick<TeamsBatch, 'text'>, quick: RequestTriage | null, organized: Organized | null): boolean {
   if (surelyNotARequest(quick)) return false;
+  // A pergunta rápida e o organizador discordam: na dúvida, conversa fica no Teams (18/12, "puxando muito chat que não é pedido").
+  if (organized && quick && !quick.isRequest.value && !looksLikeRequest(batch.text)) return false;
   if (organized) return organized.kind !== 'not-a-request';
   if (quick && !isLow(quick.isRequest.certainty)) return quick.isRequest.value;
   return looksLikeRequest(batch.text);
@@ -259,7 +261,8 @@ export function teamsActions(host: TeamsHost): TeamsActions {
     const since = connection.messagesReadAt ?? new Date(started.getTime() - TEAMS_FIRST_LOOK_MS).toISOString();
     let messages;
     try {
-      messages = await teams.messagesSince({ since });
+      const homologGroup = host.homolog?.groupChatId();
+      messages = await teams.messagesSince({ since, ...(homologGroup ? { alsoChats: [homologGroup] } : {}) });
     } catch (error) {
       if (isAbort(error)) return;
       // O que só a pessoa pode consertar (um login vencido, a permissão que falta) aparece na conexão; a rede que vai e volta, não.
@@ -282,6 +285,8 @@ export function teamsActions(host: TeamsHost): TeamsActions {
       if (answers.length > 0) await host.homolog!.received(answers).catch(() => undefined);
     }
 
+    // Pedido só vem de conversa individual: grupo fica de fora, sempre.
+    messages = messages.filter((message) => !message.group);
     const seen = seenMessageIds(read());
     const fresh = messages.filter((message) => !seen.has(message.id) && !triaged.has(message.id));
     for (const message of fresh) triaged.add(message.id);

@@ -22,6 +22,8 @@ export interface TeamsMessage {
   chatId: string;
   /** O nome da conversa: o tópico do grupo, ou o nome de quem conversa com a pessoa. */
   chatName: string;
+  /** A conversa é de grupo (não de duas pessoas): dela nunca sai pedido. */
+  group?: boolean;
   /** O endereço da conversa no Teams. */
   chatUrl?: string;
   /** Quem escreveu. */
@@ -202,8 +204,15 @@ export function withoutSmallTalk(text: string): string {
     .trim();
 }
 
-/** Só conversa: saudação, cortesia, "pode falar?". */
-export const isSmallTalk = (text: string): boolean => withoutSmallTalk(text) === '';
+/**
+ * Só conversa: saudação, cortesia, "pode falar?". Ou tão pouco depois disso
+ * ("e aí?", "viu?", "acabou?") que não dá para saber o trabalho, sem nenhuma
+ * palavra de quem pede.
+ */
+export const isSmallTalk = (text: string): boolean => {
+  const rest = withoutSmallTalk(text);
+  return rest === '' || (plainWords(rest).length < 3 && !looksLikeRequest(rest));
+};
 
 /**
  * Sem a IA (não conectada, ou os créditos do dia acabaram): só passa o que tem

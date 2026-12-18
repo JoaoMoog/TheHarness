@@ -1012,6 +1012,11 @@ export const t = {
     notARequest: (why: string | undefined) => `A IA achou que não é um pedido${why ? `: ${why.replace(/[.!]+$/, '')}` : ''}.`,
     discard: 'Descartar',
     discarded: 'Pedido descartado.',
+    /** Na linha do pedido solto (18/12): tirar da lista sem fazer nada com ele. */
+    ignore: 'Desconsiderar',
+    ignored: 'Pedido desconsiderado.',
+    /** O nome da paginação dos pedidos soltos. */
+    loosePages: 'Pedidos',
     emptyTitle: 'Nenhum pedido esperando',
     emptyText: 'Escreva acima ou cole uma mensagem do Teams. O pedido fica guardado aqui até virar tarefa.',
   },

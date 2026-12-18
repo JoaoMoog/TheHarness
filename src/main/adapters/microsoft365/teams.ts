@@ -151,7 +151,7 @@ export function messageOf(entry: GraphChatMessage, chat: GraphChat, me: string |
   const url = chat.webUrl && /^https:\/\/teams\.(microsoft|cloud\.microsoft)\.com\//.test(chat.webUrl) ? chat.webUrl : undefined;
   // "Responder" no Teams cita a mensagem como um anexo do tipo messageReference, com o id dela.
   const quoted = entry.attachments?.find((attachment) => attachment.contentType === 'messageReference' && attachment.id)?.id;
-  return { id: entry.id, chatId: chat.id ?? '', chatName, ...(url ? { chatUrl: url } : {}), from, text, at: at.toISOString(), ...(quoted ? { replyTo: quoted } : {}), ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}) };
+  return { id: entry.id, chatId: chat.id ?? '', chatName, ...(chat.chatType === 'oneOnOne' ? {} : { group: true }), ...(url ? { chatUrl: url } : {}), from, text, at: at.toISOString(), ...(quoted ? { replyTo: quoted } : {}), ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}) };
 }
 
 export function createTeamsService(options: TeamsOptions): TeamsService {
@@ -170,8 +170,8 @@ export function createTeamsService(options: TeamsOptions): TeamsService {
     return typeof oid === 'string' ? oid : undefined;
   }
 
-  /** As conversas (sem as de reunião) com mensagem depois de `since`, as mais recentes primeiro. */
-  async function changedChats(since: string, signal?: AbortSignal): Promise<GraphChat[]> {
+  /** As conversas individuais (e as de `alsoChats`) com mensagem depois de `since`, as mais recentes primeiro. Grupo e reunião ficam de fora. */
+  async function changedChats(since: string, signal?: AbortSignal, alsoChats: readonly string[] = []): Promise<GraphChat[]> {
     const query = new URLSearchParams({ $expand: 'lastMessagePreview', $orderby: 'lastMessagePreview/createdDateTime desc', $top: '50' });
     let url: string | undefined = `${graph}/me/chats?${query.toString()}`;
     const chats: GraphChat[] = [];
@@ -184,7 +184,7 @@ export function createTeamsService(options: TeamsOptions): TeamsService {
           older = true;
           break;
         }
-        if (chat.id && chat.chatType !== 'meeting') chats.push(chat);
+        if (chat.id && (chat.chatType === 'oneOnOne' || alsoChats.includes(chat.id))) chats.push(chat);
       }
       const next = page['@odata.nextLink'];
       url = !older && next && next.startsWith(`${graph}/`) ? next : undefined;
@@ -218,10 +218,10 @@ export function createTeamsService(options: TeamsOptions): TeamsService {
       return { bytes };
     },
 
-    async messagesSince({ since, signal }) {
+    async messagesSince({ since, signal, alsoChats }) {
       const me = await myId(signal);
       const found: TeamsMessage[] = [];
-      for (const chat of await changedChats(since, signal)) {
+      for (const chat of await changedChats(since, signal, alsoChats)) {
         const query = new URLSearchParams({ $top: '50', $orderby: 'createdDateTime desc' });
         const page: Page<GraphChatMessage> = await login.get(`${graph}/me/chats/${encodeURIComponent(chat.id ?? '')}/messages?${query.toString()}`, signal);
         for (const entry of page.value ?? []) {

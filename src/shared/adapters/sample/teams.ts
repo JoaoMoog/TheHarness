@@ -18,7 +18,7 @@ export function sampleTeamsMessages(now: Date): TeamsMessage[] {
       text: 'Bom dia! A 2ª via do boleto está saindo com a data de vencimento errada desde ontem. Consegue dar uma olhada?',
       at: ago(12),
     },
-    { id: 'tm-2', chatId: '19:time', chatName: 'Time de Pagamentos', chatUrl: url('19:time'), from: 'Ana Souza', text: 'valeu, pessoal!', at: ago(9) },
+    { id: 'tm-2', chatId: '19:time', chatName: 'Time de Pagamentos', group: true, chatUrl: url('19:time'), from: 'Ana Souza', text: 'valeu, pessoal!', at: ago(9) },
     {
       id: 'tm-3',
       chatId: '19:paula',

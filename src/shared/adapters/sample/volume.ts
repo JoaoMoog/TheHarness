@@ -61,8 +61,20 @@ export function withSampleVolume(snapshot: Snapshot, now: Date): Snapshot {
     ? SERVICES.map((service, index) => ({ ...baseRun, id: `run-vol-${index}`, pipelineId: service, startedAt: ago(now, 30 + index * 40), status: index % 4 === 0 ? ('failed' as const) : index % 5 === 1 ? ('running' as const) : ('succeeded' as const), taskId: undefined }))
     : [];
 
+  // Pedidos do Teams em quantidade: a lista de pedidos soltos ganha páginas.
+  const baseRequest = snapshot.inbox.find((each) => each.source === 'teams');
+  const PEOPLE = ['Carlos Lima', 'Ana Souza', 'Paula Reis', 'Rafael Prado', 'Júlia Moura', 'Bruno Alves', 'Lívia Castro', 'Diego Nunes'];
+  const moreInbox = baseRequest
+    ? PEOPLE.map((from, index) => {
+        const service = SERVICES[index % SERVICES.length]!;
+        const title = `Ajuste no ${service}: campo novo no relatório ${index + 1}`;
+        return { ...baseRequest, id: `in-vol-${index}`, from, receivedAt: ago(now, 70 + index * 45), messageIds: [`tm-vol-${index}`], chat: { name: from, id: `19:vol-${index}` }, text: `${title}. Consegue ver?`, suggestion: baseRequest.suggestion ? { ...baseRequest.suggestion, title } : undefined };
+      })
+    : [];
+
   return {
     ...snapshot,
+    inbox: [...snapshot.inbox, ...moreInbox],
     systems,
     repositories: [...snapshot.repositories, ...moreRepositories],
     pipelines: [...snapshot.pipelines, ...morePipelines],

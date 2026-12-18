@@ -1518,11 +1518,12 @@ export interface TeamsService {
   /** Entra: abre o login da Microsoft no navegador (mostrado por `step`), ou, com `deviceCode`, mostra um código. */
   signIn(input: { step: StepReporter; signal: AbortSignal; deviceCode?: boolean }): Promise<CalendarSignIn>;
   /**
-   * As mensagens que outras pessoas escreveram para a pessoa nas conversas (de
-   * duas pessoas ou de grupo, sem chat de reunião) depois de `since` (ISO), as
-   * mais antigas primeiro.
+   * As mensagens que outras pessoas escreveram para a pessoa nas conversas
+   * individuais (de duas pessoas) depois de `since` (ISO), as mais antigas
+   * primeiro. Grupo e reunião ficam de fora (18/12, pedido do João), menos as
+   * conversas de `alsoChats` (o grupo de homologação, que traz respostas de teste).
    */
-  messagesSince(input: { since: string; signal?: AbortSignal }): Promise<TeamsMessage[]>;
+  messagesSince(input: { since: string; signal?: AbortSignal; alsoChats?: readonly string[] }): Promise<TeamsMessage[]>;
   /** "Print vira informação" (17/12): os bytes de uma imagem de uma mensagem (o endereço vem em `TeamsMessage.images`). `null`: não existe mais. */
   imageOf?(input: { url: string; signal?: AbortSignal }): Promise<{ bytes: Uint8Array; type: string } | null>;
   /**

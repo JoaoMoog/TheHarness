@@ -44,7 +44,7 @@ import {
   CommentBox,
   EffortFilterButtons,
   ExpandAllButton,
-  LooseRequest,
+  LooseRequests,
   NoCardNotice,
   PendingChip,
   ReorganizeButton,
@@ -705,9 +705,7 @@ export function TasksScreen(): ReactNode {
                 {s.loose(loose.length)}
               </p>
               <ul aria-label={s.looseLabel} className="divide-y divide-border">
-                {loose.map((item) => (
-                  <LooseRequest key={item.id} item={item} />
-                ))}
+                <LooseRequests items={loose} />
               </ul>
             </div>
           ) : null}

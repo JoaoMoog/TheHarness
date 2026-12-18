@@ -25,10 +25,15 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.101.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.102.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.102.0
+
+- **Pedido do Teams só de conversa individual.** Grupos ficam de fora (menos o de homologação, que traz as respostas de teste). Mensagem curta sem dizer o trabalho ("viu?", "e aí?") também não entra.
+- **Pedidos soltos em páginas, com o X para desconsiderar.** Em Tarefas e Minhas tarefas, 5 por página. O X tira o pedido da lista sem criar nada; Recusar em "Para aprovar" faz o mesmo.
 
 ### 0.101.0
 

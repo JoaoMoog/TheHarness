@@ -39,6 +39,7 @@ describe('as mensagens do Teams viram pedidos', () => {
     for (const chatter of ['oi tudo bem?', 'Oi João, tudo bem?', 'Bom dia!!', 'boa tarde pessoal', 'Olá, como vai?', 'e aí, beleza?', 'tudo certo por aí?', 'bem e você?', 'opa', 'kkkk', '👍', 'valeu, abraço!', 'pode falar?', 'Tem um minutinho?', 'consegue falar agora?', 'pode me ajudar com uma coisa?', 'tá aí?', 'ok, combinado', 'Feliz natal!']) {
       expect(isSmallTalk(chatter), chatter).toBe(true);
     }
+    for (const short of ['e aí?', 'viu?', 'acabou?', 'Oi! Viu aquilo?']) expect(isSmallTalk(short), short).toBe(true);
     for (const asked of ['A 2ª via está com erro desde ontem', 'Consegue ver isso hoje?', 'me ajuda com o deploy da homologação', 'não funciona', 'pode ver?', 'o relatório de vendas saiu zerado']) {
       expect(isSmallTalk(asked), asked).toBe(false);
     }
@@ -154,7 +155,7 @@ describe('o agente do Teams', () => {
     expect(app.models.every((model) => model === 'claude-haiku-5.5#effort=low')).toBe(true);
     const teams = app.get().connections.find((connection) => connection.id === 'teams')!;
     expect(teams.messagesReadAt).toBe(at(2));
-    expect(teams.detail).toBe('Última leitura: 4 mensagens novas, 2 viraram pedidos.');
+    expect(teams.detail).toBe('Última leitura: 3 mensagens novas, 2 viraram pedidos.');
 
     // A próxima leitura não traz de novo o que já entrou.
     await app.actions.refreshTeams();
@@ -196,6 +197,11 @@ describe('o agente do Teams', () => {
     expect(isRequest({ text: 'como foi o fim de semana?' }, doubtful, null)).toBe(false);
     expect(isRequest({ text: 'pode corrigir o boleto?' }, doubtful, null)).toBe(true);
     expect(isRequest({ text: 'como foi o fim de semana?' }, { model: 'm', isRequest: { value: true, certainty: 0.95 } }, null)).toBe(true);
+    // A pergunta rápida acha que não (com dúvida) e o organizador acha que sim: sem palavra de pedido, fica de fora.
+    const organized = { kind: 'new' } as Parameters<typeof isRequest>[2];
+    const doubtfulNo = { model: 'm', isRequest: { value: false, certainty: 0.6 } };
+    expect(isRequest({ text: 'como foi o fim de semana?' }, doubtfulNo, organized)).toBe(false);
+    expect(isRequest({ text: 'pode corrigir o boleto?' }, doubtfulNo, organized)).toBe(true);
   });
 
   it('o que já tinha entrado e é só conversa sai de Minhas tarefas', async () => {
@@ -279,7 +285,7 @@ describe('as conversas pelo Microsoft Graph', () => {
     expect(messageOf(base, { ...chat, webUrl: 'https://evil.example/chat' }, 'me', since)?.chatUrl).toBeUndefined();
   });
 
-  it('pergunta só pelas conversas que mudaram, sem as de reunião, e lê as mensagens novas delas', async () => {
+  it('pergunta só pelas conversas individuais que mudaram, sem grupo nem reunião, e lê as mensagens novas delas', async () => {
     const asked: string[] = [];
     const since = at(30);
     const answers: Record<string, unknown> = {
@@ -319,11 +325,15 @@ describe('as conversas pelo Microsoft Graph', () => {
       openUrl: () => undefined,
       kept: { get: () => 'renovavel', set: async () => undefined },
     });
+    // Só conversa individual: o grupo e a reunião nem são lidos.
     const found = await service.messagesSince({ since });
-    expect(found.map((each) => [each.id, each.from, each.chatName, each.text])).toEqual([
-      ['g1', 'Ana', 'Time de Boletos', 'Precisamos de um ajuste'],
-      ['a1', 'Carlos', 'Carlos', 'O boleto quebrou'],
-    ]);
+    expect(found.map((each) => [each.id, each.from, each.chatName, each.text])).toEqual([['a1', 'Carlos', 'Carlos', 'O boleto quebrou']]);
+    expect(asked).toEqual(['/me/chats?', '/me/chats/19%3Aa/messages?']);
+
+    // O grupo de homologação, pedido à parte, é lido (as respostas de teste), marcado como grupo.
+    asked.length = 0;
+    const withHomolog = await service.messagesSince({ since, alsoChats: ['19:g'] });
+    expect(withHomolog.map((each) => [each.id, each.group ?? false])).toEqual([['g1', true], ['a1', false]]);
     expect(asked).toEqual(['/me/chats?', '/me/chats/19%3Aa/messages?', '/me/chats/19%3Ag/messages?']);
   });
 

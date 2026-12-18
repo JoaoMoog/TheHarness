@@ -985,6 +985,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
         // Recusar o pedido de um agente do VS Code responde "não" lá.
         const pending = /^vscode:(.+)@[^@]+$/.exec(key)?.[1];
         if (pending) await vscode.answerVsCodeAgent(pending, false).catch(() => undefined);
+        // Recusar um pedido (do Teams ou anotado) é desconsiderá-lo: sai também de Minhas tarefas.
+        const inboxId = /^request:(.+)@[^@]+$/.exec(key)?.[1];
+        if (inboxId) snapshot = change.discardInboxItem(snapshot, inboxId);
       }
       update(withDismissed(snapshot, keys.filter((key) => !key.startsWith('chat-request:') && !key.startsWith('vscode:'))));
     },
