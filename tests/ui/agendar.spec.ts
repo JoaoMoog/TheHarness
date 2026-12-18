@@ -29,6 +29,11 @@ test.describe('gestão de release', () => {
     await page.getByTestId('desk-subir').click();
     const dialog = page.getByRole('dialog', { name: 'Subir para Homologação' });
     await expect(dialog).toBeVisible();
+    // Primeiro o repositório, depois a branch dele; a branch acha a tarefa e o card.
+    await expect(dialog.getByText('Escolha o repositório e a branch')).toBeVisible();
+    await dialog.getByTestId('subir-repo').selectOption({ label: 'portal-api' });
+    await dialog.getByTestId('subir-branch').selectOption('feature/4521-limite-pix-horario');
+    await expect(dialog.locator('[data-branch-link="task"]')).toContainText(/4521 · Limite do PIX por horário/);
     const stages = dialog.locator('[data-pipeline-picker] [data-stage]');
     await expect(stages.first()).toBeVisible();
     // A etapa de produção já vem de fora; dá para pôr de volta e voltar ao padrão.
@@ -45,16 +50,26 @@ test.describe('gestão de release', () => {
     expect(results.violations.filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')).toEqual([]);
   });
 
-  test('uma branch solta roda só a pipeline', async ({ page }) => {
+  test('uma branch sem card roda só a pipeline e oferece criar o card', async ({ page }) => {
     await page.goto('/#agendar');
     await page.getByTestId('desk-subir').click();
     const dialog = page.getByRole('dialog', { name: 'Subir para Homologação' });
-    await dialog.getByTestId('subir-branch').selectOption('other');
     await expect(dialog.getByTestId('subir-go')).toBeDisabled();
-    await dialog.getByPlaceholder('feature/1234-nome').fill('feature/9999-teste');
+    await dialog.getByTestId('subir-repo').selectOption({ label: 'portal-api' });
+    await dialog.getByTestId('subir-branch').selectOption('feature/x');
+    await expect(dialog.locator('[data-branch-link="none"]')).toContainText('Nenhum card ligado');
+    await expect(dialog.getByRole('button', { name: 'Criar card para esta branch' })).toBeVisible();
     await expect(dialog.getByTestId('subir-go')).toHaveText('Rodar a pipeline');
     await dialog.getByTestId('subir-go').click();
-    await expect(page.getByText('Pipeline rodando em feature/9999-teste.')).toBeVisible();
+    await expect(page.getByText('Pipeline rodando em feature/x.')).toBeVisible();
+  });
+
+  test('o quadro mostra a tarefa; ao clicar, a especificação dela fica ao lado', async ({ page }) => {
+    await page.goto('/#agendar');
+    await page.locator('[data-desk-lane="queue"] button').filter({ hasText: 'Limite do PIX por horário' }).click();
+    const spec = page.locator('[data-desk-spec]');
+    await expect(spec).toBeVisible();
+    await expect(spec.getByRole('heading', { name: 'O que é a tarefa' })).toBeVisible();
   });
 
   test('produção: horários das 18 h em diante; outro horário antes disso é emergencial e pede o motivo', async ({ page }) => {

@@ -18,6 +18,21 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.120.0',
+    items: [
+      {
+        title: '"+ Subir": primeiro o repositório, depois a branch',
+        text: 'Escolha o repositório e a branch vem da lista dele, no Azure. Escolhida a branch, o Maestro acha a tarefa e o card ligados a ela e sobe com as conferências; sem card, roda só a pipeline e oferece criar o card.',
+        go: { label: 'Abrir a Gestão de release', to: { screen: 'schedule' } },
+      },
+      {
+        title: 'O quadro mostra as tarefas',
+        text: 'Na Gestão de release, cada coluna mostra a tarefa ou o card, não o nome da branch. Ao clicar, o lado mostra do que se trata: a descrição, o que muda e os critérios de pronto.',
+        go: { label: 'Abrir a Gestão de release', to: { screen: 'schedule' } },
+      },
+    ],
+  },
+  {
     version: '0.119.1',
     items: [
       {

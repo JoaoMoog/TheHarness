@@ -1,10 +1,10 @@
-import { Rocket, ShieldCheck, Siren } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { CircleAlert, Link2, Rocket, ShieldCheck, Siren, SquareKanban } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { allChecksPassed, promotionChecks } from '@shared/domain/tasks/checks';
 import { doneGateOf } from '@shared/domain/quality/rules';
-import { branchChoices, isEmergency, lastChosenStage, pipelineFor } from '@shared/domain/delivery/release-desk';
-import type { PipelinePick } from '@shared/domain/delivery/release-desk';
+import { branchOptions, isEmergency, lastChosenStage, linkOfBranch, pipelineFor } from '@shared/domain/delivery/release-desk';
+import type { BranchLink, PipelinePick } from '@shared/domain/delivery/release-desk';
 import { scheduleCandidates } from '@shared/domain/delivery/schedule-slots';
 import type { ScheduleTarget } from '@shared/domain/delivery/schedule-slots';
 import { dayAndTime, toDateTimeInputValue } from '@shared/presentation/format/dates';
@@ -14,6 +14,8 @@ import { DbPackageButtons } from '@/components/db-package';
 import { PipelinePicker, picksEmpty } from '@/components/release-desk';
 import { WhenGrid } from '@/components/schedule-grid';
 import { useApp } from '@/lib/app';
+import { navigate } from '@/lib/router';
+import { taskRoute } from '@shared/contracts/routes';
 import { t } from '@/textos';
 import { PromoteForm, useBlockingNoticeOrNone } from './delivery';
 import type { NoticeChoice, When } from './delivery';
@@ -30,7 +32,6 @@ import type { NoticeChoice, When } from './delivery';
  */
 
 const a = t.agendar;
-const OTHER = 'other';
 
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }): ReactNode {
   return (
@@ -46,15 +47,70 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
+/** A que a branch escolhida está ligada: a tarefa (com o card), só o card, ou nada (aí dá para criar o card). */
+function BranchLinkLine({ link, branch }: { link: BranchLink; branch: string }): ReactNode {
+  const { open, close } = useApp();
+  if (!branch) return <p className="text-caption text-muted-foreground">{a.branch.pickFirst}</p>;
+  if (link.kind === 'task') {
+    const card = link.task.cardId !== undefined ? t.common.card(link.task.cardId) : a.branch.noCard;
+    return (
+      <div className="flex flex-col gap-1 rounded-md border border-success/40 bg-success/5 px-3 py-2" data-branch-link="task">
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+          <Link2 aria-hidden className="size-4 text-success" />
+          {a.branch.linkTask(card, link.task.title)}
+          <Button size="sm" variant="ghost" onClick={() => { close(); navigate(taskRoute(link.task)); }}>
+            {a.branch.openTask}
+          </Button>
+        </p>
+        <p className="text-caption text-muted-foreground">{a.branch.linkTaskHint}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1.5 rounded-md border border-warning/40 bg-warning-soft px-3 py-2" data-branch-link={link.kind}>
+      <p className="flex items-start gap-2 text-sm">
+        <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+        {link.kind === 'card' ? (link.otherBranch ? a.branch.linkOtherBranch(link.cardId, link.otherBranch) : a.branch.linkCard(link.cardId)) : a.branch.linkNone}
+      </p>
+      {link.kind === 'none' ? (
+        <Button size="sm" variant="secondary" className="self-start" icon={<SquareKanban aria-hidden className="size-4" />} onClick={() => open({ kind: 'spoken-card', text: branch })}>
+          {a.branch.createCard}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 export function SubirDialog({ target: presetTarget = 'hml', taskId: presetTask, taskIds: presetTasks }: { target?: ScheduleTarget; taskId?: string; taskIds?: string[] }): ReactNode {
   const { api, snapshot, systemId, now, close, open, notify } = useApp();
   const [target, setTarget] = useState<ScheduleTarget>(presetTarget);
   const [picks, setPicks] = useState<PipelinePick[]>([]);
-  // Homologação: uma branch (de uma tarefa, ou solta).
-  const choices = useMemo(() => branchChoices(snapshot.tasks, systemId), [snapshot.tasks, systemId]);
-  const [choice, setChoice] = useState<string>(() => (presetTask ? `task:${presetTask}` : (choices[0]?.key ?? OTHER)));
-  const [otherRepo, setOtherRepo] = useState(() => snapshot.repositories[0]?.id ?? '');
-  const [otherBranch, setOtherBranch] = useState('');
+  // Homologação: primeiro o repositório, depois a branch dele; a tarefa e o card vêm da branch (pedido do João, 18/12).
+  const repositories = useMemo(() => {
+    const ofSystem = systemId === null ? snapshot.repositories : snapshot.repositories.filter((repository) => snapshot.systems.find((system) => system.id === systemId)?.repositoryIds?.includes(repository.id) ?? true);
+    return ofSystem.length > 0 ? ofSystem : snapshot.repositories;
+  }, [snapshot.repositories, snapshot.systems, systemId]);
+  const preset = presetTask ? snapshot.tasks.find((each) => each.id === presetTask) : undefined;
+  const presetEntry = preset?.repositories.find((entry) => entry.branch);
+  const [otherRepo, setOtherRepo] = useState(() => presetEntry?.repositoryId ?? repositories[0]?.id ?? '');
+  const [otherBranch, setOtherBranch] = useState(() => presetEntry?.branch ?? '');
+  const [remote, setRemote] = useState<{ repositoryId: string; names: string[] } | null>(null);
+  useEffect(() => {
+    if (!otherRepo) return;
+    let live = true;
+    setRemote(null);
+    api
+      .repositoryBranches([otherRepo])
+      .then((found) => live && setRemote({ repositoryId: otherRepo, names: found[otherRepo] ?? [] }))
+      .catch(() => live && setRemote({ repositoryId: otherRepo, names: [] }));
+    return () => {
+      live = false;
+    };
+  }, [api, otherRepo]);
+  const repository = snapshot.repositories.find((each) => each.id === otherRepo);
+  const loading = remote === null || remote.repositoryId !== otherRepo;
+  const options = repository ? branchOptions(snapshot.tasks, repository, loading ? [] : remote.names) : [];
+  const link = linkOfBranch(snapshot.tasks, otherRepo, otherBranch);
   const [when, setWhen] = useState<When>('now');
   const [dateTime, setDateTime] = useState(() => toDateTimeInputValue(now));
   const [noticeChoice, setNoticeChoice] = useState<NoticeChoice>({ override: false, reason: '' });
@@ -65,14 +121,13 @@ export function SubirDialog({ target: presetTarget = 'hml', taskId: presetTask, 
   const [emergency, setEmergency] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const picking = choices.find((each) => each.key === choice);
-  const task = target === 'hml' && picking?.task ? snapshot.tasks.find((each) => each.id === picking.task!.id) : undefined;
+  const task = target === 'hml' && link.kind === 'task' ? link.task : undefined;
   const notice = useBlockingNoticeOrNone(task, 'hml', when === 'later' ? new Date(dateTime) : now);
   const repositoryIds =
     target === 'hml'
-      ? picking
-        ? picking.repositoryIds
-        : otherRepo
+      ? task
+        ? task.repositories.filter((entry) => entry.branch).map((entry) => entry.repositoryId)
+        : otherRepo && otherBranch
           ? [otherRepo]
           : []
       : [...new Set(snapshot.tasks.filter((each) => chosen.includes(each.id)).flatMap((each) => each.repositories.map((entry) => entry.repositoryId)))];
@@ -151,29 +206,32 @@ export function SubirDialog({ target: presetTarget = 'hml', taskId: presetTask, 
 
         <Step n={2} title={a.steps.what}>
           {target === 'hml' ? (
-            <div className="flex flex-col gap-2">
-              <Select aria-label={a.steps.what} value={choice} onChange={(event) => setChoice(event.target.value)} data-testid="subir-branch">
-                {choices.map((each) => (
-                  <option key={each.key} value={each.key}>
-                    {each.task?.cardId !== undefined ? `#${each.task.cardId} · ` : ''}
-                    {each.task?.title} · {each.branch}
-                  </option>
-                ))}
-                <option value={OTHER}>{a.branch.other}</option>
-              </Select>
-              {choice === OTHER ? (
-                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-                  <Select aria-label={a.branch.repository} value={otherRepo} onChange={(event) => setOtherRepo(event.target.value)}>
-                    {snapshot.repositories.map((repository) => (
-                      <option key={repository.id} value={repository.id}>
-                        {repository.name}
+            <div className="flex flex-col gap-2" data-subir-what>
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                <label className="flex flex-col gap-1 text-caption font-medium">
+                  {a.branch.repository}
+                  <Select value={otherRepo} onChange={(event) => { setOtherRepo(event.target.value); setOtherBranch(''); }} data-testid="subir-repo">
+                    {repositories.map((each) => (
+                      <option key={each.id} value={each.id}>
+                        {each.name}
                       </option>
                     ))}
                   </Select>
-                  <TextInput aria-label={a.branch.other} placeholder={a.branch.placeholder} value={otherBranch} onChange={(event) => setOtherBranch(event.target.value)} className="font-mono text-caption" />
-                  <p className="text-caption text-muted-foreground sm:col-span-2">{a.branch.otherHint}</p>
-                </div>
-              ) : null}
+                </label>
+                <label className="flex flex-col gap-1 text-caption font-medium">
+                  {a.branch.label}
+                  <Select value={otherBranch} onChange={(event) => setOtherBranch(event.target.value)} disabled={loading && options.length === 0} data-testid="subir-branch">
+                    <option value="">{loading && options.length === 0 ? a.branch.loading : a.branch.pick(options.length)}</option>
+                    {otherBranch && !options.includes(otherBranch) ? <option value={otherBranch}>{otherBranch}</option> : null}
+                    {options.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              </div>
+              <BranchLinkLine link={link} branch={otherBranch} />
             </div>
           ) : candidates.length === 0 ? (
             <p className="rounded-md border border-dashed border-border px-3 py-3 text-sm text-muted-foreground">{a.none.prod}</p>

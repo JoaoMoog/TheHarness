@@ -1,4 +1,4 @@
-import { BadgeCheck, ExternalLink, GitBranch, GitPullRequest, OctagonAlert, Rocket, ShieldCheck, SquareKanban, Workflow } from 'lucide-react';
+import { BadgeCheck, CircleCheck, ExternalLink, GitBranch, GitPullRequest, OctagonAlert, Rocket, ShieldCheck, SquareKanban, Workflow } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Pipeline, Release, Task } from '@shared/domain/model';
@@ -147,14 +147,12 @@ function TaskTrail({ task, item }: { task: Task; item: BoardItem }): ReactNode {
     <div className="flex flex-col gap-3" data-desk-trail={task.id}>
       <p className="flex flex-wrap items-center gap-1.5" aria-label={item.title}>
         <Chip icon={<SquareKanban aria-hidden className="size-3.5 text-kind-card" />}>{task.cardId !== undefined ? d.trail.card(task.cardId) : d.trail.noCard}</Chip>
-        {task.repositories
-          .filter((entry) => entry.branch)
-          .slice(0, 2)
-          .map((entry) => (
-            <Chip key={entry.repositoryId} icon={<GitBranch aria-hidden className="size-3.5 text-muted-foreground" />}>
-              {entry.branch}
-            </Chip>
-          ))}
+        {/* A mesma branch em vários repositórios aparece uma vez só. */}
+        {[...new Set(task.repositories.filter((entry) => entry.branch).map((entry) => entry.branch))].slice(0, 2).map((branch) => (
+          <Chip key={branch} icon={<GitBranch aria-hidden className="size-3.5 text-muted-foreground" />}>
+            {branch}
+          </Chip>
+        ))}
         {(promotion.pullRequests ?? []).slice(0, 2).map((pr) => (
           <Chip key={`${pr.repository}-${pr.id}`} icon={<GitPullRequest aria-hidden className="size-3.5 text-kind-pr" />} href={pr.url}>
             {d.trail.pr(pr.repository, pr.id)}
@@ -240,6 +238,69 @@ function ReleaseTrail({ release }: { release: Release }): ReactNode {
   );
 }
 
+/** A especificação da tarefa ao lado do quadro (pedido do João, 18/12): do que se trata o que está sendo homologado. */
+function TaskSpecBlock({ task }: { task: Task }): ReactNode {
+  const criteria = task.spec?.status === 'approved' && task.spec.done.length > 0 ? task.spec.done : task.acceptance;
+  const changes = task.spec?.changes ?? [];
+  const empty = !task.summary.trim() && criteria.length === 0 && changes.length === 0;
+  return (
+    <section className="flex flex-col gap-2 border-b border-border pb-3" aria-label={d.trail.spec} data-desk-spec>
+      <h4 className="text-sm font-semibold">{d.trail.spec}</h4>
+      {empty ? <p className="text-caption text-muted-foreground">{d.trail.noSpec}</p> : null}
+      {task.summary.trim() ? <p className="line-clamp-4 text-sm text-foreground/90">{task.summary}</p> : null}
+      {changes.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <p className="text-caption font-medium text-muted-foreground">{d.trail.changes}</p>
+          <ul className="flex list-disc flex-col gap-0.5 pl-5 text-sm">
+            {changes.slice(0, 4).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {criteria.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <p className="text-caption font-medium text-muted-foreground">{d.trail.criteria}</p>
+          <ul className="flex flex-col gap-0.5 text-sm">
+            {criteria.slice(0, 5).map((line) => (
+              <li key={line} className="flex items-start gap-1.5">
+                <CircleCheck aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                {line}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** O que está homologando de um colega: o card (como a tarefa), a branch e o PR, e de quem é. */
+function TeamTrail({ item }: { item: BoardItem }): ReactNode {
+  return (
+    <div className="flex flex-col gap-2" data-desk-trail={item.key}>
+      <p className="flex flex-wrap items-center gap-1.5">
+        <Chip icon={<SquareKanban aria-hidden className="size-3.5 text-kind-card" />} href={item.cardUrl}>
+          {item.cardId !== undefined ? `${item.cardType ? `${item.cardType} · ` : ''}${d.trail.card(item.cardId)}` : d.trail.noCard}
+        </Chip>
+        {item.branch ? (
+          <Chip icon={<GitBranch aria-hidden className="size-3.5 text-muted-foreground" />}>
+            {item.repository ? `${item.repository} · ` : ''}
+            {item.branch}
+          </Chip>
+        ) : null}
+        {item.url ? (
+          <Chip icon={<GitPullRequest aria-hidden className="size-3.5 text-kind-pr" />} href={item.url}>
+            {d.trail.prOpen}
+          </Chip>
+        ) : null}
+      </p>
+      {item.owner ? <p className="text-sm">{d.trail.by(item.owner)}</p> : null}
+      <p className="text-caption text-muted-foreground">{d.trail.teamHint}</p>
+    </div>
+  );
+}
+
 /** O caminho do que foi clicado no quadro, com o próximo passo. */
 export function DeskTrail({ item }: { item: BoardItem | null }): ReactNode {
   const { snapshot } = useApp();
@@ -252,7 +313,16 @@ export function DeskTrail({ item }: { item: BoardItem | null }): ReactNode {
         {item.cardId !== undefined ? <span className="text-muted-foreground">#{item.cardId} · </span> : null}
         {item.title}
       </h3>
-      {task ? <TaskTrail task={task} item={item} /> : release ? <ReleaseTrail release={release} /> : <p className="text-sm text-muted-foreground">{item.owner}</p>}
+      {task ? (
+        <>
+          <TaskSpecBlock task={task} />
+          <TaskTrail task={task} item={item} />
+        </>
+      ) : release ? (
+        <ReleaseTrail release={release} />
+      ) : (
+        <TeamTrail item={item} />
+      )}
     </div>
   );
 }

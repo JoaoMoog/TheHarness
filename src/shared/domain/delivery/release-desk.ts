@@ -113,6 +113,44 @@ export function branchChoices(tasks: readonly Task[], systemId: string | null): 
     });
 }
 
+/** O número do card no nome da branch ("feature/1234-nome", "bug/4521"), quando há. */
+export function cardInBranch(branch: string): number | undefined {
+  const found = /(?:^|[/_-])(\d{3,7})(?=$|[/_-])/.exec(branch);
+  return found ? Number(found[1]) : undefined;
+}
+
+/**
+ * A que a branch escolhida está ligada (Gestão de release, 18/12, pedido do
+ * João: "primeiro o repositório, depois a branch, e confere se já tem card"):
+ * a tarefa que usa essa branch nesse repositório; senão a tarefa do card que
+ * aparece no nome; senão só o número do card; senão nada.
+ */
+export type BranchLink = { kind: 'task'; task: Task } | { kind: 'card'; cardId: number; task?: Task; otherBranch?: string } | { kind: 'none' };
+
+export function linkOfBranch(tasks: readonly Task[], repositoryId: string, branch: string): BranchLink {
+  const name = branch.trim();
+  if (!name) return { kind: 'none' };
+  const exact = tasks.find((task) => task.repositories.some((entry) => entry.repositoryId === repositoryId && entry.branch === name));
+  if (exact) return { kind: 'task', task: exact };
+  const cardId = cardInBranch(name);
+  if (cardId === undefined) return { kind: 'none' };
+  const byCard = tasks.find((task) => task.cardId === cardId && task.stage !== 'done');
+  if (!byCard) return { kind: 'card', cardId };
+  // A tarefa do card já usa outra branch neste repositório: subir esta seria subir outra coisa.
+  const other = byCard.repositories.find((entry) => entry.repositoryId === repositoryId && entry.branch)?.branch;
+  return other ? { kind: 'card', cardId, task: byCard, otherBranch: other } : { kind: 'task', task: byCard };
+}
+
+/** As branches para escolher num repositório: primeiro as das tarefas, depois as do servidor; sem as de ambiente. */
+export function branchOptions(tasks: readonly Task[], repository: { id: string; baseBranch?: string; environmentBranches: Partial<Record<string, string>> }, remote: readonly string[]): string[] {
+  const env = new Set(Object.values(repository.environmentBranches).filter((each): each is string => Boolean(each)));
+  if (repository.baseBranch) env.add(repository.baseBranch);
+  env.add('main');
+  env.add('master');
+  const own = tasks.filter((task) => task.stage !== 'done').flatMap((task) => task.repositories.filter((entry) => entry.repositoryId === repository.id && entry.branch).map((entry) => entry.branch));
+  return [...new Set([...own, ...remote])].filter((name) => !env.has(name));
+}
+
 /* ------------------------------------------------- a conferência do que vai */
 
 /**

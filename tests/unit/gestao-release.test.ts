@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createSampleApi } from '@shared/adapters/sample/api';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
-import { releaseBoard } from '@shared/domain/delivery/release-board';
-import { chosenStages, defaultPick, deskGuardLine, guardHolds, isEmergency, lastChosenStage, pickProblem, readPipelinePicks, readReleaseGuard, releaseFindings, skipNamesOf } from '@shared/domain/delivery/release-desk';
+import { branchAsTitle, releaseBoard } from '@shared/domain/delivery/release-board';
+import type { Task } from '@shared/domain/tasks/model';
+import { branchOptions, linkOfBranch, chosenStages, defaultPick, deskGuardLine, guardHolds, isEmergency, lastChosenStage, pickProblem, readPipelinePicks, readReleaseGuard, releaseFindings, skipNamesOf } from '@shared/domain/delivery/release-desk';
 import { SLOT_HOURS } from '@shared/domain/delivery/schedule-slots';
 import { hasConsent } from '@shared/domain/delivery/release';
 import { zonedToIso } from '@shared/domain/delivery/release';
@@ -102,5 +103,36 @@ describe('gestão de release: a linha vermelha', () => {
     const board = releaseBoard(snapshot, { now: NOW });
     const line = deskGuardLine(board.columns.testing);
     expect(line.waiting + line.noCard).toBeGreaterThan(0);
+  });
+});
+
+describe('a branch escolhida no "+ Subir" acha a tarefa e o card', () => {
+  const task = (id: string, cardId: number | undefined, repositoryId: string, branch: string) =>
+    ({ id, cardId, title: `Tarefa ${id}`, stage: 'coding', repositories: [{ repositoryId, branch }] }) as unknown as Task;
+  const tasks = [task('a', 4521, 'r1', 'feature/4521-pix'), task('b', 4600, 'r1', 'feature/4600-boleto')];
+
+  it('pela branch da tarefa no repositório', () => {
+    expect(linkOfBranch(tasks, 'r1', 'feature/4521-pix')).toMatchObject({ kind: 'task', task: { id: 'a' } });
+  });
+  it('pelo número do card no nome, quando a tarefa ainda não tem branch ali', () => {
+    expect(linkOfBranch(tasks, 'r2', 'bugfix/4521-ajuste')).toMatchObject({ kind: 'task', task: { id: 'a' } });
+  });
+  it('o card com tarefa em outra branch do mesmo repositório não é a mesma coisa', () => {
+    expect(linkOfBranch(tasks, 'r1', 'feature/4600-outra')).toMatchObject({ kind: 'card', cardId: 4600, otherBranch: 'feature/4600-boleto' });
+  });
+  it('só o card, ou nada', () => {
+    expect(linkOfBranch(tasks, 'r1', 'feature/9999-x')).toEqual({ kind: 'card', cardId: 9999 });
+    expect(linkOfBranch(tasks, 'r1', 'ajuste-css')).toEqual({ kind: 'none' });
+  });
+  it('as opções: primeiro as das tarefas, sem as branches de ambiente', () => {
+    const repo = { id: 'r1', baseBranch: 'main', environmentBranches: { dev: 'develop', hml: 'homologation', prod: 'main' } };
+    expect(branchOptions(tasks, repo, ['develop', 'homologation', 'feature/7-x', 'feature/4521-pix'])).toEqual(['feature/4521-pix', 'feature/4600-boleto', 'feature/7-x']);
+  });
+});
+
+describe('o quadro mostra a tarefa, não a branch', () => {
+  it('nome legível quando não há card', () => {
+    expect(branchAsTitle('feature/5098-novo-layout_tela')).toBe('Novo layout tela');
+    expect(branchAsTitle('hotfix')).toBe('Hotfix');
   });
 });

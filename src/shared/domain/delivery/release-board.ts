@@ -57,6 +57,12 @@ export interface BoardItem {
   stale?: boolean;
   hotfix?: boolean;
   url?: string;
+  /** Do colega: a branch e o repositório (o título é o card, não a branch). */
+  branch?: string;
+  repository?: string;
+  /** O tipo do card ("User Story", "Bug") e a página dele no Azure, quando se sabe. */
+  cardType?: string;
+  cardUrl?: string;
 }
 
 export interface BoardEvent {
@@ -100,6 +106,8 @@ type BoardState = {
   releases: readonly Release[];
   repositories: ReadonlyArray<{ id: string; name: string }>;
   team?: TeamActivity;
+  /** Os cards do board (todas as colunas), para dar nome às branches dos colegas. */
+  boardCards?: { cards: ReadonlyArray<{ id: number; title: string; type?: string; url?: string }> };
   homologNotices?: readonly HomologNotice[];
   settings: Pick<Settings, 'releaseFreeze'>;
 };
@@ -144,12 +152,26 @@ export function gatesOf(task: Task, environment: 'hml' | 'prod' = 'hml'): BoardG
 
 const inActiveRelease = (releases: readonly Release[], taskId: string): boolean => releases.some((release) => RELEASE_ACTIVE.includes(release.status) && release.taskIds.includes(taskId));
 
-/** O título de uma branch de colega: o card que ela cita (como o time chama), senão o pull request, senão o nome. */
-function teamTitle(branch: TeamBranch, team: TeamActivity | undefined): { title: string; cardId?: number } {
+/** "feature/5098-novo-layout_tela" vira "Novo layout tela": o nome legível, quando não se acha o card. */
+export function branchAsTitle(branch: string): string {
+  const words = (branch.split('/').pop() ?? branch).replace(/^\d+[-_]?/, '').replace(/[-_]+/g, ' ').trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : branch;
+}
+
+/**
+ * O título de uma branch de colega é a tarefa (pedido do João, 18/12: "aparecer
+ * as tarefas e não o nome das branches"): o card que ela cita, pelo time, pelo
+ * board ou por uma tarefa; senão o pull request; senão o nome legível da branch.
+ */
+function teamTitle(branch: TeamBranch, state: Pick<BoardState, 'team' | 'boardCards' | 'tasks'>): { title: string; cardId?: number; cardType?: string; cardUrl?: string } {
   const refs = cardRefs(branch.branch, branch.lastCommit, branch.pullRequest?.title);
-  const card = team?.cards?.find((each) => refs.includes(each.id));
-  if (card) return { title: card.title, cardId: card.id };
-  return { title: branch.pullRequest?.title || branch.branch, ...(refs[0] !== undefined ? { cardId: refs[0] } : {}) };
+  const fromTeam = state.team?.cards?.find((each) => refs.includes(each.id));
+  if (fromTeam) return { title: fromTeam.title, cardId: fromTeam.id };
+  const fromBoard = state.boardCards?.cards.find((each) => refs.includes(each.id));
+  if (fromBoard) return { title: fromBoard.title, cardId: fromBoard.id, ...(fromBoard.type ? { cardType: fromBoard.type } : {}), ...(fromBoard.url ? { cardUrl: fromBoard.url } : {}) };
+  const fromTask = state.tasks.find((task) => task.cardId !== undefined && refs.includes(task.cardId));
+  if (fromTask) return { title: fromTask.title, cardId: fromTask.cardId! };
+  return { title: branch.pullRequest?.title || branchAsTitle(branch.branch), ...(refs[0] !== undefined ? { cardId: refs[0] } : {}) };
 }
 
 /** A coluna de uma tarefa da pessoa, quando ela está no caminho entre a homologação e produção. */
@@ -207,7 +229,7 @@ export function releaseBoard(state: BoardState, input: { now: Date; systemId?: s
     if (branch.mine || ownBranches.has(`${branch.repository}:${branch.branch}`) || !inHomologation(branch)) continue;
     if (systemRepos && !systemRepos.has(branch.repository)) continue;
     const column: BoardColumn = branch.reached.includes('hml') ? 'testing' : 'queue';
-    const { title, cardId } = teamTitle(branch, state.team);
+    const { title, cardId, cardType, cardUrl } = teamTitle(branch, state);
     const item: BoardItem = {
       key: `team:${branch.id}`,
       column,
@@ -219,6 +241,10 @@ export function releaseBoard(state: BoardState, input: { now: Date; systemId?: s
       gates: [],
       ...(column === 'testing' && now.getTime() - new Date(branch.lastCommitAt).getTime() > STALE_DAYS * 86_400_000 ? { stale: true } : {}),
       ...(branch.pullRequest?.url ? { url: branch.pullRequest.url } : {}),
+      branch: branch.branch,
+      repository: nameOf(branch.repository),
+      ...(cardType ? { cardType } : {}),
+      ...(cardUrl ? { cardUrl } : {}),
     };
     columns[column].push(item);
     files.set(item.key, branch.files.map((path) => ({ repository: branch.repository, path })));

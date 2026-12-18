@@ -25,10 +25,15 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.119.1**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.120.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.120.0
+
+- **"+ Subir": primeiro o repositório, depois a branch.** Escolha o repositório e a branch vem da lista dele, no Azure. Escolhida a branch, o Maestro acha a tarefa e o card ligados a ela e sobe com as conferências; sem card, roda só a pipeline e oferece criar o card.
+- **O quadro mostra as tarefas.** Na Gestão de release, cada coluna mostra a tarefa ou o card, não o nome da branch. Ao clicar, o lado mostra do que se trata: a descrição, o que muda e os critérios de pronto.
 
 ### 0.119.1
 
