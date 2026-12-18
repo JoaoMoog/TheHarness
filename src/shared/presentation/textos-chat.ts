@@ -111,7 +111,7 @@ export const chatTexts = {
     teamsPost: (to: string, what: string) => `${what} no grupo ${to}`,
     agentsMd: (repository: string) => `PR com o AGENTS.md em ${repository}`,
     teamsPostWhat: { chat: 'Post', recipe: 'Post', daily: 'Resumo da daily', retro: 'Retrospectiva', notes: 'Notas da Subida', delivery: 'Cartão de entrega', brain: 'AGENTS.md', reorganize: 'Reorganizar o board', 'vscode-session': 'Sessão do VS Code',
-      'real-time': 'Tempo real', 'agent-solve': 'Resolver com o agente', 'card-trail': 'Caminho do card', 'card-drafts': 'Rascunho de card', 'card-story': 'Card em dia' },
+      'real-time': 'Tempo real', 'agent-solve': 'Resolver com o agente', 'card-trail': 'Caminho do card', 'card-drafts': 'Rascunho de card', 'card-story': 'Card em dia', 'card-pilot': 'Piloto do card' },
     effect: {
       teams: 'Vai para a conversa do Teams com essa pessoa, como se fosse você.',
       comment: 'Entra como comentário no card, no Azure DevOps.',

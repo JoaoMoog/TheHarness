@@ -142,7 +142,7 @@ export type ChatRequestDraft =
   | { kind: 'card-story'; taskId: string; cardId: number; title: string; done: string; next: string; progress: number };
 
 /** De onde veio o pedido: a conversa, uma receita, o modo daily, a retrospectiva, as notas ou o cartão de entrega. */
-export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain' | 'reorganize' | 'vscode-session' | 'real-time' | 'agent-solve' | 'card-trail' | 'card-drafts' | 'card-story';
+export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain' | 'reorganize' | 'vscode-session' | 'real-time' | 'agent-solve' | 'card-trail' | 'card-drafts' | 'card-story' | 'card-pilot';
 
 /** Os pedidos que nasceram juntos (uma receita rodada): a caixa "Para aprovar" mostra como um lote. */
 export interface RequestBatch {

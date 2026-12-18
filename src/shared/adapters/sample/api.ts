@@ -16,6 +16,7 @@ import { riskActions } from '../../application/delivery/risk';
 import { releaseContentsActions } from '../../application/delivery/release-contents';
 import { taskCommitsActions } from '../../application/tasks/task-commits';
 import { trailActions } from '../../application/tasks/trail';
+import { pilotActions } from '../../application/tasks/pilot';
 import { startActions } from '../../application/tasks/start';
 import { codeReviewActions } from '../../application/review/code-review';
 import { agentActions } from '../../application/ai/agents';
@@ -259,6 +260,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   // O agente do Teams, como no app: as mensagens de mentira viram pedidos.
   const teams = teamsActions({
     homolog,
+    // O piloto do card: a resposta que a tarefa esperava e o recado sobre um card que já existe.
+    pilot: { received: (batch) => pilot.teamsReceived(batch), followUp: (taskId, batch) => pilot.followUp(taskId, batch) },
     read: () => snapshot,
     write: (next) => update(next),
     context,
@@ -439,6 +442,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     refreshCards: () => cards.refreshCards(),
   };
   const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries), linkArtifacts: (taskId, links) => trail.linkArtifacts(taskId, links), createDraft: (request) => cardsAhead.approveDraft(request), updateStory: (request) => cardsAhead.updateStory(request) });
+  // O piloto do card (18/12): a próxima etapa pronta, as respostas do Teams, o conserto da homologação e o resumo para aprovar.
+  const pilot = pilotActions({ read: () => snapshot, write: (next) => update(next), context, services, approve: (id) => chat.approveChatRequest(id), refuse: (id) => chat.refuseChatRequest(id), openEditor: (taskId) => start.openTaskInEditor(taskId), startSolve: (taskId) => solve.startSolve(taskId) });
   const reorganize = reorganizeActions({ ...reorganizeHost, approve: (requestId) => chat.approveChatRequest(requestId) });
   // As sessões do Copilot no VS Code: as de mentira do exemplo, ligadas com o mesmo código do app.
   const codeSessions = codeSessionsActions({ read: () => snapshot, write: (next) => update(next), context, services, approve: (requestId) => chat.approveChatRequest(requestId) });
@@ -451,6 +456,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     .catch(() => undefined);
   // O caminho do card: o estado sugerido e a conferência de produção, uma vez ao abrir o exemplo.
   void trail.tick();
+  void pilot.tick();
   const habits = habitsActions({ read: () => snapshot, write: (next) => update(next), context, services });
   // A sala de guerra, o hotfix, a volta do banco e o custo da AWS: o mesmo código do app, com a AWS e o Azure de mentira.
   const warRoom = warRoomActions({ read: () => snapshot, write: (next) => update(next), context, services, createCard: (taskId) => cards.createCard(taskId) });
@@ -1043,6 +1049,15 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     proposeCardLinks: trail.proposeCardLinks,
     proposeCloseCard: trail.proposeCloseCard,
     setRunbookRef: trail.setRunbookRef,
+    pilotBriefing: pilot.pilotBriefing,
+    pilotUseAnswer: pilot.pilotUseAnswer,
+    proposeHomologFix: pilot.proposeHomologFix,
+    pilotRedo: pilot.pilotRedo,
+    pilotHandled: pilot.pilotHandled,
+    pilotDependency: pilot.pilotDependency,
+    forgetDraftHabit: pilot.forgetDraftHabit,
+    setTeamsApprovals: pilot.setTeamsApprovals,
+    sendApprovalsNow: pilot.sendApprovalsNow,
     stopAgentFlow: flows.stopAgentFlow,
     continueAgentFlow: flows.continueAgentFlow,
     cardMessageAction: autopilot.cardMessageAction,

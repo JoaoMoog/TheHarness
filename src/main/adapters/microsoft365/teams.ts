@@ -232,6 +232,20 @@ export function createTeamsService(options: TeamsOptions): TeamsService {
       return found.sort((a, b) => a.at.localeCompare(b.at));
     },
 
+    async myMessagesSince({ chatId, since, signal }) {
+      const me = await myId(signal);
+      if (!me) return [];
+      const query = new URLSearchParams({ $top: '20', $orderby: 'createdDateTime desc' });
+      const page: Page<GraphChatMessage> = await login.get(`${graph}/me/chats/${encodeURIComponent(chatId)}/messages?${query.toString()}`, signal);
+      const chat: GraphChat = { id: chatId, chatType: 'oneOnOne' };
+      // As da própria pessoa: o filtro de `messageOf` é para as dos outros, então a conta vai sem o "me".
+      return (page.value ?? [])
+        .filter((entry) => entry.from?.user?.id === me)
+        .map((entry) => messageOf(entry, chat, undefined, since))
+        .filter((message): message is TeamsMessage => message !== null)
+        .sort((a, b) => a.at.localeCompare(b.at));
+    },
+
     async groupChats({ signal } = {}) {
       const me = await myId(signal);
       const query = new URLSearchParams({ $filter: "chatType eq 'group'", $expand: 'members', $top: '50' });

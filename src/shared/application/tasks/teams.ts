@@ -58,6 +58,12 @@ export interface TeamsHost {
   createCard(taskId: string): Promise<void>;
   /** O grupo de homologação: as mensagens dele são respostas de quem testa, não pedidos. */
   homolog?: { groupChatId(): string | undefined; received(messages: readonly TeamsMessage[]): Promise<void> };
+  /**
+   * O piloto do card (18/12): antes de virar pedido, a mensagem pode ser a resposta que uma tarefa esperava ou a
+   * resposta de quem pediu ao aviso de que subiu (`true`: era, e não vira pedido); um recado sobre uma tarefa com
+   * card vira atualização do card, em "Para aprovar".
+   */
+  pilot?: { received(batch: TeamsBatch): Promise<boolean>; followUp(taskId: string, batch: TeamsBatch): Promise<void> };
 }
 
 export type TeamsActions = Pick<MaestroApi, 'refreshTeams'> & { dispose(): void };
@@ -183,6 +189,8 @@ export function teamsActions(host: TeamsHost): TeamsActions {
     const context = host.context();
     // Só conversa ("oi, tudo bem?", "pode falar?"): nem a IA é chamada. O pedido que vier depois é lido sozinho.
     if (isSmallTalk(batch.text)) return false;
+    // A resposta que uma tarefa esperava, ou a de quem pediu depois que subiu: vai para a tarefa, não vira pedido.
+    if (host.pilot && (await host.pilot.received(batch).catch(() => false))) return false;
     const item: InboxItem = { id: context.newId('in'), ...inboxInputOf(batch) };
     const quick = await quickLook(item, cardTypes);
     // Com certeza não é pedido: nem a conversa do organizador (mais cara) é feita.
@@ -203,6 +211,8 @@ export function teamsActions(host: TeamsHost): TeamsActions {
       if (read().settings.automatic && read().tasks.some((task) => task.id === organized.taskId)) {
         write(change.attachRequestToTask(read(), item.id, organized.taskId, host.context()).snapshot);
       }
+      // O recado também vai para o card (comentário e critérios novos), esperando o ok em "Para aprovar".
+      await host.pilot?.followUp(organized.taskId, batch).catch(() => undefined);
       return true;
     }
     // Um pedido do Teams sempre tem prazo: o que a mensagem disse, ou um que o Maestro dá pelo tamanho (e diz que deu).

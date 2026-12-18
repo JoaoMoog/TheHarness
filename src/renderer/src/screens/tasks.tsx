@@ -21,6 +21,7 @@ import { LooseLinksNotice, TrailButton } from '@/components/trail';
 import { TaskKind } from '@/components/task-kind';
 import { NextStep } from '@/components/next-step';
 import { RouteTrail, routeApplies } from '@/components/journey';
+import { PilotStrip } from '@/components/pilot';
 import { AgentWorking, RefreshCards, TaskAlerts, UrgentMark, useTaskAlerts } from '@/components/task-signals';
 import { WaitingChip } from '@/components/follow-ups';
 import { CardChangedPill } from '@/components/card-change';
@@ -314,6 +315,7 @@ function TaskDetail({ task, onClose }: { task: Task; onClose?: () => void }): Re
           </a>
         ) : null}
       </div>
+      <PilotStrip task={task} />
       <AgentWorking task={task} />
       <TaskAlerts task={task} alerts={alerts.get(task.id) ?? []} />
 

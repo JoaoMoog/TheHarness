@@ -630,6 +630,25 @@ export interface MaestroApi {
   proposeCardLinks(taskId: string): Promise<{ count: number; waiting?: boolean }>;
   /** "Fechar o card": o resumo final, concluir, mostrar no Azure e avisar quem pediu, num lote em "Para aprovar". */
   proposeCloseCard(taskId: string, steps: CloseStep[]): Promise<{ count: number; batchId?: string; noChatWith?: string }>;
+  /* O piloto do card (18/12, `domain/tasks/pilot`). */
+  /** Ideia 2: o resumo do card para o Copilot e o código aberto no editor (a tela copia o resumo). */
+  pilotBriefing(taskId: string): Promise<{ text: string; editor: 'vscode' | 'folder' | 'none' }>;
+  /** Ideia 4: usar a resposta que chegou (tira a pendência; o card ganha o comentário, com aprovação) ou descartar. */
+  pilotUseAnswer(taskId: string, use: boolean): Promise<{ started: boolean }>;
+  /** Ideia 5: a tarefa filha "Corrigir homologação", com o plano, em "Para aprovar". */
+  proposeHomologFix(taskId: string): Promise<{ count: number; waiting?: boolean }>;
+  /** Ideia 7: quem pediu disse que não ficou certo: vira um pedido novo, ligado ao card. */
+  pilotRedo(taskId: string): Promise<void>;
+  /** Ideia 7: a resposta de quem pediu já foi tratada (o card fechou por outro caminho). */
+  pilotHandled(taskId: string): Promise<void>;
+  /** Ideia 9: o card depende de outro sistema: esperar por ele, propor o card no board deles, ou "não depende". */
+  pilotDependency(taskId: string, systemId: string, action: 'wait' | 'card' | 'not'): Promise<{ count: number }>;
+  /** Ideia 8: esquecer um costume do rascunho. */
+  forgetDraftHabit(id: string): Promise<void>;
+  /** Ideia 10: a conversa do Teams para o resumo do "Para aprovar" (`null` desliga). */
+  setTeamsApprovals(input: { chatId: string; chatName: string } | null): Promise<void>;
+  /** Ideia 10: manda o resumo agora. */
+  sendApprovalsNow(): Promise<{ sent: boolean }>;
   /** O número ou o link do pacote H/N ou do chamado do SRE num passo da Subida (`null` tira). Vai para os cards como comentário, com aprovação. */
   setRunbookRef(input: { releaseId: string; stepId: string; text: string | null }): Promise<{ count: number }>;
   refreshCodeSessions(): Promise<void>;

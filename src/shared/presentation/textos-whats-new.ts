@@ -18,6 +18,28 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.96.0',
+    items: [
+      {
+        title: 'O card ganhou um piloto',
+        text: 'Na tarefa, uma faixa diz a próxima etapa do card e o que já está pronto para ela ("Pronto: abrir o PR", com o revisor que conhece o código). Um botão abre o VS Code com o resumo do card copiado para o Copilot. Nada sai sem o seu ok.',
+        go: { label: 'Ver as tarefas', to: { screen: 'tasks' } },
+      },
+      {
+        title: 'O Teams conversa com o card',
+        text: 'Recado novo sobre um card vira comentário e critério; a resposta da pendência destrava a tarefa, e quem some há um dia ganha uma cobrança escrita. Quem pediu confirma depois da produção: deu certo fecha o card, não deu volta como pedido.',
+      },
+      {
+        title: 'Homologação reprovada já volta com o conserto',
+        text: 'O Maestro lê o que falhou, explica, monta o plano e propõe a tarefa "Corrigir homologação" dentro do card. PR parado há um dia ganha lembrete ao revisor.',
+      },
+      {
+        title: 'Aprovar pelo Teams e rascunho que aprende',
+        text: 'No sino, ligue "Aprovar pelo Teams": o resumo do que espera o seu ok chega numa conversa e você responde "aprovar 1 3" do celular, com o Maestro aberto no computador. O rascunho de card aprende o tipo e o lugar que você costuma corrigir.',
+      },
+    ],
+  },
+  {
     version: '0.95.0',
     items: [
       {

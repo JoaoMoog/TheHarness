@@ -58,7 +58,7 @@ function picture(): Snapshot {
 
 describe('o Maestro respondendo ao Copilot do VS Code (só leitura)', () => {
   it('as ferramentas são só de leitura e respondem do que o Maestro já sabe', () => {
-    expect(READ_TOOLS.map((tool) => tool.name)).toEqual(['minhas_tarefas', 'ver_tarefa', 'o_que_sobe', 'buscar_no_cerebro']);
+    expect(READ_TOOLS.map((tool) => tool.name)).toEqual(['minhas_tarefas', 'ver_tarefa', 'card_atual', 'o_que_sobe', 'buscar_no_cerebro']);
     const snapshot = picture();
     expect(answerRead(snapshot, 'minhas_tarefas', {})!.text).toContain('#123 Extrato em PDF sem o total (Fazendo · Portal do Cliente)');
     expect(answerRead(snapshot, 'minhas_tarefas', {})!.text).not.toContain('Tela de login');
@@ -67,6 +67,7 @@ describe('o Maestro respondendo ao Copilot do VS Code (só leitura)', () => {
     expect(shown.text).toContain('## O que falta para ficar pronta');
     expect(shown.text).toContain('## Subida');
     expect(answerRead(snapshot, 'ver_tarefa', { tarefa: '999' })).toMatchObject({ isError: true });
+    expect(answerRead(snapshot, 'card_atual', { tarefa: '#123' })!.text).toContain('Extrato em PDF sem o total');
     expect(answerRead(snapshot, 'o_que_sobe', {})!.text).toContain('release/2026-12-15-1400');
     const found = answerRead(snapshot, 'buscar_no_cerebro', { texto: 'extrato pdf total' })!.text;
     expect(found).toContain('ExtratoService');

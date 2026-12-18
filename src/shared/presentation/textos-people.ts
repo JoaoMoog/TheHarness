@@ -65,7 +65,7 @@ export const peopleTexts = {
         ...(input.line && input.line !== input.title ? ['', input.line] : []),
         ...(input.howTo.length > 0 ? ['', 'É assim que usa:', ...input.howTo.map((line) => `- ${line}`)] : []),
         '',
-        'Se algo não estiver como você esperava, me avisa.',
+        'Pode conferir e me dizer se ficou como você queria? Se algo não estiver certo, é só responder aqui.',
       ].join('\n'),
     /** Na Sala, em "Para aprovar". */
     approvalTitle: (who: string) => `Avisar ${who}: chegou em produção`,

@@ -1,5 +1,6 @@
 import { FilteredFindings } from '@/components/review-findings';
 import { GuessedDue, WaitingPanel } from '@/components/follow-ups';
+import { PilotStrip } from '@/components/pilot';
 import { BugOriginPanel, TaskJourneyPanel } from '@/components/learning';
 import { SecretScanPanel } from '@/components/secret-scan';
 import { DossierPanel } from '@/components/dossier';
@@ -790,6 +791,7 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
         <ArchivedNotice task={task} />
         <WhichSystem task={task} />
         <CardChangePanel task={task} />
+        <PilotStrip task={task} />
         <WaitingPanel task={task} />
         {/* Num bug: de que entrega ele pode ter vindo. Numa entrega: os bugs ligados a ela. */}
         <BugOriginPanel task={task} />

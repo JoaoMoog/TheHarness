@@ -76,6 +76,8 @@ export interface FakeServicesOptions {
   fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; teams?: ConnectError['kind']; datadog?: ConnectError['kind']; clone?: CloneError['kind']; fix?: FixError['kind'] };
   /** As mensagens que o Teams de mentira tem nas conversas da pessoa. */
   teamsMessages?: () => TeamsMessage[];
+  /** O que a própria pessoa escreveu (a resposta ao resumo do "Para aprovar", ideia 10 do piloto). */
+  myTeamsMessages?: () => TeamsMessage[];
   /** O que o app postou no Teams de mentira (o grupo de homologação), para conferir. */
   postedToTeams?: Array<{ chatId: string; html: string; messageId: string; image?: boolean }>;
   /** A IA de mentira não muda nada ao corrigir: "Pode iniciar" termina sem mudanças. */
@@ -1896,6 +1898,31 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             model: input.model,
           };
         }
+        if (input.kind === 'card-pilot') {
+          // O exemplo: como a IA leria, pelas palavras da mensagem.
+          const said = input.message.text.toLowerCase();
+          if (input.purpose === 'reply') {
+            const bad = /(n[ãa]o (funciona|est[áa]|aparece)|erro|problema|ainda)/.test(said);
+            const good = /(ok|certo|funcionou|perfeito|show|👍|valeu)/.test(said);
+            return { answer: JSON.stringify({ fits: true, verdict: bad ? 'not-ok' : good ? 'ok' : 'unclear', why: bad ? `${input.message.from} disse que ainda não está certo.` : `${input.message.from} confirmou que ficou certo.`, acceptance: [], plan: [] }), credits: 0.1, model: input.model };
+          }
+          if (input.purpose === 'homolog-fix') {
+            const file = input.files?.[0];
+            return {
+              answer: JSON.stringify({
+                fits: true,
+                verdict: 'not-ok',
+                why: `Quem testou disse: "${input.message.text.slice(0, 140)}". O caso não ficou como o critério pede.`,
+                acceptance: [],
+                plan: ['Reproduzir o caso que quem testou contou', file ? `Ajustar a regra em ${file.split('/').pop()}` : 'Ajustar a regra do caso que falhou', 'Escrever o teste do caso e rodar os outros', 'Pedir a homologação de novo'],
+              }),
+              credits: 0.2,
+              model: input.model,
+            };
+          }
+          const extra = said.match(/(?:tamb[ée]m|e ainda|precisa(?: de)?|faltou)\s+([^.!?\n]{6,80})/);
+          return { answer: JSON.stringify({ fits: true, verdict: 'unclear', why: 'Quem pediu acrescentou algo ao pedido.', acceptance: extra ? [extra[1]!.trim().replace(/^./, (c) => c.toUpperCase())] : [], plan: [] }), credits: 0.1, model: input.model };
+        }
         if (input.kind === 'today-plan') {
           // O exemplo: primeiro o que tem sessão no VS Code, depois o urgente, como a IA faria.
           const ordered = [...input.candidates].sort((a, b) => b.sessions.length - a.sessions.length || Number(b.urgent) - Number(a.urgent));
@@ -2203,6 +2230,9 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         if (options.fail?.teams) throw new ConnectError(options.fail.teams, 'pretend failure');
         // As mensagens de mentira chegam uma vez, logo depois de conectar: a próxima leitura já não as traz.
         return (options.teamsMessages?.() ?? []).filter((message) => message.at > since);
+      },
+      async myMessagesSince({ chatId, since }) {
+        return (options.myTeamsMessages?.() ?? []).filter((message) => message.chatId === chatId && message.at > since);
       },
       async groupChats() {
         await abortable(delay * 0.3);

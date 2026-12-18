@@ -995,6 +995,20 @@ export type AssistInput =
       model: string;
     }
   | {
+      /**
+       * O piloto do card (18/12): lê uma mensagem sobre um card que já existe. `follow-up`: quem pediu mandou algo
+       * novo (vira critério?); `reply`: respondeu ao aviso de que subiu (ficou ok?); `homolog-fix`: a homologação
+       * reprovou (o que deu errado e o plano do conserto). Só o card e a mensagem; nenhum código.
+       */
+      kind: 'card-pilot';
+      purpose: 'follow-up' | 'reply' | 'homolog-fix';
+      task: { title: string; summary: string; acceptance: string[] };
+      message: { from: string; text: string };
+      /** Onde a pré-validação achou que mexer (só caminhos), para o plano do conserto. */
+      files?: string[];
+      model: string;
+    }
+  | {
       /** "PR pequeno": um PR grande demais, e como dividi-lo em partes que sobem sozinhas. Só os nomes e o tamanho dos arquivos; nenhum código. */
       kind: 'split-pr';
       task: { title: string; summary: string; acceptance: string[] };
@@ -1482,6 +1496,11 @@ export interface TeamsService {
    * e o pedido fica só com o link.
    */
   fileOf?(input: { url: string; signal?: AbortSignal }): Promise<{ bytes: Uint8Array } | null>;
+  /**
+   * O piloto, ideia 10 (18/12): o que a PRÓPRIA pessoa escreveu numa conversa depois de `since` (as respostas
+   * dela ao resumo do "Para aprovar"). Só nesta conversa; as das outras pessoas ficam de fora.
+   */
+  myMessagesSince?(input: { chatId: string; since: string; signal?: AbortSignal }): Promise<TeamsMessage[]>;
   /**
    * As conversas em grupo da pessoa (sem chat de reunião), para escolher o
    * grupo de homologação. As mais recentes primeiro.

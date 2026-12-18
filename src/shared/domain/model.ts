@@ -1,3 +1,4 @@
+import type { DraftHabit, TeamsApprovals } from './tasks/pilot';
 import type { TeamRoster } from './delivery/team-view';
 import type { ReorgMemory } from './tasks/reorganize';
 import type { SessionDecision } from './vscode/sessions';
@@ -192,6 +193,12 @@ export interface Settings {
   trailProposed?: string[];
   /** O card que se mantém em dia (ideia 12): os momentos já propostos ("tarefa:andamento:passos"), os últimos 200. */
   storyProposed?: string[];
+  /** O piloto do card (18/12): prepara a próxima etapa de cada card e lê as respostas no Teams. Ausente: ligado; `false` desliga. */
+  pilot?: boolean;
+  /** O piloto: os costumes aprendidos do que a pessoa corrige no rascunho do card (ideia 8). */
+  draftHabits?: DraftHabit[];
+  /** O piloto: a conversa do Teams onde vai o resumo do "Para aprovar" (ideia 10). Ausente: desligado. */
+  teamsApprovals?: TeamsApprovals;
   /** Cards que chegam prontos (ideias 1 e 2): o Maestro prepara rascunhos sozinho. Ausente: ligado; `false` desliga. */
   cardDraftsAhead?: boolean;
   /** Os pedidos, sessões e reuniões que já viraram rascunho ("teams:id", "vscode:id", "meeting:id"), os últimos 300. */

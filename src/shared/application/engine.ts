@@ -84,6 +84,7 @@ import { riskActions } from './delivery/risk';
 import { releaseContentsActions } from './delivery/release-contents';
 import { taskCommitsActions } from './tasks/task-commits';
 import { trailActions } from './tasks/trail';
+import { pilotActions } from './tasks/pilot';
 import { startActions } from './tasks/start';
 import { codeReviewActions } from './review/code-review';
 import { connectedActions } from './connections/connected';
@@ -634,6 +635,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     await datadog.tick().catch(() => undefined);
     // O grupo de homologação só precisa do Teams: posta o que chegou em homologação e lê os 👍 e as planilhas.
     await homolog.tick().catch(() => undefined);
+    // O piloto do card: cobranças, lembretes do PR, o conserto da homologação e o resumo para aprovar pelo Teams.
+    await pilot.tick().catch(() => undefined);
     // O lembrete da mensagem de status e o custo da AWS não precisam do Azure.
     await warRoom.tick().catch(() => undefined);
     await awsCost.tick().catch(() => undefined);
@@ -706,6 +709,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // O agente do Teams: as mensagens novas viram pedidos (e tarefas, com o Automático) sozinhas.
   const teams = teamsActions({
     homolog,
+    // O piloto do card: a resposta que a tarefa esperava e o recado sobre um card que já existe.
+    pilot: { received: (batch) => pilot.teamsReceived(batch), followUp: (taskId, batch) => pilot.followUp(taskId, batch) },
     read: () => snapshot,
     write: update,
     context,
@@ -764,6 +769,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     refreshCards: () => cards.refreshCards(),
   };
   const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries), linkArtifacts: (taskId, links) => trail.linkArtifacts(taskId, links), createDraft: (request) => cardsAhead.approveDraft(request), updateStory: (request) => cardsAhead.updateStory(request) });
+  // O piloto do card (18/12): a próxima etapa pronta, as respostas do Teams, o conserto da homologação e o resumo para aprovar.
+  const pilot = pilotActions({ read: () => snapshot, write: update, context, services, approve: (id) => chat.approveChatRequest(id), refuse: (id) => chat.refuseChatRequest(id), openEditor: (taskId) => start.openTaskInEditor(taskId), startSolve: (taskId) => solve.startSolve(taskId) });
   const reorganize = reorganizeActions({ ...reorganizeHost, approve: (requestId) => chat.approveChatRequest(requestId) });
   const habits = habitsActions({ read: () => snapshot, write: update, context, services });
   // IA que pensa antes (a especificação, o pré-mortem) e ver o tempo (arquivos quentes, a previsão).
@@ -1085,6 +1092,15 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     proposeCardLinks: trail.proposeCardLinks,
     proposeCloseCard: trail.proposeCloseCard,
     setRunbookRef: trail.setRunbookRef,
+    pilotBriefing: pilot.pilotBriefing,
+    pilotUseAnswer: pilot.pilotUseAnswer,
+    proposeHomologFix: pilot.proposeHomologFix,
+    pilotRedo: pilot.pilotRedo,
+    pilotHandled: pilot.pilotHandled,
+    pilotDependency: pilot.pilotDependency,
+    forgetDraftHabit: pilot.forgetDraftHabit,
+    setTeamsApprovals: pilot.setTeamsApprovals,
+    sendApprovalsNow: pilot.sendApprovalsNow,
     makeIncidentCard: incidents.makeIncidentCard,
     ignoreIncident: incidents.ignoreIncident,
     openWarRoom: warRoom.openWarRoom,

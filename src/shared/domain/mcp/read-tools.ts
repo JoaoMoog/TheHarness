@@ -7,6 +7,7 @@ import { doneReport, doneListsOf } from '../quality/done';
 import { prLimitOf } from '../quality/rules';
 import { RELEASE_ACTIVE } from '../delivery/release';
 import { CARD_APP_URI, cardFacts, type CardFacts } from './card-app';
+import { briefingOf } from '../tasks/pilot';
 
 /**
  * O que o Copilot do VS Code (ou qualquer cliente MCP) pode perguntar ao
@@ -49,6 +50,17 @@ export const READ_TOOLS: readonly ReadTool[] = [
     app: CARD_APP_URI,
   },
   {
+    name: 'card_atual',
+    title: 'O resumo do card para começar',
+    description:
+      'O resumo do card em que a pessoa está trabalhando (ou do card pedido), pronto para o agente começar: o que foi pedido, critérios de aceite, branch, onde mexer, arquivos que mais quebram, especificação e onde parou. Use antes de mexer no código de uma tarefa.',
+    inputSchema: {
+      type: 'object',
+      properties: { tarefa: { type: 'string', description: 'O número do card, o id da tarefa ou parte do título. Sem ele: a tarefa atual no Maestro.' } },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'o_que_sobe',
     title: 'O que sobe para produção',
     description: 'Lista as Subidas para produção em andamento ou agendadas: quando, a situação e as tarefas de cada uma.',
@@ -79,7 +91,7 @@ export interface ReadAnswer {
   structured?: CardFacts;
 }
 
-type ReadSnapshot = Pick<Snapshot, 'tasks' | 'systems' | 'repositories' | 'releases' | 'brain' | 'settings' | 'variables'>;
+type ReadSnapshot = Pick<Snapshot, 'tasks' | 'systems' | 'repositories' | 'releases' | 'brain' | 'settings' | 'variables'> & Partial<Pick<Snapshot, 'hotspots' | 'focus'>>;
 
 const MAX_TASKS = 30;
 const MAX_NOTES = 8;
@@ -206,6 +218,14 @@ function searchBrain(snapshot: ReadSnapshot, args: Record<string, unknown>): Rea
   };
 }
 
+/** O piloto do card, ideia 2 (18/12): o resumo do card para o agente do VS Code começar. */
+function currentCard(snapshot: ReadSnapshot, given: Record<string, unknown>): ReadAnswer {
+  const said = typeof given['tarefa'] === 'string' ? given['tarefa'] : '';
+  const task = said ? findTask(snapshot.tasks, said) : snapshot.tasks.find((each) => each.id === snapshot.focus?.taskId);
+  if (!task) return { text: said ? `Não achei a tarefa "${said}" no Maestro.` : 'Nenhuma tarefa está aberta agora no Maestro. Diga o número do card.', isError: true };
+  return { text: briefingOf(task, snapshot), isError: false };
+}
+
 /** Responde uma ferramenta pelo nome. `undefined` quando a ferramenta não existe. Segredos nunca saem. */
 export function answerRead(snapshot: ReadSnapshot, name: string, args: unknown): ReadAnswer | undefined {
   const given = typeof args === 'object' && args !== null && !Array.isArray(args) ? (args as Record<string, unknown>) : {};
@@ -214,6 +234,8 @@ export function answerRead(snapshot: ReadSnapshot, name: string, args: unknown):
       ? myTasks(snapshot, given)
       : name === 'ver_tarefa'
         ? showTask(snapshot, given)
+        : name === 'card_atual'
+          ? currentCard(snapshot, given)
         : name === 'o_que_sobe'
           ? whatShips(snapshot)
           : name === 'buscar_no_cerebro'

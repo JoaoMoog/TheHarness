@@ -1,3 +1,4 @@
+import type { DraftPick } from './pilot';
 import type { AttachedFile, CapturedImage, Task } from './model';
 import { readFiles } from './attachments';
 import { plain } from '../chat/intent';
@@ -56,6 +57,8 @@ export interface SpokenCard {
   found?: string[];
   /** O que faltou no pedido (ideia 11): até 3 perguntas, com respostas prontas para clicar. */
   questions?: SpokenQuestion[];
+  /** O costume da pessoa que o Maestro aplicou neste card (ideia 8 do piloto): o tipo ou o card de cima de sempre. */
+  learned?: { habitId: string; text: string };
 }
 
 /** Uma tarefa técnica dentro do card: vira um card do tipo Task, filho dele. */
@@ -97,6 +100,8 @@ export interface SpokenDraft {
   said: string;
   systemId?: string;
   cards: SpokenCard[];
+  /** O que a IA (e os costumes) escolheram em cada card antes de a pessoa mexer: comparado no "Criar", vira costume (`domain/tasks/pilot`). */
+  picked?: DraftPick;
   /** O rascunho partiu de um card já escrito (tarefa, pedido, sessão do VS Code), não de uma fala. */
   known?: true;
   /** `kept`: o card veio pronto do que a tarefa (ou o pedido entendido) já dizia, sem perguntar à IA. */

@@ -1,4 +1,4 @@
-import { ArrowRight, ListChecks, ShieldCheck, SquarePen } from 'lucide-react';
+import { ArrowRight, ListChecks, Send, ShieldCheck, SquarePen } from 'lucide-react';
 import { Fragment, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { dismissKeyOf, forApproval } from '@shared/domain/control/room';
@@ -9,7 +9,8 @@ import { autoModeOf } from '@shared/domain/ai/autopilot';
 import { variableValue } from '@shared/domain/connections/variables';
 import { pageOf } from '@shared/kernel/page';
 import { timeAgo } from '@shared/presentation/format/dates';
-import { Button, Disclosure, Switch, cx } from '@/components/kit';
+import { Button, Disclosure, Select, Switch, cx } from '@/components/kit';
+import { SELF_CHAT_ID } from '@shared/domain/tasks/pilot';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Pager } from '@/components/pager';
 import { approvalRowKey, useApprovalLine } from '@/screens/control/approvals';
@@ -213,6 +214,7 @@ export function ApprovalInbox(): ReactNode {
           <Pager label={k.tab} page={shown} onPage={setPage} />
         </>
       )}
+      <TeamsApprovalsBox />
       <AloneList />
     </div>
   );
@@ -268,6 +270,86 @@ function AloneList(): ReactNode {
           </li>
         ))}
       </ul>
+    </Disclosure>
+  );
+}
+
+/**
+ * Ideia 10: aprovar pelo Teams. O Maestro manda um resumo numerado numa conversa
+ * escolhida (a conversa consigo mesmo por padrão) e lê "aprovar 1 3" de volta;
+ * só com o Maestro aberto no computador.
+ */
+function TeamsApprovalsBox(): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const p = t.pilot.teams;
+  const id = useId();
+  const current = snapshot.settings.teamsApprovals;
+  const teamsOn = snapshot.connections.some((connection) => connection.id === 'teams' && connection.status === 'connected');
+  const [chats, setChats] = useState<Array<{ id: string; name: string }> | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function load(): Promise<void> {
+    if (chats || !teamsOn) return;
+    try {
+      setChats((await api.homologGroups()).map((group) => ({ id: group.id, name: group.name })));
+    } catch {
+      setChats([]);
+    }
+  }
+
+  async function choose(chatId: string): Promise<void> {
+    if (!chatId) {
+      await api.setTeamsApprovals(null);
+      return;
+    }
+    const name = chatId === SELF_CHAT_ID ? p.self : (chats?.find((chat) => chat.id === chatId)?.name ?? chatId);
+    await api.setTeamsApprovals({ chatId, chatName: name });
+  }
+
+  async function sendNow(): Promise<void> {
+    setBusy(true);
+    try {
+      const { sent } = await api.sendApprovalsNow();
+      notify(sent ? p.sent : p.nothing);
+    } catch {
+      notify(t.control.approvals.failed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const options = [{ id: SELF_CHAT_ID, name: p.self }, ...(chats ?? []).filter((chat) => chat.id !== SELF_CHAT_ID)];
+  if (current && !options.some((each) => each.id === current.chatId)) options.push({ id: current.chatId, name: current.chatName });
+
+  return (
+    <Disclosure
+      className="border-t border-border pt-3"
+      summary={
+        <span className="flex flex-wrap items-baseline gap-x-2" data-testid="teams-approvals">
+          <span className="font-medium text-foreground">{p.title}</span>
+          <span className="text-caption">{current ? p.on(current.chatName) : p.off}</span>
+        </span>
+      }
+    >
+      <p className="mb-2 text-caption text-muted-foreground">{teamsOn ? p.hint : p.needsTeams}</p>
+      {teamsOn ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <label htmlFor={`${id}-chat`} className="sr-only">
+            {p.pick}
+          </label>
+          <Select id={`${id}-chat`} value={current?.chatId ?? ''} onFocus={() => void load()} onChange={(event) => void choose(event.target.value).catch(() => notify(t.control.approvals.failed))} wrapperClassName="min-w-56 flex-1">
+            <option value="">{p.off}</option>
+            {options.map((chat) => (
+              <option key={chat.id} value={chat.id}>
+                {chat.name}
+              </option>
+            ))}
+          </Select>
+          <Button size="sm" variant="secondary" disabled={!current} busy={busy} icon={<Send aria-hidden className="size-3.5" />} onClick={() => void sendNow()}>
+            {p.sendNow}
+          </Button>
+        </div>
+      ) : null}
     </Disclosure>
   );
 }

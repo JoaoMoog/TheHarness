@@ -1,3 +1,4 @@
+import type { TaskPilot } from './pilot';
 import type { RequestTriage } from '../ai/decisions';
 import type { TaskSpec } from '../ai/spec';
 import type { TaskSecurity } from '../quality/security-alerts';
@@ -327,6 +328,8 @@ export interface Task {
   security?: TaskSecurity;
   /** O que já foi ligado no próprio card do Azure, na parte "Desenvolvimento" (`domain/tasks/trail` artifactKey). */
   trailSent?: string[];
+  /** O piloto do card (18/12): respostas lidas, cobranças propostas, o conserto da homologação (`domain/tasks/pilot`). */
+  pilot?: TaskPilot;
   /** Concluída há muito tempo: o que os agentes fizeram nela foi para o arquivo (`domain/tasks/archive`). */
   archivedAt?: string;
   /** Quando a pessoa trouxe de volta do arquivo: fica inteira por um tempo. */

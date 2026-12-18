@@ -1,3 +1,4 @@
+import { readDraftHabits, readTaskPilot, readTeamsApprovals } from '../domain/tasks/pilot';
 import { readAgentSolve } from '../domain/ai/agent-solve';
 import { readFiles } from '../domain/tasks/attachments';
 import { readReorgMemory } from '../domain/tasks/reorganize';
@@ -860,6 +861,7 @@ function task(entry: unknown): Task[] {
       solve: readAgentSolve(entry['solve']),
       resume: taskResume(entry['resume']),
       trailSent: Array.isArray(entry['trailSent']) ? entry['trailSent'].filter((key): key is string => typeof key === 'string' && key.length < 400).slice(-200) : undefined,
+      pilot: readTaskPilot(entry['pilot']),
     } satisfies Task),
   ];
 }
@@ -1257,6 +1259,9 @@ export function readSettings(value: unknown): Settings {
       ? { storyProposed: value['storyProposed'].filter((key): key is string => typeof key === 'string' && key.length < 300).slice(0, 200) }
       : {}),
     ...(value['cardDraftsAhead'] === false ? { cardDraftsAhead: false } : {}),
+    ...(value['pilot'] === false ? { pilot: false } : {}),
+    ...(readDraftHabits(value['draftHabits']).length > 0 ? { draftHabits: readDraftHabits(value['draftHabits']) } : {}),
+    ...(readTeamsApprovals(value['teamsApprovals']) ? { teamsApprovals: readTeamsApprovals(value['teamsApprovals'])! } : {}),
     ...(Array.isArray(value['draftedSources'])
       ? { draftedSources: value['draftedSources'].filter((key): key is string => typeof key === 'string' && key.length < 400).slice(0, 300) }
       : {}),

@@ -619,6 +619,31 @@ function SystemReason({ why }: { why: SystemWhy | 'switched' }): ReactNode {
 }
 
 /** Um card do rascunho: tipo, título, descrição, critérios (recolhidos) e onde fica. */
+/** Ideia 8: o rascunho já veio com um costume aprendido das correções; um clique esquece. */
+function LearnedChip({ card, onChange }: { card: SpokenCard; onChange: (next: SpokenCard) => void }): ReactNode {
+  const { api, notify } = useApp();
+  const learned = card.learned;
+  if (!learned) return null;
+  const forget = (): void => {
+    const { learned: _gone, ...rest } = card;
+    onChange(rest);
+    void api.forgetDraftHabit(learned.habitId).then(() => notify(t.pilot.forgot));
+  };
+  return (
+    <button
+      type="button"
+      onClick={forget}
+      title={t.pilot.learnedHint(learned.text)}
+      aria-label={t.pilot.learnedHint(learned.text)}
+      className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-caption font-medium text-foreground hover:bg-accent/70"
+      data-testid="spoken-learned"
+    >
+      <Sparkles aria-hidden className="size-3" />
+      {t.pilot.learned}
+    </button>
+  );
+}
+
 function CardEditor({
   card,
   index,
@@ -654,6 +679,7 @@ function CardEditor({
               {s.proposed}
             </span>
           ) : null}
+          {card.learned ? <LearnedChip card={card} onChange={onChange} /> : null}
         </h3>
         {single ? null : <Button size="sm" variant="ghost" aria-label={`${s.remove}: ${s.card(index + 1)}`} onClick={onRemove} icon={<Trash2 aria-hidden className="size-4" />} />}
       </div>

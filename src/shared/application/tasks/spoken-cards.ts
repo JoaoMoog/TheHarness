@@ -1,3 +1,4 @@
+import { learnHabits, pickOf, withHabits } from '../../domain/tasks/pilot';
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import { withOutsideSpend } from '../../domain/costs/spend-log';
 import { monthAllowance } from '../../domain/costs/budget';
@@ -185,7 +186,12 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
         const sum = tasksHours(tasks);
         return { ...withPeople, tasks, hours: Math.max(withPeople.hours ?? 0, sum) };
       };
-      const completed = (draft: SpokenDraft): SpokenDraft => ({ ...draft, cards: draft.cards.map(complete) });
+      // Os costumes da pessoa (ideia 8 do piloto): o tipo e o card de cima que ela sempre escolhe nesses cards.
+      // O que ficou escolhido antes de ela mexer vai junto, para o "Criar" ver o que ela corrigiu.
+      const completed = (draft: SpokenDraft): SpokenDraft => {
+        const cards = withHabits(draft.cards.map(complete), read().settings.pilot === false ? [] : read().settings.draftHabits, draft);
+        return { ...draft, cards, picked: pickOf(cards) };
+      };
       const ai = snapshot.features.ai ? aiOf(services, snapshot) : null;
       const month = monthAllowance(snapshot, new Date(now()));
       const rules = (noAi: NonNullable<SpokenDraft['noAi']>): SpokenDraft => completed({ ...base, cards: plainSpokenCards(said, types), by: 'rules', noAi });
@@ -272,6 +278,12 @@ export function spokenCardsActions(host: SpokenCardsHost): SpokenCardsActions {
     async createSpokenCards(draft) {
       const cards = cleanSpokenCards(draft.cards);
       if (cards.length === 0) throw new Error(t.spoken.nothing);
+      // O que a pessoa corrigiu no rascunho (o tipo, o card de cima) vira costume para a próxima vez.
+      if (draft.picked && read().settings.pilot !== false) {
+        const latest = read();
+        const habits = learnHabits(draft, draft.cards, latest.settings.draftHabits ?? [], now(), () => globalThis.crypto.randomUUID());
+        if (JSON.stringify(habits) !== JSON.stringify(latest.settings.draftHabits ?? [])) write({ ...latest, settings: { ...latest.settings, draftHabits: habits } });
+      }
       const where = draft.goes === 'azure' ? whereOf(draft.systemId) : null;
       if (draft.goes === 'azure' && !where) throw new Error(t.spoken.noAzure);
       const parentTitle = (card: (typeof cards)[number]): string | undefined =>
