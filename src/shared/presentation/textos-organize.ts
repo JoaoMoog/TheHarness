@@ -41,6 +41,14 @@ export const organizeTexts = {
     moreHint: 'As outras ações da Sala. Todas também estão no Ctrl K.',
     /** Os grupos de "Mais ações", para achar pelo assunto. */
     moreGroups: { release: 'Subir e pipelines', time: 'Seu tempo', look: 'Olhar e entender' },
+    /** O tamanho de cada bloco, pelo canto de baixo (0.103.0). */
+    resize: {
+      handle: (name: string) => `Mudar o tamanho: ${name.split(' · ')[0]}`,
+      hint: 'Arraste para aumentar ou diminuir. Dois cliques voltam ao tamanho de sempre.',
+      keys: 'Setas mudam o tamanho; Home volta ao de sempre.',
+      reset: (name: string) => `Tamanho de sempre: ${name.split(' · ')[0]}`,
+      names: { esteira: 'Esteira', subidas: 'Subidas', side: 'Coluna da esquerda', current: 'Tarefa atual', today: 'Tarefas de hoje' } as Record<string, string>,
+    },
   },
   keys: {
     title: 'Atalhos de teclado',

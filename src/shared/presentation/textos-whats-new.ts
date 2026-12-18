@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.103.0',
+    items: [
+      {
+        title: 'Cada bloco da Sala do tamanho que você quiser',
+        text: 'Arraste o canto de baixo, à direita, de qualquer bloco (o Agora, a Saúde, a esteira, a coluna da esquerda) para aumentar ou diminuir. O app lembra. Dois cliques no canto, ou o botão de voltar ao lado dele, devolvem o tamanho de sempre.',
+        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.102.1',
     items: [
       {

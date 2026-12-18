@@ -8,6 +8,7 @@ import { canCollapse, hiddenCount, ownBlocks, visibleBlocks } from '@shared/doma
 import type { RoomBlockId } from '@shared/domain/control/layout';
 import { ROOM_ROLES, layoutForRole, matchesRole, shouldAskRole } from '@shared/domain/control/roles';
 import { WhatISee, roleLayout } from '@/components/what-i-see';
+import { SizedBlock, resetBlockSizes } from '@/components/sized-block';
 import { Button, Modal, cx, useDismiss } from '@/components/kit';
 import { useNow } from '@/components/now';
 import { useApp } from '@/lib/app';
@@ -39,6 +40,9 @@ import { emptyCause } from '@shared/domain/help/empty';
 import { DoneTodayLine, LaterLine, OrderChangeLine, ParkedLine, ProductionLine, TodayList, WholeRoomToggle, useOneThing, useWholeRoom } from '@/components/thread';
 
 /* --------------------------------------------------------------------- a tela */
+
+/** Os nomes, para o canto de tamanho, do que não é bloco da lista da Sala (a esteira, as subidas, a tarefa atual). */
+const sizeNames = t.organize.room.resize.names;
 
 /** Cada bloco recebe os outros blocos que estão na Sala: a Saúde só oferece a aba do Datadog se ela também foi escolhida. */
 const ROOM_BLOCK_VIEW: Record<RoomBlockId, (props: { shown: readonly RoomBlockId[] }) => ReactNode> = {
@@ -132,7 +136,12 @@ export function RoomLayoutDialog(): ReactNode {
       width="lg"
       footer={
         <>
-          <Button variant="ghost" icon={<RotateCcw aria-hidden className="size-4" />} onClick={() => change((current) => roleLayout(current))}>
+          <Button variant="ghost" icon={<RotateCcw aria-hidden className="size-4" />}
+            onClick={() => {
+              change((current) => roleLayout(current));
+              resetBlockSizes();
+            }}
+          >
             {layout.role ? w.resetRole : w.reset}
           </Button>
           <DoneButton />
@@ -161,14 +170,22 @@ function DoneButton(): ReactNode {
  * Um bloco da Sala. Os da área principal recolhem com um clique (a setinha no
  * canto) e o app lembra; recolhido, vira uma linha com o nome e "Mostrar".
  */
-function RoomBlock({ block, shown = [] }: { block: RoomBlockId; shown?: readonly RoomBlockId[] }): ReactNode {
+function RoomBlock({ block, shown = [], sized = true }: { block: RoomBlockId; shown?: readonly RoomBlockId[]; sized?: boolean }): ReactNode {
   const View = ROOM_BLOCK_VIEW[block];
   const [collapsed, setCollapsed] = useRememberedFlag(`sala-recolhido:${block}`);
   // Acabou de voltar (Mostrar): entra devagar, para a pessoa ver onde ele apareceu.
   const [justShown, setJustShown] = useState(false);
   const r = t.organize.room;
   const name = t.roomLayout.block[block];
-  if (!canCollapse(block)) return <View shown={shown} />;
+  if (!canCollapse(block)) {
+    return sized ? (
+      <SizedBlock id={block} name={name}>
+        <View shown={shown} />
+      </SizedBlock>
+    ) : (
+      <View shown={shown} />
+    );
+  }
   if (collapsed) {
     return (
       <section aria-label={name} data-collapsed-block={block} onPointerDownCapture={() => markBlockUsed(block)} className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong bg-card/40 px-4 py-2">
@@ -183,21 +200,32 @@ function RoomBlock({ block, shown = [] }: { block: RoomBlockId; shown?: readonly
       </section>
     );
   }
+  const collapse = (
+    <button
+      type="button"
+      data-collapse
+      aria-label={r.collapse(name)}
+      aria-expanded
+      title={r.collapse(name)}
+      onClick={() => setCollapsed(true)}
+      className="absolute top-2.5 right-2.5 z-20 grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      <ChevronUp aria-hidden className="size-4" />
+    </button>
+  );
   return (
     // Um clique dentro do bloco conta como uso (a limpeza sugerida só oferece esconder o que ninguém toca).
     <div data-room-block={block} data-just-shown={justShown || undefined} onPointerDownCapture={() => markBlockUsed(block)} className="relative min-w-0">
-      <View shown={shown} />
-      <button
-        type="button"
-        data-collapse
-        aria-label={r.collapse(name)}
-        aria-expanded
-        title={r.collapse(name)}
-        onClick={() => setCollapsed(true)}
-        className="absolute top-2.5 right-2.5 grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-      >
-        <ChevronUp aria-hidden className="size-4" />
-      </button>
+      {sized ? (
+        <SizedBlock id={block} name={name} overlay={collapse}>
+          <View shown={shown} />
+        </SizedBlock>
+      ) : (
+        <>
+          <View shown={shown} />
+          {collapse}
+        </>
+      )}
     </div>
   );
 }
@@ -208,22 +236,32 @@ function RoomBlock({ block, shown = [] }: { block: RoomBlockId; shown?: readonly
 function SideColumn({ blocks }: { blocks: readonly RoomBlockId[] }): ReactNode {
   const [tab, setTab] = useRemembered('sala-coluna', blocks);
   const r = t.organize.room;
-  if (blocks.length === 1) return <RoomBlock block={blocks[0]!} />;
+  // A coluna inteira muda de tamanho junto: a largura vai para a grade da Sala (0.103.0).
+  const sideName = r.resize.names.side!;
+  if (blocks.length === 1) {
+    return (
+      <SizedBlock id="side" name={sideName} column>
+        <RoomBlock block={blocks[0]!} sized={false} />
+      </SizedBlock>
+    );
+  }
   return (
-    <Tabs value={tab} onValueChange={(value) => setTab(value as RoomBlockId)} className="flex min-w-0 flex-col gap-3">
-      <TabsList aria-label={r.sideLabel} data-tour="sideTabs" className="h-9 shrink-0 overflow-x-auto [scrollbar-width:none]">
+    <SizedBlock id="side" name={sideName} column>
+      <Tabs value={tab} onValueChange={(value) => setTab(value as RoomBlockId)} className="flex min-w-0 flex-col gap-3">
+        <TabsList aria-label={r.sideLabel} data-tour="sideTabs" className="h-9 shrink-0 overflow-x-auto [scrollbar-width:none]">
+          {blocks.map((block) => (
+            <TabsTrigger key={block} value={block} data-side-tab={block} onClick={() => markBlockUsed(block)} className="shrink-0 whitespace-nowrap">
+              {r.side[block] ?? t.roomLayout.block[block]}
+            </TabsTrigger>
+          ))}
+        </TabsList>
         {blocks.map((block) => (
-          <TabsTrigger key={block} value={block} data-side-tab={block} onClick={() => markBlockUsed(block)} className="shrink-0 whitespace-nowrap">
-            {r.side[block] ?? t.roomLayout.block[block]}
-          </TabsTrigger>
+          <TabsContent key={block} value={block} className="min-w-0">
+            <RoomBlock block={block} sized={false} />
+          </TabsContent>
         ))}
-      </TabsList>
-      {blocks.map((block) => (
-        <TabsContent key={block} value={block} className="min-w-0">
-          <RoomBlock block={block} />
-        </TabsContent>
-      ))}
-    </Tabs>
+      </Tabs>
+    </SizedBlock>
   );
 }
 
@@ -242,10 +280,22 @@ function OneThingRoom({ task }: { task?: Task }): ReactNode {
       <OrderChangeLine />
       <ParkedLine />
       <BeforeStartLine />
-      <EsteiraBoard />
-      <ReleaseStrip />
-      {task ? <CurrentTask task={task} single /> : <p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">{t.foco.room.nothing}</p>}
-      <TodayList />
+      <SizedBlock id="esteira" name={sizeNames.esteira!}>
+        <EsteiraBoard />
+      </SizedBlock>
+      <SizedBlock id="subidas" name={sizeNames.subidas!}>
+        <ReleaseStrip />
+      </SizedBlock>
+      {task ? (
+        <SizedBlock id="current" name={sizeNames.current!}>
+          <CurrentTask task={task} single />
+        </SizedBlock>
+      ) : (
+        <p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">{t.foco.room.nothing}</p>
+      )}
+      <SizedBlock id="today" name={sizeNames.today!}>
+        <TodayList />
+      </SizedBlock>
       <LaterLine />
       <DoneTodayLine />
     </div>
@@ -310,8 +360,12 @@ export function ControlRoomScreen(): ReactNode {
         <>
           <RoleQuestion />
           <NoticeBanner />
-          <EsteiraBoard />
-          <ReleaseStrip />
+          <SizedBlock id="esteira" name={sizeNames.esteira!}>
+            <EsteiraBoard />
+          </SizedBlock>
+          <SizedBlock id="subidas" name={sizeNames.subidas!}>
+            <ReleaseStrip />
+          </SizedBlock>
           <SetupBanner />
           <FocusSummary />
           {starting ? null : <PinnedBlocks />}
@@ -322,7 +376,7 @@ export function ControlRoomScreen(): ReactNode {
             // Com as tarefas na esquerda, o resto (o "Agora" no fim) fica na coluna da direita, ao lado delas:
             // embaixo, a largura toda, deixava um buraco grande ao lado da lista de tarefas (0.86.0).
             return (
-              <div className={cx('grid grid-cols-1 items-start gap-4', side.length > 0 && right.length > 0 && 'xl:grid-cols-[minmax(22rem,30rem)_minmax(0,1fr)]')}>
+              <div data-room-grid className={cx('grid grid-cols-1 items-start gap-4', side.length > 0 && right.length > 0 && 'xl:grid-cols-[var(--sala-esquerda,minmax(22rem,30rem))_minmax(0,1fr)]')}>
                 {side.length > 0 ? (
                   <div className="flex min-w-0 flex-col gap-4">
                     <SideColumn blocks={side} />

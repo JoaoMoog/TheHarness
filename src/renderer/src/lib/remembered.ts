@@ -92,3 +92,17 @@ export function useFold(key: string, defaultOpen: boolean): [boolean, (open: boo
 export function setFolds(keys: readonly string[], open: boolean): void {
   for (const key of keys) writeRemembered(key, open ? 'aberto' : 'fechado');
 }
+
+/** Esquece de uma vez todas as escolhas que começam com `prefix`, como os tamanhos dos blocos da Sala. */
+export function forgetRemembered(prefix: string): void {
+  const keys = new Set<string>([...memory.keys()].filter((key) => key.startsWith(prefix)));
+  try {
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const stored = localStorage.key(index);
+      if (stored?.startsWith(PREFIX + prefix)) keys.add(stored.slice(PREFIX.length));
+    }
+  } catch {
+    // Sem armazenamento, só a memória desta sessão.
+  }
+  for (const key of keys) writeRemembered(key, null);
+}
