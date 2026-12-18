@@ -24,6 +24,10 @@ export const clarezaTexts = {
     failed: 'Pipelines falhando',
     testing: 'Em homologação',
     next: 'Próxima subida',
+    datadog: 'Serviços no Datadog',
+    datadogAlert: (count: number) => plural(count, '1 em alerta', `${count} em alerta`),
+    datadogOf: (total: number) => plural(total, 'de 1 serviço', `de ${total} serviços`),
+    datadogNone: 'sem leitura ainda',
     urgent: (count: number) => plural(count, '1 urgente', `${count} urgentes`),
     allGood: 'tudo certo',
     none: 'nada',
@@ -38,6 +42,7 @@ export const clarezaTexts = {
       failed: 'Ver as pipelines',
       testing: 'Abrir as subidas',
       next: 'Abrir as subidas',
+      datadog: 'Ver os serviços no Datadog',
     },
   },
   /**

@@ -16,7 +16,7 @@ test('só há os perfis Analista e Líder; escolher Líder monta a Sala do líde
   await page.getByRole('button', { name: 'O que eu vejo' }).click();
   const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
   await expect(dialog.getByRole('radio', { name: 'Líder' })).toBeChecked();
-  await dialog.getByRole('switch', { name: 'Serviços no Datadog' }).click();
+  await dialog.getByRole('switch', { name: 'Custo da AWS' }).click();
   await expect(dialog.getByText('Sala do líder, ajustada por você')).toBeVisible();
 });
 

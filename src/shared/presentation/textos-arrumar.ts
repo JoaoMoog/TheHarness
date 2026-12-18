@@ -37,7 +37,7 @@ export const functionsTexts = {
     quality: 'O que falta antes da homologação, gargalos e bugs que voltaram, em Inteligência.',
     environments: 'O que está em cada ambiente, em Entregas.',
     incidents: 'O aviso de erro em produção no alto da Sala.',
-    datadog: 'Os monitores do Datadog, na Sala.',
+    datadog: 'O indicador dos serviços no Datadog, no alto da Sala.',
     team: 'As branches dos colegas, na coluna da Sala.',
     voice: 'O botão de microfone nas caixas de texto.',
   } satisfies Record<AppFunctionId, string>,

@@ -25,10 +25,15 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.118.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.119.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.119.0
+
+- **A Sala ficou arrumada e fixa.** Cada cartão tem o seu lugar. No monitor grande são três colunas: ambientes e próximas subidas, o "Agora" e o time. No notebook o time fica embaixo das subidas. Mover os cartões à mão saiu; aumentar e diminuir pelo canto continua.
+- **Serviços no Datadog virou um número.** No alto da Sala, ao lado dos outros indicadores: quantos serviços pedem atenção e quantos estão em alerta. Um clique abre a lista inteira.
 
 ### 0.118.0
 
@@ -37,10 +42,6 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 ### 0.117.1
 
 - **O Cérebro abre com "Meus boards" escolhido.** Com um board escolhido no cabeçalho, o Cérebro ficava todo branco. Agora ele abre com as notas dos sistemas do seu board. E se alguma tela der erro, aparece um aviso no lugar dela, com "Tentar de novo", em vez de a tela ficar branca.
-
-### 0.117.0
-
-- **Os cartões da Sala mudam de lugar.** Passe o mouse num cartão da Sala e arraste a alça do alto para outro lugar, na mesma coluna ou em outra. O lugar fica lembrado. Com a alça focada, as setas fazem o mesmo; "Voltar ao de sempre" em "O que eu vejo" devolve tudo.
 
 ### 0.116.0
 

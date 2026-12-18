@@ -113,14 +113,17 @@ test.describe('O que eu vejo (0.36.0)', () => {
     await expect(page.getByRole('group', { name: 'Jeito da Sala' })).toHaveCount(0);
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
     const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
-    await dialog.getByRole('switch', { name: 'Serviços no Datadog' }).click();
+    // Os serviços no Datadog viraram indicador (0.119.0): o bloco para desligar aqui é o custo da AWS.
+    await dialog.getByRole('switch', { name: 'Custo da AWS' }).click();
     await expect(dialog.getByRole('status')).toHaveText('1 bloco desligado.');
     await dialog.getByRole('button', { name: 'Pronto' }).click();
-    await expect(page.getByRole('heading', { name: 'Serviços no Datadog' })).toHaveCount(0);
+    await showQuietBlocks(page);
+    await expect(page.getByRole('heading', { name: 'Custo da AWS', exact: true })).toHaveCount(0);
     await expect(page.getByText('1 bloco desligado')).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Serviços no Datadog' })).toHaveCount(0);
+    await showQuietBlocks(page);
+    await expect(page.getByRole('heading', { name: 'Custo da AWS', exact: true })).toHaveCount(0);
   });
 
   test('esconde e reordena blocos pela janela "O que eu vejo"', async ({ page }) => {
@@ -128,10 +131,9 @@ test.describe('O que eu vejo (0.36.0)', () => {
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
     const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
     await dialog.getByRole('switch', { name: 'Custo da AWS' }).click();
-    // Os serviços do Datadog são os primeiros da direita (a Saúde por repositório saiu na 0.109.0); descem uma vez e podem subir de novo.
-    await expect(dialog.getByRole('button', { name: 'Subir: Serviços no Datadog' })).toBeDisabled();
-    await dialog.getByRole('button', { name: 'Descer: Serviços no Datadog' }).click();
-    await expect(dialog.getByRole('button', { name: 'Subir: Serviços no Datadog' })).toBeEnabled();
+    // Desde a 0.119.0 cada lugar tem um bloco só (o Datadog virou indicador): não há para onde subir nem descer.
+    await expect(dialog.getByRole('button', { name: 'Subir: Custo da AWS' })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: 'Descer: Custo da AWS' })).toBeDisabled();
     await dialog.getByRole('button', { name: 'Pronto' }).click();
     await expect(dialog).toBeHidden();
 

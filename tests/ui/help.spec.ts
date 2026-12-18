@@ -14,8 +14,9 @@ test.describe('a ajuda de cada bloco', () => {
     await openSideTab(page, 'O time');
     await expect(page.getByRole('button', { name: 'O que é O time agora?' })).toBeVisible();
     await page.keyboard.press('Escape');
-    // A Saúde por repositório saiu na 0.109.0: os serviços do Datadog explicam o bloco deles do mesmo jeito.
-    await page.getByRole('button', { name: 'O que é Serviços no Datadog?' }).click();
+    // Os serviços do Datadog viraram indicador (0.119.0): o modal dele explica a lista do mesmo jeito.
+    await page.locator('[data-kpi="datadog"]').click();
+    await page.getByRole('dialog', { name: 'Serviços no Datadog' }).getByRole('button', { name: 'O que é Serviços no Datadog?' }).click();
     const tip = page.getByRole('dialog', { name: 'Serviços no Datadog' });
     await expect(tip.getByText(/Cada serviço que o Datadog olha/)).toBeVisible();
     await tip.getByRole('button', { name: 'Agente' }).click();

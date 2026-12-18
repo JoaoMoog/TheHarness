@@ -1,5 +1,4 @@
 import type { Snapshot } from '../snapshot';
-import { serviceNeedsAttention } from '../delivery/datadog';
 import { costConfig, costJumps } from '../delivery/aws-cost';
 import { BLOCK_COLUMN, ROOM_BLOCKS } from './layout';
 import type { RoomBlockId } from './layout';
@@ -30,11 +29,6 @@ export interface VoiceContext {
   systemId: string | null;
 }
 
-function servicesVoice(snapshot: Snapshot): BlockVoice {
-  const services = snapshot.datadog?.services ?? [];
-  if (services.length === 0) return SPEAKS;
-  return services.some(serviceNeedsAttention) ? SPEAKS : CALM;
-}
 
 function awsCostVoice(snapshot: Snapshot, { now }: VoiceContext): BlockVoice {
   const reading = snapshot.awsCost;
@@ -43,7 +37,6 @@ function awsCostVoice(snapshot: Snapshot, { now }: VoiceContext): BlockVoice {
 }
 
 const RULES: Partial<Record<RoomBlockId, (snapshot: Snapshot, context: VoiceContext) => BlockVoice>> = {
-  services: (snapshot) => servicesVoice(snapshot),
   awsCost: awsCostVoice,
 };
 

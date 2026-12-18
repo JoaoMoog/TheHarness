@@ -4,8 +4,13 @@ import { openConnection } from './tabs';
 test.describe('Datadog', () => {
   test('a Sala mostra os serviços que pedem atenção primeiro, com os erros da última hora', async ({ page }) => {
     await page.goto('/#sala');
-    // Os serviços do Datadog voltaram a ser um bloco só deles: a Saúde por repositório saiu (0.109.0).
-    const panel = page.getByRole('region', { name: 'Serviços no Datadog' });
+    // Os serviços do Datadog são um número no alto da Sala (0.119.0): quantos pedem atenção; o clique abre a lista.
+    const tile = page.locator('[data-kpi="datadog"]');
+    await expect(tile).toContainText('2');
+    await expect(tile).toContainText('1 em alerta');
+    await expect(tile).toHaveAttribute('data-tone', 'bad');
+    await tile.click();
+    const panel = page.getByRole('dialog', { name: 'Serviços no Datadog' }).getByRole('region', { name: 'Serviços no Datadog' });
     await expect(panel).toBeVisible();
     await expect(panel.getByText(/1 em alerta · 1 em aviso/)).toBeVisible();
     // Começa só com os que pedem atenção: o em alerta, o em aviso e o que tem erros subindo.

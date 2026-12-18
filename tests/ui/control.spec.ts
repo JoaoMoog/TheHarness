@@ -27,7 +27,9 @@ test.describe('a Sala de controle', () => {
 
     await showQuietBlocks(page);
     // Os indicadores no alto (0.109.0): um número por coisa, cada um leva ao detalhe.
-    await expect(page.locator('[data-kpi-row] [data-kpi]')).toHaveCount(6);
+    // O sétimo, os serviços no Datadog, desde a 0.119.0 (era um bloco).
+    await expect(page.locator('[data-kpi-row] [data-kpi]')).toHaveCount(7);
+    await expect(page.getByRole('heading', { name: 'Serviços no Datadog' })).toHaveCount(0);
     // O painel (0.115.0): os ambientes, as próximas subidas, o time e o "Agora".
     for (const name of ['Ambientes', 'Próximas subidas', 'O time', 'Agora']) {
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();

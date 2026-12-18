@@ -69,14 +69,14 @@ export function KpiTile({ id, icon, label, value, detail, tone = 'neutral', hint
 }
 
 /** A faixa de indicadores: duas colunas no celular, três no meio, todas numa linha na tela grande. */
-export function KpiRow({ label, children, className, columns = 6 }: { label: string; children: ReactNode; className?: string; columns?: 4 | 5 | 6 }): ReactNode {
+export function KpiRow({ label, children, className, columns = 6 }: { label: string; children: ReactNode; className?: string; columns?: 4 | 5 | 6 | 7 }): ReactNode {
   return (
     <section
       aria-label={label}
       data-kpi-row
       className={cx(
         'grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3',
-        columns === 6 ? 'xl:grid-cols-6' : columns === 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4',
+        columns === 7 ? 'sm:grid-cols-4 xl:grid-cols-7' : columns === 6 ? 'xl:grid-cols-6' : columns === 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4',
         className,
       )}
     >

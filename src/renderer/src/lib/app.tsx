@@ -50,6 +50,7 @@ export type Overlay =
   | { kind: 'team-roster' }
   /** O time inteiro (as frentes, os cards e as branches de cada um), aberto pela lista curta da Sala. */
   | { kind: 'team' }
+  | { kind: 'datadog' }
   /** O detalhe de algo da Sala de controle, por cima da tela. */
   | { kind: 'peek'; target: RoomTarget }
   /** A lista por trás de um número da Sala de controle. */

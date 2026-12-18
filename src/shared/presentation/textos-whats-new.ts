@@ -18,6 +18,21 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.119.0',
+    items: [
+      {
+        title: 'A Sala ficou arrumada e fixa',
+        text: 'Cada cartão tem o seu lugar. No monitor grande são três colunas: ambientes e próximas subidas, o "Agora" e o time. No notebook o time fica embaixo das subidas. Mover os cartões à mão saiu; aumentar e diminuir pelo canto continua.',
+        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Serviços no Datadog virou um número',
+        text: 'No alto da Sala, ao lado dos outros indicadores: quantos serviços pedem atenção e quantos estão em alerta. Um clique abre a lista inteira.',
+        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.118.0',
     items: [
       {
@@ -34,16 +49,6 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
         title: 'O Cérebro abre com "Meus boards" escolhido',
         text: 'Com um board escolhido no cabeçalho, o Cérebro ficava todo branco. Agora ele abre com as notas dos sistemas do seu board. E se alguma tela der erro, aparece um aviso no lugar dela, com "Tentar de novo", em vez de a tela ficar branca.',
         go: { label: 'Ver o Cérebro', to: { screen: 'brain' } },
-      },
-    ],
-  },
-  {
-    version: '0.117.0',
-    items: [
-      {
-        title: 'Os cartões da Sala mudam de lugar',
-        text: 'Passe o mouse num cartão da Sala e arraste a alça do alto para outro lugar, na mesma coluna ou em outra. O lugar fica lembrado. Com a alça focada, as setas fazem o mesmo; "Voltar ao de sempre" em "O que eu vejo" devolve tudo.',
-        go: { label: 'Ver a Sala', to: { screen: 'control' } },
       },
     ],
   },

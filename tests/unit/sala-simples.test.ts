@@ -53,11 +53,11 @@ describe('blocos que só falam quando têm algo a dizer', () => {
   });
 
   it('arruma a área principal: os calmos no pé, os abertos voltam (0.64.0: sem momento do dia)', () => {
-    const blocks: RoomBlockId[] = ['team', 'services', 'awsCost'];
+    const blocks: RoomBlockId[] = ['team', 'awsCost'];
     const voices = Object.fromEntries(blocks.map((block) => [block, { kind: 'speaks' }])) as Record<RoomBlockId, BlockVoice>;
-    voices.services = { kind: 'calm' };
-    expect(arrangeMain(blocks, voices)).toEqual({ shown: ['team', 'awsCost'], calm: ['services'] });
-    expect(arrangeMain(blocks, voices, { opened: ['services'] }).shown).toContain('services');
+    voices.awsCost = { kind: 'calm' };
+    expect(arrangeMain(blocks, voices)).toEqual({ shown: ['team'], calm: ['awsCost'] });
+    expect(arrangeMain(blocks, voices, { opened: ['awsCost'] }).shown).toContain('awsCost');
     expect(roomVoices(sample, { now, systemId: null }).needsMe).toEqual({ kind: 'speaks' });
   });
 });

@@ -1,76 +1,41 @@
-import { BeforeStartLine } from "@/components/agent-solve";
-import { EsteiraBoard } from "@/components/esteira";
-import {
-  ChevronDown,
-  ChevronUp,
-  RotateCcw,
-  SlidersHorizontal,
-  Sparkles,
-} from "lucide-react";
-import type { ReactNode } from "react";
-import type { Task } from "@shared/domain/model";
-import {
-  canCollapse,
-  hiddenCount,
-  ownBlocks,
-  visibleBlocks,
-} from "@shared/domain/control/layout";
-import type { RoomBlockId } from "@shared/domain/control/layout";
-import {
-  ROOM_ROLES,
-  layoutForRole,
-  matchesRole,
-  shouldAskRole,
-} from "@shared/domain/control/roles";
-import { WhatISee, roleLayout } from "@/components/what-i-see";
-import { SizedBlock, resetBlockSizes } from "@/components/sized-block";
-import { Button, Modal, cx, useDismiss } from "@/components/kit";
-import { useNow } from "@/components/now";
-import { useApp } from "@/lib/app";
-import { useRoomLayout } from "@/lib/room-layout";
-import { NoticeBanner } from "@/components/team";
-import { FocusRoom, FocusSummary, useFocusMode } from "@/components/focus-mode";
-import { SetupBanner } from "@/components/help";
-import { PinnedBlocks } from "@/components/habits";
-import { AwsCostPanel } from "@/components/aws-cost";
-import { shownBlocks } from "@shared/domain/settings/functions";
-import { useHiddenFunctions } from "@/lib/functions";
-import { t } from "@/textos";
-import { readRemembered, useRememberedFlag } from "@/lib/remembered";
-import { c } from "./shared";
-import { ActionBar, LiveClock } from "./actions";
-import { CurrentTask } from "./my-tasks";
-import { EnvironmentsPanel, TeamLines, WeekPanel } from "./dashboard";
-import {
-  MovableCard,
-  PlaceColumn,
-  RoomPlacesProvider,
-  resetRoomPlaces,
-  useRoomPlaces,
-} from "@/components/movable-card";
-import { ROOM_CARDS } from "@shared/domain/control/room-places";
-import type { RoomPlaceColumn } from "@shared/domain/control/room-places";
-import { RoomKpis } from "./kpis";
-import { DatadogServices } from "@/components/datadog-services";
-import { CleanupSuggestion } from "./cleanup";
-import { markBlockUsed } from "@/lib/usage";
-import { CalmLines, NowCard } from "./now";
-import { arrangeMain, roomVoices } from "@shared/domain/control/calm";
-import type { BlockVoice } from "@shared/domain/control/calm";
-import { ROOM_BLOCKS, isQuiet } from "@shared/domain/control/layout";
-import { useOpenedBlocks } from "@/lib/room-day";
-import { useMemo, useState } from "react";
-import { emptyCause } from "@shared/domain/help/empty";
-import {
-  DoneTodayLine,
-  LaterLine,
-  OrderChangeLine,
-  ParkedLine,
-  TodayList,
-  WholeRoomToggle,
-  useOneThing,
-  useWholeRoom,
-} from "@/components/thread";
+import { BeforeStartLine } from '@/components/agent-solve';
+import { EsteiraBoard } from '@/components/esteira';
+import { ChevronDown, ChevronUp, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
+import type { ReactNode } from 'react';
+import type { Task } from '@shared/domain/model';
+import { canCollapse, hiddenCount, ownBlocks, visibleBlocks } from '@shared/domain/control/layout';
+import type { RoomBlockId } from '@shared/domain/control/layout';
+import { ROOM_ROLES, layoutForRole, matchesRole, shouldAskRole } from '@shared/domain/control/roles';
+import { WhatISee, roleLayout } from '@/components/what-i-see';
+import { SizedBlock, resetBlockSizes } from '@/components/sized-block';
+import { Button, Modal, cx, useDismiss } from '@/components/kit';
+import { useNow } from '@/components/now';
+import { useApp, useMediaQuery } from '@/lib/app';
+import { useRoomLayout } from '@/lib/room-layout';
+import { NoticeBanner } from '@/components/team';
+import { FocusRoom, FocusSummary, useFocusMode } from '@/components/focus-mode';
+import { SetupBanner } from '@/components/help';
+import { PinnedBlocks } from '@/components/habits';
+import { AwsCostPanel } from '@/components/aws-cost';
+import { shownBlocks } from '@shared/domain/settings/functions';
+import { useHiddenFunctions } from '@/lib/functions';
+import { t } from '@/textos';
+import { readRemembered, useRememberedFlag } from '@/lib/remembered';
+import { c } from './shared';
+import { ActionBar, LiveClock } from './actions';
+import { CurrentTask } from './my-tasks';
+import { EnvironmentsPanel, TeamLines, WeekPanel } from './dashboard';
+import { RoomKpis } from './kpis';
+import { CleanupSuggestion } from './cleanup';
+import { markBlockUsed } from '@/lib/usage';
+import { CalmLines, NowCard } from './now';
+import { arrangeMain, roomVoices } from '@shared/domain/control/calm';
+import type { BlockVoice } from '@shared/domain/control/calm';
+import { ROOM_BLOCKS, isQuiet } from '@shared/domain/control/layout';
+import { useOpenedBlocks } from '@/lib/room-day';
+import { useMemo, useState } from 'react';
+import { emptyCause } from '@shared/domain/help/empty';
+import { DoneTodayLine, LaterLine, OrderChangeLine, ParkedLine, TodayList, WholeRoomToggle, useOneThing, useWholeRoom } from '@/components/thread';
 
 /* --------------------------------------------------------------------- a tela */
 
@@ -78,17 +43,12 @@ import {
 const sizeNames = t.organize.room.resize.names;
 
 /** O que cada bloco da Sala mostra. */
-const ROOM_BLOCK_VIEW: Record<
-  RoomBlockId,
-  (props: { shown: readonly RoomBlockId[] }) => ReactNode
-> = {
+const ROOM_BLOCK_VIEW: Record<RoomBlockId, (props: { shown: readonly RoomBlockId[] }) => ReactNode> = {
   needsMe: NowCard,
   // O time numa linha por pessoa (0.115.0); o painel inteiro abre num modal.
   team: TeamLines,
   // Mora dentro do "Agora" (NowCard): veja INSIDE_NOW.
   incidents: () => null,
-  // A Saúde por repositório saiu na 0.109.0: os serviços do Datadog ficam sozinhos.
-  services: () => <DatadogServices />,
   awsCost: AwsCostPanel,
 };
 
@@ -97,25 +57,12 @@ function WhatISeeBar(): ReactNode {
   const { open } = useApp();
   const [layout] = useRoomLayout();
   const hidden = hiddenCount(layout);
-  const role = layout.role
-    ? t.roles.current(layout.role, !matchesRole(layout))
-    : undefined;
+  const role = layout.role ? t.roles.current(layout.role, !matchesRole(layout)) : undefined;
   return (
     <div data-tour="roomMode" className="flex flex-wrap items-center gap-2">
-      {role ? (
-        <span className="text-caption text-muted-foreground">{role}</span>
-      ) : null}
-      {hidden > 0 && layout.mode === "custom" ? (
-        <span className="text-caption text-muted-foreground">
-          · {t.whatISee.barHidden(hidden)}
-        </span>
-      ) : null}
-      <Button
-        size="sm"
-        variant="ghost"
-        icon={<SlidersHorizontal aria-hidden className="size-3.5" />}
-        onClick={() => open({ kind: "room-layout" })}
-      >
+      {role ? <span className="text-caption text-muted-foreground">{role}</span> : null}
+      {hidden > 0 && layout.mode === 'custom' ? <span className="text-caption text-muted-foreground">· {t.whatISee.barHidden(hidden)}</span> : null}
+      <Button size="sm" variant="ghost" icon={<SlidersHorizontal aria-hidden className="size-3.5" />} onClick={() => open({ kind: 'room-layout' })}>
         {t.whatISee.open}
       </Button>
     </div>
@@ -130,30 +77,24 @@ function WhatISeeBar(): ReactNode {
 function RoleQuestion(): ReactNode {
   const { notify } = useApp();
   const [layout, change] = useRoomLayout();
-  const [dismissed, dismiss] = useRememberedFlag("papel-perguntado");
+  const [dismissed, dismiss] = useRememberedFlag('papel-perguntado');
   const ask = t.whatISee.ask;
   if (
     !shouldAskRole({
       role: layout.role,
       dismissed,
       automated: navigator.webdriver === true,
-      forced: readRemembered("perguntar-papel") === "1",
+      forced: readRemembered('perguntar-papel') === '1',
     })
   )
     return null;
   return (
-    <section
-      aria-labelledby="role-question-title"
-      data-role-question
-      className="flex flex-col gap-3 rounded-lg border border-primary/50 bg-accent/40 p-4 shadow-xs"
-    >
+    <section aria-labelledby="role-question-title" data-role-question className="flex flex-col gap-3 rounded-lg border border-primary/50 bg-accent/40 p-4 shadow-xs">
       <div>
         <h2 id="role-question-title" className="font-semibold">
           {ask.title}
         </h2>
-        <p className="mt-0.5 max-w-prose text-sm text-muted-foreground">
-          {ask.body}
-        </p>
+        <p className="mt-0.5 max-w-prose text-sm text-muted-foreground">{ask.body}</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {ROOM_ROLES.map((role) => (
@@ -171,9 +112,7 @@ function RoleQuestion(): ReactNode {
             className="flex cursor-pointer flex-col gap-1 rounded-md border border-border bg-card p-3 text-left text-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <span className="font-medium">{t.roles.name[role]}</span>
-            <span className="text-caption text-muted-foreground">
-              {t.roles.hint[role]}
-            </span>
+            <span className="text-caption text-muted-foreground">{t.roles.hint[role]}</span>
           </button>
         ))}
       </div>
@@ -181,9 +120,7 @@ function RoleQuestion(): ReactNode {
         <Button size="sm" variant="ghost" onClick={() => dismiss(true)}>
           {ask.later}
         </Button>
-        <span className="text-caption text-muted-foreground">
-          {ask.laterHint}
-        </span>
+        <span className="text-caption text-muted-foreground">{ask.laterHint}</span>
       </div>
     </section>
   );
@@ -210,7 +147,6 @@ export function RoomLayoutDialog(): ReactNode {
             onClick={() => {
               change((current) => roleLayout(current));
               resetBlockSizes();
-              resetRoomPlaces();
             }}
           >
             {layout.role ? w.resetRole : w.reset}
@@ -241,19 +177,9 @@ function DoneButton(): ReactNode {
  * Um bloco da Sala. Os da área principal recolhem com um clique (a setinha no
  * canto) e o app lembra; recolhido, vira uma linha com o nome e "Mostrar".
  */
-function RoomBlock({
-  block,
-  shown = [],
-  sized = true,
-}: {
-  block: RoomBlockId;
-  shown?: readonly RoomBlockId[];
-  sized?: boolean;
-}): ReactNode {
+function RoomBlock({ block, shown = [], sized = true }: { block: RoomBlockId; shown?: readonly RoomBlockId[]; sized?: boolean }): ReactNode {
   const View = ROOM_BLOCK_VIEW[block];
-  const [collapsed, setCollapsed] = useRememberedFlag(
-    `sala-recolhido:${block}`,
-  );
+  const [collapsed, setCollapsed] = useRememberedFlag(`sala-recolhido:${block}`);
   // Acabou de voltar (Mostrar): entra devagar, para a pessoa ver onde ele apareceu.
   const [justShown, setJustShown] = useState(false);
   const r = t.organize.room;
@@ -275,12 +201,8 @@ function RoomBlock({
         onPointerDownCapture={() => markBlockUsed(block)}
         className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong bg-card/40 px-4 py-2"
       >
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
-          {name}
-        </h2>
-        <span className="text-caption text-muted-foreground max-sm:sr-only">
-          {r.collapsed}
-        </span>
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{name}</h2>
+        <span className="text-caption text-muted-foreground max-sm:sr-only">{r.collapsed}</span>
         <Button
           size="sm"
           variant="ghost"
@@ -312,12 +234,7 @@ function RoomBlock({
   );
   return (
     // Um clique dentro do bloco conta como uso (a limpeza sugerida só oferece esconder o que ninguém toca).
-    <div
-      data-room-block={block}
-      data-just-shown={justShown || undefined}
-      onPointerDownCapture={() => markBlockUsed(block)}
-      className="relative min-w-0"
-    >
+    <div data-room-block={block} data-just-shown={justShown || undefined} onPointerDownCapture={() => markBlockUsed(block)} className="relative min-w-0">
       {sized ? (
         <SizedBlock id={block} name={name} overlay={collapse}>
           <View shown={shown} />
@@ -340,10 +257,7 @@ function RoomBlock({
  */
 function OneThingRoom({ task }: { task?: Task }): ReactNode {
   return (
-    <div
-      data-one-thing
-      className="mx-auto flex w-full max-w-3xl flex-col gap-3"
-    >
+    <div data-one-thing className="mx-auto flex w-full max-w-3xl flex-col gap-3">
       <NoticeBanner />
       <FocusSummary />
       <OrderChangeLine />
@@ -357,9 +271,7 @@ function OneThingRoom({ task }: { task?: Task }): ReactNode {
           <CurrentTask task={task} single />
         </SizedBlock>
       ) : (
-        <p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
-          {t.foco.room.nothing}
-        </p>
+        <p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">{t.foco.room.nothing}</p>
       )}
       <SizedBlock id="today" name={sizeNames.today!}>
         <TodayList />
@@ -374,20 +286,15 @@ export function ControlRoomScreen(): ReactNode {
   const [layout] = useRoomLayout();
   // O que a pessoa escondeu em Ajustes › Funções some da Sala, em qualquer jeito.
   const off = useHiddenFunctions();
-  const top = ownBlocks(shownBlocks(visibleBlocks(layout, "top"), off));
-  const side = ownBlocks(shownBlocks(visibleBlocks(layout, "side"), off));
+  const top = ownBlocks(shownBlocks(visibleBlocks(layout, 'top'), off));
+  const side = ownBlocks(shownBlocks(visibleBlocks(layout, 'side'), off));
   const { snapshot, now, systemId } = useApp();
   const quiet = isQuiet(layout);
   const [opened] = useOpenedBlocks();
-  const chosen = visibleBlocks(layout, "main");
+  const chosen = visibleBlocks(layout, 'main');
   const candidates = ownBlocks(shownBlocks(chosen, off));
   const voices = useMemo(
-    () =>
-      quiet
-        ? roomVoices(snapshot, { now, systemId })
-        : (Object.fromEntries(
-            ROOM_BLOCKS.map((block) => [block, { kind: "speaks" }]),
-          ) as Record<RoomBlockId, BlockVoice>),
+    () => (quiet ? roomVoices(snapshot, { now, systemId }) : (Object.fromEntries(ROOM_BLOCKS.map((block) => [block, { kind: 'speaks' }])) as Record<RoomBlockId, BlockVoice>)),
     [quiet, snapshot, now, systemId],
   );
   const arranged = arrangeMain(candidates, voices, { opened });
@@ -395,8 +302,7 @@ export function ControlRoomScreen(): ReactNode {
   const { on: focusing } = useFocusMode();
   const { task } = useNow();
   // Sem o Azure DevOps, os blocos só diriam "conecte": ficam os Primeiros passos e as tarefas.
-  const starting =
-    emptyCause(["azure"], snapshot.connections).kind === "connect";
+  const starting = emptyCause(['azure'], snapshot.connections).kind === 'connect';
   const main = starting ? [] : mainAll;
   // Os blocos escolhidos antes de juntar os que viraram um só: o Fluxo ao vivo sabe se a Linha do tempo também foi escolhida.
   const allShown = shownBlocks(chosen, off);
@@ -408,52 +314,17 @@ export function ControlRoomScreen(): ReactNode {
   // A Sala inteira cabe numa tela só (0.110.0, pedido do João: "ver todas as funcionalidades sem precisar scrollar"):
   // na tela larga, as colunas ocupam o resto da altura e cada uma rola por dentro.
   const fit = !single && !focusing;
-  const [places, changePlaces] = useRoomPlaces();
-  // Os cartões que aparecem agora: os ambientes e a semana sempre; os blocos, quando estão no jeito da Sala e têm o que dizer.
-  const shownCards = useMemo(
-    () =>
-      ROOM_CARDS.filter(
-        (card) =>
-          card === "environments" ||
-          card === "week" ||
-          (card === "team" ? side : card === "needsMe" ? top : main).includes(
-            card as RoomBlockId,
-          ),
-      ),
-    [side, top, main],
-  );
-  const cardsIn = (column: RoomPlaceColumn): ReactNode =>
-    places[column]
-      .filter((card) => shownCards.includes(card))
-      .map((card) => (
-        <MovableCard key={card} card={card}>
-          {card === "environments" ? (
-            <EnvironmentsPanel />
-          ) : card === "week" ? (
-            <WeekPanel />
-          ) : (
-            // Na coluna da esquerda a largura é a da coluna inteira (o canto dela); nas outras, cada bloco tem o seu.
-            <RoomBlock
-              block={card}
-              shown={allShown}
-              sized={column !== "left"}
-            />
-          )}
-        </MovableCard>
-      ));
+  // O lugar de cada cartão é fixo (0.119.0: mover à mão saiu, pedido do João). No monitor grande (2xl) são três colunas:
+  // ambientes e semana | "Agora" | o time e o resto; no notebook (xl), duas: o time desce para baixo da semana.
+  const wide = useMediaQuery('(min-width: 96rem)');
+  const showTeam = side.includes('team');
+  const team = showTeam ? <RoomBlock block="team" shown={allShown} sized={wide} /> : null;
   return (
-    <div
-      className={cx("flex flex-col gap-4", fit && "xl:min-h-0 xl:flex-1")}
-      data-room-fit={fit || undefined}
-    >
+    <div className={cx('flex flex-col gap-4', fit && 'xl:min-h-0 xl:flex-1')} data-room-fit={fit || undefined}>
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
-            <h1
-              data-screen-title
-              tabIndex={-1}
-              className="flex items-center gap-2 font-heading text-title outline-none"
-            >
+            <h1 data-screen-title tabIndex={-1} className="flex items-center gap-2 font-heading text-title outline-none">
               <Sparkles aria-hidden className="size-5 text-kind-release" />
               {c.title}
             </h1>
@@ -478,9 +349,7 @@ export function ControlRoomScreen(): ReactNode {
         </>
       ) : focusing ? (
         // No modo foco, só o bloco e a tarefa atual: o resto espera o fim.
-        <FocusRoom>
-          {task ? <CurrentTask task={task} single /> : undefined}
-        </FocusRoom>
+        <FocusRoom>{task ? <CurrentTask task={task} single /> : undefined}</FocusRoom>
       ) : (
         <>
           <RoleQuestion />
@@ -490,55 +359,44 @@ export function ControlRoomScreen(): ReactNode {
           </SizedBlock>
           <SetupBanner />
           <FocusSummary />
-          {/* O painel (0.115.0): os ambientes, a semana e o time à esquerda, o "Agora" no meio e o resto à direita.
-              Cada coluna rola por dentro, para a Sala inteira caber na tela sem rolar a página (0.110.0).
-              Desde a 0.117.0 cada cartão muda de lugar pela alça no alto (veja `components/movable-card`). */}
-          <RoomPlacesProvider
-            places={places}
-            change={changePlaces}
-            shown={shownCards}
+          {/* O painel (0.115.0): os ambientes e a semana à esquerda, o "Agora" no meio, o time e o resto à direita.
+              Cada coluna rola por dentro, para a Sala inteira caber na tela sem rolar a página (0.110.0). */}
+          <div
+            data-room-grid
+            className="grid grid-cols-1 items-start gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[var(--sala-esquerda,minmax(26rem,34rem))_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)] xl:items-stretch 2xl:grid-cols-[var(--sala-esquerda,minmax(26rem,36rem))_minmax(0,1.4fr)_minmax(0,1fr)]"
           >
-            <div
-              data-room-grid
-              className="grid grid-cols-1 items-start gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[var(--sala-esquerda,minmax(26rem,34rem))_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)] xl:items-stretch 2xl:grid-cols-[var(--sala-esquerda,minmax(26rem,38rem))_minmax(0,1.3fr)_minmax(0,1fr)]"
-            >
-              <div
-                data-room-left
-                className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:pt-3 xl:pr-3"
-              >
-                <SizedBlock id="side" name={sizeNames.side!} column>
-                  <PlaceColumn
-                    column="left"
-                    data-room-dashboard
-                    className="flex min-w-0 flex-col gap-4"
-                  >
-                    {cardsIn("left")}
-                  </PlaceColumn>
-                </SizedBlock>
-              </div>
-              <div className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:pt-3 xl:pr-1 2xl:contents">
-                <PlaceColumn
-                  column="center"
-                  data-room-now
-                  className="flex min-w-0 flex-col gap-4 2xl:min-h-0 2xl:overflow-y-auto 2xl:pt-3 2xl:pr-1"
-                >
-                  {cardsIn("center")}
-                </PlaceColumn>
-                <PlaceColumn
-                  column="right"
-                  data-room-right
-                  className="flex min-w-0 flex-col gap-4 2xl:min-h-0 2xl:overflow-y-auto 2xl:pt-3 2xl:pr-1"
-                >
-                  {cardsIn("right")}
-                  <PinnedBlocks />
-                  <CalmLines calm={arranged.calm} />
-                  <CleanupSuggestion
-                    roomBlocks={[...top, ...side, ...candidates]}
-                  />
-                </PlaceColumn>
+            <div data-room-left className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:pr-3">
+              <SizedBlock id="side" name={sizeNames.side!} column>
+                <div data-room-dashboard className="flex min-w-0 flex-col gap-4">
+                  <EnvironmentsPanel />
+                  <WeekPanel />
+                  {wide ? null : team}
+                </div>
+              </SizedBlock>
+            </div>
+            <div className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:pr-1 2xl:contents">
+              {top.length > 0 ? (
+                <div data-room-now className="flex min-w-0 flex-col gap-4 2xl:min-h-0 2xl:overflow-y-auto 2xl:pr-1">
+                  {top.map((block) => (
+                    <div key={block} className="min-w-0">
+                      <RoomBlock block={block} shown={allShown} />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              <div data-room-right className="flex min-w-0 flex-col gap-4 2xl:min-h-0 2xl:overflow-y-auto 2xl:pr-1">
+                {wide ? team : null}
+                {main.map((block) => (
+                  <div key={block} className="min-w-0">
+                    <RoomBlock block={block} shown={allShown} />
+                  </div>
+                ))}
+                <PinnedBlocks />
+                <CalmLines calm={arranged.calm} />
+                <CleanupSuggestion roomBlocks={[...top, ...side, ...candidates]} />
               </div>
             </div>
-          </RoomPlacesProvider>
+          </div>
         </>
       )}
     </div>

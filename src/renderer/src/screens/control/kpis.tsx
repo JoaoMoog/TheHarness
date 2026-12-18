@@ -1,11 +1,12 @@
-import { CalendarClock, FlaskConical, Flame, Inbox, ListTodo, Siren, Workflow } from 'lucide-react';
+import { Activity, CalendarClock, FlaskConical, Flame, Inbox, ListTodo, Siren, Workflow } from 'lucide-react';
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { kpiTone, roomKpis } from '@shared/domain/control/kpis';
+import { datadogKpi, datadogTone, kpiTone, roomKpis } from '@shared/domain/control/kpis';
 import { clock, dayLabel } from '@shared/presentation/format/dates';
 import { KpiRow, KpiTile } from '@/components/kpi';
 import { useReleaseBoard } from '@/components/release-board';
 import { useApp } from '@/lib/app';
+import { useHiddenFunctions } from '@/lib/functions';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 
@@ -20,12 +21,15 @@ export function RoomKpis({ compact = false }: { compact?: boolean }): ReactNode 
   const { snapshot, now, systemId, open } = useApp();
   const kpis = useMemo(() => roomKpis(snapshot, now, systemId), [snapshot, now, systemId]);
   const board = useReleaseBoard();
+  // Os serviços no Datadog são um número só (0.119.0); some sem o Datadog ou com a função escondida em Ajustes.
+  const off = useHiddenFunctions();
+  const datadog = useMemo(() => (off.includes('datadog') ? undefined : datadogKpi(snapshot)), [off, snapshot]);
   const testing = board.counts.queue + board.counts.testing;
   const next = board.next;
   const nextAt = next ? new Date(next.at) : undefined;
   const testingDetail = board.counts.clashes > 0 ? k.clashes(board.counts.clashes) : board.counts.consent > 0 ? k.consent(board.counts.consent) : undefined;
   return (
-    <KpiRow label={k.label} className={compact ? 'xl:grid-cols-3' : undefined}>
+    <KpiRow label={k.label} columns={datadog ? 7 : 6} className={compact ? 'xl:grid-cols-3' : undefined}>
       <KpiTile
         id="tasks"
         icon={<ListTodo />}
@@ -76,6 +80,18 @@ export function RoomKpis({ compact = false }: { compact?: boolean }): ReactNode 
         hint={k.open.testing}
         onClick={() => open({ kind: 'release-board' })}
       />
+      {datadog ? (
+        <KpiTile
+          id="datadog"
+          icon={<Activity />}
+          label={k.datadog}
+          value={datadog.total > 0 ? datadog.attention : '—'}
+          detail={datadog.total === 0 ? k.datadogNone : datadog.alert > 0 ? k.datadogAlert(datadog.alert) : datadog.attention === 0 ? k.allGood : k.datadogOf(datadog.total)}
+          tone={datadogTone(datadog)}
+          hint={k.open.datadog}
+          onClick={() => open({ kind: 'datadog' })}
+        />
+      ) : null}
       <KpiTile
         id="next"
         icon={next?.hotfix ? <Flame /> : <CalendarClock />}

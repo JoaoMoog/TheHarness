@@ -24,6 +24,7 @@ import { AttachDialog, ImageDialog } from './pending';
 import { CaptureDialog } from './requests';
 import { SearchDialog } from './search';
 import { StartDialog } from './work';
+import { DatadogDialog } from './datadog';
 import { HomologNoticeDialog, TeamDialog, TeamPersonDialog, TeamRosterDialog } from './team';
 import { AgentFlowDialog } from './flow';
 import { EsteiraStartDialog } from './esteira';
@@ -110,6 +111,8 @@ export function Overlays(): ReactNode {
       return <TeamRosterDialog />;
     case 'team':
       return <TeamDialog />;
+    case 'datadog':
+      return <DatadogDialog />;
     case 'peek':
       return <PeekDialog key={JSON.stringify(overlay.target)} target={overlay.target} />;
     case 'peek-list':

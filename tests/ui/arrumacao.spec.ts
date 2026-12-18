@@ -8,7 +8,7 @@ import { openAsk, openMoreActions, openTab, showMoreOptions, showQuietBlocks } f
  */
 
 test.describe('Sala equilibrada', () => {
-  test('a coluna da esquerda é o painel dos ambientes e o time, sem Minhas tarefas; os serviços do Datadog ficam à direita', async ({ page }) => {
+  test('a coluna da esquerda é o painel dos ambientes e o time, sem Minhas tarefas; os serviços do Datadog são um número no alto', async ({ page }) => {
     await page.goto('/#sala');
     // Desde a 0.115.0, sem abas: os ambientes, as próximas subidas e o time numa linha por pessoa.
     const left = page.locator('[data-room-left]');
@@ -17,9 +17,10 @@ test.describe('Sala equilibrada', () => {
     await expect(left.getByRole('heading', { name: 'O time' })).toBeVisible();
     await expect(page.getByRole('tablist', { name: 'Partes da coluna da esquerda' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Minhas tarefas' })).toHaveCount(0);
-    // Os serviços do Datadog continuam na tela, do lado direito (o Meu dia saiu na 0.86.0; a Saúde por repositório, na 0.109.0).
+    // Os serviços do Datadog viraram um indicador no alto (0.119.0); o Meu dia saiu na 0.86.0 e a Saúde por repositório na 0.109.0.
     await showQuietBlocks(page);
-    await expect(page.getByRole('heading', { name: 'Serviços no Datadog' })).toBeVisible();
+    await expect(page.locator('[data-kpi="datadog"]')).toContainText('Serviços no Datadog');
+    await expect(page.getByRole('heading', { name: 'Serviços no Datadog' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Saúde por repositório' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Meu dia' })).toHaveCount(0);
   });
@@ -27,15 +28,16 @@ test.describe('Sala equilibrada', () => {
   test('um bloco recolhe com um clique, e o app lembra', async ({ page }) => {
     await page.goto('/#sala');
     await showQuietBlocks(page);
-    await page.getByRole('button', { name: 'Recolher Serviços no Datadog' }).click();
-    await expect(page.locator('[data-room-block="services"]')).toHaveCount(0);
-    const collapsed = page.getByRole('region', { name: 'Serviços no Datadog' });
+    await page.getByRole('button', { name: 'Recolher Custo da AWS' }).click();
+    await expect(page.locator('[data-room-block="awsCost"]')).toHaveCount(0);
+    const collapsed = page.getByRole('region', { name: 'Custo da AWS' });
     await expect(collapsed).toContainText('Recolhido');
 
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Mostrar Serviços no Datadog' })).toBeVisible();
-    await page.getByRole('button', { name: 'Mostrar Serviços no Datadog' }).click();
-    await expect(page.locator('[data-room-block="services"]')).toBeVisible();
+    await showQuietBlocks(page);
+    await expect(page.getByRole('button', { name: 'Mostrar Custo da AWS' })).toBeVisible();
+    await page.getByRole('button', { name: 'Mostrar Custo da AWS' }).click();
+    await expect(page.locator('[data-room-block="awsCost"]')).toBeVisible();
     // O "Agora" e os erros em produção nunca recolhem.
     await expect(page.getByRole('button', { name: /^Recolher Agora/ })).toHaveCount(0);
   });

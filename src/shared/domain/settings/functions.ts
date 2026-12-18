@@ -46,7 +46,8 @@ export const APP_FUNCTIONS: readonly AppFunction[] = [
   { id: 'quality', screens: ['learning'], blocks: [] },
   { id: 'environments', screens: ['environments'], blocks: [] },
   { id: 'incidents', screens: [], blocks: ['incidents'] },
-  { id: 'datadog', screens: [], blocks: ['services'] },
+  // Os serviços no Datadog viraram um indicador no alto da Sala (0.119.0): esconder a função esconde o indicador.
+  { id: 'datadog', screens: [], blocks: [] },
   { id: 'team', screens: [], blocks: ['team'] },
   { id: 'voice', screens: [], blocks: [] },
 ];

@@ -15,6 +15,7 @@ describe('"O que eu vejo" e a pergunta do papel (ideia 10)', () => {
     expect(blockOnlyFunction('team')).toBe('team');
     expect(blockOnlyFunction('awsCost')).toBeUndefined();
     expect(screenFunctionOfBlock('awsCost')).toBe('costs');
-    expect(LISTED_FUNCTIONS.map((fn) => fn.id)).toEqual(['plan', 'brain', 'firstDay', 'costs', 'quality', 'environments', 'voice']);
+    expect(LISTED_FUNCTIONS.map((fn) => fn.id)).toEqual(['plan', 'brain', 'firstDay', 'costs', 'quality', 'environments', 'datadog', 'voice']);
+    // O Datadog virou indicador no alto (0.119.0): a chave dele mora na lista de funções.
   });
 });

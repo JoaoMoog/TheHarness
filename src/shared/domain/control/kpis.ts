@@ -1,4 +1,5 @@
 import type { Snapshot } from '../snapshot';
+import { serviceNeedsAttention } from '../delivery/datadog';
 import { failedToday, productionErrors } from './day-sentence';
 import { needsMe } from './needs-me';
 import { openTasks } from './room';
@@ -36,6 +37,29 @@ export function roomKpis(snapshot: Snapshot, now: Date, systemId: string | null)
     production: productionErrors(snapshot, systemId),
     failed: failedToday(snapshot, now, systemId),
   };
+}
+
+/**
+ * Os serviços no Datadog num número (0.119.0, pedido do João: "só com número, não precisa ter um card"): quantos pedem
+ * atenção (em alerta, em aviso ou com erros subindo), quantos em alerta e quantos ao todo. Sem o Datadog, nada.
+ */
+export interface DatadogKpi {
+  attention: number;
+  alert: number;
+  total: number;
+}
+
+export function datadogKpi(snapshot: Snapshot): DatadogKpi | undefined {
+  const connected = snapshot.connections.some((each) => each.id === 'datadog' && each.status === 'connected');
+  const services = snapshot.datadog?.services;
+  if (!connected && !services) return undefined;
+  const list = services ?? [];
+  return { attention: list.filter(serviceNeedsAttention).length, alert: list.filter((each) => each.state === 'alert').length, total: list.length };
+}
+
+/** Vermelho com serviço em alerta, âmbar com algum pedindo atenção, verde com todos bem. */
+export function datadogTone(kpi: DatadogKpi): KpiTone {
+  return kpi.alert > 0 ? 'bad' : kpi.attention > 0 ? 'warn' : kpi.total > 0 ? 'ok' : 'neutral';
 }
 
 /** A cor de um número: vermelho quando algo está mal, âmbar quando algo urgente espera, verde quando zerou o que precisa zerar. */
