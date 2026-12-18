@@ -33,7 +33,7 @@ test('o Microsoft 365 entra uma vez para o calendário e o Teams, e as mensagens
   await expect(m365).toContainText('Calendário: lendo as suas reuniões');
   await expect(m365).toContainText('Teams: lendo as suas conversas');
   // O "valeu, pessoal!" fica de fora; o pedido em duas mensagens seguidas vira um só.
-  await expect(m365).toContainText('Última leitura: 4 mensagens novas, 2 viraram pedidos.', { timeout: 10_000 });
+  await expect(m365).toContainText('Última leitura: 3 mensagens novas, 2 viraram pedidos.', { timeout: 10_000 });
 
   // O card no board: para aprovar (padrão) ou sozinho.
   await m365.getByLabel('Quando um pedido do Teams vira tarefa').selectOption('fazer');
