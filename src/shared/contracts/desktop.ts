@@ -143,6 +143,8 @@ const LISTED_METHODS = [
   'sendCardChanges',
   'dismissApprovals',
   'promote',
+  'rehearse',
+  'plantDefects',
   'sendTestScript',
   'recordClientValidation',
   'promoteAnyway',

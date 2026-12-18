@@ -33,6 +33,7 @@ import { TeamOverlapSection } from '@/components/team';
 import { currentNotices, noticeForTask, projectsOfTask } from '@shared/domain/delivery/homolog-notice';
 import type { HomologNotice } from '@shared/domain/delivery/homolog-notice';
 import { useApp } from '@/lib/app';
+import { HomologSteps } from '@/components/release-board';
 import { t } from '@/textos';
 
 /* ------------------------------------------------------------- a subida */
@@ -58,7 +59,8 @@ function tomorrowMorning(now: Date): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 10, 0);
 }
 
-type When = 'now' | 'later';
+/** `queue`: só homologação, entra na fila e sobe sozinha na vez, depois do ensaio da junção. */
+type When = 'now' | 'later' | 'queue';
 
 /** O que a pessoa escolheu diante de um aviso de homologação: subir mesmo assim, com um motivo. */
 interface NoticeChoice {
@@ -169,7 +171,10 @@ function PromoteForm({
     event.preventDefault();
     if (!allowed || (notice && !overriding)) return;
     const override = overriding ? { noticeOverride: choice.reason.trim() } : {};
-    if (when === 'later') {
+    if (when === 'queue') {
+      await api.promote({ taskId: task.id, environment, queue: true, ...override });
+      notify(t.subidas.queue.joined);
+    } else if (when === 'later') {
       const scheduledFor = new Date(dateTime).toISOString();
       await api.promote({ taskId: task.id, environment, scheduledFor, ...override });
       notify(t.promote.scheduled(dayAndTime(scheduledFor, now).toLowerCase()));
@@ -212,6 +217,9 @@ function PromoteForm({
           <span>{t.quality.promote.bigWarning(bigPr.lines, limit)}</span>
         </p>
       ) : null}
+
+      {/* O ensaio da junção, a nota dos testes e a fila: o que garante que a homologação não quebra. */}
+      {environment === 'hml' ? <HomologSteps task={task} /> : null}
 
       {/* Quem mais mexe nos mesmos arquivos: antes de tudo, é o que pode atrapalhar alguém. */}
       {environment !== 'prod' ? <TeamOverlapSection task={task} environment={environment} /> : null}
@@ -275,9 +283,11 @@ function PromoteForm({
           onChange={onWhen}
           options={[
             { value: 'now', label: t.promote.now },
+            ...(environment === 'hml' ? [{ value: 'queue' as const, label: t.subidas.queue.join }] : []),
             { value: 'later', label: t.promote.later },
           ]}
         />
+        {when === 'queue' ? <p className="text-sm text-muted-foreground">{t.subidas.queue.joinHint}</p> : null}
         {when === 'later' ? (
           <Field label={t.promote.dateTime} htmlFor="promote-when">
             <TextInput
@@ -320,7 +330,7 @@ export function PromoteDialog({ taskId, environment }: { taskId: string; environ
         <>
           <CancelButton />
           <Button variant="primary" type="submit" form="promote-form" disabled={!allowed} data-autofocus>
-            {when === 'later' ? t.promote.confirmLater : t.promote.confirmNow}
+            {when === 'later' ? t.promote.confirmLater : when === 'queue' ? t.subidas.queue.join : t.promote.confirmNow}
           </Button>
         </>
       }

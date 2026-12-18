@@ -29,7 +29,7 @@ export * from './quality/model';
 import type { AutoModes } from './ai/autopilot';
 import type { AloneKind } from './control/consent';
 import type { AlertGroup } from './control/alerts';
-import type { AgentFlow, AgentGuides, AgentLevels, AgentModels, AiModelCatalog } from './ai/model';
+import type { AgentFlow, AgentGuides, AgentLevels, AgentModels, AiModelCatalog, RoleModels } from './ai/model';
 import type { DoneLists } from './quality/model';
 
 /* --------------------------------------------------------------- ambientes */
@@ -157,6 +157,8 @@ export interface Settings {
   agentModels?: AgentModels;
   /** O nível do modelo de cada agente: Econômico, Equilibrado ou Caprichado. Ausente: o do tamanho do trabalho dele. */
   agentLevels?: AgentLevels;
+  /** O modelo para código e o modelo para o resto (`domain/ai/agent-models`). Ausente: os de fábrica. */
+  roleModels?: RoleModels;
   /** Os dias de trabalho, 0 é domingo (`domain/tasks/workdays`). Ausente: de segunda a sexta. */
   workdays?: number[];
   /** Os grupos da caixa de avisos que a pessoa silenciou (`domain/control/alerts`): guardados, sem aviso do Windows nem número no sino. */

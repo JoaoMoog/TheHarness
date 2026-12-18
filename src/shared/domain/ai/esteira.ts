@@ -1,7 +1,7 @@
 import type { Pipeline, RepositoryDef, Settings, SystemDef, Task } from '../model';
 import type { AgentModelChoice } from './model';
 import type { MascotId, MascotMood } from './mascots';
-import { levelModel, modelSpec, readModelSpec } from './agent-models';
+import { levelModel, modelSpec, readModelSpec, roleModelOf } from './agent-models';
 import { parallelLimitOf } from './parallel';
 
 /**
@@ -99,8 +99,9 @@ export interface Lane {
 /* ------------------------------------------------------------- o modelo */
 
 /** O modelo de fábrica da esteira: o do nível "Caprichado" da conta (a Fusion High, quando o Copilot tem). */
-export function laneDefaultModel(settings: Pick<Settings, 'modelCatalogs'> | undefined): AgentModelChoice | undefined {
-  return levelModel(settings?.modelCatalogs?.copilot, 'premium');
+export function laneDefaultModel(settings: (Pick<Settings, 'modelCatalogs'> & Partial<Pick<Settings, 'roleModels' | 'agentModels'>>) | undefined): AgentModelChoice | undefined {
+  // O modelo para código que a pessoa escolheu nos Ajustes (18/12); de fábrica, a Fusion High.
+  return roleModelOf({ agentModels: settings?.agentModels, modelCatalogs: settings?.modelCatalogs, roleModels: settings?.roleModels }, 'code') ?? levelModel(settings?.modelCatalogs?.copilot, 'premium');
 }
 
 /** O modelo que a pista usa nos agentes de planejar e codificar, já no formato do pedido à IA. */

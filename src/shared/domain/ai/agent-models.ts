@@ -1,5 +1,5 @@
 import type { AiProviderId, Settings } from '../model';
-import type { AgentId, AgentLevels, AgentModelChoice, AgentModels, AiModelCatalog, AiModelInfo, ModelLevel, ModelPrice, ModelStrength, WorkWeight } from './model';
+import type { AgentId, AgentLevels, AgentModelChoice, AgentModels, AiModelCatalog, AiModelInfo, ModelLevel, ModelPrice, ModelRole, ModelStrength, RoleModels, WorkWeight } from './model';
 import { MODEL_LEVELS } from './model';
 
 /**
@@ -183,7 +183,81 @@ export interface AgentModel {
   gone?: AgentModelChoice;
 }
 
-type ModelSettings = (Pick<Settings, 'agentModels' | 'modelCatalogs'> & Partial<Pick<Settings, 'agentLevels'>>) | undefined;
+type ModelSettings = (Pick<Settings, 'agentModels' | 'modelCatalogs'> & Partial<Pick<Settings, 'agentLevels' | 'roleModels'>>) | undefined;
+
+/* ------------------------------------------------ os dois modelos (18/12) */
+
+/** O que cada agente faz: código (escrever, corrigir, revisar) ou o resto. */
+export const AGENT_ROLE: Readonly<Record<AgentId, ModelRole>> = {
+  organizer: 'general',
+  writer: 'general',
+  'pipeline-explainer': 'general',
+  prevalidator: 'general',
+  reproducer: 'general',
+  tester: 'general',
+  analyst: 'general',
+  cloudformation: 'code',
+  'release-reviewer': 'general',
+  'code-reviewer': 'code',
+  fixer: 'code',
+  helper: 'general',
+};
+
+/** O Haiku 5.5 da lista, pelo id ("claude-haiku-5.5", "claude-haiku-5-5"). */
+const HAIKU = /haiku[-_. ]?5[-_. ]?5/i;
+
+/**
+ * O modelo de fábrica de cada papel, pela lista da conta: para código, a
+ * Fusion no nível High (senão o mais forte); para o resto, o Haiku 5.5
+ * (senão o mais barato). Sem lista, nenhum.
+ */
+export function defaultRoleModel(catalog: AiModelCatalog | undefined, role: ModelRole): AgentModelChoice | undefined {
+  if (!catalog) return undefined;
+  if (role === 'code') return levelModel(catalog, 'premium');
+  const haiku = concrete(catalog).find((model) => HAIKU.test(model.id) || HAIKU.test(model.name));
+  return haiku ? withEffort(haiku, 'light') : levelModel(catalog, 'economy');
+}
+
+/** O modelo que vale num papel: o que a pessoa escolheu (se a lista ainda tem), senão o de fábrica. */
+export function roleModelOf(settings: ModelSettings, role: ModelRole): AgentModelChoice | undefined {
+  const catalog = settings?.modelCatalogs?.copilot;
+  const mine = settings?.roleModels?.[role];
+  if (mine) {
+    const listed = catalog?.models.find((model) => modelKey(model) === modelKey(mine));
+    if (!catalog || (listed && !listed.disabled)) return mine;
+  }
+  return defaultRoleModel(catalog, role);
+}
+
+/** Guarda o modelo de um papel; `null` (ou igual ao de fábrica) volta ao de fábrica. */
+export function withRoleModel(settings: ModelSettings, role: ModelRole, choice: AgentModelChoice | null): RoleModels {
+  const all: RoleModels = { ...settings?.roleModels };
+  const factory = defaultRoleModel(settings?.modelCatalogs?.copilot, role);
+  if (choice && !(factory && modelSpec(factory) === modelSpec(choice))) all[role] = clean(choice);
+  else delete all[role];
+  return all;
+}
+
+/** Lê os dois modelos do arquivo de dados. */
+export function readRoleModels(value: unknown): RoleModels | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const out: RoleModels = {};
+  for (const role of ['code', 'general'] as const) {
+    const choice = readChoice((value as Record<string, unknown>)[role]);
+    if (choice) out[role] = choice;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
+ * O modelo sugerido para um agente: com um nível escolhido à mão (Avançado),
+ * o do nível; senão, o do papel dele (código ou o resto).
+ */
+function suggestionFor(settings: ModelSettings, provider: AiProviderId, agent: AgentId, level: ModelLevel, levelChosen: boolean): AgentModelChoice | undefined {
+  const catalog = settings?.modelCatalogs?.[provider];
+  if (levelChosen) return levelModel(catalog, level);
+  return provider === 'copilot' ? roleModelOf(settings, AGENT_ROLE[agent]) : levelModel(catalog, level);
+}
 
 /** O modelo que um nível escolhe da lista. */
 export const levelModel = (catalog: AiModelCatalog | undefined, level: ModelLevel): AgentModelChoice | undefined => suggestedModel(catalog, LEVEL_WEIGHT[level]);
@@ -196,7 +270,7 @@ export function agentModelOf(settings: ModelSettings, provider: AiProviderId, ag
   const catalog = settings?.modelCatalogs?.[provider];
   const mine = settings?.agentModels?.[provider]?.[agent];
   const level = agentLevelOf(settings, agent);
-  const suggested = levelModel(catalog, level);
+  const suggested = suggestionFor(settings, provider, agent, level, settings?.agentLevels?.[agent] !== undefined);
   if (mine) {
     const listed = catalog?.models.find((model) => modelKey(model) === modelKey(mine));
     if (!catalog || (listed && !listed.disabled)) return { choice: mine, source: 'mine', level };
@@ -209,7 +283,7 @@ export function agentModelOf(settings: ModelSettings, provider: AiProviderId, ag
 export function withAgentModel(settings: ModelSettings, provider: AiProviderId, agent: AgentId, choice: AgentModelChoice | null, level: ModelLevel = agentLevelOf(settings, agent)): AgentModels {
   const all: AgentModels = { ...settings?.agentModels };
   const mine = { ...all[provider] };
-  const suggested = levelModel(settings?.modelCatalogs?.[provider], level);
+  const suggested = suggestionFor(settings, provider, agent, level, settings?.agentLevels?.[agent] !== undefined || level !== defaultLevel(agent));
   const same = choice && suggested && modelSpec(choice) === modelSpec(suggested);
   if (choice && !same) mine[agent] = clean(choice);
   else delete mine[agent];

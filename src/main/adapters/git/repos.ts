@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, stat, symlink, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, resolve, sep } from 'node:path';
 import { CloneError, FixError } from '@shared/application/ports';
@@ -22,6 +22,7 @@ import { DB_SCRIPT_CHARS, MANIFESTS_MAX, databaseFiles, isManifest } from '@shar
 import type { ManifestPair } from '@shared/domain/delivery/release-contents';
 import { quickTestCommand } from '@shared/domain/quality/quick-tests';
 import { safeTestPath } from '@shared/domain/quality/acceptance';
+import { changedLines, planDefects } from '@shared/domain/quality/defects';
 import { codeFolders, nodeCommands, nodeRunner, pipelineFiles, readmeSummary, stacksOf, usualCommands } from '@shared/domain/brain/repo-facts';
 
 /**
@@ -185,6 +186,21 @@ async function readClone(folder: string): Promise<FoundRepository | null> {
   };
 }
 
+/**
+ * As dependências já instaladas no clone da pessoa (node_modules), ligadas na
+ * pasta à parte: sem isso, os testes de um projeto Node não rodam ali. Outras
+ * linguagens (dotnet, maven, go) baixam o que falta sozinhas.
+ */
+async function linkDependencies(from: string, to: string): Promise<void> {
+  for (const name of ['node_modules']) {
+    const source = join(from, name);
+    const target = join(to, name);
+    if (!(await stat(source).then((info) => info.isDirectory(), () => false))) continue;
+    if (await stat(target).then(() => true, () => false)) continue;
+    await symlink(source, target, process.platform === 'win32' ? 'junction' : 'dir').catch(() => undefined);
+  }
+}
+
 export function createReposService(options: ReposOptions = {}): ReposService {
   const home = options.home ?? homedir();
   const platform = options.platform ?? process.platform;
@@ -196,6 +212,36 @@ export function createReposService(options: ReposOptions = {}): ReposService {
     const authorization = await options.authorization?.(signal);
     const proxy = options.proxy?.();
     return { ...(authorization ? authHeader(authorization) : {}), ...(proxy ? { 'http.proxy': proxy } : {}) };
+  };
+
+  /** Uma pasta à parte, solta (sem branch), em `start`: para ensaiar sem mexer no clone da pessoa. Uma de antes, com o mesmo nome, é refeita. */
+  const scratchWorktree = async (git: string, path: string, name: string, start: string, signal?: AbortSignal): Promise<string> => {
+    const folder = join(options.worktrees ?? join(home, '.maestro', 'worktrees'), `${basename(path)}-${name.replace(/[^\w.-]+/g, '-')}`);
+    if (await stat(folder).then(() => true, () => false)) await runGit(git, ['worktree', 'remove', '--force', folder], { cwd: path, signal });
+    await runGit(git, ['worktree', 'prune'], { cwd: path, signal });
+    await mkdir(join(folder, '..'), { recursive: true });
+    const added = await runGit(git, ['worktree', 'add', '--quiet', '--detach', folder, start], { cwd: path, signal, timeoutMs: 10 * 60_000 });
+    if (added.code !== 0) throw new FixError('unexpected', added.stderr.trim().slice(0, 300));
+    await linkDependencies(path, folder);
+    return folder;
+  };
+  const removeWorktree = async (git: string, path: string, folder: string): Promise<void> => {
+    // O elo para as dependências da pessoa sai antes: apagar a pasta nunca pode chegar ao node_modules dela.
+    const link = join(folder, 'node_modules');
+    if (await lstat(link).then((info) => info.isSymbolicLink(), () => false)) await unlink(link).catch(() => undefined);
+    await runGit(git, ['worktree', 'remove', '--force', folder], { cwd: path }).catch(() => undefined);
+    await runGit(git, ['worktree', 'prune'], { cwd: path }).catch(() => undefined);
+  };
+  /** Os testes numa pasta à parte: o comando da pessoa, ou o que o repositório usa. */
+  const testsIn = async (folder: string, path: string, command: string | undefined, signal?: AbortSignal) => {
+    const chosen = command?.trim() || (await testCommandIn(folder, platform)) || (await testCommandIn(path, platform));
+    if (!chosen) return { status: 'not-run' as const, reason: 'no-command' as const };
+    const startedAt = Date.now();
+    const ran = await runShell(chosen, folder, signal, options.testTimeoutMs ?? 10 * 60_000);
+    const seconds = Math.round((Date.now() - startedAt) / 1000);
+    const output = ran.output.split(/\r?\n/).filter((line) => line.trim()).slice(-TEST_OUTPUT_LINES);
+    if (ran.timedOut) return { status: 'not-run' as const, reason: 'timeout' as const, command: chosen, output, seconds };
+    return { status: ran.code === 0 ? ('passed' as const) : ('failed' as const), command: chosen, output, seconds };
   };
 
   return {
@@ -1070,6 +1116,68 @@ export function createReposService(options: ReposOptions = {}): ReposService {
       const output = ran.output.split(/\r?\n/).filter((line) => line.trim()).slice(-TEST_OUTPUT_LINES);
       if (ran.timedOut) return { status: 'not-run', reason: 'timeout', command: chosen, output, seconds };
       return { status: ran.code === 0 ? 'passed' : 'failed', command: chosen, output, seconds };
+    },
+
+    async rehearseMerge({ path, base, branches, command, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (cwd: string, args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd, signal, config, timeoutMs: 10 * 60_000 });
+      const wanted = [...new Set([base, ...branches])];
+      const fetched = await inRepo(path, ['fetch', '--quiet', 'origin', ...wanted.map((branch) => `+refs/heads/${branch}:refs/remotes/origin/${branch}`)], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      const folder = await scratchWorktree(git, path, `ensaio-${base}`, `origin/${base}`, signal);
+      try {
+        const named = (await inRepo(folder, ['config', 'user.email'])).stdout.trim();
+        const identity: Record<string, string> = named ? {} : { 'user.name': 'Maestro', 'user.email': 'maestro@localhost' };
+        for (const branch of branches) {
+          const merged = await inRepo(folder, ['merge', '--quiet', '--no-edit', '--no-ff', `origin/${branch}`], identity);
+          if (merged.code !== 0) {
+            const files = (await inRepo(folder, ['diff', '--name-only', '--diff-filter=U'])).stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+            await inRepo(folder, ['merge', '--abort']);
+            return { conflicts: [{ branch, files: files.length > 0 ? files.slice(0, 30) : [merged.stderr.trim().slice(0, 200)] }] };
+          }
+        }
+        return { conflicts: [], tests: await testsIn(folder, path, command, signal) };
+      } finally {
+        await removeWorktree(git, path, folder);
+      }
+    },
+
+    async plantDefects({ path, branch, base, command, max, signal }) {
+      const git = options.git?.() ?? null;
+      if (!git) throw new FixError('git-missing');
+      const inRepo = async (cwd: string, args: string[], config: Record<string, string> = {}) => runGit(git, args, { cwd, signal, config, timeoutMs: 10 * 60_000 });
+      const fetched = await inRepo(path, ['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`, `+refs/heads/${branch}:refs/remotes/origin/${branch}`], await remoteConfig(signal));
+      if (fetched.code !== 0) throw fixProblem(fetched.stderr, 'no-base');
+      const diff = await inRepo(path, ['diff', '--unified=0', '--no-color', `origin/${base}...origin/${branch}`]);
+      const defects = planDefects(changedLines(diff.stdout), max);
+      if (defects.length === 0) return { baseline: 'not-run', reason: 'no-lines', defects: [] };
+      const folder = await scratchWorktree(git, path, `defeitos-${branch}`, `origin/${branch}`, signal);
+      try {
+        const first = await testsIn(folder, path, command, signal);
+        if (first.status !== 'passed') {
+          const reason = first.reason === 'no-command' || first.reason === 'timeout' ? first.reason : undefined;
+          return { baseline: first.status, ...(first.command ? { command: first.command } : {}), ...(reason ? { reason } : {}), defects: [] };
+        }
+        const results: Array<(typeof defects)[number] & { caught: boolean }> = [];
+        for (const defect of defects) {
+          if (signal?.aborted) break;
+          const file = join(folder, ...defect.file.split('/'));
+          const original = await readFile(file, 'utf8').catch(() => null);
+          if (original === null) continue;
+          const lines = original.split('\n');
+          const at = defect.line - 1;
+          if ((lines[at] ?? '').replace(/\r$/, '') !== defect.before.replace(/\r$/, '')) continue;
+          lines[at] = defect.after + ((lines[at] ?? '').endsWith('\r') ? '\r' : '');
+          await writeFile(file, lines.join('\n'), 'utf8');
+          const ran = await testsIn(folder, path, first.command, signal);
+          await writeFile(file, original, 'utf8');
+          results.push({ ...defect, caught: ran.status === 'failed' });
+        }
+        return { baseline: 'passed', ...(first.command ? { command: first.command } : {}), defects: results };
+      } finally {
+        await removeWorktree(git, path, folder);
+      }
     },
 
     async buildRelease({ path, name, prod, hml, base, tasks, signal }) {

@@ -57,8 +57,9 @@ describe('o modelo de cada agente', () => {
   it('cada pedido à IA leva o modelo do agente que faz o trabalho; sem agente, o de Administração', () => {
     const sample = buildSampleSnapshot(NOW);
     expect(modelFor(sample, 'fixer')).toBe('fusion#tier=high');
-    expect(modelFor(sample, 'prevalidator')).toBe('claude-sonnet-4.6#effort=medium');
-    expect(modelFor(sample, 'organizer')).toBe('gpt-5.4-mini#effort=low');
+    // Os dois modelos (18/12): quem não escreve código usa o Haiku 5.5 da lista.
+    expect(modelFor(sample, 'prevalidator')).toBe('claude-haiku-5.5#effort=low');
+    expect(modelFor(sample, 'organizer')).toBe('claude-haiku-5.5#effort=low');
     // O do especialista em teste a pessoa trocou.
     expect(modelFor(sample, 'tester')).toBe('claude-sonnet-4.6#effort=high');
     expect(modelFor(sample)).toBe('auto');
@@ -71,7 +72,7 @@ describe('o modelo de cada agente', () => {
     expect(agentModelOf(settings, 'copilot', 'fixer')).toEqual({ choice: { model: 'claude-opus-5.5', effort: 'max' }, source: 'mine', level: 'premium' });
     const gone = { ...settings, modelCatalogs: { copilot: catalog(SAMPLE_COPILOT_MODELS.filter((model) => model.id !== 'claude-opus-5.5')) } };
     expect(agentModelOf(gone, 'copilot', 'fixer')).toEqual({ choice: { model: 'fusion', tier: 'high' }, source: 'suggested', level: 'premium', gone: { model: 'claude-opus-5.5', effort: 'max' } });
-    expect(agentModelOf(settings, 'copilot', 'writer')).toEqual({ choice: { model: 'gpt-5.4-mini', effort: 'low' }, source: 'suggested', level: 'economy' });
+    expect(agentModelOf(settings, 'copilot', 'writer')).toEqual({ choice: { model: 'claude-haiku-5.5', effort: 'low' }, source: 'suggested', level: 'economy' });
   });
 
   it('três níveis (0.36.0): o nível escolhe o modelo da lista, e continua valendo quando a lista muda', () => {

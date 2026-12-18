@@ -32,6 +32,8 @@ import { allowedOf, checkSecrets, secretAlert, withSecretScan } from '../review/
 import { addAlerts } from '../../domain/control/alerts';
 import { ConnectError, FixError, NotAvailableError, PrevalidationError, isAbort } from '../ports';
 import type { AiService, AzureService, ReviewInput, Services } from '../ports';
+import { queueAhead } from '../../domain/delivery/rehearsal';
+import { rehearsalActions } from './rehearsal';
 
 /**
  * A subida de uma tarefa pelos ambientes, no Azure DevOps de verdade:
@@ -99,6 +101,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
   let disposed = false;
   const reviews = new Map<string, { runId: string; controller: AbortController; done: Promise<void> }>();
   const reviewKey = (taskId: string, environment: EnvironmentId): string => `${taskId}:${environment}`;
+  const rehearsals = rehearsalActions({ read, write, context: host.context, services });
 
   const orgOf = (): string | undefined => variableValue(read().variables, 'AZURE_DEVOPS_ORG');
   function needAzure<K extends keyof AzureService>(what: K): { org: string; azure: AzureService & Required<Pick<AzureService, K>> } {
@@ -741,6 +744,23 @@ export function promotionActions(host: PromotionHost): PromotionActions {
     );
   }
 
+  /**
+   * A fila de homologação (um por vez por repositório; o Azure DevOps não tem
+   * fila de junção): espera quem está na frente, ensaia a junção com a
+   * homologação de agora e só então sobe. Conflito ou teste quebrado volta a
+   * tarefa, com o motivo, sem abrir nada no Azure.
+   */
+  async function fromQueue(taskId: string): Promise<void> {
+    if (queueAhead(read(), taskId).length > 0) return;
+    const rehearsal = await rehearsals.rehearse({ taskIds: [taskId], environment: 'hml' });
+    if (rehearsal && (rehearsal.status === 'conflict' || rehearsal.status === 'failed')) {
+      setPromotion(taskId, 'hml', { status: 'not-started', queued: undefined, scheduledFor: undefined, problem: t.subidas.queue.stopped(rehearsal.status) }, t.subidas.queue.history.stopped(rehearsal.status));
+      return;
+    }
+    setPromotion(taskId, 'hml', { queued: undefined }, t.subidas.queue.history.turn);
+    await promoteNow(taskId, 'hml');
+  }
+
   async function checkOnce(): Promise<void> {
     const azure = services.azure;
     const org = orgOf();
@@ -757,6 +777,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
             // Na hora marcada, homologação travada por um aviso do time: espera o aviso acabar.
             const notice = environment === 'hml' ? heldBy(task.id) : undefined;
             if (notice) waitForNotice(task.id, notice);
+            else if (environment === 'hml' && promotion.queued) await fromQueue(task.id);
             else await promoteNow(task.id, environment);
           } else if (promotion.status === 'reviewing' && !reviews.has(reviewKey(task.id, environment))) {
             // Uma revisão que parou com o app fechado recomeça.
@@ -826,7 +847,7 @@ export function promotionActions(host: PromotionHost): PromotionActions {
       await retryFlaky(runId, true);
     },
 
-    async promote({ taskId, environment, scheduledFor, noticeOverride }: PromoteInput) {
+    async promote({ taskId, environment, scheduledFor, noticeOverride, queue }: PromoteInput) {
       // Produção sobe pela Subida, com o de acordo do cliente e só os commits da tarefa.
       if (environment === 'prod') throw new NotAvailableError('promote:prod');
       if (environment === 'hml') {
@@ -839,6 +860,12 @@ export function promotionActions(host: PromotionHost): PromotionActions {
           waitForNotice(taskId, notice);
           return;
         }
+      }
+      if (queue && environment === 'hml' && !scheduledFor) {
+        needAzure('createPullRequest');
+        const at = host.context().now;
+        setPromotion(taskId, environment, { status: 'scheduled', scheduledFor: at, queued: at, problem: undefined }, t.subidas.queue.history.joined);
+        return;
       }
       if (scheduledFor) {
         needAzure('createPullRequest');

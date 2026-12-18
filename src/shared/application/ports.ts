@@ -1,5 +1,6 @@
 import type { ArtifactLink } from '../domain/tasks/trail';
 import type { SecurityAlert } from '../domain/quality/security-alerts';
+import type { DefectRun } from '../domain/quality/defects';
 import type { TodayCandidate } from '../domain/control/thread';
 import type { LogLeak } from '../domain/delivery/log-secrets';
 import type { DecisionInput, DecisionResult } from '../domain/ai/decisions';
@@ -525,6 +526,14 @@ export class CloneError extends Error {
 /** `checked-out`: a pessoa já está na branch. `kept-changes`: a branch existe, mas o checkout espera os arquivos mudados. */
 export type StartBranchResult = 'checked-out' | 'kept-changes';
 /** O que os testes de um repositório disseram, rodados neste computador. */
+/** O que voltou do ensaio num repositório. */
+export interface RehearseMergeResult {
+  /** A branch que não entrou limpa, e em quais arquivos. */
+  conflicts: Array<{ branch: string; files: string[] }>;
+  /** Os testes depois de juntar; ausente quando parou num conflito. */
+  tests?: LocalTestRun;
+}
+
 export interface LocalTestRun {
   status: 'passed' | 'failed' | 'not-run';
   command?: string;
@@ -612,6 +621,20 @@ export interface ReposService {
    * pessoa (`command`) ou o que o repositório usa (npm test, dotnet test...).
    */
   runTests?(input: { path: string; branch: string; command?: string; signal?: AbortSignal }): Promise<LocalTestRun>;
+  /**
+   * O ensaio (18/12): numa pasta à parte, `base` como está no servidor com cada
+   * branch de `branches` juntada em cima, na ordem, só neste computador; depois,
+   * os testes do repositório ali. A primeira branch que não entra limpa para
+   * o ensaio e volta com os arquivos. Nada é enviado; a pasta some no fim.
+   */
+  rehearseMerge?(input: { path: string; base: string; branches: string[]; command?: string; signal?: AbortSignal }): Promise<RehearseMergeResult>;
+  /**
+   * "Defeitos plantados" (18/12): numa pasta à parte, a branch como está no
+   * servidor; roda os testes uma vez e, passando, troca um sinal de cada vez
+   * nas linhas que a branch mudou sobre `base` (`domain/quality/defects`) e
+   * roda de novo. Nada é enviado; a pasta some no fim.
+   */
+  plantDefects?(input: { path: string; branch: string; base: string; command?: string; max?: number; signal?: AbortSignal }): Promise<DefectRun>;
   /** Sugestões de comando de teste para um repositório que o app não soube testar sozinho (`domain/quality/test-command`). */
   suggestTestCommands?(input: { path: string }): Promise<string[]>;
   /**

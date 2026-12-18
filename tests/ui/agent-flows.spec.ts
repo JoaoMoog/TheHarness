@@ -91,10 +91,10 @@ test.describe('fluxos de agentes', () => {
     await page.getByRole('tab', { name: 'Equipe' }).click();
     const panel = page.getByRole('region', { name: 'Modelos de IA' });
     await expect(panel).toContainText('na sua conta do GitHub Copilot');
-    // Pesado no Caprichado (a Fusion High); leve no Econômico (o mais barato da lista); o especialista em teste a pessoa já fixou.
+    // Quem escreve código usa o modelo "para código" (a Fusion High); o resto, o "para o resto" (o Haiku 5.5); o especialista em teste a pessoa já fixou.
     await expect(page.getByTestId('agent-model-fixer')).toContainText('Copilot Fusion High');
     await expect(page.getByTestId('agent-model-fixer')).toContainText('Caprichado');
-    await expect(page.getByTestId('agent-model-organizer')).toContainText('GPT-5.4 mini · raciocínio baixo');
+    await expect(page.getByTestId('agent-model-organizer')).toContainText('Claude Haiku 5.5 · raciocínio baixo');
     await expect(page.getByTestId('agent-model-organizer')).toContainText('Econômico');
     await expect(page.getByTestId('agent-model-tester')).toContainText('Fixado por você');
 

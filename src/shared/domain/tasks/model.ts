@@ -9,6 +9,8 @@ import type { AgentSolve } from '../ai/agent-solve';
 import type { EnvironmentId } from '../model';
 import type { FixProblem, FixWork, FlowRun, Prevalidation, Reproduction, TestPlan } from '../ai/model';
 import type { Lane } from '../ai/esteira';
+import type { TaskRehearsals } from '../delivery/rehearsal';
+import type { DefectScore } from '../quality/defects';
 import type { ReleaseConsent } from '../delivery/model';
 import type { HomologPost } from '../delivery/homolog-group';
 import type { TaskSpend } from './cost';
@@ -196,6 +198,8 @@ export interface Promotion {
   aiReview?: PromotionReview;
   /** A pessoa subiu durante um aviso de homologação, com este motivo (o comentário foi para o card do aviso). */
   noticeOverride?: { noticeId: string; reason: string; at: string };
+  /** Na fila da homologação desde (ISO): entra quando ninguém estiver na frente nos mesmos repositórios e o ensaio passar. */
+  queued?: string;
 }
 
 export type DocumentKind = 'test-script' | 'client-message' | 'database-package';
@@ -333,6 +337,10 @@ export interface Task {
   trailSent?: string[];
   /** O piloto do card (18/12): respostas lidas, cobranças propostas, o conserto da homologação (`domain/tasks/pilot`). */
   pilot?: TaskPilot;
+  /** O ensaio antes de juntar na homologação e antes da Subida, numa pasta à parte deste computador (`domain/delivery/rehearsal`). */
+  rehearsal?: TaskRehearsals;
+  /** A nota dos testes: quantos defeitos plantados eles pegaram (`domain/quality/defects`). */
+  defects?: DefectScore;
   /** Concluída há muito tempo: o que os agentes fizeram nela foi para o arquivo (`domain/tasks/archive`). */
   archivedAt?: string;
   /** Quando a pessoa trouxe de volta do arquivo: fica inteira por um tempo. */

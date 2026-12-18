@@ -16,6 +16,7 @@ import { ReleaseDiagnosisView } from '@/components/release-diagnosis';
 import { ReleaseHealthView } from '@/components/release-health';
 import { Explain } from '@/components/explain';
 import { ReleasePlanPanel } from '@/components/release-plan';
+import { ReleaseBoardView } from '@/components/release-board';
 import { ReleaseNotesView } from '@/components/release-notes';
 import type { Tone } from '@/components/kit';
 import { useApp, useSystemFilter } from '@/lib/app';
@@ -520,6 +521,12 @@ export function PromotionsScreen(): ReactNode {
           </Button>
         }
       />
+      <Panel>
+        <PanelHeader title={t.subidas.board.title} />
+        <div className="px-4 pb-4 sm:px-5">
+          <ReleaseBoardView />
+        </div>
+      </Panel>
       <Agenda />
       {features.release ? <ReleasePlanPanel /> : null}
       {features.release ? <ReleaseCandidates /> : null}

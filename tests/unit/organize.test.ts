@@ -63,8 +63,8 @@ describe('o que a IA fica sabendo sobre um pedido', () => {
     // Tarefas concluídas não são oferecidas.
     expect(input.openTasks.every((task) => sample.tasks.find((each) => each.id === task.id)?.stage !== 'done')).toBe(true);
     expect(input.notes.some((note) => note.text.includes('PDF'))).toBe(true);
-    // O organizador faz trabalho leve: o modelo mais barato da lista do Copilot, com raciocínio baixo.
-    expect(input.model).toBe('gpt-5.4-mini#effort=low');
+    // O organizador não escreve código: o modelo "para o resto" (o Haiku 5.5 da lista), com raciocínio baixo.
+    expect(input.model).toBe('claude-haiku-5.5#effort=low');
   });
 
   it('nunca envia mais do que uma conversa longa precisa', () => {

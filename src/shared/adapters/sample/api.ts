@@ -25,6 +25,8 @@ import { flowActions } from '../../application/ai/flows';
 import { esteiraActions } from '../../application/ai/esteira';
 import { resumeActions } from '../../application/ai/resume';
 import { promotionActions } from '../../application/delivery/promotion';
+import { rehearsalActions } from '../../application/delivery/rehearsal';
+import { queueAhead } from '../../domain/delivery/rehearsal';
 import { releaseActions } from '../../application/delivery/release';
 import { RELEASE_ACTIVE } from '../../domain/delivery/release';
 import { boardActions } from '../../application/tasks/board';
@@ -393,6 +395,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   // Aprender: o mesmo código do app.
   const learning = learningActions({ read: () => snapshot, write: (next) => update(next), context });
   // A Subida para produção roda o mesmo código do app: o Git e o Azure é que são de mentira.
+  const rehearsals = rehearsalActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const { refreshRun, retryFlakyRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services, failureExplained: (runId) => void agents.fixBrokenBuild(runId) });
   // A esteira: o mesmo código do app, com a IA, o Git, a dev e as pipelines de mentira.
   const lanes = esteiraActions({
@@ -857,7 +860,29 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     tickDoneItem: quality.tickDoneItem,
     suggestSplit: quality.suggestSplit,
 
-    async promote({ taskId, environment, scheduledFor, noticeOverride }: PromoteInput) {
+    async rehearse(input) {
+      await rehearsals.rehearse(input);
+    },
+    async plantDefects(taskId) {
+      await rehearsals.plantDefects(taskId);
+    },
+
+    async promote({ taskId, environment, scheduledFor, noticeOverride, queue }: PromoteInput) {
+      // A fila da homologação: com alguém na frente, espera; na vez, o ensaio da junção decide se sobe.
+      if (queue && environment === 'hml' && !scheduledFor) {
+        const at = stamp();
+        if (queueAhead(snapshot, taskId).length > 0) {
+          setPromotion(taskId, 'hml', { ...findTask(taskId).promotions.hml, status: 'scheduled', scheduledFor: at, queued: at, updatedAt: at });
+          updateTask(taskId, (task) => withHistory(task, t.subidas.queue.history.joined));
+          return;
+        }
+        const rehearsal = await rehearsals.rehearse({ taskIds: [taskId], environment: 'hml' });
+        if (rehearsal && (rehearsal.status === 'conflict' || rehearsal.status === 'failed')) {
+          setPromotion(taskId, 'hml', { ...findTask(taskId).promotions.hml, status: 'not-started', queued: undefined, problem: t.subidas.queue.stopped(rehearsal.status), updatedAt: stamp() });
+          updateTask(taskId, (task) => withHistory(task, t.subidas.queue.history.stopped(rehearsal.status)));
+          return;
+        }
+      }
       const where = { dev: 'Desenvolvimento', hml: 'Homologação', prod: 'Produção' }[environment];
       // Os avisos de homologação do time valem aqui como no app: com motivo sobe, sem motivo espera o aviso acabar.
       const notice = environment === 'hml' ? noticeForTask(snapshot, findTask(taskId), scheduledFor ?? stamp()) : undefined;

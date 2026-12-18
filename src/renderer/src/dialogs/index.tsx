@@ -26,6 +26,7 @@ import { StartDialog } from './work';
 import { HomologNoticeDialog, TeamPersonDialog, TeamRosterDialog } from './team';
 import { AgentFlowDialog } from './flow';
 import { EsteiraStartDialog } from './esteira';
+import { ReleaseBoardDialog } from './release-board';
 import { AgentGuideDialog } from '@/components/agent-guide';
 import { CardStatusDialog } from '@/components/card-status';
 import { SpecDialog } from '@/components/spec';
@@ -103,6 +104,8 @@ export function Overlays(): ReactNode {
       return <PeekDialog key={JSON.stringify(overlay.target)} target={overlay.target} />;
     case 'peek-list':
       return <PeekListDialog list={overlay.list} />;
+    case 'release-board':
+      return <ReleaseBoardDialog />;
     case 'esteira-start':
       return <EsteiraStartDialog key={overlay.taskIds.join(',')} taskIds={overlay.taskIds} />;
     case 'agent-flow':

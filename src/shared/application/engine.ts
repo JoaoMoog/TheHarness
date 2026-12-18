@@ -37,6 +37,7 @@ import { flowActions } from './ai/flows';
 import { esteiraActions } from './ai/esteira';
 import { resumeActions } from './ai/resume';
 import { promotionActions } from './delivery/promotion';
+import { rehearsalActions } from './delivery/rehearsal';
 import { homologGroupActions } from './delivery/homolog-group';
 import { releaseActions } from './delivery/release';
 import { healthActions } from './delivery/health';
@@ -549,6 +550,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   });
   esteira = lanes;
   // A Subida para produção: o de acordo, a branch de release, o pull request e a pipeline.
+  const rehearsals = rehearsalActions({ read: () => snapshot, write: update, context, services });
   const release = releaseActions({ read: () => snapshot, write: update, context, services, refreshRun: promotion.refreshRun });
   // A saúde de produção depois de uma Subida: os alarmes e os logs da AWS, por uma janela.
   const health = healthActions({ read: () => snapshot, write: update, context, services });
@@ -989,6 +991,12 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     async promote(input) {
       await promotion.promote(input);
       void promotion.tick().catch(() => undefined);
+    },
+    async rehearse(input) {
+      await rehearsals.rehearse(input);
+    },
+    async plantDefects(taskId) {
+      await rehearsals.plantDefects(taskId);
     },
     recordClientValidation: promotion.recordClientValidation,
     promoteAnyway: promotion.promoteAnyway,

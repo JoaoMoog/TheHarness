@@ -116,6 +116,8 @@ export interface FakeServicesOptions {
   conflictsStay?: boolean;
   /** `applyCommit` de mentira responde isto (o padrão: entrou). */
   applyResult?: 'applied' | 'moved' | 'dirty';
+  /** O ensaio de mentira bate de frente na última branch. */
+  rehearseConflict?: boolean;
   /** Como entrar na AWS agora (a AWS_ENTRADA): "navegador" mostra o login da AWS de mentira. */
   awsWay?: () => string | undefined;
 }
@@ -1281,6 +1283,31 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async suggestTestCommands({ path }) {
         return /api$/.test(path) ? ['dotnet test Portal.Api.sln', 'cd tests && dotnet test'] : ['npm test', 'npm run test:unit'];
+      },
+      // O ensaio de mentira: junta limpo e os testes passam (com `rehearseConflict`, a última branch bate de frente).
+      async rehearseMerge({ path, branches, signal }) {
+        await abortable(delay * 0.8, signal);
+        const last = branches.at(-1);
+        if (options.rehearseConflict && last) return { conflicts: [{ branch: last, files: ['src/Boletos/Juros.cs'] }] };
+        const command = /api$/.test(path) ? 'dotnet test' : 'npm test';
+        return { conflicts: [], tests: { status: 'passed', command, seconds: 74, output: [command === 'dotnet test' ? 'Passed!  - Failed: 0, Passed: 48, Skipped: 0, Total: 48' : 'Tests  112 passed (112)'] } };
+      },
+      // Os defeitos de mentira: sete de oito pegos.
+      async plantDefects({ path, signal }) {
+        await abortable(delay, signal);
+        const dotnet = /api$/.test(path);
+        const file = dotnet ? 'src/Boletos/Juros.cs' : 'src/pages/extrato/Extrato.tsx';
+        const defects = [
+          { line: 42, before: '    if (dias > 30) return taxa * 2;', after: '    if (dias >= 30) return taxa * 2;', label: '> → >=' },
+          { line: 47, before: '    return valor + multa;', after: '    return valor - multa;', label: '+ → -' },
+          { line: 51, before: '    if (boleto.Pago && boleto.Vencido) return 0;', after: '    if (boleto.Pago || boleto.Vencido) return 0;', label: '&& → ||' },
+          { line: 58, before: '    var isento = false;', after: '    var isento = true;', label: 'false → true' },
+          { line: 63, before: '    if (valor <= 0) throw new ArgumentException();', after: '    if (valor < 0) throw new ArgumentException();', label: '<= → <' },
+          { line: 70, before: '    if (cliente.Tipo == Tipo.Pj) taxa += 0.5m;', after: '    if (cliente.Tipo != Tipo.Pj) taxa += 0.5m;', label: '== → !=' },
+          { line: 76, before: '    return dias > 0 && dias < 365;', after: '    return dias > 0 || dias < 365;', label: '&& → ||' },
+          { line: 81, before: '    if (parcelas > 1) juros += extra;', after: '    if (parcelas >= 1) juros += extra;', label: '> → >=' },
+        ];
+        return { baseline: 'passed', command: dotnet ? 'dotnet test' : 'npm test', defects: defects.map((each, index) => ({ ...each, file, caught: index !== 4 })) };
       },
       async runTests({ path, signal }) {
         await abortable(delay * 0.8, signal);

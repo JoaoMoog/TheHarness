@@ -1,6 +1,8 @@
 import { readDraftHabits, readTaskPilot, readTeamsApprovals } from '../domain/tasks/pilot';
 import { readAgentSolve } from '../domain/ai/agent-solve';
 import { readDevUrls, readLane } from '../domain/ai/esteira';
+import { readRehearsals } from '../domain/delivery/rehearsal';
+import { readDefectScore } from '../domain/quality/defects';
 import { readFiles } from '../domain/tasks/attachments';
 import { readReorgMemory } from '../domain/tasks/reorganize';
 import { readNoticeTimes, readThread } from '../domain/control/thread';
@@ -109,7 +111,7 @@ import { AI_SPEND_KINDS } from '../domain/tasks/cost';
 import type { TaskSpend } from '../domain/tasks/cost';
 import type { Briefing } from '../domain/tasks/news';
 import { readAutoModes } from '../domain/ai/autopilot';
-import { readAgentLevels, readAgentModels, readModelCatalogs } from '../domain/ai/agent-models';
+import { readAgentLevels, readAgentModels, readModelCatalogs, readRoleModels } from '../domain/ai/agent-models';
 import { readAgentGuides } from '../domain/ai/agent-guides';
 import { readFlowLog } from '../domain/tasks/flow-time';
 import type { FlowMark } from '../domain/tasks/flow-time';
@@ -864,6 +866,8 @@ function task(entry: unknown): Task[] {
       resume: taskResume(entry['resume']),
       trailSent: Array.isArray(entry['trailSent']) ? entry['trailSent'].filter((key): key is string => typeof key === 'string' && key.length < 400).slice(-200) : undefined,
       pilot: readTaskPilot(entry['pilot']),
+      rehearsal: readRehearsals(entry['rehearsal'], 'O Maestro fechou no meio do ensaio: rode de novo.'),
+      defects: readDefectScore(entry['defects'], 'O Maestro fechou no meio: confira de novo.'),
     } satisfies Task),
   ];
 }
@@ -1321,7 +1325,7 @@ function optionalQualitySettings(value: Record<string, unknown>): Pick<Settings,
 }
 
 /** O jeito de cada agente, os fluxos e o "Fazer agora" que pergunta: só quando a pessoa mudou algo. */
-function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'agentLevels' | 'modelCatalogs' | 'workdays' | 'mutedAlerts' | 'parallelAgents' | 'prEnvironments' | 'devUrls'> {
+function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'agentLevels' | 'modelCatalogs' | 'workdays' | 'mutedAlerts' | 'parallelAgents' | 'prEnvironments' | 'devUrls' | 'roleModels'> {
   const parallel = readParallelAgents(value['parallelAgents']);
   const devUrls = readDevUrls(value['devUrls']);
   const prEnvironments = readPrEnvSettings(value['prEnvironments']);
@@ -1331,11 +1335,13 @@ function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, '
   const flows = readAgentFlows(value['agentFlows']);
   const models = readAgentModels(value['agentModels']);
   const levels = readAgentLevels(value['agentLevels']);
+  const roles = readRoleModels(value['roleModels']);
   const catalogs = readModelCatalogs(value['modelCatalogs']);
   return {
     ...(guides ? { agentGuides: guides } : {}),
     ...(models ? { agentModels: models } : {}),
     ...(levels ? { agentLevels: levels } : {}),
+    ...(roles ? { roleModels: roles } : {}),
     ...(catalogs ? { modelCatalogs: catalogs } : {}),
     ...(flows ? { agentFlows: flows } : {}),
     ...(value['askFlowOnFocus'] === false ? { askFlowOnFocus: false } : {}),

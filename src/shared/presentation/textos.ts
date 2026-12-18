@@ -94,6 +94,7 @@ import { pilotTexts } from './textos-piloto';
 import { attachmentsTexts } from './textos-anexos';
 import { mascotTexts } from './textos-mascotes';
 import { esteiraTexts } from './textos-esteira';
+import { subidasTexts } from './textos-subidas';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -126,6 +127,8 @@ export const t = {
   mascots: mascotTexts,
   /** A esteira: várias tarefas andando juntas, estação por estação (`textos-esteira.ts`). */
   esteira: esteiraTexts,
+  /** As subidas numa visão só: quadro até produção, ensaio, fila, nota dos testes, dois modelos (`textos-subidas.ts`). */
+  subidas: subidasTexts,
   agentList: agentListTexts,
   /** A Sala de controle (`textos-control.ts`). */
   control: controlTexts,

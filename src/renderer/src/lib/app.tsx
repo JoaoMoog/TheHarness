@@ -52,6 +52,8 @@ export type Overlay =
   | { kind: 'agent-flow'; taskId: string; fromButton?: boolean }
   /** "Pôr na esteira": as tarefas escolhidas em Tarefas › Várias. */
   | { kind: 'esteira-start'; taskIds: string[] }
+  /** O quadro das subidas (calendário + caminho até produção), aberto pela faixa da Sala. */
+  | { kind: 'release-board' }
   /** "Editar" um agente (ou o modelo padrão de todos): o que ele deve e não deve fazer. */
   | { kind: 'agent-guide'; agent: AgentId | 'base' }
   /** O estado de um card no Azure e os filhos dele: um card de cima, que não é tarefa da pessoa. */

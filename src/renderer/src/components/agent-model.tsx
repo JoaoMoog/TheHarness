@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import type { AgentId, AgentModelChoice, AiModelCatalog, AiModelInfo, AiProviderId, ModelLevel } from '@shared/domain/model';
 import { MODEL_LEVELS } from '@shared/domain/model';
 import { activeAi, aiTarget, modelFor } from '@shared/domain/ai/ai-provider';
-import { AGENT_WEIGHT, agentLevelOf, agentModelOf, defaultLevel, levelModel, listedModel, modelKey } from '@shared/domain/ai/agent-models';
+import { AGENT_WEIGHT, agentLevelOf, agentModelOf, defaultLevel, defaultRoleModel, levelModel, listedModel, modelKey, roleModelOf, withRoleModel } from '@shared/domain/ai/agent-models';
+import type { ModelRole } from '@shared/domain/ai/model';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { Button, Disclosure, Field, Panel, Pill, Segmented, Select } from '@/components/kit';
 import { useApp } from '@/lib/app';
@@ -82,7 +83,59 @@ export function ModelsPanel(): ReactNode {
           {busy ? m.refreshing : m.refresh}
         </Button>
       ) : null}
+      {provider === 'copilot' && catalog ? <RoleModels /> : null}
     </Panel>
+  );
+}
+
+const ROLES: readonly ModelRole[] = ['code', 'general'];
+
+/**
+ * Os dois modelos (18/12, pedido do João): um para quem escreve código (de
+ * fábrica, a Fusion no High) e um para o resto (de fábrica, o Haiku 5.5).
+ * Os agentes seguem estes dois, a não ser que tenham um nível escolhido.
+ */
+function RoleModels(): ReactNode {
+  const { api, snapshot, notify } = useApp();
+  const settings = snapshot.settings;
+  const catalog = settings.modelCatalogs?.copilot;
+  const r = t.subidas.roles;
+  if (!catalog) return null;
+  async function pick(role: ModelRole, key: string): Promise<void> {
+    const listed = catalog?.models.find((each) => modelKey(each) === key);
+    const factory = defaultRoleModel(catalog, role);
+    const choice = listed ? { model: listed.id, ...(listed.tier ? { tier: listed.tier } : {}), ...(listed.defaultEffort ? { effort: listed.defaultEffort } : {}) } : null;
+    const same = choice && factory && modelKey(choice) === modelKey(factory) ? factory : choice;
+    await api.saveSettings({ roleModels: withRoleModel(settings, role, same) });
+    notify(r.saved);
+  }
+  return (
+    <div className="flex w-full flex-col gap-3 border-t border-border pt-3" data-role-models>
+      <div>
+        <h3 className="text-sm font-semibold">{r.title}</h3>
+        <p className="text-caption text-muted-foreground">{r.intro}</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {ROLES.map((role) => {
+          const factory = defaultRoleModel(catalog, role);
+          const mine = settings.roleModels?.[role];
+          const current = roleModelOf(settings, role);
+          return (
+            <Field key={role} label={r.names[role]} htmlFor={`role-model-${role}`} hint={r.hint[role]}>
+              <Select id={`role-model-${role}`} value={mine && current === mine ? modelKey(mine) : ''} onChange={(event) => void pick(role, event.target.value)}>
+                <option value="">{factory ? r.factory(choiceLabel(catalog, factory)) : m.useLevel(m.level.balanced, '')}</option>
+                {catalog.models.map((candidate) => (
+                  <option key={modelKey(candidate)} value={modelKey(candidate)} disabled={candidate.disabled}>
+                    {candidate.name}
+                    {candidate.disabled ? ` (${m.disabled})` : ''}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

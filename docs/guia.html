@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.100.0</title>
+<title>Guia do Maestro 0.101.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -201,6 +201,13 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.101.0</h3>
+<ul class="news">
+<li><b>Subidas numa faixa só.</b> Logo abaixo da esteira, na Sala: quantas estão em teste, quantas têm de acordo, a próxima Subida e os choques. Um clique abre o calendário da semana e o caminho até produção, do time todo.</li>
+<li><b>Homologação sem quebrar a dos outros.</b> O &quot;Subir para homologação&quot; ensaia a junção neste computador (a homologação de agora + a sua branch, build e testes) e tem a opção &quot;Entrar na fila&quot;: um por vez em cada repositório, e choque ou teste quebrado volta para você sem abrir nada.</li>
+<li><b>Os testes pegam defeitos?.</b> Um botão planta pequenos defeitos nas linhas que a tarefa mudou e mostra quantos os testes pegaram. Na Subida, o aviso &quot;testada junto com&quot; mostra o que passou no teste ao lado de algo que não vai subir.</li>
+<li><b>Dois modelos de IA.</b> Em Agentes › Modelos de IA: um para código (de fábrica, Copilot Fusion High) e um para o resto (de fábrica, Claude Haiku 5.5). Dá para trocar os dois.</li>
+</ul>
 <h3>0.100.0</h3>
 <ul class="news">
 <li><b>Esteira de várias tarefas.</b> Em Tarefas, toque em &quot;Várias&quot;, marque as tarefas e mande para a esteira. Cada uma parte de produção num lugar separado e os agentes planejam e escrevem o código juntas, com o Copilot Fusion High (dá para trocar o modelo).</li>
@@ -222,13 +229,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <ul class="news">
 <li><b>Os agentes ganharam cara e nome.</b> Cada agente agora é um mascote: Lia lê o código, Teco reproduz o bug, Zeca corrige, Olga revisa, Bia escreve o roteiro de teste, Nuvi confere a AWS... e o Maestro rege a conversa, com o Maestrinho ajudando a ler.</li>
 <li><b>Os agentes trabalham embaixo do card.</b> Depois de &quot;Fazer agora&quot; e &quot;Começar com o agente&quot;, a equipe aparece embaixo do próprio card, na Sala, na tela Tarefas e no Resumo da tarefa. O da vez pula e diz num balão o que está fazendo; dá para parar ou dar o &quot;Pode seguir&quot; dali mesmo.</li>
-</ul>
-<h3>0.96.0</h3>
-<ul class="news">
-<li><b>O card ganhou um piloto.</b> Na tarefa, uma faixa diz a próxima etapa do card e o que já está pronto para ela (&quot;Pronto: abrir o PR&quot;, com o revisor que conhece o código). Um botão abre o VS Code com o resumo do card copiado para o Copilot. Nada sai sem o seu ok.</li>
-<li><b>O Teams conversa com o card.</b> Recado novo sobre um card vira comentário e critério; a resposta da pendência destrava a tarefa, e quem some há um dia ganha uma cobrança escrita. Quem pediu confirma depois da produção: deu certo fecha o card, não deu volta como pedido.</li>
-<li><b>Homologação reprovada já volta com o conserto.</b> O Maestro lê o que falhou, explica, monta o plano e propõe a tarefa &quot;Corrigir homologação&quot; dentro do card. PR parado há um dia ganha lembrete ao revisor.</li>
-<li><b>Aprovar pelo Teams e rascunho que aprende.</b> No sino, ligue &quot;Aprovar pelo Teams&quot;: o resumo do que espera o seu ok chega numa conversa e você responde &quot;aprovar 1 3&quot; do celular, com o Maestro aberto no computador. O rascunho de card aprende o tipo e o lugar que você costuma corrigir.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -344,7 +344,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.100.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.101.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

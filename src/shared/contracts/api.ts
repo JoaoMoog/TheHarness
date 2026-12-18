@@ -203,6 +203,8 @@ export interface PromoteInput {
   scheduledFor?: string;
   /** Subir mesmo durante um aviso de homologação: o motivo, que vai como comentário no card do aviso. */
   noticeOverride?: string;
+  /** Homologação: entra na fila (um por vez por repositório), com o ensaio da junção antes de subir. */
+  queue?: boolean;
 }
 
 export interface HomologNoticeInput {
@@ -719,6 +721,10 @@ export interface MaestroApi {
   /** A tela "Tarefas": os commits da branch da tarefa em cada repositório dela, lidos do Git deste computador. Não muda nada. */
   taskCommits(taskId: string): Promise<TaskCommits>;
   promote(input: PromoteInput): Promise<void>;
+  /** O ensaio da junção (homologação, uma tarefa) ou da Subida (produção, as tarefas juntas), numa pasta à parte deste computador. */
+  rehearse(input: { taskIds: string[]; environment: 'hml' | 'prod' }): Promise<void>;
+  /** Planta pequenos defeitos nas linhas que a tarefa mudou e vê quantos os testes pegam. */
+  plantDefects(taskId: string): Promise<void>;
   /** A revisão da IA segurou o pull request de uma subida: a pessoa manda subir mesmo assim, e ele junta sozinho. */
   promoteAnyway(taskId: string, environment: EnvironmentId): Promise<void>;
   /** A IA revisa de novo o pull request de uma subida (depois de uma correção na branch da tarefa). */

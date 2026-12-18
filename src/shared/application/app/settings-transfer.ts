@@ -43,7 +43,7 @@ const GENERAL_KEYS = [
   'recipes',
   'recipeNever',
 ] as const satisfies ReadonlyArray<keyof Settings>;
-const AGENT_KEYS = ['agents', 'agentGuides', 'agentModels', 'agentLevels', 'agentHelper', 'agentMemory'] as const satisfies ReadonlyArray<keyof Settings>;
+const AGENT_KEYS = ['agents', 'agentGuides', 'agentModels', 'agentLevels', 'roleModels', 'agentHelper', 'agentMemory'] as const satisfies ReadonlyArray<keyof Settings>;
 const FREEZE_KEYS = ['releaseFreeze', 'releaseScheduler'] as const satisfies ReadonlyArray<keyof Settings>;
 
 /** Um sistema, pelo nome e pelos projetos do Azure: os ids mudam de um computador para outro. */

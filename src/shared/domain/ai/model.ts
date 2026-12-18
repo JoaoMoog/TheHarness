@@ -295,6 +295,15 @@ export const MODEL_LEVELS: readonly ModelLevel[] = ['economy', 'balanced', 'prem
 /** O nível que a pessoa escolheu em cada agente. Ausente: o do tamanho do trabalho dele. */
 export type AgentLevels = Partial<Record<AgentId, ModelLevel>>;
 
+/**
+ * Os dois modelos que a pessoa escolhe (18/12): um para código (escrever,
+ * corrigir, revisar, criar testes) e um para o resto (resumos, Teams, cards,
+ * conversa). Ausente: os de fábrica (a Fusion High e o Haiku 5.5, quando a
+ * conta tem).
+ */
+export type ModelRole = 'code' | 'general';
+export type RoleModels = Partial<Record<ModelRole, AgentModelChoice>>;
+
 /** O que a pessoa fixou em cada agente, por provedor (os nomes dos modelos mudam de um para o outro). Ausente: o do nível. */
 export type AgentModels = Partial<Record<'copilot', Partial<Record<AgentId, AgentModelChoice>>>>;
 

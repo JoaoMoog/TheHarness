@@ -20,7 +20,7 @@ const EFFORTS: Readonly<Record<string, string>> = {
 export const modelTexts = {
   panelTitle: 'Modelos de IA',
   panelIntro:
-    'Cada agente tem um nível: Econômico, Equilibrado ou Caprichado. O app escolhe o modelo do nível na lista da sua conta do GitHub Copilot, e o nível continua valendo quando a lista muda. Mude o nível em "Editar" de cada agente.',
+    'Os agentes usam dois modelos da sua conta do GitHub Copilot: um para código e um para o resto. Quer outro num agente só? Escolha o nível em "Editar" dele.',
   provider: { copilot: 'GitHub Copilot' } satisfies Record<AiProviderId, string>,
   listFrom: (provider: string, models: number, ago: string) => `${models === 1 ? '1 modelo' : `${models} modelos`} na sua conta do ${provider}, lista de ${ago}.`,
   noList: (provider: string) => `O app ainda não tem a lista de modelos do ${provider}. Enquanto isso, o Copilot escolhe o modelo de cada agente.`,

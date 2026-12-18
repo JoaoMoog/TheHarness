@@ -69,7 +69,7 @@ describe('as mensagens do Teams viram pedidos', () => {
 
   it('com a lista de modelos, usa o do organizador: o mais barato da lista, ou o que a pessoa escolheu', () => {
     const sample = buildSampleSnapshot(NOW);
-    expect(basicModel(sample)).toBe('gpt-5.4-mini#effort=low');
+    expect(basicModel(sample)).toBe('claude-haiku-5.5#effort=low');
     const chosen = { ...sample, settings: { ...sample.settings, agentModels: { copilot: { organizer: { model: 'claude-haiku-5.5' } } } } };
     expect(basicModel(chosen)).toBe('claude-haiku-5.5');
     expect(basicModel(setVariables(chosen, { MODELO_BASICO: 'auto' }, 'you'))).toBe('auto');
@@ -151,7 +151,7 @@ describe('o agente do Teams', () => {
     expect(JSON.stringify(app.get().inbox)).not.toContain('valeu');
     // O Automático é avisado de cada pedido; o modelo é o básico (o mais barato da lista do Copilot).
     expect([...app.received].sort()).toEqual([carlos.id, paula.id].sort());
-    expect(app.models.every((model) => model === 'gpt-5.4-mini#effort=low')).toBe(true);
+    expect(app.models.every((model) => model === 'claude-haiku-5.5#effort=low')).toBe(true);
     const teams = app.get().connections.find((connection) => connection.id === 'teams')!;
     expect(teams.messagesReadAt).toBe(at(2));
     expect(teams.detail).toBe('Última leitura: 4 mensagens novas, 2 viraram pedidos.');

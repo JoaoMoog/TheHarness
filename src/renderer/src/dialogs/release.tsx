@@ -21,6 +21,7 @@ import type { Premortem } from '@shared/domain/delivery/premortem';
 import { BranchChoice } from '@/components/branch-choice';
 import type { BranchFrom } from '@shared/domain/tasks/naming';
 import { useApp } from '@/lib/app';
+import { ReleaseRehearsal, TestedTogetherNote } from '@/components/release-board';
 import { t } from '@/textos';
 
 /* ------------------------------------------------------- o de acordo */
@@ -256,7 +257,9 @@ export function ReleaseDialog({ taskIds, scheduledFor: suggested }: { taskIds: s
         </section>
         <ReleaseTarget taskIds={taskIds} value={target} onChange={setTarget} />
         <RunbookPanel taskIds={taskIds} scheduledFor={scheduledFor} name={name} onChange={setRunbook} />
+        <TestedTogetherNote taskIds={taskIds} />
         <ReleaseRisk taskIds={taskIds} environment="prod" at={scheduledFor ?? now} />
+        <ReleaseRehearsal taskIds={taskIds} />
         <PremortemPanel taskIds={taskIds} onChange={setPremortem} />
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold">{d.whatHappens}</h3>
@@ -577,7 +580,9 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
               </p>
             ))}
           <p className="text-caption text-muted-foreground">{runbook && runbookStaged(runbook) ? t.runbook.staged : snapshot.settings.releaseScheduler?.enabled ? s.onAzure : s.keepOpen}</p>
+          <TestedTogetherNote taskIds={chosen} />
           {chosen.length > 0 && scheduledFor ? <ReleaseRisk taskIds={chosen} environment="prod" at={scheduledFor} /> : null}
+          <ReleaseRehearsal taskIds={chosen} />
           <PremortemPanel taskIds={chosen} onChange={setPremortem} />
         </div>
       </form>

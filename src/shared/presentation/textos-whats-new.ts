@@ -18,6 +18,29 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.101.0',
+    items: [
+      {
+        title: 'Subidas numa faixa só',
+        text: 'Logo abaixo da esteira, na Sala: quantas estão em teste, quantas têm de acordo, a próxima Subida e os choques. Um clique abre o calendário da semana e o caminho até produção, do time todo.',
+        go: { label: 'Ver as subidas', to: { screen: 'promotions' } },
+      },
+      {
+        title: 'Homologação sem quebrar a dos outros',
+        text: 'O "Subir para homologação" ensaia a junção neste computador (a homologação de agora + a sua branch, build e testes) e tem a opção "Entrar na fila": um por vez em cada repositório, e choque ou teste quebrado volta para você sem abrir nada.',
+      },
+      {
+        title: 'Os testes pegam defeitos?',
+        text: 'Um botão planta pequenos defeitos nas linhas que a tarefa mudou e mostra quantos os testes pegaram. Na Subida, o aviso "testada junto com" mostra o que passou no teste ao lado de algo que não vai subir.',
+      },
+      {
+        title: 'Dois modelos de IA',
+        text: 'Em Agentes › Modelos de IA: um para código (de fábrica, Copilot Fusion High) e um para o resto (de fábrica, Claude Haiku 5.5). Dá para trocar os dois.',
+        go: { label: 'Ver os agentes', to: { screen: 'agents' } },
+      },
+    ],
+  },
+  {
     version: '0.100.0',
     items: [
       {

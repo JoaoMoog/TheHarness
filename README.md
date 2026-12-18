@@ -25,10 +25,17 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.100.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.101.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.101.0
+
+- **Subidas numa faixa só.** Logo abaixo da esteira, na Sala: quantas estão em teste, quantas têm de acordo, a próxima Subida e os choques. Um clique abre o calendário da semana e o caminho até produção, do time todo.
+- **Homologação sem quebrar a dos outros.** O "Subir para homologação" ensaia a junção neste computador (a homologação de agora + a sua branch, build e testes) e tem a opção "Entrar na fila": um por vez em cada repositório, e choque ou teste quebrado volta para você sem abrir nada.
+- **Os testes pegam defeitos?.** Um botão planta pequenos defeitos nas linhas que a tarefa mudou e mostra quantos os testes pegaram. Na Subida, o aviso "testada junto com" mostra o que passou no teste ao lado de algo que não vai subir.
+- **Dois modelos de IA.** Em Agentes › Modelos de IA: um para código (de fábrica, Copilot Fusion High) e um para o resto (de fábrica, Claude Haiku 5.5). Dá para trocar os dois.
 
 ### 0.100.0
 
