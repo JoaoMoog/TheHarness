@@ -93,6 +93,7 @@ import { cardsAheadTexts } from './textos-cards-ahead';
 import { pilotTexts } from './textos-piloto';
 import { attachmentsTexts } from './textos-anexos';
 import { mascotTexts } from './textos-mascotes';
+import { festiveTexts } from './textos-enfeites';
 import { esteiraTexts } from './textos-esteira';
 import { subidasTexts } from './textos-subidas';
 import { agendarTexts } from './textos-agendar';
@@ -127,6 +128,8 @@ export const t = {
   resolver: resolverTexts,
   /** Os mascotes dos agentes: nome, apresentação e fala (`textos-mascotes.ts`). */
   mascots: mascotTexts,
+  /** Os enfeites (Natal, Agentes), escolhidos em Ajustes (`textos-enfeites.ts`). */
+  festive: festiveTexts,
   /** A esteira: várias tarefas andando juntas, estação por estação (`textos-esteira.ts`). */
   esteira: esteiraTexts,
   /** As subidas numa visão só: quadro até produção, ensaio, fila, nota dos testes, dois modelos (`textos-subidas.ts`). */

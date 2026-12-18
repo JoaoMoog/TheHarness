@@ -134,7 +134,7 @@ export function ApprovalInbox(): ReactNode {
               <Button size="sm" variant="ghost" disabled={chosen.length === 0} busy={busy === 'reject'} onClick={() => act('reject', () => reject(chosen))}>
                 {k.rejectSelected(chosen.length)}
               </Button>
-              <Button size="sm" variant="primary" disabled={chosen.length === 0} busy={busy === 'approve'} onClick={() => act('approve', () => approve(chosen))}>
+              <Button size="sm" variant="primary" data-festive-burst disabled={chosen.length === 0} busy={busy === 'approve'} onClick={() => act('approve', () => approve(chosen))}>
                 {k.approveSelected(chosen.length)}
               </Button>
             </span>
@@ -199,6 +199,7 @@ export function ApprovalInbox(): ReactNode {
                   <Button
                     size="sm"
                     variant={line.opensDialog ? 'secondary' : 'primary'}
+                    data-festive-burst={line.opensDialog ? undefined : true}
                     busy={busy === key}
                     aria-label={`${line.opensDialog ? line.action : k.approve}: ${line.title}`}
                     onClick={() => act(key, async () => (line.opensDialog ? void (await line.run()) : approve([item])))}

@@ -1,3 +1,4 @@
+import { Festive } from '@/components/festive';
 import { useAskToday, useResumeAfterAway } from '@/components/thread';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
@@ -115,6 +116,8 @@ function Root(): ReactNode {
       <KeyboardShortcuts />
       <Tour />
       <NewsWalk />
+      {/* Os enfeites (Ajustes › Enfeites): a neve do Natal ou os agentes passeando. */}
+      <Festive />
     </>
   );
 }

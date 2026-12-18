@@ -1,3 +1,4 @@
+import { FestiveGarland, FestiveHat } from '@/components/festive';
 import {
   ArrowUpFromLine,
   PanelLeftClose,
@@ -142,6 +143,8 @@ export function PlaceTabs({ route, inStrip = false }: { route: Route; inStrip?: 
 function Brand(): ReactNode {
   return (
     <span className="inline-flex items-center gap-2.5">
+      <span className="relative inline-flex">
+      <FestiveHat />
       <svg aria-hidden viewBox="0 0 64 64" className="size-6">
         {/* Preto nos dois temas, como o ícone do app; a borda clara fina o separa do fundo escuro. */}
         <rect width="64" height="64" rx="15" fill="#111113" />
@@ -151,6 +154,7 @@ function Brand(): ReactNode {
         <path d="M42 18 L55 10" stroke="#FFC857" strokeWidth="3.6" strokeLinecap="round" />
         <circle cx="31" cy="42" r="4.4" fill="#FFC857" stroke="#111113" strokeWidth="2.2" />
       </svg>
+      </span>
       <span className="font-heading text-base leading-none font-semibold tracking-[-0.02em] text-foreground">{t.appName}</span>
     </span>
   );
@@ -362,6 +366,8 @@ function SideNav({ route }: { route: Route }): ReactNode {
 /** Só o ícone do app, para o menu recolhido. */
 function BrandMark(): ReactNode {
   return (
+    <span className="relative inline-flex">
+    <FestiveHat />
     <svg aria-hidden viewBox="0 0 64 64" className="size-7">
       <rect width="64" height="64" rx="15" fill="#111113" />
       <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="13.75" fill="none" stroke="#FFFFFF" strokeOpacity="0.28" strokeWidth="2.5" />
@@ -369,6 +375,7 @@ function BrandMark(): ReactNode {
       <path d="M42 18 L55 10" stroke="#FFC857" strokeWidth="3.6" strokeLinecap="round" />
       <circle cx="31" cy="42" r="4.4" fill="#FFC857" stroke="#111113" strokeWidth="2.2" />
     </svg>
+    </span>
   );
 }
 
@@ -621,7 +628,9 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
   );
 
   return (
-    <header className={cx('gutter flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card', ownTitleBar && 'window-drag pr-0')}>
+    <header className={cx('gutter relative flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card', ownTitleBar && 'window-drag pr-0')}>
+      {/* As luzinhas do enfeite de Natal, penduradas embaixo da barra. */}
+      <FestiveGarland />
       {/* O landmark de navegação fica na página, com o botão Menu, para que um
           leitor de tela possa pular para ele; os lugares em si abrem numa gaveta. */}
       {isWide ? null : (

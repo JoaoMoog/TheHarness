@@ -1,5 +1,5 @@
 import { RecipesPanel } from '@/components/habits';
-import { CircleHelp, Copy, FolderOpen, Minus, Monitor, Moon, Plus, Sun } from 'lucide-react';
+import { Bot, CircleHelp, CircleOff, Copy, FolderOpen, Minus, Monitor, Moon, Plus, Sun, TreePine } from 'lucide-react';
 import { magnifierKeys } from '@shared/domain/settings/outside';
 import { localHostAddress } from '@shared/domain/vscode/agents';
 import { useEffect, useId, useState } from 'react';
@@ -25,6 +25,8 @@ import { HelpTip } from '@/components/help';
 import type { SettingsPart } from '@shared/contracts/routes';
 import { useApp } from '@/lib/app';
 import { useThemeChoice } from '@/lib/theme';
+import { useFestive } from '@/lib/festive';
+import type { FestiveTheme } from '@shared/domain/settings/festive';
 import { DENSITIES, FONT_SIZES, useDensity } from '@/lib/density';
 import { OPEN_AT, useOpenAt } from '@/lib/restore';
 import { replayTour } from '@/lib/tour';
@@ -128,6 +130,13 @@ const THEMES: ReadonlyArray<{ value: ThemeChoice; label: string; icon: ReactNode
   { value: 'dark', label: t.settings.theme.dark, icon: <Moon aria-hidden className="size-4" /> },
   { value: 'light', label: t.settings.theme.light, icon: <Sun aria-hidden className="size-4" /> },
   { value: 'system', label: t.settings.theme.system, icon: <Monitor aria-hidden className="size-4" /> },
+];
+
+/** Os enfeites: só desenho por cima do tema, nada muda de lugar. */
+const FESTIVE_OPTIONS: ReadonlyArray<{ value: FestiveTheme; label: string; icon: ReactNode }> = [
+  { value: 'none', label: t.festive.themes.none, icon: <CircleOff aria-hidden className="size-4" /> },
+  { value: 'natal', label: t.festive.themes.natal, icon: <TreePine aria-hidden className="size-4" /> },
+  { value: 'agents', label: t.festive.themes.agents, icon: <Bot aria-hidden className="size-4" /> },
 ];
 
 const STEPPER =
@@ -880,6 +889,7 @@ function LocalAiPanel(): ReactNode {
 function GeneralSettings(): ReactNode {
   const { api, fullSnapshot: snapshot, features } = useApp();
   const [theme, setTheme] = useThemeChoice();
+  const [festive, setFestive] = useFestive();
   const density = useDensity();
   const [openAt, setOpenAt] = useOpenAt();
   const o = t.organize;
@@ -912,6 +922,15 @@ function GeneralSettings(): ReactNode {
         </h2>
         <Row title={t.settings.appearance} hint={t.settings.themeHint}>
           <Segmented label={t.settings.appearance} value={theme} options={THEMES} onChange={setTheme} />
+        </Row>
+
+        <Row title={t.festive.title} hint={t.festive.hint}>
+          <div className="flex max-w-sm flex-col items-start gap-1.5">
+            <Segmented label={t.festive.label} value={festive} options={FESTIVE_OPTIONS} onChange={setFestive} />
+            <p className="text-caption text-muted-foreground" aria-live="polite">
+              {t.festive.about[festive]}
+            </p>
+          </div>
         </Row>
 
         <Row title={o.density.title} hint={o.density.hint}>

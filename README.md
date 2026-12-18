@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.113.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.114.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.114.0
+
+- **Enfeites: Natal e Agentes.** Em Ajustes, escolha um enfeite. O Natal põe neve caindo por baixo das telas, luzinhas no alto, gorro no Maestro e veste o sino, o Anotar e o Aprovar (que solta flocos). No Agentes, de vez em quando um agente atravessa o pé da tela, e às vezes dois saem no tapa. Nada muda de lugar.
 
 ### 0.113.0
 

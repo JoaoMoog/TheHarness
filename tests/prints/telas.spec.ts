@@ -26,6 +26,8 @@ for (const theme of ['claro', 'escuro'] as const) {
     test.beforeEach(async ({ page }) => {
       await page.clock.install({ time: new Date('2026-12-14T13:30:00Z') });
       await page.addInitScript((choice) => localStorage.setItem('harness-theme', choice), theme === 'claro' ? 'light' : 'dark');
+      // Os enfeites (Natal em dezembro) mudariam o print conforme a data: sem enfeite.
+      await page.addInitScript(() => localStorage.setItem('maestro-enfeites', 'none'));
     });
 
     for (const [hash, name] of SCREENS) {

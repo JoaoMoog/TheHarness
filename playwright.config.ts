@@ -29,6 +29,8 @@ export default defineConfig({
             // "Uma coisa por vez" (0.79.0) mostra a Sala com uma tarefa só; os testes dos blocos partem da Sala inteira.
             // A Sala de uma coisa só tem teste próprio (uma-coisa-por-vez.spec.ts).
             { name: 'maestro-lembrar:sala-inteira', value: '1' },
+            // Os enfeites (Natal em dezembro) têm teste próprio (enfeites.spec.ts); os outros partem do app sem enfeite.
+            { name: 'maestro-enfeites', value: 'none' },
           ],
         },
       ],

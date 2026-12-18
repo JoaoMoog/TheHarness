@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.114.0',
+    items: [
+      {
+        title: 'Enfeites: Natal e Agentes',
+        text: 'Em Ajustes, escolha um enfeite. O Natal põe neve caindo por baixo das telas, luzinhas no alto, gorro no Maestro e veste o sino, o Anotar e o Aprovar (que solta flocos). No Agentes, de vez em quando um agente atravessa o pé da tela, e às vezes dois saem no tapa. Nada muda de lugar.',
+        go: { label: 'Escolher o enfeite', to: { screen: 'settings' } },
+      },
+    ],
+  },
+  {
     version: '0.113.0',
     items: [
       {

@@ -299,6 +299,18 @@ function Face({ look, mood }: { look: Look; mood: MascotMood }): ReactNode {
   );
 }
 
+/** O gorro de Papai Noel do Maestro e do Maestrinho: só aparece com o enfeite de Natal (a folha de estilos mostra). */
+function ChristmasHat({ small }: { small: boolean }): ReactNode {
+  return (
+    <g className="festive-mascot-hat" transform={small ? 'translate(5.5 8) scale(0.83)' : undefined}>
+      <path d="M13 18C14 7 25 0.5 37 2.5C45 3.8 51 9 54.5 15.5C50.5 12.5 46.5 12.3 44 14.2L48.5 16.5Z" fill="#d62f2f" />
+      <path d="M44 14.2C46.5 12.3 50.5 12.5 54.5 15.5" fill="none" stroke="#a51d1d" strokeWidth="1" />
+      <path d="M10.5 16.5Q31 9.5 51.5 15L52 21Q31 15.5 11 22.5Z" fill="#f8fafc" />
+      <circle cx="55" cy="16.5" r="3.6" fill="#f8fafc" />
+    </g>
+  );
+}
+
 const SIZES = { xs: 24, sm: 32, md: 44, lg: 56, xl: 72 } as const;
 export type MascotSize = keyof typeof SIZES;
 
@@ -325,6 +337,7 @@ export function Mascot({ id, mood = 'idle', size = 'md', label, className }: { i
           <BodyShape look={look} />
           <Face look={look} mood={mood} />
           <Accessory id={id} look={look} />
+          {id === 'maestro' || id === 'helper' ? <ChristmasHat small={id === 'helper'} /> : null}
         </g>
       </g>
     </svg>

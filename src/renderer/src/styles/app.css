@@ -1381,3 +1381,464 @@ body {
 .brain-node:focus-visible + .brain-label--note {
   fill: var(--brain-label);
 }
+
+/* ------------------------------------------------------------------ os enfeites (18/12) */
+/*
+ * Ajustes › Enfeites escreve `data-festive` na raiz (lib/festive.ts). Tudo aqui
+ * é desenho: sem clique, escondido do leitor de tela, e parado com "reduzir
+ * movimento". Só alguns botões se vestem: o sino, o Anotar e os de aprovar
+ * (data-festive-burst). Nenhum muda de lugar nem de tamanho.
+ */
+
+/* A neve fica por baixo de tudo: atrás dos cartões, por cima só do fundo. */
+.festive-snow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.festive-flake {
+  position: absolute;
+  top: -12px;
+  left: var(--x);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 9999px;
+  background: #a9bdd6;
+  opacity: var(--alpha);
+  filter: blur(0.3px);
+  will-change: transform;
+}
+:root[data-theme='dark'] .festive-flake {
+  background: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .festive-flake {
+    background: #ffffff;
+  }
+}
+
+/* As luzinhas, penduradas embaixo da barra de cima. */
+.festive-garland,
+.festive-hat,
+.festive-mascot-hat {
+  display: none;
+}
+:root[data-festive='natal'] .festive-garland {
+  position: absolute;
+  inset-inline: 0;
+  bottom: -9px;
+  z-index: 20;
+  display: flex;
+  gap: 18px;
+  height: 14px;
+  padding-left: 9px;
+  overflow: hidden;
+  pointer-events: none;
+  /* O fio: um arco a cada 24px, com a lâmpada pendurada no ponto mais baixo. */
+  background: radial-gradient(ellipse 13px 5px at 12px 0, transparent 0 calc(100% - 1.3px), rgb(70 90 70 / 0.6) calc(100% - 1.3px) 100%, transparent 100%) repeat-x;
+  background-size: 24px 6px;
+}
+.festive-bulb {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 50% 50% 45% 45% / 40% 40% 60% 60%;
+  background: #ef4444;
+  box-shadow: 0 0 6px 1px rgb(239 68 68 / 0.7);
+}
+.festive-bulb:nth-child(4n + 2) {
+  background: #facc15;
+  box-shadow: 0 0 6px 1px rgb(250 204 21 / 0.7);
+}
+.festive-bulb:nth-child(4n + 3) {
+  background: #22c55e;
+  box-shadow: 0 0 6px 1px rgb(34 197 94 / 0.7);
+}
+.festive-bulb:nth-child(4n + 4) {
+  background: #38bdf8;
+  box-shadow: 0 0 6px 1px rgb(56 189 248 / 0.7);
+}
+/* O gorro: no logo e na cabeça do Maestro e do Maestrinho. */
+:root[data-festive='natal'] .festive-hat {
+  position: absolute;
+  top: -9px;
+  left: -8px;
+  display: block;
+  width: 22px;
+  height: 18px;
+  transform: rotate(-22deg);
+  pointer-events: none;
+}
+:root[data-festive='natal'] .festive-mascot-hat {
+  display: inline;
+}
+
+/* Os botões vestidos. O Anotar vira bengala de doce (Natal) ou ganha a cor do Maestro (Agentes). */
+:root[data-festive='natal'] [data-guide='capture'] {
+  background-color: #c62828;
+  background-image: repeating-linear-gradient(135deg, transparent 0 9px, rgb(255 255 255 / 0.16) 9px 18px);
+  background-size: 51px 100%;
+  color: #ffffff;
+  border-color: #a51d1d;
+}
+:root[data-festive='natal'] [data-guide='capture']:hover {
+  background-color: #b71c1c;
+}
+:root[data-festive='agents'] [data-guide='capture'] {
+  background-color: #4f46e5;
+  color: #ffffff;
+  border-color: #4338ca;
+}
+:root[data-festive='agents'] [data-guide='capture']:hover {
+  background-color: #4338ca;
+}
+/* O sino dourado do Natal. */
+:root[data-festive='natal'] [data-alerts-button] > svg {
+  color: #d4a017;
+}
+/* Os de aprovar: verde de pinheiro no Natal; o clique solta flocos (ou estrelinhas nos Agentes). */
+:root[data-festive='natal'] [data-festive-burst]:not(:disabled) {
+  background-color: #15803d;
+  color: #ffffff;
+}
+:root[data-festive='natal'] [data-festive-burst]:not(:disabled):hover {
+  background-color: #166534;
+}
+
+.festive-burst {
+  position: fixed;
+  z-index: 60;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.festive-burst > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 13px;
+  line-height: 1;
+  text-shadow: 0 0 2px rgb(0 0 0 / 0.35);
+}
+
+/* Os agentes passeando no pé da tela. */
+.festive-parade {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 40;
+  height: 96px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.parade-actor {
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  animation-duration: var(--scene);
+  animation-fill-mode: both;
+  animation-timing-function: linear;
+}
+.parade-walk {
+  animation-name: parade-walk;
+}
+.parade-chase-lead {
+  animation-name: parade-chase-lead;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.7, 1);
+}
+.parade-chase-after {
+  animation-name: parade-chase-after;
+  animation-timing-function: cubic-bezier(0.5, 0, 0.6, 1);
+}
+.parade-fight-left {
+  animation-name: parade-fight-left;
+  animation-timing-function: ease-in-out;
+}
+.parade-fight-right {
+  animation-name: parade-fight-right;
+  animation-timing-function: ease-in-out;
+}
+.parade-peek {
+  left: auto;
+  /* Ao lado do botão da conversa, que fica no canto. */
+  right: 104px;
+  bottom: 0;
+  animation-name: parade-peek;
+  animation-timing-function: ease-in-out;
+}
+.parade-brawl {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 64px);
+  width: 128px;
+  height: 84px;
+  animation: parade-brawl var(--scene) linear both;
+}
+.parade-dust {
+  position: absolute;
+  border-radius: 9999px;
+  background: #d5dbe5;
+  box-shadow: inset -4px -4px 0 rgb(0 0 0 / 0.06);
+  animation: parade-puff 0.28s ease-in-out infinite alternate;
+}
+.parade-dust-1 {
+  left: 8px;
+  bottom: 8px;
+  width: 52px;
+  height: 46px;
+}
+.parade-dust-2 {
+  left: 40px;
+  bottom: 18px;
+  width: 58px;
+  height: 56px;
+  animation-delay: -0.1s;
+}
+.parade-dust-3 {
+  right: 6px;
+  bottom: 6px;
+  width: 50px;
+  height: 44px;
+  animation-delay: -0.2s;
+}
+.parade-dust-4 {
+  left: 30px;
+  bottom: 4px;
+  width: 66px;
+  height: 30px;
+  animation-delay: -0.05s;
+}
+.parade-bang {
+  position: absolute;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  color: #1f1a2e;
+  animation: parade-bang 0.5s ease-in-out infinite;
+}
+.parade-bang-1 {
+  left: 44px;
+  top: 30px;
+  color: #e11d48;
+}
+.parade-bang-2 {
+  left: 6px;
+  top: 14px;
+  color: #eab308;
+  font-size: 18px;
+  animation-delay: -0.15s;
+}
+.parade-bang-3 {
+  right: 10px;
+  top: 8px;
+  font-size: 16px;
+  animation-delay: -0.3s;
+}
+.parade-bang-4 {
+  right: 34px;
+  top: 40px;
+  color: #4f46e5;
+  animation-delay: -0.4s;
+}
+
+@keyframes parade-walk {
+  from {
+    transform: translateX(-70px);
+  }
+  to {
+    transform: translateX(calc(100vw + 20px));
+  }
+}
+@keyframes parade-chase-lead {
+  from {
+    transform: translateX(-70px);
+  }
+  to {
+    transform: translateX(calc(100vw + 90px));
+  }
+}
+@keyframes parade-chase-after {
+  0%,
+  14% {
+    transform: translateX(-80px);
+  }
+  to {
+    transform: translateX(calc(100vw + 20px));
+  }
+}
+@keyframes parade-fight-left {
+  0% {
+    transform: translateX(-70px);
+    opacity: 1;
+  }
+  28% {
+    transform: translateX(calc(50vw - 60px));
+    opacity: 1;
+  }
+  31%,
+  64% {
+    transform: translateX(calc(50vw - 60px));
+    opacity: 0;
+  }
+  67% {
+    transform: translateX(calc(50vw - 60px)) rotate(-12deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-80px) rotate(-12deg);
+    opacity: 1;
+  }
+}
+@keyframes parade-fight-right {
+  0% {
+    transform: translateX(calc(100vw + 20px));
+    opacity: 1;
+  }
+  28% {
+    transform: translateX(calc(50vw + 16px));
+    opacity: 1;
+  }
+  31%,
+  64% {
+    transform: translateX(calc(50vw + 16px));
+    opacity: 0;
+  }
+  67% {
+    transform: translateX(calc(50vw + 16px)) rotate(12deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(calc(100vw + 30px)) rotate(12deg);
+    opacity: 1;
+  }
+}
+@keyframes parade-brawl {
+  0%,
+  28% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  31% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  40% {
+    transform: translateX(-6px) scale(1);
+  }
+  48% {
+    transform: translateX(7px) scale(1.03);
+  }
+  56% {
+    transform: translateX(-4px) scale(1);
+  }
+  63% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  67%,
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+@keyframes parade-puff {
+  from {
+    transform: scale(0.92) translateY(1px);
+  }
+  to {
+    transform: scale(1.08) translateY(-2px);
+  }
+}
+@keyframes parade-bang {
+  0%,
+  100% {
+    transform: scale(0.8) rotate(-10deg);
+  }
+  50% {
+    transform: scale(1.2) rotate(10deg);
+  }
+}
+@keyframes parade-peek {
+  0% {
+    transform: translateY(80px);
+  }
+  22%,
+  78% {
+    transform: translateY(6px);
+  }
+  100% {
+    transform: translateY(80px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .festive-flake {
+    animation: festive-fall var(--fall) linear var(--delay) infinite;
+  }
+  .festive-bulb {
+    animation: festive-twinkle 2.6s ease-in-out infinite;
+    animation-delay: calc(var(--n) * -0.37s);
+  }
+  :root[data-festive='natal'] [data-alerts-button] > svg,
+  :root[data-festive='agents'] [data-alerts-button] > svg {
+    transform-origin: 50% 8%;
+    animation: festive-jingle 6s ease-in-out infinite;
+  }
+  :root[data-festive='natal'] [data-guide='capture']:hover {
+    animation: festive-candy 0.9s linear infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .festive-snow,
+  .festive-parade {
+    display: none;
+  }
+}
+@keyframes festive-fall {
+  0% {
+    transform: translate(0, -2vh);
+  }
+  50% {
+    transform: translate(var(--drift), 52vh);
+  }
+  100% {
+    transform: translate(0, 104vh);
+  }
+}
+@keyframes festive-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+    box-shadow: none;
+  }
+}
+@keyframes festive-jingle {
+  0%,
+  86%,
+  100% {
+    transform: rotate(0);
+  }
+  89% {
+    transform: rotate(16deg);
+  }
+  92% {
+    transform: rotate(-13deg);
+  }
+  95% {
+    transform: rotate(8deg);
+  }
+  98% {
+    transform: rotate(-4deg);
+  }
+}
+@keyframes festive-candy {
+  to {
+    background-position: 51px 0;
+  }
+}
