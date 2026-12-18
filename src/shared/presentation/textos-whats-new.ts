@@ -18,6 +18,21 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.108.0',
+    items: [
+      {
+        title: 'E-mail que te marca vira pedido',
+        text: 'O login do Microsoft 365 agora lê o Outlook: o e-mail que te cita com @, ou é só para você, entra em Tarefas ao lado dos do Teams, com o link para abrir. Agradecimento, robô e comunicado para todos ficam de fora; o X desconsidera.',
+        go: { label: 'Ver Tarefas', to: { screen: 'tasks' } },
+      },
+      {
+        title: 'Só leitura',
+        text: 'O Maestro não responde, não move nem marca e-mail como lido. O card no Azure só sai com o seu ok. A TI precisa dar a permissão Mail.Read ao aplicativo.',
+        go: { label: 'Ver a conexão', to: { screen: 'connections' } },
+      },
+    ],
+  },
+  {
     version: '0.107.0',
     items: [
       {
