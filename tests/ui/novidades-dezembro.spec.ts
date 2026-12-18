@@ -54,7 +54,7 @@ test('dossiê da tarefa: ver e pedir para anexar ao card', async ({ page }) => {
 test('alertas de segurança do Azure na aba Qualidade, com "Pedir correção"', async ({ page }) => {
   await clockAt(page);
   await page.goto('/#tarefa-5120');
-  await openTab(page, 'Qualidade');
+  await openTab(page, 'Agentes e qualidade');
   const security = page.getByRole('region', { name: 'Alertas de segurança do Azure' });
   await expect(security).toContainText('Ainda não conferido nesta tarefa.');
   await security.getByRole('button', { name: 'Conferir alertas' }).click();

@@ -18,6 +18,20 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.98.0',
+    items: [
+      {
+        title: 'A tarefa ficou mais enxuta',
+        text: 'Eram cinco abas, agora são três: Resumo, Agentes e qualidade, e Detalhes (com o custo e o histórico dentro). Esperando alguém, Começar hotfix e Excluir tarefa foram para o "Mais", no alto.',
+        go: { label: 'Ver as tarefas', to: { screen: 'tasks' } },
+      },
+      {
+        title: 'A equipe fica à vista',
+        text: 'Os mascotes dos agentes ficam ao lado das abas da tarefa, em qualquer aba. Parados, esperam a vez; trabalhando, se mexem, e o da vez fala em cima das abas. Um clique neles abre os agentes.',
+      },
+    ],
+  },
+  {
     version: '0.97.0',
     items: [
       {

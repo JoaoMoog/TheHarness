@@ -11,6 +11,8 @@ import { cx } from '@/components/kit';
 export interface ScreenTab<T extends string> {
   value: T;
   label: string;
+  /** Um nome mais curto para o celular, quando o nome inteiro não cabe ao lado das outras abas. */
+  short?: string;
   icon?: ReactNode;
   /** Um número ou um ponto ao lado do nome: algo pede atenção lá dentro. */
   badge?: number | ReactNode;
@@ -25,6 +27,7 @@ export function ScreenTabs<T extends string>({
   tabs,
   children,
   className,
+  aside,
 }: {
   label: string;
   value: T;
@@ -32,15 +35,24 @@ export function ScreenTabs<T extends string>({
   tabs: ReadonlyArray<ScreenTab<T>>;
   children: ReactNode;
   className?: string;
+  /** Algo pequeno no fim da barra das abas, à direita (na tarefa, a equipe de agentes). */
+  aside?: ReactNode;
 }): ReactNode {
   return (
     <Tabs value={value} onValueChange={(next) => onChange(next as T)} className={cx('flex flex-col gap-6', className)}>
-      <div className="sticky -top-px z-10 -mx-1 bg-background/95 px-1 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <TabsList aria-label={label} className="scroll-fade overflow-x-auto [scrollbar-width:none]">
+      <div className="sticky -top-px z-10 -mx-1 flex items-center gap-x-2 border-b max-sm:flex-wrap border-border bg-background/95 px-1 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        <TabsList aria-label={label} className="scroll-fade min-w-0 flex-1 overflow-x-auto border-b-0 max-sm:basis-full [scrollbar-width:none]">
           {tabs.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value} className="shrink-0 whitespace-nowrap" data-tab={tab.value}>
               {tab.icon}
-              {tab.label}
+              {tab.short ? (
+                <>
+                  <span className="max-sm:hidden">{tab.label}</span>
+                  <span className="sm:hidden">{tab.short}</span>
+                </>
+              ) : (
+                tab.label
+              )}
               {tab.badge !== undefined && tab.badge !== null && tab.badge !== false ? (
                 <>
                   {typeof tab.badge === 'number' ? (
@@ -58,6 +70,7 @@ export function ScreenTabs<T extends string>({
             </TabsTrigger>
           ))}
         </TabsList>
+        {aside}
       </div>
       {children}
     </Tabs>

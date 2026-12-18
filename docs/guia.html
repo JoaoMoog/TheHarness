@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.97.0</title>
+<title>Guia do Maestro 0.98.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -189,7 +189,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <tr><td>Quanto o Maestro consulta</td><td>Quantos pedidos o app faz a cada serviço (Azure DevOps, Microsoft 365, Datadog, AWS, GitHub), hora a hora. A situação vem do próprio serviço: quando ele diz que está perto do limite ou manda esperar, aparece aqui e no sino.</td><td>Nada a fazer quando está tudo &quot;Tranquilo&quot;. Perto do limite, o Maestro já confere menos vezes sozinho até passar. Na bateria, deixe ligado &quot;Conferir menos vezes na bateria&quot; para economizar.</td></tr>
 <tr><td>O que eu vejo</td><td>Um lugar só para o que aparece no app: o seu papel (que monta a Sala), cada bloco da Sala com a ordem, as telas e funções que dá para esconder, e como a Sala se comporta. Uma tela desligada some do menu, da busca e do passeio.</td><td>Escolha o seu papel e desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. &quot;Mostrar tudo&quot; desfaz tudo de uma vez.</td></tr>
 <tr><td>Agora e Precisa de mim</td><td>No alto da Sala, &quot;Agora&quot; mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily. Embaixo, as próximas. O sino abre a caixa inteira.</td><td>Aperte o botão do cartão: resolveu, aparece a próxima. &quot;Depois&quot; tira da frente só por hoje. A meta é chegar a &quot;Nada esperando você agora&quot;.</td></tr>
-<tr><td>Antes da homologação</td><td>As tarefas abertas e o que falta na lista de pronto de cada uma (testes, revisão, roteiro). É a aba Qualidade de cada tarefa, vista de cima.</td><td>Comece pela tarefa com mais itens faltando. Clique nela para abrir direto na aba Qualidade.</td></tr>
+<tr><td>Antes da homologação</td><td>As tarefas abertas e o que falta na lista de pronto de cada uma (testes, revisão, roteiro). É a aba Agentes e qualidade de cada tarefa, vista de cima.</td><td>Comece pela tarefa com mais itens faltando. Clique nela para abrir direto na aba Agentes e qualidade.</td></tr>
 <tr><td>Pôr à prova</td><td>Mostra o que funciona no seu ambiente de verdade. &quot;Conferir de verdade&quot; faz uma leitura inofensiva em cada serviço conectado. O modo ensaio segura o que seria escrito lá fora (post no Teams, card, PR, pipeline, push, o rascunho do CloudFormation na AWS) e mostra o que iria. A conferência também cobre as skills dos agentes e o Maestro no VS Code. &quot;Já rodou de verdade&quot; lista cada função e se ela já deu certo neste computador.</td><td>Clique em Conferir de verdade e resolva o que ficar vermelho. Ligue o ensaio dos serviços em que ainda não confia, use o app normalmente e veja em &quot;O que o ensaio segurou&quot;. Quando estiver certo, desligue a chave daquele serviço.</td></tr>
 </tbody></table></div>
 <!-- /gerado:ajuda -->
@@ -201,6 +201,11 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.98.0</h3>
+<ul class="news">
+<li><b>A tarefa ficou mais enxuta.</b> Eram cinco abas, agora são três: Resumo, Agentes e qualidade, e Detalhes (com o custo e o histórico dentro). Esperando alguém, Começar hotfix e Excluir tarefa foram para o &quot;Mais&quot;, no alto.</li>
+<li><b>A equipe fica à vista.</b> Os mascotes dos agentes ficam ao lado das abas da tarefa, em qualquer aba. Parados, esperam a vez; trabalhando, se mexem, e o da vez fala em cima das abas. Um clique neles abre os agentes.</li>
+</ul>
 <h3>0.97.0</h3>
 <ul class="news">
 <li><b>Os agentes ganharam cara e nome.</b> Cada agente agora é um mascote: Lia lê o código, Teco reproduz o bug, Zeca corrige, Olga revisa, Bia escreve o roteiro de teste, Nuvi confere a AWS... e o Maestro rege a conversa, com o Maestrinho ajudando a ler.</li>
@@ -223,10 +228,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <ul class="news">
 <li><b>&quot;Onde fica este card?&quot; com o lugar já sugerido.</b> No Criar card, o tamanho do trabalho fica em quatro botões (Iniciativa, Épico, Feature, História) e o melhor lugar aparece com a trilha inteira: um clique em &quot;Fica aqui&quot;. Abaixo, dois parecidos e o card de cima novo, quando falta.</li>
 <li><b>Procurar outro lugar em colunas.</b> Quando a sugestão não serve, &quot;Procurar outro lugar&quot; abre Iniciativas, Épicos e Features lado a lado: clique para descer. A busca pelo número ou nome também procura no Azure.</li>
-</ul>
-<h3>0.93.0</h3>
-<ul class="news">
-<li><b>Anexos no pedido e no card.</b> Ao anotar um pedido, use o clipe, cole ou arraste arquivos: PDF, planilha, documento, log, zip e prints. Eles ficam com o pedido e, no &quot;Criar&quot;, vão anexados ao card com o nome original. Pedidos do Teams trazem também os arquivos anexados na conversa; se o Maestro não puder baixar algum, o card leva o link.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -341,7 +342,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.97.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.98.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

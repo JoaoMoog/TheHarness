@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openNote, openTab, openMyTasks, passSwitch } from './tabs';
+import { openNote, openTab, openMyTasks, passSwitch, openTaskMore } from './tabs';
 import type { Locator, Page } from '@playwright/test';
 
 /** Um dia daqui a `days` dias (ou o primeiro com aquele dia da semana, 0 = domingo), em Brasília: "2026-12-12" e "12/12". */
@@ -196,6 +196,7 @@ test.describe('pedidos', () => {
   test('excluir uma tarefa com card: só do Maestro, ou também no Azure (vai para a Lixeira)', async ({ page }) => {
     await page.goto('/#sala');
     await myList(page).getByRole('link', { name: /^#4498 / }).click();
+    await openTaskMore(page);
     await page.getByRole('button', { name: 'Excluir tarefa' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Excluir esta tarefa?' });
@@ -625,7 +626,7 @@ test.describe('pipelines', () => {
 
     await expect(page.getByText('A pipeline de Desenvolvimento está rodando.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Subir para Homologação' })).toBeVisible({ timeout: 15_000 });
-    await openTab(page, 'Custo e histórico');
+    await openTab(page, 'Detalhes');
     await expect(page.getByText('Publicado em Desenvolvimento.')).toBeVisible();
   });
 

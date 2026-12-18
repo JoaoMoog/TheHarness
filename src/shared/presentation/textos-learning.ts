@@ -55,7 +55,7 @@ export const learningTexts = {
   /** As tarefas abertas e a lista de pronto de cada uma: a aba Qualidade de cada tarefa, vista de cima. */
   ready: {
     title: 'Antes da homologação',
-    intro: 'Cada tarefa aberta e o que falta na lista de pronto dela. A lista inteira, com os testes, o tamanho da mudança e quem é afetado, fica na aba Qualidade da tarefa.',
+    intro: 'Cada tarefa aberta e o que falta na lista de pronto dela. A lista inteira, com os testes, o tamanho da mudança e quem é afetado, fica na aba Agentes e qualidade da tarefa.',
     off: 'A lista de pronto está desligada (PRONTO_ANTES_HML). Ligue em Ajustes para ver aqui o que falta em cada tarefa.',
     empty: 'Nenhuma tarefa aberta agora.',
     allReady: (count: number) => (count === 1 ? 'A tarefa aberta está com a lista completa.' : `As ${count} tarefas abertas estão com a lista completa.`),

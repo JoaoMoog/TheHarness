@@ -179,7 +179,7 @@ export const qualityTexts = {
     doneMissingWarn: (items: string[]) => `A lista de pronto avisa que falta: ${items.join('; ')}.`,
     doneOk: 'A lista de pronto está completa.',
     autoHeld: (items: string[]) => `O build de Desenvolvimento passou, mas a homologação automática esperou a lista de pronto. Falta: ${items.join('; ')}.`,
-    bigWarning: (lines: number, limit: number) => `PR grande: ${n(lines)} linhas (limite ${n(limit)}). Veja como dividir na aba Qualidade da tarefa.`,
+    bigWarning: (lines: number, limit: number) => `PR grande: ${n(lines)} linhas (limite ${n(limit)}). Veja como dividir na aba Agentes e qualidade da tarefa.`,
     tier: (name: string, what: string) => `${name}. ${what}`,
   },
 
@@ -217,7 +217,7 @@ export const qualityTexts = {
 
   help: {
     title: 'Qualidade antes da homologação',
-    body: 'A aba Qualidade da tarefa junta o que garante que a homologação recebe trabalho completo: a lista de pronto do tipo do card, os critérios de aceite em testes, quem pode ser afetado pela mudança, o tamanho do PR e quanta revisão o risco pede. As regras ficam em Ajustes › Geral.',
+    body: 'A aba Agentes e qualidade da tarefa junta o que garante que a homologação recebe trabalho completo: a lista de pronto do tipo do card, os critérios de aceite em testes, quem pode ser afetado pela mudança, o tamanho do PR e quanta revisão o risco pede. As regras ficam em Ajustes › Geral.',
   },
 };
 

@@ -4,7 +4,7 @@ import { PilotStrip } from '@/components/pilot';
 import { BugOriginPanel, TaskJourneyPanel } from '@/components/learning';
 import { SecretScanPanel } from '@/components/secret-scan';
 import { DossierPanel } from '@/components/dossier';
-import { Check, Database, ExternalLink, FileText, Loader2, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Trash2, Undo2 } from 'lucide-react';
+import { Bot, Check, Database, Ellipsis, ExternalLink, FileText, LayoutList, Lock, Loader2, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import type { DocumentKind, Task, TaskStage } from '@shared/domain/model';
@@ -38,6 +38,7 @@ import {
   Tag,
   TextArea,
   ToneIcon,
+  cx,
 } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { AttachmentChips } from '@/components/attachments';
@@ -48,7 +49,8 @@ import { hrefFor, navigate } from '@/lib/router';
 import { DuePill, UrgentMark } from '@/components/task-signals';
 import { CardChangePanel, CardChangedPill } from '@/components/card-change';
 import { DeliveredPanels } from '@/components/people';
-import { HotfixPanel } from '@/components/hotfix-panel';
+import { HotfixPanel, showsHotfix } from '@/components/hotfix-panel';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { HomologGroupPanel } from '@/components/homolog-group';
 import { TaskAgentList } from '@/components/task-agent-list';
 import { TaskQualityPanels, useDoneMissing } from '@/components/task-quality';
@@ -62,7 +64,7 @@ import { ArchivedNotice } from '@/components/archived-task';
 import { useRemembered } from '@/lib/remembered';
 import { FLOW_AGENTS, workRunning } from '@shared/domain/ai/flows';
 import { ConcludeButton, FocusStrip } from '@/components/now';
-import { AgentCrew } from '@/components/agent-crew';
+import { AgentCrew, TeamPeek } from '@/components/agent-crew';
 import { withoutCard } from '@shared/domain/tasks/card-required';
 import { CardStatusView } from '@/components/card-status';
 import { TrailButton } from '@/components/trail';
@@ -645,7 +647,7 @@ function Review({ task }: { task: Task }): ReactNode {
 }
 
 export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
-  const { api, snapshot, features, now, open } = useApp();
+  const { api, snapshot, features, now } = useApp();
   const task = findTask(snapshot.tasks, taskRef);
   const arrived = task?.card?.arrivedAt !== undefined;
   useEffect(() => {
@@ -699,9 +701,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
         actions={
           <span className="flex flex-wrap items-center gap-2">
             <TrailButton task={task} />
-            <Button variant="ghost" size="sm" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => open({ kind: 'delete-task', taskId: task.id })}>
-              {t.deleteTask.action}
-            </Button>
+            <TaskMoreActions task={task} />
           </span>
         }
         intro={
@@ -737,14 +737,16 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
   );
 }
 
-type TaskTab = 'summary' | 'agents' | 'quality' | 'details' | 'cost';
-const TASK_TABS: readonly TaskTab[] = ['summary', 'agents', 'quality', 'details', 'cost'];
+type TaskTab = 'summary' | 'agents' | 'details';
+const TASK_TABS: readonly TaskTab[] = ['summary', 'agents', 'details'];
 
 /**
- * A tela da tarefa em quatro abas: Resumo (onde parei, o próximo passo e o
- * caminho até produção), Agentes (pré-validação, fluxo, agentes da tarefa e a
- * revisão do PR), Detalhes (o pedido, as pendências, os repositórios, os
- * arquivos) e Custo e histórico. A aba aberta de cada tarefa fica lembrada.
+ * A tela da tarefa em três abas (eram cinco até 18/12, pedido do João: "dá
+ * para dar uma compactada"): Resumo (onde parei, o próximo passo e o caminho
+ * até produção), Agentes e qualidade (cada agente numa linha e, ao lado, o que
+ * falta para a homologação) e Detalhes (o pedido, as pendências, os
+ * repositórios, a estimativa, o custo e o histórico). A equipe de agentes fica
+ * à vista ao lado das abas. A aba aberta de cada tarefa fica lembrada.
  */
 function TaskTabs({ task }: { task: Task }): ReactNode {
   const { snapshot, features } = useApp();
@@ -753,108 +755,186 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
   const flow = task.flowRun?.status;
   // Algum agente trabalhando agora nesta tarefa: um fluxo, ou um trabalho pedido de outro lugar ("Corrigir com a IA").
   const busy = flow === 'running' || FLOW_AGENTS.some((agent) => workRunning(task, agent)) || task.dataAnalysis?.status === 'running';
-  // A equipe trabalhando aparece no Resumo, embaixo do "Fazer agora" (os mascotes, 18/12): a tarefa não pula
-  // mais sozinha para a aba Agentes, que fica para ver o trabalho de cada um em detalhe.
+  // A equipe trabalhando aparece em cima das abas (os mascotes, 18/12): a tarefa não pula sozinha para a aba dos agentes.
+  // As abas antigas ("quality", "cost") lembradas de antes caem no Resumo.
   const [tab, setTab] = useRemembered(`tarefa-aba:${task.id}`, TASK_TABS, 'summary');
   const hasAgents = features.prevalidate;
   const doneMissing = useDoneMissing(task);
   const pipelinesRoute = routeApplies(task, features);
+  const agentsBadge = busy ? <TabDot /> : flow === 'waiting' ? <TabDot tone="warn" /> : doneMissing > 0 ? doneMissing : undefined;
+  const agentsBadgeLabel = busy ? o.working : flow === 'waiting' ? o.waiting : doneMissing > 0 ? t.quality.tabMissing(doneMissing) : undefined;
   return (
-    <ScreenTabs
-      label={o.label}
-      value={tab}
-      onChange={setTab}
-      tabs={[
-        { value: 'summary', label: o.summary },
-        {
-          value: 'agents',
-          label: o.agents,
-          badge: busy ? <TabDot /> : flow === 'waiting' ? <TabDot tone="warn" /> : undefined,
-          badgeLabel: busy ? o.working : flow === 'waiting' ? o.waiting : undefined,
-        },
-        {
-          value: 'quality',
-          label: t.quality.tab,
-          badge: doneMissing > 0 ? doneMissing : undefined,
-          badgeLabel: doneMissing > 0 ? t.quality.tabMissing(doneMissing) : undefined,
-        },
-        { value: 'details', label: o.details, badge: openPending > 0 ? openPending : undefined, badgeLabel: o.pending(openPending) },
-        { value: 'cost', label: o.cost },
-      ]}
-    >
-      <ScreenTabPanel value="summary">
-        <ArchivedNotice task={task} />
-        <WhichSystem task={task} />
-        <CardChangePanel task={task} />
-        <PilotStrip task={task} />
-        <WaitingPanel task={task} />
-        {/* Num bug: de que entrega ele pode ter vindo. Numa entrega: os bugs ligados a ela. */}
-        <BugOriginPanel task={task} />
-        <DeliveredPanels task={task} />
-        <SecretScanPanel task={task} />
-        <FocusStrip task={task} />
-        {/* Os agentes embaixo do "Fazer agora", trabalhando: sem precisar abrir a aba Agentes. */}
-        <AgentCrew task={task} link={false} />
-        <WhereIStopped task={task} />
-        {/* Os arquivos que a tarefa toca e que mais quebraram, com quem conhece. */}
-        <HotFilesNotice task={task} />
-        <SpecLine task={task} />
-        {/* O hotfix guiado: branch de produção, correção, Subida fora da data e a volta para a dev. */}
-        {features.branches ? <HotfixPanel task={task} /> : null}
-        {/* Um card grande pode virar partes que andam em paralelo. */}
-        <SlicingPanel task={task} />
-        {pipelinesRoute ? <NextStepPanel task={task} /> : null}
-        {/* Um card vai para o quadro de um sistema: o sistema vem primeiro. */}
-        {features.cardsCreate && task.cardId === undefined && task.stage !== 'done' && task.systemId ? <CardBlock task={task} /> : null}
-        {pipelinesRoute ? <Journey task={task} /> : task.card ? <CardProgress task={task} /> : <Progress task={task} />}
-        {/* O teste no grupo de homologação do Teams: o post, a planilha e o que quem testa respondeu. */}
-        <HomologGroupPanel task={task} />
-        {/* A revisão antes do PR (os testes neste computador e a leitura da IA): o portão do próximo passo. */}
-        {features.review ? <Review task={task} /> : null}
-        {/* O que a IA achou no pull request aberto: junto do caminho, antes de aprovar. */}
-        {features.promote ? <PrReviewPanel task={task} /> : null}
-        {/* O estado do card no Azure, para escolher (até concluir), e os filhos dele com o estado de cada um. */}
-        {task.cardId !== undefined && task.card ? <CardStatusView cardId={task.cardId} version={task.card.rev ?? task.card.state} /> : null}
-        {/* O que os agentes trouxeram e espera uma resposta: conflito de branch, comentário de revisão, mensagem no card. */}
-        <AutopilotTaskPanels task={task} />
-      </ScreenTabPanel>
-      <ScreenTabPanel value="agents">
-        {/* Um agente por linha, na ordem do fluxo, com o resultado abrindo na própria linha (`task-agent-list.tsx`). */}
-        {features.prevalidate ? <TaskAgentList task={task} /> : null}
-        {hasAgents ? null : <p className="rounded-lg border border-dashed border-border-strong px-5 py-4 text-sm text-muted-foreground">{o.noAgents}</p>}
-      </ScreenTabPanel>
-      <ScreenTabPanel value="quality">
-        <TaskQualityPanels task={task} />
-      </ScreenTabPanel>
-      <ScreenTabPanel value="details">
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-          <div className="flex min-w-0 flex-col gap-6">
-            <Pending task={task} />
-            <Request task={task} />
-            <Origin task={task} />
-            {/* As sessões do Copilot no VS Code ligadas a esta tarefa, com os commits de cada uma. */}
-            <TaskCodeSessions task={task} />
-            {/* O tempo real de hoje: blocos das sessões, commits e pipelines, contra a estimativa do card. */}
-            <TaskRealTime task={task} />
+    <>
+      {/* Os agentes trabalhando ficam em cima das abas, à vista no Resumo e nos Detalhes (18/12); na aba deles já está tudo. */}
+      {tab === 'agents' ? null : <AgentCrew task={task} link={false} row={false} />}
+      <ScreenTabs
+        label={o.label}
+        value={tab}
+        onChange={setTab}
+        aside={hasAgents ? <TeamPeek task={task} onOpen={() => setTab('agents')} /> : null}
+        tabs={[
+          {
+            value: 'summary',
+            label: o.summary,
+            icon: <LayoutList aria-hidden />,
+          },
+          {
+            value: 'agents',
+            label: o.agents,
+            short: o.agentsShort,
+            icon: <Bot aria-hidden />,
+            badge: agentsBadge,
+            badgeLabel: agentsBadgeLabel,
+          },
+          {
+            value: 'details',
+            label: o.details,
+            icon: <FileText aria-hidden />,
+            badge: openPending > 0 ? openPending : undefined,
+            badgeLabel: o.pending(openPending),
+          },
+        ]}
+      >
+        <ScreenTabPanel value="summary">
+          <ArchivedNotice task={task} />
+          <WhichSystem task={task} />
+          <CardChangePanel task={task} />
+          <PilotStrip task={task} />
+          {/* Sem espera, o "Esperando alguém" fica no "Mais", no alto. */}
+          {task.waitingOn ? <WaitingPanel task={task} /> : null}
+          {/* Num bug: de que entrega ele pode ter vindo. Numa entrega: os bugs ligados a ela. */}
+          <BugOriginPanel task={task} />
+          <DeliveredPanels task={task} />
+          <SecretScanPanel task={task} />
+          <FocusStrip task={task} />
+          <WhereIStopped task={task} />
+          {/* Os arquivos que a tarefa toca e que mais quebraram, com quem conhece. */}
+          <HotFilesNotice task={task} />
+          <SpecLine task={task} />
+          {/* O hotfix guiado: branch de produção, correção, Subida fora da data e a volta para a dev. */}
+          {/* Ainda não é hotfix: o convite fica no "Mais", no alto. */}
+          {features.branches && task.hotfix ? <HotfixPanel task={task} /> : null}
+          {/* Um card grande pode virar partes que andam em paralelo. */}
+          <SlicingPanel task={task} />
+          {pipelinesRoute ? <NextStepPanel task={task} /> : null}
+          {/* Um card vai para o quadro de um sistema: o sistema vem primeiro. */}
+          {features.cardsCreate && task.cardId === undefined && task.stage !== 'done' && task.systemId ? <CardBlock task={task} /> : null}
+          {pipelinesRoute ? <Journey task={task} /> : task.card ? <CardProgress task={task} /> : <Progress task={task} />}
+          {/* O teste no grupo de homologação do Teams: o post, a planilha e o que quem testa respondeu. */}
+          <HomologGroupPanel task={task} />
+          {/* A revisão antes do PR (os testes neste computador e a leitura da IA): o portão do próximo passo. */}
+          {features.review ? <Review task={task} /> : null}
+          {/* O que a IA achou no pull request aberto: junto do caminho, antes de aprovar. */}
+          {features.promote ? <PrReviewPanel task={task} /> : null}
+          {/* O estado do card no Azure, para escolher (até concluir), e os filhos dele com o estado de cada um. */}
+          {task.cardId !== undefined && task.card ? <CardStatusView cardId={task.cardId} version={task.card.rev ?? task.card.state} /> : null}
+          {/* O que os agentes trouxeram e espera uma resposta: conflito de branch, comentário de revisão, mensagem no card. */}
+          <AutopilotTaskPanels task={task} />
+        </ScreenTabPanel>
+        <ScreenTabPanel value="agents">
+          {/* Os agentes à esquerda, um por linha; a qualidade antes da homologação à direita (eram duas abas). */}
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <div className="flex min-w-0 flex-col gap-6">
+              {features.prevalidate ? <TaskAgentList task={task} /> : null}
+              {hasAgents ? null : <p className="rounded-lg border border-dashed border-border-strong px-5 py-4 text-sm text-muted-foreground">{o.noAgents}</p>}
+            </div>
+            <section aria-label={t.quality.tab} className="flex min-w-0 flex-col gap-6">
+              <TaskQualityPanels task={task} stacked />
+            </section>
           </div>
-          <div className="flex min-w-0 flex-col gap-6">
-            {features.branches ? <Repositories task={task} /> : null}
-            {/* A especificação, o pré-mortem, as decisões e os testes numa página, anexada ao card. */}
-            <DossierPanel task={task} />
-            {features.writer ? <Documents task={task} /> : null}
+        </ScreenTabPanel>
+        <ScreenTabPanel value="details">
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <div className="flex min-w-0 flex-col gap-6">
+              <Pending task={task} />
+              <Request task={task} />
+              <Origin task={task} />
+              {/* As sessões do Copilot no VS Code ligadas a esta tarefa, com os commits de cada uma. */}
+              <TaskCodeSessions task={task} />
+              {/* O tempo real de hoje: blocos das sessões, commits e pipelines, contra a estimativa do card. */}
+              <TaskRealTime task={task} />
+              <History task={task} />
+            </div>
+            <div className="flex min-w-0 flex-col gap-6">
+              {features.branches ? <Repositories task={task} /> : null}
+              {/* A especificação, o pré-mortem, as decisões e os testes numa página, anexada ao card. */}
+              <DossierPanel task={task} />
+              {features.writer ? <Documents task={task} /> : null}
+              {/* O que era a aba "Custo e histórico": estimativa, onde esperou e o custo de IA. */}
+              <TaskEstimatePanel task={task} />
+              <TaskJourneyPanel task={task} />
+              {features.prevalidate || task.aiSpend ? <TaskCostPanel task={task} /> : null}
+            </div>
           </div>
-        </div>
-      </ScreenTabPanel>
-      <ScreenTabPanel value="cost">
-        <div className="grid items-start gap-6 lg:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-6">
-            <TaskEstimatePanel task={task} />
-            <TaskJourneyPanel task={task} />
-            {features.prevalidate || task.aiSpend ? <TaskCostPanel task={task} /> : null}
-          </div>
-          <History task={task} />
-        </div>
-      </ScreenTabPanel>
-    </ScreenTabs>
+        </ScreenTabPanel>
+      </ScreenTabs>
+    </>
+  );
+}
+
+/**
+ * "Mais", no alto da tarefa (18/12): o que se usa de vez em quando sai do
+ * Resumo e fica num balão. Marcar que espera alguém, começar um hotfix e
+ * excluir a tarefa. Quando a tarefa já espera alguém ou já é hotfix, o painel
+ * volta ao Resumo, com o que fazer.
+ */
+function TaskMoreActions({ task }: { task: Task }): ReactNode {
+  const { api, open, features, notify } = useApp();
+  const [shown, setShown] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const o = t.organize.task;
+  const item =
+    'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted disabled:cursor-not-allowed disabled:opacity-50';
+  const pick = (action: () => void) => () => {
+    setShown(false);
+    action();
+  };
+  const canWait = task.stage !== 'done' && !task.waitingOn;
+  const canHotfix = features.branches && !task.hotfix && showsHotfix(task);
+  function startHotfix(): void {
+    setStarting(true);
+    void api
+      .startHotfix({ taskId: task.id })
+      .then(() => notify(t.hotfix.startedShort))
+      .catch((error: unknown) => notify(error instanceof Error ? error.message : String(error)))
+      .finally(() => {
+        setStarting(false);
+        setShown(false);
+      });
+  }
+  return (
+    <Popover open={shown} onOpenChange={setShown}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="sm" icon={<Ellipsis aria-hidden className="size-4" />} aria-label={o.moreLabel(task.title)} data-task-more>
+          <span className="max-sm:sr-only">{o.more}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] p-1.5" aria-label={o.moreLabel(task.title)}>
+        <ul className="flex flex-col">
+          {canWait ? (
+            <li>
+              <button type="button" className={item} aria-label={t.followUp.dialog.openFor(task.title)} onClick={pick(() => open({ kind: 'waiting-on', taskId: task.id }))}>
+                <Lock aria-hidden className="size-4 text-kind-request" />
+                {t.followUp.dialog.open}
+              </button>
+            </li>
+          ) : null}
+          {canHotfix ? (
+            <li>
+              <button type="button" className={item} disabled={starting} onClick={startHotfix} title={t.hotfix.startHint}>
+                {starting ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <GitBranch aria-hidden className="size-4 text-warning" />}
+                {t.hotfix.start}
+              </button>
+            </li>
+          ) : null}
+          <li>
+            <button type="button" className={cx(item, 'text-destructive')} onClick={pick(() => open({ kind: 'delete-task', taskId: task.id }))}>
+              <Trash2 aria-hidden className="size-4" />
+              {t.deleteTask.action}
+            </button>
+          </li>
+        </ul>
+      </PopoverContent>
+    </Popover>
   );
 }

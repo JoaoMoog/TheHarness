@@ -30,7 +30,7 @@ test.describe('custo num lugar só', () => {
 
   test('a tarefa mostra quanto já custou e com qual IA, e leva a Custos', async ({ page }) => {
     await page.goto('/#tarefa-4521');
-    await openTab(page, 'Custo e histórico');
+    await openTab(page, 'Detalhes');
     const panel = page.getByRole('region', { name: 'Custo de IA' });
     await expect(panel.getByText('GitHub Copilot · US$ 0,69')).toBeVisible();
     await expect(panel.getByRole('link', { name: 'Ver tudo em Custos' })).toHaveAttribute('href', '#custos');

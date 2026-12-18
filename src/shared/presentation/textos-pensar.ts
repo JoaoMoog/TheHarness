@@ -57,7 +57,7 @@ const specTexts = {
   prHeading: 'Especificação aprovada antes do código',
   cardHeading: 'Especificação aprovada no Maestro',
   labels: { changes: 'O que muda', keeps: 'O que não muda', done: 'Pronto quando', files: 'Arquivos', steps: 'Plano' },
-  criteriaNote: (n: number) => `${plural(n, 'critério vira', 'critérios viram')} teste na aba Qualidade.`,
+  criteriaNote: (n: number) => `${plural(n, 'critério vira', 'critérios viram')} teste na aba Agentes e qualidade.`,
   promised: {
     title: 'Prometido × feito',
     kept: (n: number, total: number) => `${n} de ${plural(total, 'arquivo prometido', 'arquivos prometidos')} mudaram`,

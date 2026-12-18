@@ -62,7 +62,7 @@ test.describe('bugs que voltaram', () => {
   test('a tarefa mostra por onde passou e quanto esperou', async ({ page }) => {
     await clockAt(page);
     await page.goto('/#tarefa-4467');
-    await openTab(page, 'Custo e histórico');
+    await openTab(page, 'Detalhes');
     const journey = page.getByRole('region', {
       name: 'Onde esta tarefa esperou',
     });

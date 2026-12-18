@@ -11,9 +11,12 @@ export const organizeTexts = {
   task: {
     label: 'Partes da tarefa',
     summary: 'Resumo',
-    agents: 'Agentes',
+    agents: 'Agentes e qualidade',
+    agentsShort: 'Agentes',
     details: 'Detalhes',
-    cost: 'Custo e histórico',
+    /** O que não precisa ficar à vista no Resumo: num balão "Mais", no alto da tarefa (18/12). */
+    more: 'Mais',
+    moreLabel: (title: string) => `Mais ações de ${title}`,
     pending: (count: number) => `${count} ${plural(count, 'pendência aberta', 'pendências abertas')}`,
     working: 'Um agente está trabalhando nesta tarefa',
     waiting: 'O fluxo de agentes espera você',

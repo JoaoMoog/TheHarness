@@ -21,12 +21,13 @@ test.describe('fluxos de agentes', () => {
     await ask.getByRole('button', { name: 'Começar com o agente' }).click();
     await expect(ask).toHaveCount(0);
 
-    // O fluxo começou: os agentes aparecem embaixo do card, no Resumo, sem trocar de aba (os mascotes, 18/12).
+    // O fluxo começou: o da vez fala em cima das abas e a equipe se mexe ao lado delas, sem trocar de aba (18/12).
     await expect(page.getByRole('tab', { name: 'Resumo' })).toHaveAttribute('aria-selected', 'true');
     const crew = page.getByRole('region', { name: 'Agentes trabalhando em Erro ao gerar segunda via de boleto' });
-    await expect(crew.locator('[data-crew-member]')).toHaveCount(5);
-    await expect(crew.locator('[data-crew-member="prevalidator"]')).toHaveAttribute('title', /^Lia · Pré-validador/);
-    await expect(crew.locator('[data-mood="working"]').first()).toBeVisible();
+    await expect(crew).toContainText('Lia');
+    const team = page.locator('[data-team-peek="working"]');
+    await expect(team.locator('svg[data-mascot]')).toHaveCount(5);
+    await expect(team).toHaveAccessibleName(/Lia, Teco, Zeca, Olga, Bia/);
     // A equipe termina sorrindo, e o detalhe de cada um continua na aba Agentes.
     await expect(crew).toContainText('Terminamos!', { timeout: 30_000 });
     await page.getByRole('tab', { name: /^Agentes/ }).click();

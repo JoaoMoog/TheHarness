@@ -164,8 +164,8 @@ export const helpTexts = {
     },
     ready: {
       title: 'Antes da homologação',
-      what: 'As tarefas abertas e o que falta na lista de pronto de cada uma (testes, revisão, roteiro). É a aba Qualidade de cada tarefa, vista de cima.',
-      todo: 'Comece pela tarefa com mais itens faltando. Clique nela para abrir direto na aba Qualidade.',
+      what: 'As tarefas abertas e o que falta na lista de pronto de cada uma (testes, revisão, roteiro). É a aba Agentes e qualidade de cada tarefa, vista de cima.',
+      todo: 'Comece pela tarefa com mais itens faltando. Clique nela para abrir direto na aba Agentes e qualidade.',
     },
     dataAnalysis: {
       title: 'Analisar com o banco',

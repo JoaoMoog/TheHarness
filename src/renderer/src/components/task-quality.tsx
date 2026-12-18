@@ -36,7 +36,20 @@ export function useDoneMissing(task: Task): number {
   return gate && task.stage !== 'done' ? gate.report.missing.length : 0;
 }
 
-export function TaskQualityPanels({ task }: { task: Task }): ReactNode {
+export function TaskQualityPanels({ task, stacked = false }: { task: Task; stacked?: boolean }): ReactNode {
+  // Na aba "Agentes e qualidade" (18/12) a qualidade fica numa coluna só, ao lado dos agentes.
+  if (stacked) {
+    return (
+      <>
+        <p className="text-sm text-muted-foreground">{q.intro}</p>
+        <DonePanel task={task} />
+        <SizePanel task={task} />
+        <AcceptancePanel task={task} />
+        <ImpactPanel task={task} />
+        <SecurityAlertsPanel task={task} />
+      </>
+    );
+  }
   return (
     <>
       <p className="text-sm text-muted-foreground">{q.intro}</p>

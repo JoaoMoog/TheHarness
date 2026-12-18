@@ -52,13 +52,13 @@ export function LearningScreen(): ReactNode {
 
 /* ----------------------------------------------- antes da homologação */
 
-/** Quantos itens que faltam aparecem por tarefa; o resto fica na aba Qualidade dela. */
+/** Quantos itens que faltam aparecem por tarefa; o resto fica na aba Agentes e qualidade dela. */
 const READY_SHOWN = 3;
 const READY_PAGE = 6;
 
-/** Abre a tarefa já na aba Qualidade (a aba aberta de cada tarefa fica lembrada). */
+/** Abre a tarefa já na aba Agentes e qualidade, onde a qualidade mora desde 18/12 (a aba aberta de cada tarefa fica lembrada). */
 function openQuality(taskId: string): void {
-  writeRemembered(`tarefa-aba:${taskId}`, 'quality');
+  writeRemembered(`tarefa-aba:${taskId}`, 'agents');
 }
 
 /**

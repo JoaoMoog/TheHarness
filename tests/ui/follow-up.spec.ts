@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openMoreActions, openNeeds, openSideTab } from './tabs';
+import { openMoreActions, openNeeds, openSideTab, openTaskMore } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -59,6 +59,7 @@ test.describe('Parado e prazos', () => {
   test('na tarefa, "Esperando alguém" lê o card de outro time e o mostra; "Destravar" tira', async ({ page }) => {
     await clockAt(page);
     await page.goto('/#tarefa-4521');
+    await openTaskMore(page);
     await page.getByRole('button', { name: 'Marcar que Limite do PIX por horário está esperando alguém' }).click();
     const dialog = page.getByRole('dialog', { name: 'Esta tarefa está esperando alguém?' });
     await dialog.getByLabel('Card de outro time (opcional)').fill('https://dev.azure.com/empresa/Pagamentos/_workitems/edit/7120');
@@ -76,6 +77,7 @@ test.describe('Parado e prazos', () => {
   test('um número de card que não parece número é recusado com palavras simples', async ({ page }) => {
     await clockAt(page);
     await page.goto('/#tarefa-4521');
+    await openTaskMore(page);
     await page.getByRole('button', { name: 'Marcar que Limite do PIX por horário está esperando alguém' }).click();
     const dialog = page.getByRole('dialog', { name: 'Esta tarefa está esperando alguém?' });
     await dialog.getByLabel('Card de outro time (opcional)').fill('abc');

@@ -129,3 +129,8 @@ export async function passSwitch(page: Page): Promise<void> {
   await ask.getByRole('button', { name: 'Trocar sem guardar' }).click();
   await expect(ask).toHaveCount(0);
 }
+
+/** Abre o "Mais" no alto da tarefa (18/12): Esperando alguém, Começar hotfix e Excluir tarefa ficam ali. */
+export async function openTaskMore(page: Page): Promise<void> {
+  await page.locator('[data-task-more]').click();
+}

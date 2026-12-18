@@ -71,5 +71,9 @@ export const mascotTexts = {
     allDone: 'Terminamos! Está tudo na aba Agentes.',
     see: 'Ver o trabalho',
     seeNamed: (title: string) => `Ver o trabalho dos agentes em ${title}`,
+    /** Os bonequinhos ao lado das abas da tarefa, esperando a vez (18/12). */
+    ready: 'Equipe',
+    busy: 'Trabalhando',
+    readyLabel: (names: string) => `A equipe desta tarefa: ${names}. Abrir os agentes`,
   },
 };

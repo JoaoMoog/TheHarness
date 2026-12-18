@@ -29,7 +29,7 @@ test.describe('"novidades" e "o card mudou"', () => {
     await expect(change).toContainText('O que fazer');
     await change.getByRole('button', { name: 'Entendi a mudança no card de "Limite do PIX por horário"' }).click();
     await expect(change).toHaveCount(0);
-    await openTab(page, 'Custo e histórico');
+    await openTab(page, 'Detalhes');
     await expect(page.getByText('A mudança no card foi vista.')).toBeVisible();
   });
 

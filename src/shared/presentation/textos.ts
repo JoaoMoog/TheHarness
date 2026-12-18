@@ -2642,7 +2642,7 @@ export const t = {
       HTTPS_PROXY: 'Só se o proxy do Windows não bastar. Pode ter usuário e senha: fica cifrado.',
       ...appVariableHints,
       CRITERIOS_VIRAM_TESTES:
-        '"ao-comecar" (padrão): quando a tarefa começa, a IA lê o código e transforma os critérios de aceite em cenários (dado que, quando, então) e em testes automáticos que ainda falham. "propor": só pelo botão na aba Qualidade da tarefa. "desligado": esconde.',
+        '"ao-comecar" (padrão): quando a tarefa começa, a IA lê o código e transforma os critérios de aceite em cenários (dado que, quando, então) e em testes automáticos que ainda falham. "propor": só pelo botão na aba Agentes e qualidade da tarefa. "desligado": esconde.',
       PRONTO_ANTES_HML:
         'A lista do que é "pronto" para cada tipo de card (Ajustes › Geral › Qualidade). "bloquear" (padrão): a subida para homologação só sai com a lista completa. "avisar": mostra o que falta e deixa subir. "desligado": não mostra.',
       PR_LIMITE_LINHAS: 'Quantas linhas um PR pode mudar antes do aviso de PR grande (arquivos de lock e gerados não contam). Padrão: 400.',

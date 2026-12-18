@@ -45,7 +45,7 @@ test.describe('Erro em produção, estimativa e bibliotecas', () => {
 
   test('a tarefa mostra quanto as parecidas levaram, e quais foram', async ({ page }) => {
     await page.goto('/#tarefa-4498');
-    await openTab(page, 'Custo e histórico');
+    await openTab(page, 'Detalhes');
     const panel = page.getByRole('region', { name: 'Estimativa pelo histórico' });
     await expect(panel.getByText(/Parecidas levaram/)).toBeVisible();
     await panel.getByRole('button', { name: /As parecidas/ }).click();

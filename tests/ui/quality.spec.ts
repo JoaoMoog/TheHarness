@@ -4,7 +4,7 @@ import { openTab } from './tabs';
 test.describe('qualidade antes da homologação', () => {
   test('a aba Qualidade mede a mudança, acha quem é afetado e escreve os testes dos critérios', async ({ page }) => {
     await page.goto('/#tarefa-4521');
-    await openTab(page, 'Qualidade');
+    await openTab(page, 'Agentes e qualidade');
 
     const done = page.getByRole('region', { name: 'Pronto para homologação?' });
     await expect(done).toBeVisible();
