@@ -18,6 +18,20 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.105.0',
+    items: [
+      {
+        title: 'Agendar subidas no menu',
+        text: 'Um lugar só para marcar subidas, logo abaixo de Tarefas. Escolha homologação ou produção, o que sobe e um horário da semana.',
+        go: { label: 'Agendar uma subida', to: { screen: 'schedule' } },
+      },
+      {
+        title: 'Cada horário diz se dá',
+        text: 'Verde dá, amarelo dá com atenção, vermelho já tem alguém (um aviso de homologação do time ou outra subida perto) e cinza está fechado. Clique para ver o motivo; "Agendar" abre o modal de sempre já com a hora.',
+      },
+    ],
+  },
+  {
     version: '0.104.0',
     items: [
       {
@@ -1640,6 +1654,7 @@ export const whatsNewTexts = {
   places: {
     room: 'Na Sala',
     tasks: 'Em Tarefas',
+    schedule: 'Em Agendar subidas',
     delivery: 'Em Entregas',
     intelligence: 'Em Inteligência',
     settings: 'Em Ajustes',

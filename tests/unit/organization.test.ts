@@ -19,7 +19,7 @@ import { t } from '../../src/shared/presentation/textos';
 
 describe('o menu com 5 lugares', () => {
   it('tem cinco lugares: Sala, Tarefas (0.77.0), Entregas, Inteligência e Ajustes (a Hoje saiu)', () => {
-    expect(PLACES.map((place) => t.nav.place[place.id])).toEqual(['Sala', 'Tarefas', 'Entregas', 'Inteligência', 'Ajustes']);
+    expect(PLACES.map((place) => t.nav.place[place.id])).toEqual(['Sala', 'Tarefas', 'Agendar subidas', 'Entregas', 'Inteligência', 'Ajustes']);
   });
 
   it('cada tela fica num lugar: a tarefa em Tarefas, as Conexões em Ajustes', () => {

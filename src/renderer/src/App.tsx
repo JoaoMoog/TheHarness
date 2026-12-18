@@ -28,6 +28,7 @@ import { ConnectionsScreen } from '@/screens/connections';
 import { ControlRoomScreen } from '@/screens/control';
 import { PipelinesScreen } from '@/screens/pipelines';
 import { PromotionsScreen } from '@/screens/promotions';
+import { ScheduleScreen } from '@/screens/schedule';
 import { EnvironmentsScreen } from '@/screens/environments';
 import { SettingsScreen } from '@/screens/settings';
 import { TaskScreen } from '@/screens/task';
@@ -43,6 +44,8 @@ function Screen({ route }: { route: Route }): ReactNode {
       return <TaskScreen taskRef={route.ref} />;
     case 'promotions':
       return <PromotionsScreen />;
+    case 'schedule':
+      return <ScheduleScreen />;
     case 'environments':
       return <EnvironmentsScreen />;
     case 'pipelines':

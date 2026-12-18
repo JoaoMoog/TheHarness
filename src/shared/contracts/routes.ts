@@ -14,6 +14,8 @@ export type Route =
   /** `ref` é o número do card quando a tarefa tem um; se não, o id da própria tarefa. */
   | { screen: 'task'; ref: string }
   | { screen: 'promotions' }
+  /** Agendar subidas (0.103.0): escolher homologação ou produção, as tarefas e um horário que dá. */
+  | { screen: 'schedule' }
   | { screen: 'environments' }
   | { screen: 'pipelines'; pipelineId?: string }
   | { screen: 'agents' }
@@ -45,6 +47,7 @@ const NAMES = {
   control: 'sala',
   tasks: 'tarefas',
   promotions: 'subidas',
+  schedule: 'agendar',
   environments: 'ambientes',
   pipelines: 'pipelines',
   agents: 'agentes',
@@ -153,7 +156,7 @@ export function sectionOf(route: Route): Exclude<ScreenId, 'task'> {
  * - Inteligência: Agentes, Cérebro (com o Primeiro dia dentro), Custos (todo o custo num lugar só) e Qualidade (o antigo Aprender).
  * - Ajustes: as perguntas, as Conexões, as Funções (esconder o que não usa) e o Avançado.
  */
-export type PlaceId = 'room' | 'tasks' | 'delivery' | 'intelligence' | 'settings';
+export type PlaceId = 'room' | 'tasks' | 'schedule' | 'delivery' | 'intelligence' | 'settings';
 
 export interface Place {
   id: PlaceId;
@@ -164,6 +167,8 @@ export interface Place {
 export const PLACES: readonly Place[] = [
   { id: 'room', tabs: [{ screen: 'control' }] },
   { id: 'tasks', tabs: [{ screen: 'tasks' }] },
+  // Agendar subidas tem lugar próprio no menu (pedido do João, 18/12: "é bem importante").
+  { id: 'schedule', tabs: [{ screen: 'schedule' }] },
   { id: 'delivery', tabs: [{ screen: 'promotions' }, { screen: 'environments' }, { screen: 'pipelines' }] },
   { id: 'intelligence', tabs: [{ screen: 'agents' }, { screen: 'brain' }, { screen: 'costs' }, { screen: 'learning' }] },
   { id: 'settings', tabs: [{ screen: 'settings' }, { screen: 'connections' }, { screen: 'settings', part: 'functions' }, { screen: 'settings', part: 'advanced' }] },
@@ -173,6 +178,7 @@ const PLACE_OF: Readonly<Record<Exclude<ScreenId, 'task'>, PlaceId>> = {
   control: 'room',
   tasks: 'tasks',
   promotions: 'delivery',
+  schedule: 'schedule',
   environments: 'delivery',
   pipelines: 'delivery',
   agents: 'intelligence',

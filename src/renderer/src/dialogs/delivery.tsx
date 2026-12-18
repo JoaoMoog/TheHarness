@@ -310,10 +310,10 @@ function PromoteForm({
   );
 }
 
-export function PromoteDialog({ taskId, environment }: { taskId: string; environment: EnvironmentId }): ReactNode {
+export function PromoteDialog({ taskId, environment, scheduledFor }: { taskId: string; environment: EnvironmentId; scheduledFor?: string }): ReactNode {
   const { snapshot, close, now } = useApp();
-  const [when, setWhen] = useState<When>('now');
-  const [dateTime, setDateTime] = useState(() => toDateTimeInputValue(tomorrowMorning(now)));
+  const [when, setWhen] = useState<When>(scheduledFor ? 'later' : 'now');
+  const [dateTime, setDateTime] = useState(() => toDateTimeInputValue(scheduledFor ? new Date(scheduledFor) : tomorrowMorning(now)));
   const [choice, setChoice] = useState<NoticeChoice>({ override: false, reason: '' });
   const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
   const notice = useBlockingNoticeOrNone(task, environment, when === 'later' ? new Date(dateTime) : now);

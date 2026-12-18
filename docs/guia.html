@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.104.0</title>
+<title>Guia do Maestro 0.105.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -201,6 +201,11 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.105.0</h3>
+<ul class="news">
+<li><b>Agendar subidas no menu.</b> Um lugar só para marcar subidas, logo abaixo de Tarefas. Escolha homologação ou produção, o que sobe e um horário da semana.</li>
+<li><b>Cada horário diz se dá.</b> Verde dá, amarelo dá com atenção, vermelho já tem alguém (um aviso de homologação do time ou outra subida perto) e cinza está fechado. Clique para ver o motivo; &quot;Agendar&quot; abre o modal de sempre já com a hora.</li>
+</ul>
 <h3>0.104.0</h3>
 <ul class="news">
 <li><b>Sessões do VS Code mais curtas.</b> Cada sessão mostra como título o que você pediu ao Copilot, limpo, e uma linha com ícones (quando, pedidos, repositório, commits). &quot;Parece o pedido de...&quot; só aparece quando o assunto bate de verdade.</li>
@@ -217,13 +222,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <ul class="news">
 <li><b>Pedido do Teams só de conversa individual.</b> Grupos ficam de fora (menos o de homologação, que traz as respostas de teste). Mensagem curta sem dizer o trabalho (&quot;viu?&quot;, &quot;e aí?&quot;) também não entra.</li>
 <li><b>Pedidos soltos em páginas, com o X para desconsiderar.</b> Em Tarefas e Minhas tarefas, 5 por página. O X tira o pedido da lista sem criar nada; Recusar em &quot;Para aprovar&quot; faz o mesmo.</li>
-</ul>
-<h3>0.101.0</h3>
-<ul class="news">
-<li><b>Subidas numa faixa só.</b> Logo abaixo da esteira, na Sala: quantas estão em teste, quantas têm de acordo, a próxima Subida e os choques. Um clique abre o calendário da semana e o caminho até produção, do time todo.</li>
-<li><b>Homologação sem quebrar a dos outros.</b> O &quot;Subir para homologação&quot; ensaia a junção neste computador (a homologação de agora + a sua branch, build e testes) e tem a opção &quot;Entrar na fila&quot;: um por vez em cada repositório, e choque ou teste quebrado volta para você sem abrir nada.</li>
-<li><b>Os testes pegam defeitos?.</b> Um botão planta pequenos defeitos nas linhas que a tarefa mudou e mostra quantos os testes pegaram. Na Subida, o aviso &quot;testada junto com&quot; mostra o que passou no teste ao lado de algo que não vai subir.</li>
-<li><b>Dois modelos de IA.</b> Em Agentes › Modelos de IA: um para código (de fábrica, Copilot Fusion High) e um para o resto (de fábrica, Claude Haiku 5.5). Dá para trocar os dois.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -339,7 +337,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.104.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.105.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

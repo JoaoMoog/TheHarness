@@ -11,7 +11,9 @@ import { freezeReason, nextUnfrozen } from '@shared/domain/delivery/freeze';
 import { SCHEDULER_MAX_DAYS } from '@shared/domain/delivery/scheduler';
 import type { FreezeReason } from '@shared/domain/delivery/freeze';
 import { freezeText, zonedWhen } from '@shared/presentation/format/freeze';
-import { Button, CancelButton, Code, Field, Modal, Pill, Segmented, TextArea, TextInput, cx } from '@/components/kit';
+import { Button, CancelButton, Code, Field, Modal, Pill, Segmented, TextArea, TextInput, closeDialogThen, cx } from '@/components/kit';
+import { ShieldCheck } from 'lucide-react';
+import { hrefFor, navigate } from '@/lib/router';
 import { ReleaseRisk } from '@/components/release-risk';
 import { PremortemPanel } from '@/components/premortem';
 import { RunbookPanel, RunbookSteps } from '@/components/runbook';
@@ -457,6 +459,21 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
       <form id="schedule-release-form" onSubmit={submit} className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         <div className="flex min-w-0 flex-col gap-5">
           <p className="font-semibold">{s.heading}</p>
+          {/* Homologação também se agenda (pedido do João, 18/12): o caminho fica à mão, sem procurar. */}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground" data-schedule-hml-link>
+            <ShieldCheck aria-hidden className="size-4" />
+            {t.agendar.hmlHint}
+            <a
+              href={hrefFor({ screen: 'schedule' })}
+              onClick={(event) => {
+                event.preventDefault();
+                closeDialogThen(event.currentTarget, () => navigate({ screen: 'schedule' }));
+              }}
+              className="font-medium text-primary hover:underline"
+            >
+              {t.agendar.hmlLink}
+            </a>
+          </p>
           <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="mb-2 text-sm font-semibold text-foreground">{s.when}</legend>
             <div className="flex flex-wrap gap-2">

@@ -25,7 +25,8 @@ export type Overlay =
   | { kind: 'attach'; inboxId: string }
   | { kind: 'image'; image: CapturedImage; caption: string }
   | { kind: 'start'; taskId: string }
-  | { kind: 'promote'; taskId: string; environment: EnvironmentId }
+  /** `scheduledFor`: o horário já escolhido (em Agendar subidas): o modal abre em "Marcar para depois" com ele. */
+  | { kind: 'promote'; taskId: string; environment: EnvironmentId; scheduledFor?: string }
   | { kind: 'consent'; taskId: string }
   | { kind: 'release'; taskIds: string[]; scheduledFor?: string }
   | { kind: 'reschedule-release'; releaseId: string }

@@ -1,4 +1,4 @@
-import { ArrowUpFromLine, Bot, CalendarClock, Code2, CalendarRange, Flame, GitPullRequest, History, ListChecks, Lock, NotebookPen, PartyPopper, Play, Presentation, Rewind, Rocket, Ellipsis, Keyboard } from 'lucide-react';
+import { ArrowUpFromLine, Bot, CalendarClock, Code2, CalendarRange, Flame, GitPullRequest, History, ListChecks, Lock, NotebookPen, PartyPopper, Play, Presentation, Rewind, Rocket, Ellipsis, Keyboard, ShieldCheck } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { dayAndTime, longDate } from '@shared/presentation/format/dates';
@@ -81,6 +81,12 @@ function MoreActions(): ReactNode {
                   <button type="button" data-guide="schedule-release" className={item} onClick={pick(() => open({ kind: 'schedule-release' }))}>
                     <CalendarClock aria-hidden className="size-4 text-kind-release" />
                     {c.actions.schedule}
+                  </button>
+                </li>
+                <li>
+                  <button type="button" data-schedule-hml className={item} onClick={pick(() => navigate({ screen: 'schedule' }))}>
+                    <ShieldCheck aria-hidden className="size-4 text-muted-foreground" />
+                    {t.agendar.hmlLink}
                   </button>
                 </li>
                 <li>

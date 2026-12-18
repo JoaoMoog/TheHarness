@@ -75,7 +75,7 @@ export function Overlays(): ReactNode {
     case 'start':
       return <StartDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'promote':
-      return <PromoteDialog taskId={overlay.taskId} environment={overlay.environment} />;
+      return <PromoteDialog taskId={overlay.taskId} environment={overlay.environment} scheduledFor={overlay.scheduledFor} />;
     case 'consent':
       return <ConsentDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'release':

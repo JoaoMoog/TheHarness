@@ -95,6 +95,7 @@ import { attachmentsTexts } from './textos-anexos';
 import { mascotTexts } from './textos-mascotes';
 import { esteiraTexts } from './textos-esteira';
 import { subidasTexts } from './textos-subidas';
+import { agendarTexts } from './textos-agendar';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -129,6 +130,8 @@ export const t = {
   esteira: esteiraTexts,
   /** As subidas numa visão só: quadro até produção, ensaio, fila, nota dos testes, dois modelos (`textos-subidas.ts`). */
   subidas: subidasTexts,
+  /** Agendar subidas: o lugar próprio do menu para marcar homologação e produção (`textos-agendar.ts`). */
+  agendar: agendarTexts,
   agentList: agentListTexts,
   /** A Sala de controle (`textos-control.ts`). */
   control: controlTexts,
@@ -273,6 +276,7 @@ export const t = {
     menu: 'Menu',
     tasks: 'Tarefas',
     promotions: 'Subidas',
+    schedule: 'Agendar subidas',
     environments: 'Ambientes',
     pipelines: 'Pipelines',
     agents: 'Agentes',
@@ -286,10 +290,11 @@ export const t = {
     general: 'Geral',
     functions: 'O que eu vejo',
     advanced: 'Avançado',
-    /** Os cinco lugares do menu (Tarefas voltou na 0.77.0). */
+    /** Os seis lugares do menu (Tarefas voltou na 0.77.0; Agendar subidas chegou na 0.103.0). */
     place: {
       room: 'Sala',
       tasks: 'Tarefas',
+      schedule: 'Agendar subidas',
       delivery: 'Entregas',
       intelligence: 'Inteligência',
       settings: 'Ajustes',

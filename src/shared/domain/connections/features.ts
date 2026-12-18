@@ -140,6 +140,7 @@ export function featuresOf(
 /** Telas que só fazem sentido com algum recurso ligado. Todas as outras telas estão sempre lá. */
 const SCREEN_NEEDS: Partial<Record<ScreenId, FeatureId>> = {
   promotions: 'promote',
+  schedule: 'promote',
   environments: 'promote',
   pipelines: 'promote',
   agents: 'agents',
