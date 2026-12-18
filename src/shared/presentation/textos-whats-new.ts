@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.117.0',
+    items: [
+      {
+        title: 'Os cartões da Sala mudam de lugar',
+        text: 'Passe o mouse num cartão da Sala e arraste a alça do alto para outro lugar, na mesma coluna ou em outra. O lugar fica lembrado. Com a alça focada, as setas fazem o mesmo; "Voltar ao de sempre" em "O que eu vejo" devolve tudo.',
+        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.116.0',
     items: [
       {

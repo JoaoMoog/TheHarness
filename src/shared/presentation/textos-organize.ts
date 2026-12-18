@@ -49,6 +49,16 @@ export const organizeTexts = {
       reset: (name: string) => `Tamanho de sempre: ${name.split(' · ')[0]}`,
       names: { esteira: 'Esteira', subidas: 'Subidas', side: 'Coluna da esquerda', current: 'Tarefa atual', today: 'Tarefas de hoje' } as Record<string, string>,
     },
+    /** Mover os cartões da Sala (0.117.0). */
+    move: {
+      handle: (name: string) => `Mover: ${name}`,
+      hint: 'Arraste para outro lugar da Sala. Fica lembrado.',
+      keys: 'Setas para cima e para baixo mudam a posição; para os lados, mudam de coluna.',
+      dropHere: 'Solte aqui',
+      moved: (name: string, column: string, at: number, total: number) => `${name}: ${column}, ${at} de ${total}`,
+      names: { environments: 'Ambientes', week: 'Próximas subidas', team: 'O time', needsMe: 'Agora', services: 'Serviços no Datadog', awsCost: 'Custo da AWS' },
+      columns: { left: 'coluna da esquerda', center: 'coluna do meio', right: 'coluna da direita' },
+    },
   },
   keys: {
     title: 'Atalhos de teclado',

@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.116.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.117.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.117.0
+
+- **Os cartões da Sala mudam de lugar.** Passe o mouse num cartão da Sala e arraste a alça do alto para outro lugar, na mesma coluna ou em outra. O lugar fica lembrado. Com a alça focada, as setas fazem o mesmo; "Voltar ao de sempre" em "O que eu vejo" devolve tudo.
 
 ### 0.116.0
 
