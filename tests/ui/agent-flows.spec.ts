@@ -21,14 +21,19 @@ test.describe('fluxos de agentes', () => {
     await ask.getByRole('button', { name: 'Começar com o agente' }).click();
     await expect(ask).toHaveCount(0);
 
-    // O fluxo começou: a aba Agentes da tarefa abre sozinha para mostrar o trabalho.
-    await expect(page.getByRole('tab', { name: /^Agentes/ })).toHaveAttribute('aria-selected', 'true');
+    // O fluxo começou: os agentes aparecem embaixo do card, no Resumo, sem trocar de aba (os mascotes, 18/12).
+    await expect(page.getByRole('tab', { name: 'Resumo' })).toHaveAttribute('aria-selected', 'true');
+    const crew = page.getByRole('region', { name: 'Agentes trabalhando em Erro ao gerar segunda via de boleto' });
+    await expect(crew.locator('[data-crew-member]')).toHaveCount(5);
+    await expect(crew.locator('[data-crew-member="prevalidator"]')).toHaveAttribute('title', /^Lia · Pré-validador/);
+    await expect(crew.locator('[data-mood="working"]').first()).toBeVisible();
+    // A equipe termina sorrindo, e o detalhe de cada um continua na aba Agentes.
+    await expect(crew).toContainText('Terminamos!', { timeout: 30_000 });
+    await page.getByRole('tab', { name: /^Agentes/ }).click();
     // Uma lista só: o fluxo no alto e um agente por linha, na ordem do fluxo.
     const panel = page.getByRole('region', { name: 'Agentes da tarefa' });
     await expect(panel).toContainText('Fluxo de bug');
     await expect(panel.locator('[data-agent-row]').first()).toHaveAttribute('data-agent-row', 'prevalidator');
-    // Um agente de cada vez: o da vez aparece trabalhando, e o fluxo chega ao fim.
-    await expect(panel.locator('[data-state="running"]').first()).toBeVisible();
     await expect(panel).toContainText('Terminou', { timeout: 30_000 });
     await expect(panel.locator('[data-agent-row="tester"]')).toHaveAttribute('data-state', 'done');
   });

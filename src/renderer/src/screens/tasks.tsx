@@ -22,6 +22,7 @@ import { TaskKind } from '@/components/task-kind';
 import { NextStep } from '@/components/next-step';
 import { RouteTrail, routeApplies } from '@/components/journey';
 import { PilotStrip } from '@/components/pilot';
+import { AgentCrew } from '@/components/agent-crew';
 import { AgentWorking, RefreshCards, TaskAlerts, UrgentMark, useTaskAlerts } from '@/components/task-signals';
 import { WaitingChip } from '@/components/follow-ups';
 import { CardChangedPill } from '@/components/card-change';
@@ -316,7 +317,8 @@ function TaskDetail({ task, onClose }: { task: Task; onClose?: () => void }): Re
         ) : null}
       </div>
       <PilotStrip task={task} />
-      <AgentWorking task={task} />
+      <AgentCrew task={task} />
+      <AgentWorking task={task} besideCrew />
       <TaskAlerts task={task} alerts={alerts.get(task.id) ?? []} />
 
       <Section title={d.card}>

@@ -1051,6 +1051,121 @@ body {
   }
 }
 
+/* ------------------------------------------------- os mascotes dos agentes (18/12) */
+
+/* Na fila: apagadinho, esperando a vez. */
+.mascot-queued .mascot-body {
+  filter: grayscale(0.45);
+  opacity: 0.8;
+}
+
+/* O balão do que o agente está fazendo agora. */
+.mascot-bubble {
+  position: relative;
+}
+.mascot-bubble::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 14px;
+  width: 11px;
+  height: 11px;
+  background: inherit;
+  border-left: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mascot .mascot-body,
+  .mascot .mascot-eyes,
+  .mascot .mascot-baton,
+  .mascot .mascot-bubbles,
+  .mascot .mascot-sparkles {
+    transform-box: fill-box;
+  }
+  /* Pisca de vez em quando, mesmo parado: está vivo. */
+  .mascot .mascot-eyes {
+    transform-origin: center;
+    animation: mascot-blink 5.5s infinite;
+  }
+  /* Trabalhando: pula no ritmo, e o acessório trabalha junto. */
+  .mascot-working .mascot-body {
+    transform-origin: center bottom;
+    animation: mascot-bounce 0.9s ease-in-out infinite;
+  }
+  .mascot-working .mascot-shadow {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: mascot-shadow 0.9s ease-in-out infinite;
+  }
+  .mascot-working .mascot-baton {
+    transform-origin: left bottom;
+    animation: mascot-conduct 0.9s ease-in-out infinite;
+  }
+  .mascot-working .mascot-bubbles {
+    animation: mascot-float 1.6s ease-in-out infinite;
+  }
+  .mascot-working .mascot-sparkles {
+    transform-origin: center;
+    animation: mascot-twinkle 1.2s ease-in-out infinite;
+  }
+  /* Esperando você: balança devagar, chamando. */
+  .mascot-waiting .mascot-body {
+    transform-origin: center bottom;
+    animation: mascot-sway 2.4s ease-in-out infinite;
+  }
+  /* Terminou: dois pulinhos de alegria. */
+  .mascot-done .mascot-body {
+    transform-origin: center bottom;
+    animation: mascot-hop 0.55s ease-out 2;
+  }
+  /* O balão chega de leve quando muda quem fala. */
+  .mascot-bubble {
+    animation: mascot-say 0.35s ease-out;
+  }
+}
+
+@keyframes mascot-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+@keyframes mascot-bounce {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  45% { transform: translateY(-3px) scale(0.98, 1.03); }
+  80% { transform: translateY(0) scale(1.03, 0.97); }
+}
+@keyframes mascot-shadow {
+  0%, 100% { transform: scaleX(1); }
+  45% { transform: scaleX(0.8); }
+}
+@keyframes mascot-conduct {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-28deg); }
+}
+@keyframes mascot-float {
+  0% { transform: translateY(2px); opacity: 0.4; }
+  60% { opacity: 1; }
+  100% { transform: translateY(-3px); opacity: 0.2; }
+}
+@keyframes mascot-twinkle {
+  0%, 100% { transform: scale(0.7); opacity: 0.6; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+@keyframes mascot-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes mascot-hop {
+  0% { transform: translateY(0); }
+  40% { transform: translateY(-5px); }
+  100% { transform: translateY(0); }
+}
+@keyframes mascot-say {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+
 /* ------------------------------------------------- o mapa do Cérebro */
 
 /* O fundo do mapa: um brilho no meio e uma grade de pontos bem leve, como um céu. */

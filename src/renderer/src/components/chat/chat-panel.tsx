@@ -1,10 +1,11 @@
-import { History, MessageCircle, Send, Sparkles, SquarePen, Trash2, X } from 'lucide-react';
+import { History, Send, SquarePen, Trash2, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { pageOf } from '@shared/kernel/page';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { Button, Switch, TextArea, cx } from '@/components/kit';
 import { Kbd } from '@/components/ui/kbd';
+import { Mascot } from '@/components/mascot';
 import { ListSearch, Pager } from '@/components/pager';
 import { Spinner } from '@/components/ui/spinner';
 import { VoiceInput } from '@/components/voice-input';
@@ -49,9 +50,9 @@ function ChatButton(): ReactNode {
       onClick={() => openChat()}
       aria-label={`${ch.open} (${ch.shortcut})`}
       title={`${ch.open} (${ch.shortcut})`}
-      className="fixed right-[max(1.25rem,var(--gutter-end,1.25rem))] bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] z-40 grid size-12 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground shadow-overlay transition-transform outline-none hover:scale-105 focus-visible:ring-4 focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:hover:scale-100"
+      className="fixed right-[max(1.25rem,var(--gutter-end,1.25rem))] bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] z-40 grid size-14 cursor-pointer place-items-center rounded-full border border-border bg-card shadow-overlay transition-transform outline-none hover:scale-105 focus-visible:ring-4 focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:hover:scale-100"
     >
-      <MessageCircle aria-hidden className="size-5" />
+      <Mascot id="maestro" size="md" />
     </button>
   );
 }
@@ -91,9 +92,7 @@ function ChatPanel({ wide }: { wide: boolean }): ReactNode {
     >
       <header className="flex flex-col gap-2 border-b border-border px-4 py-3">
         <div className="flex items-center gap-2">
-          <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-kind-request/15 text-kind-request">
-            <Sparkles className="size-3.5" />
-          </span>
+          <Mascot id="maestro" size="sm" />
           <h2 id={titleId} className="min-w-0 flex-1 truncate font-heading text-[0.9375rem] font-semibold">
             {ch.title}
           </h2>
@@ -189,7 +188,7 @@ function SpeakSwitch({ voiceReady }: { voiceReady: boolean }): ReactNode {
 }
 
 /** Um balão: do Maestro à esquerda, da pessoa à direita. */
-function Bubble({ from, children, voice }: { from: 'me' | 'maestro'; children: ReactNode; voice?: boolean }): ReactNode {
+function Bubble({ from, children, voice, thinking = false }: { from: 'me' | 'maestro'; children: ReactNode; voice?: boolean; thinking?: boolean }): ReactNode {
   if (from === 'me') {
     return (
       <div className="flex justify-end">
@@ -203,9 +202,8 @@ function Bubble({ from, children, voice }: { from: 'me' | 'maestro'; children: R
   }
   return (
     <div className="flex items-start gap-2" data-chat-maestro>
-      <span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-kind-request/15 text-kind-request">
-        <Sparkles className="size-3" />
-      </span>
+      {/* O Maestro, o mascote da conversa (18/12): rege enquanto pensa. */}
+      <Mascot id="maestro" mood={thinking ? 'working' : 'idle'} size="sm" />
       <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-muted px-3.5 py-2.5">
         <span className="sr-only">{ch.maestro}: </span>
         {children}
@@ -218,7 +216,7 @@ function MessageView({ message, latest, autoSpeak, asked }: { message: ChatMessa
   if (message.role === 'me') return <Bubble from="me" voice={message.byVoice ?? false}>{message.text}</Bubble>;
   if (message.pending) {
     return (
-      <Bubble from="maestro">
+      <Bubble from="maestro" thinking>
         <span role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner />
           {ch.thinking}

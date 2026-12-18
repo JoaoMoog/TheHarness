@@ -14,6 +14,7 @@ import { LiveAgentsPanel } from '@/components/agent-live';
 import { AgentQueuePanel } from '@/components/agent-queue';
 import { FlowsPanel } from '@/components/flow-editor';
 import { AgentModelLine, ModelsPanel } from '@/components/agent-model';
+import { Mascot } from '@/components/mascot';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { HelpTip } from '@/components/help';
@@ -43,18 +44,19 @@ function Team(): ReactNode {
   const { snapshot, open } = useApp();
   return (
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {AGENTS.map(({ id, icon: Icon, feature }) => (
+      {AGENTS.map(({ id, feature }) => (
         <li key={id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
           <span className="flex items-start justify-between gap-2">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-primary">
-              <Icon aria-hidden className="size-5" />
-            </span>
+            <Mascot id={id} size="lg" />
             <span className="flex flex-wrap items-center justify-end gap-1.5">
               {isCustomGuide(snapshot.settings, id) ? <Pill tone="info">{t.flows.guide.custom}</Pill> : null}
               {IMPLEMENTED[feature] ? null : <Pill tone="neutral">{t.agents.soon}</Pill>}
             </span>
           </span>
-          <h2 className="text-base font-semibold">{t.agents.names[id]}</h2>
+          <h2 className="flex flex-wrap items-baseline gap-x-2 text-base font-semibold">
+            {t.mascots.names[id]}
+            <span className="text-sm font-normal text-muted-foreground">{t.agents.names[id]}</span>
+          </h2>
           <p className="flex-1 text-muted-foreground">{t.agents.does[id]}</p>
           <p className="text-caption">
             <span className="text-muted-foreground">{t.agents.whereToUse}: </span>

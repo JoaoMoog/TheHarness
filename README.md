@@ -25,10 +25,22 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.95.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.97.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.97.0
+
+- **Os agentes ganharam cara e nome.** Cada agente agora é um mascote: Lia lê o código, Teco reproduz o bug, Zeca corrige, Olga revisa, Bia escreve o roteiro de teste, Nuvi confere a AWS... e o Maestro rege a conversa, com o Maestrinho ajudando a ler.
+- **Os agentes trabalham embaixo do card.** Depois de "Fazer agora" e "Começar com o agente", a equipe aparece embaixo do próprio card, na Sala, na tela Tarefas e no Resumo da tarefa. O da vez pula e diz num balão o que está fazendo; dá para parar ou dar o "Pode seguir" dali mesmo.
+
+### 0.96.0
+
+- **O card ganhou um piloto.** Na tarefa, uma faixa diz a próxima etapa do card e o que já está pronto para ela ("Pronto: abrir o PR", com o revisor que conhece o código). Um botão abre o VS Code com o resumo do card copiado para o Copilot. Nada sai sem o seu ok.
+- **O Teams conversa com o card.** Recado novo sobre um card vira comentário e critério; a resposta da pendência destrava a tarefa, e quem some há um dia ganha uma cobrança escrita. Quem pediu confirma depois da produção: deu certo fecha o card, não deu volta como pedido.
+- **Homologação reprovada já volta com o conserto.** O Maestro lê o que falhou, explica, monta o plano e propõe a tarefa "Corrigir homologação" dentro do card. PR parado há um dia ganha lembrete ao revisor.
+- **Aprovar pelo Teams e rascunho que aprende.** No sino, ligue "Aprovar pelo Teams": o resumo do que espera o seu ok chega numa conversa e você responde "aprovar 1 3" do celular, com o Maestro aberto no computador. O rascunho de card aprende o tipo e o lugar que você costuma corrigir.
 
 ### 0.95.0
 

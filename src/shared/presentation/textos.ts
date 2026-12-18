@@ -92,6 +92,7 @@ import { dezembroTexts } from './textos-dezembro-ia';
 import { cardsAheadTexts } from './textos-cards-ahead';
 import { pilotTexts } from './textos-piloto';
 import { attachmentsTexts } from './textos-anexos';
+import { mascotTexts } from './textos-mascotes';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -120,6 +121,8 @@ export const t = {
   foco: focoTexts,
   /** "Resolver com o agente": a branch e a pendência antes de começar (`textos-resolver.ts`). */
   resolver: resolverTexts,
+  /** Os mascotes dos agentes: nome, apresentação e fala (`textos-mascotes.ts`). */
+  mascots: mascotTexts,
   agentList: agentListTexts,
   /** A Sala de controle (`textos-control.ts`). */
   control: controlTexts,

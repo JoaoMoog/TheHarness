@@ -4,10 +4,12 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { AgentFlow, AgentId, FlowAgentId, FlowRun, FlowStepStatus, Task, WorkKind } from '@shared/domain/model';
 import { currentStep, flowActive, flowFor, progressOf, stepsDone, workRunning } from '@shared/domain/ai/flows';
+import { moodOfStep } from '@shared/domain/ai/mascots';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { Button, Panel, PanelHeader, Pill, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { readableCode } from '@/components/prevalidation';
+import { Mascot } from '@/components/mascot';
 import { useApp } from '@/lib/app';
 import { SolveButton, SolveWaitingLine } from '@/components/agent-solve';
 import { t } from '@/textos';
@@ -72,8 +74,8 @@ export const stepsOfFlow = (flow: AgentFlow): TrackStep[] => flow.steps.map((eac
 /** Os passos de um fluxo rodando, com o estado que a pessoa deve ver agora. */
 export const stepsOfRun = (run: FlowRun, task?: Task): TrackStep[] => run.steps.map((each, index) => ({ agent: each.agent, status: shownStatus(run, index, task), ...(each.waitForMe ? { waitForMe: true } : {}) }));
 
+/** Cada agente é um mascote (18/12): o humor dele diz o estado, e um selo pequeno confirma. */
 function Node({ step, kind, size }: { step: TrackStep; kind: WorkKind; size: 'sm' | 'md' }): ReactNode {
-  const Icon = AGENT_ICON[step.agent];
   const big = size === 'md';
   const ring = {
     pending: 'border-border bg-card text-muted-foreground',
@@ -86,17 +88,14 @@ function Node({ step, kind, size }: { step: TrackStep; kind: WorkKind; size: 'sm
   const Badge = step.status === 'done' ? Check : step.status === 'failed' ? X : step.status === 'waiting' ? Hand : step.status === 'skipped' ? Square : null;
   return (
     <span className="relative grid shrink-0 place-items-center">
-      {step.status === 'running' ? <span aria-hidden className={cx('absolute rounded-full bg-kind-agent/30 motion-safe:animate-ping', big ? 'size-11' : 'size-8')} /> : null}
-      <span className={cx('relative grid place-items-center rounded-full border-2', big ? 'size-11' : 'size-8', ring)}>
-        <Icon aria-hidden className={big ? 'size-5' : 'size-4'} />
-        {Badge ? (
-          <span className={cx('absolute -right-1 -bottom-1 grid place-items-center rounded-full border-2 border-card', big ? 'size-5' : 'size-4', ring)}>
-            <Badge aria-hidden className={big ? 'size-3' : 'size-2.5'} />
-          </span>
-        ) : null}
-      </span>
+      <Mascot id={step.agent} mood={moodOfStep(step.status)} size={big ? 'md' : 'sm'} />
+      {Badge ? (
+        <span className={cx('absolute -right-1 -bottom-0.5 grid place-items-center rounded-full border-2 border-card', big ? 'size-5' : 'size-4', ring)}>
+          <Badge aria-hidden className={big ? 'size-3' : 'size-2.5'} />
+        </span>
+      ) : null}
       <span className="sr-only">
-        {stepName(step.agent, kind)}: {t.flows.status[step.status]}
+        {t.mascots.names[step.agent]}, {stepName(step.agent, kind)}: {t.flows.status[step.status]}
       </span>
     </span>
   );
@@ -138,7 +137,8 @@ export function FlowTrack({
             <Node step={step} kind={kind} size={size} />
             {labels ? (
               <span className="flex max-w-[7.5rem] flex-col items-center leading-tight">
-                <span className="text-caption font-medium">{stepName(step.agent, kind)}</span>
+                <span className="text-sm font-semibold">{t.mascots.names[step.agent]}</span>
+                <span className="text-caption font-medium text-muted-foreground">{stepName(step.agent, kind)}</span>
                 {describe ? (
                   <>
                     <span className="text-caption text-muted-foreground">{t.flows.stepDoes[step.agent]}</span>
@@ -158,7 +158,7 @@ export function FlowTrack({
             ) : null}
           </span>
           {index < steps.length - 1 ? (
-            <span className={cx('flex min-w-0 flex-1', size === 'md' ? 'pt-[1.3rem]' : 'pt-[0.9rem]')}>
+            <span className={cx('flex min-w-0 flex-1', size === 'md' ? 'pt-[1.35rem]' : 'pt-[0.95rem]')}>
               <Link from={step.status} to={steps[index + 1]!.status} />
             </span>
           ) : null}
@@ -177,11 +177,10 @@ export function FlowNow({ run, task }: { run: FlowRun; task: Task }): ReactNode 
     const reviewing = step.agent === 'fixer' && workRunning(task, 'code-reviewer');
     return (
       <p className="flex min-w-0 items-center gap-2 text-sm" aria-live="polite">
-        <span aria-hidden className="relative flex size-2.5 shrink-0">
-          <span className="absolute inline-flex size-full rounded-full bg-kind-agent opacity-60 motion-safe:animate-ping" />
-          <span className="relative inline-flex size-2.5 rounded-full bg-kind-agent" />
+        <Mascot id={reviewing ? 'code-reviewer' : step.agent} mood="working" size="xs" />
+        <span className="font-medium">
+          {t.mascots.names[reviewing ? 'code-reviewer' : step.agent]} · {stepName(reviewing ? 'code-reviewer' : step.agent, run.kind)}:
         </span>
-        <span className="font-medium">{stepName(reviewing ? 'code-reviewer' : step.agent, run.kind)}:</span>
         <span className="min-w-0 truncate text-muted-foreground">{reviewing ? t.agentWork.review.running : said}</span>
       </p>
     );

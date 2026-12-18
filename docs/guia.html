@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.95.0</title>
+<title>Guia do Maestro 0.97.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -201,6 +201,18 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.97.0</h3>
+<ul class="news">
+<li><b>Os agentes ganharam cara e nome.</b> Cada agente agora é um mascote: Lia lê o código, Teco reproduz o bug, Zeca corrige, Olga revisa, Bia escreve o roteiro de teste, Nuvi confere a AWS... e o Maestro rege a conversa, com o Maestrinho ajudando a ler.</li>
+<li><b>Os agentes trabalham embaixo do card.</b> Depois de &quot;Fazer agora&quot; e &quot;Começar com o agente&quot;, a equipe aparece embaixo do próprio card, na Sala, na tela Tarefas e no Resumo da tarefa. O da vez pula e diz num balão o que está fazendo; dá para parar ou dar o &quot;Pode seguir&quot; dali mesmo.</li>
+</ul>
+<h3>0.96.0</h3>
+<ul class="news">
+<li><b>O card ganhou um piloto.</b> Na tarefa, uma faixa diz a próxima etapa do card e o que já está pronto para ela (&quot;Pronto: abrir o PR&quot;, com o revisor que conhece o código). Um botão abre o VS Code com o resumo do card copiado para o Copilot. Nada sai sem o seu ok.</li>
+<li><b>O Teams conversa com o card.</b> Recado novo sobre um card vira comentário e critério; a resposta da pendência destrava a tarefa, e quem some há um dia ganha uma cobrança escrita. Quem pediu confirma depois da produção: deu certo fecha o card, não deu volta como pedido.</li>
+<li><b>Homologação reprovada já volta com o conserto.</b> O Maestro lê o que falhou, explica, monta o plano e propõe a tarefa &quot;Corrigir homologação&quot; dentro do card. PR parado há um dia ganha lembrete ao revisor.</li>
+<li><b>Aprovar pelo Teams e rascunho que aprende.</b> No sino, ligue &quot;Aprovar pelo Teams&quot;: o resumo do que espera o seu ok chega numa conversa e você responde &quot;aprovar 1 3&quot; do celular, com o Maestro aberto no computador. O rascunho de card aprende o tipo e o lugar que você costuma corrigir.</li>
+</ul>
 <h3>0.95.0</h3>
 <ul class="news">
 <li><b>Correção vai para o RTB.</b> Bug, correção e coisa temporária vão para baixo do Épico de RTB: o Maestro reaproveita a Feature de RTB do mesmo assunto ou propõe uma nova (&quot;RTB: ...&quot;), com a validação e a homologação dentro. Trabalho grande ganha Épico ou Iniciativa nova.</li>
@@ -215,15 +227,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <h3>0.93.0</h3>
 <ul class="news">
 <li><b>Anexos no pedido e no card.</b> Ao anotar um pedido, use o clipe, cole ou arraste arquivos: PDF, planilha, documento, log, zip e prints. Eles ficam com o pedido e, no &quot;Criar&quot;, vão anexados ao card com o nome original. Pedidos do Teams trazem também os arquivos anexados na conversa; se o Maestro não puder baixar algum, o card leva o link.</li>
-</ul>
-<h3>0.92.0</h3>
-<ul class="news">
-<li><b>&quot;Oi, tudo bem?&quot; do Teams não vira pedido.</b> Saudação, agradecimento e &quot;pode falar?&quot; ficam de fora antes mesmo da IA ler, e não aparecem em Minhas tarefas nem em Para aprovar. O pedido que vem depois, em outra mensagem, entra normalmente. O que já tinha entrado assim sai sozinho.</li>
-</ul>
-<h3>0.91.0</h3>
-<ul class="news">
-<li><b>O &quot;Fica dentro de&quot; acha todos os cards de cima.</b> Antes vinham só os 60 mexidos por último da área do time. Agora vêm as Iniciativas e os Épicos do projeto todo, os pais de cada um e até 500 cards da área; e a busca, pelo número ou nome, procura também no Azure.</li>
-<li><b>A IA escolhe o nível pelo tamanho do trabalho.</b> Projeto grande demais vira Iniciativa, projeto grande vira Épico, um pouco menor Feature, e o resto User Story ou Bug. Quando falta um card de cima, ela propõe os que faltam (marcados &quot;Novo&quot;), e nada vai para o Azure antes do &quot;Criar&quot;.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -338,7 +341,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.95.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.97.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

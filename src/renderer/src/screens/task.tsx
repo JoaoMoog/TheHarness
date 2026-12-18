@@ -62,6 +62,7 @@ import { ArchivedNotice } from '@/components/archived-task';
 import { useRemembered } from '@/lib/remembered';
 import { FLOW_AGENTS, workRunning } from '@shared/domain/ai/flows';
 import { ConcludeButton, FocusStrip } from '@/components/now';
+import { AgentCrew } from '@/components/agent-crew';
 import { withoutCard } from '@shared/domain/tasks/card-required';
 import { CardStatusView } from '@/components/card-status';
 import { TrailButton } from '@/components/trail';
@@ -752,15 +753,9 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
   const flow = task.flowRun?.status;
   // Algum agente trabalhando agora nesta tarefa: um fluxo, ou um trabalho pedido de outro lugar ("Corrigir com a IA").
   const busy = flow === 'running' || FLOW_AGENTS.some((agent) => workRunning(task, agent)) || task.dataAnalysis?.status === 'running';
-  // Sem uma aba escolhida antes, a tarefa abre onde está a ação: nos Agentes, se eles estão trabalhando.
-  const [opening] = useState<TaskTab>(() => (busy ? 'agents' : 'summary'));
-  const [tab, setTab] = useRemembered(`tarefa-aba:${task.id}`, TASK_TABS, opening);
-  // E quando um agente começa com a tarefa aberta, a aba Agentes abre para mostrar o trabalho.
-  const wasBusy = useRef(busy);
-  useEffect(() => {
-    if (busy && !wasBusy.current) setTab('agents');
-    wasBusy.current = busy;
-  }, [busy, setTab]);
+  // A equipe trabalhando aparece no Resumo, embaixo do "Fazer agora" (os mascotes, 18/12): a tarefa não pula
+  // mais sozinha para a aba Agentes, que fica para ver o trabalho de cada um em detalhe.
+  const [tab, setTab] = useRemembered(`tarefa-aba:${task.id}`, TASK_TABS, 'summary');
   const hasAgents = features.prevalidate;
   const doneMissing = useDoneMissing(task);
   const pipelinesRoute = routeApplies(task, features);
@@ -798,6 +793,8 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
         <DeliveredPanels task={task} />
         <SecretScanPanel task={task} />
         <FocusStrip task={task} />
+        {/* Os agentes embaixo do "Fazer agora", trabalhando: sem precisar abrir a aba Agentes. */}
+        <AgentCrew task={task} link={false} />
         <WhereIStopped task={task} />
         {/* Os arquivos que a tarefa toca e que mais quebraram, com quem conhece. */}
         <HotFilesNotice task={task} />

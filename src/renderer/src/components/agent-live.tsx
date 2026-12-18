@@ -9,7 +9,8 @@ import { timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
 import { Button, Panel, PanelHeader, Pill, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
-import { AGENT_ICON, FlowControls, FlowNow, FlowTrack, RUN_TONE, stepsOfRun } from '@/components/agent-flow';
+import { FlowControls, FlowNow, FlowTrack, RUN_TONE, stepsOfRun } from '@/components/agent-flow';
+import { Mascot } from '@/components/mascot';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -29,7 +30,6 @@ function busyWith(tasks: readonly Task[], agent: FlowAgentId): Task[] {
 }
 
 function Badge({ agent, tasks }: { agent: FlowAgentId; tasks: readonly Task[] }): ReactNode {
-  const Icon = AGENT_ICON[agent];
   const on = busyWith(tasks, agent);
   const busy = on.length > 0;
   return (
@@ -38,14 +38,10 @@ function Badge({ agent, tasks }: { agent: FlowAgentId; tasks: readonly Task[] })
       data-agent={agent}
       data-busy={busy || undefined}
     >
-      <span className="relative grid size-10 shrink-0 place-items-center">
-        {busy ? <span aria-hidden className="absolute size-10 rounded-full bg-kind-agent/25 motion-safe:animate-ping" /> : null}
-        <span className={cx('relative grid size-10 place-items-center rounded-full', busy ? 'bg-kind-agent/20 text-kind-agent ring-2 ring-kind-agent' : 'bg-muted text-muted-foreground')}>
-          <Icon aria-hidden className="size-5" />
-        </span>
-      </span>
+      <Mascot id={agent} mood={busy ? 'working' : 'idle'} size="md" />
       <span className="flex min-w-0 flex-col">
-        <span className="truncate font-medium">{t.agents.names[agent]}</span>
+        <span className="truncate font-semibold">{t.mascots.names[agent]}</span>
+        <span className="truncate text-caption text-muted-foreground">{t.agents.names[agent]}</span>
         {busy ? (
           <a href={hrefFor(taskRoute(on[0]!))} className="truncate text-caption text-kind-agent hover:underline">
             {t.flows.live.onTask(on.map(cardOf).join(', '))}
@@ -94,13 +90,12 @@ function FlowCard({ task }: { task: Task }): ReactNode {
 
 /** Um agente trabalhando sem fluxo: pelo botão da tarefa, ou sozinho (o Automático, um agente automático). */
 function AloneLine({ task, agent }: { task: Task; agent: FlowAgentId }): ReactNode {
-  const Icon = AGENT_ICON[agent];
   return (
     <li className="flex min-w-0 items-center gap-3 px-1 py-1.5 text-sm">
-      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-kind-agent/15 text-kind-agent">
-        <Icon aria-hidden className="size-3.5" />
+      <Mascot id={agent} mood="working" size="sm" />
+      <span className="font-medium">
+        {t.mascots.names[agent]} <span className="font-normal text-muted-foreground">· {t.agents.names[agent]}</span>
       </span>
-      <span className="font-medium">{t.agents.names[agent]}</span>
       <a href={hrefFor(taskRoute(task))} className="min-w-0 truncate text-primary hover:underline">
         {cardOf(task)} {task.cardId ? task.title : ''}
       </a>

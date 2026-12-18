@@ -7,18 +7,20 @@ import { agentRowState, agentSpent, taskAgentOrder } from '@shared/domain/ai/tas
 import type { AgentRowState, FirstReason, TaskAgent } from '@shared/domain/ai/task-agents';
 import { flowActive, flowFor, flowsOf, stepsDone } from '@shared/domain/ai/flows';
 import { flowInterrupted } from '@shared/domain/ai/resume';
+import type { MascotMood } from '@shared/domain/ai/mascots';
 import { agentsCanRead } from '@shared/domain/databases/model';
 import { questionOf } from '@shared/domain/databases/analysis';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { usd } from '@shared/presentation/textos-costs';
 import { Button, Panel, PanelHeader, Pill, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
-import { AGENT_ICON, FlowControls, FlowNow, RUN_TONE, stepName } from '@/components/agent-flow';
+import { FlowControls, FlowNow, RUN_TONE, stepName } from '@/components/agent-flow';
 import { PrevalidationPanel, readableCode } from '@/components/prevalidation';
 import { FixWorkView, ReproductionWork, TestPlanWork } from '@/components/task-agents';
 import { CloudCheckPanel } from '@/components/cloud-check';
 import { DataAnalysisPanel } from '@/components/data-analysis';
 import { HelpTip } from '@/components/help';
+import { Mascot } from '@/components/mascot';
 import { useApp } from '@/lib/app';
 import { t } from '@/textos';
 
@@ -31,6 +33,18 @@ import { t } from '@/textos';
  */
 
 const l = t.agentList;
+
+/** O humor do mascote em cada estado da linha. */
+const ROW_MOOD: Record<AgentRowState, MascotMood> = {
+  idle: 'idle',
+  queued: 'queued',
+  running: 'working',
+  done: 'done',
+  stale: 'waiting',
+  failed: 'failed',
+  cancelled: 'idle',
+  interrupted: 'waiting',
+};
 
 const STATE_TONE: Record<AgentRowState, Tone> = {
   idle: 'neutral',
@@ -147,7 +161,6 @@ function AgentRow({ task, agent, first, open, onToggle, note }: { task: Task; ag
   const blocked = NEEDS_CODE.has(agent) && Boolean(why) && state === 'idle';
   const shownState = blocked ? l.state.blocked : l.state[state];
   const spent = agentSpent(task, agent);
-  const Icon = AGENT_ICON[agent];
   const working = state === 'running' || state === 'queued';
   const progress = state === 'running' ? progressOf(task, agent) : undefined;
 
@@ -207,12 +220,11 @@ function AgentRow({ task, agent, first, open, onToggle, note }: { task: Task; ag
           aria-controls={bodyId}
           onClick={() => onToggle(!open)}
         >
-          <span className={cx('relative mt-0.5 grid size-8 shrink-0 place-items-center rounded-full border-2', state === 'running' ? 'border-kind-agent bg-kind-agent/15 text-kind-agent' : state === 'done' ? 'border-success bg-success-soft text-success' : state === 'interrupted' || state === 'stale' ? 'border-warning bg-warning-soft text-warning' : state === 'failed' ? 'border-destructive bg-destructive/10 text-destructive' : 'border-border bg-card text-muted-foreground')}>
-            <Icon aria-hidden className="size-4" />
-          </span>
+          <Mascot id={agent} mood={ROW_MOOD[state]} size="sm" className="mt-0.5" />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="font-medium">{name}</span>
+              <span className="font-semibold">{t.mascots.names[agent]}</span>
+              <span className="text-muted-foreground">{name}</span>
               <Pill tone={blocked ? 'neutral' : STATE_TONE[state]}>{shownState}</Pill>
             </span>
             {progress ? (

@@ -18,6 +18,20 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.97.0',
+    items: [
+      {
+        title: 'Os agentes ganharam cara e nome',
+        text: 'Cada agente agora é um mascote: Lia lê o código, Teco reproduz o bug, Zeca corrige, Olga revisa, Bia escreve o roteiro de teste, Nuvi confere a AWS... e o Maestro rege a conversa, com o Maestrinho ajudando a ler.',
+        go: { label: 'Conhecer a equipe', to: { screen: 'agents' } },
+      },
+      {
+        title: 'Os agentes trabalham embaixo do card',
+        text: 'Depois de "Fazer agora" e "Começar com o agente", a equipe aparece embaixo do próprio card, na Sala, na tela Tarefas e no Resumo da tarefa. O da vez pula e diz num balão o que está fazendo; dá para parar ou dar o "Pode seguir" dali mesmo.',
+      },
+    ],
+  },
+  {
     version: '0.96.0',
     items: [
       {

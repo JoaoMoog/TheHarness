@@ -1,7 +1,8 @@
 import { ArrowUpRight, CalendarClock, ExternalLink, Flag, GitMerge, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Task } from '@shared/domain/model';
+import type { FlowAgentId, Task } from '@shared/domain/model';
+import { crewOf } from '@shared/domain/ai/mascots';
 import { dueInfo, timeAgo } from '@shared/presentation/format/dates';
 import type { DueInfo } from '@shared/presentation/format/dates';
 import { buildOverview } from '@shared/domain/tasks/overview';
@@ -9,6 +10,7 @@ import type { Route } from '@shared/contracts/routes';
 import { attentionLine, attentionTone, showsOnCard } from '@/components/attention';
 import { Button, Pill, ToneIcon, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
+import { Mascot } from '@/components/mascot';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -178,12 +180,29 @@ export function useTaskAlerts(): ReadonlyMap<string, Alert[]> {
 }
 
 /** Um agente trabalhando nesta tarefa agora, numa linha: a pessoa vê sem abrir a tarefa. */
-export function AgentWorking({ task, className }: { task: Task; className?: string }): ReactNode {
+/** Quem é o agente trabalhando agora, para o mascote ao lado da frase. */
+function agentWho(task: Task): FlowAgentId | null {
+  if (task.fix?.status === 'running') return 'fixer';
+  if (task.reproduction?.status === 'running') return 'reproducer';
+  if (task.prevalidation?.status === 'running' || task.prevalidation?.status === 'queued') return 'prevalidator';
+  if (Object.values(task.promotions).some((promotion) => promotion.aiReview?.status === 'running')) return 'code-reviewer';
+  return null;
+}
+
+/**
+ * O agente trabalhando, numa linha com o mascote dele. `besideCrew`: onde a
+ * equipe aparece embaixo do card (`agent-crew.tsx`), a linha não repete.
+ */
+export function AgentWorking({ task, className, besideCrew = false }: { task: Task; className?: string; besideCrew?: boolean }): ReactNode {
+  const { now } = useApp();
   const working = agentNow(task);
   if (!working) return null;
+  if (besideCrew && crewOf(task, now)) return null;
+  const who = agentWho(task);
   return (
     <span className={cx('flex items-center gap-1.5 text-caption text-primary', className)} aria-live="polite">
-      <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin" />
+      {who ? <Mascot id={who} mood="working" size="xs" /> : <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin" />}
+      {who ? <span className="font-medium">{t.mascots.names[who]}:</span> : null}
       {working}
     </span>
   );

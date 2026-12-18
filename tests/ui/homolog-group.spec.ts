@@ -31,9 +31,8 @@ test('posta a tarefa em homologação no grupo do Teams e a aprovação de quem 
   await expect(panel).toContainText('Teste no grupo do Teams');
   await expect(panel).toContainText('Produção espera a aprovação do grupo');
   await panel.getByRole('button', { name: 'Postar no grupo do Teams' }).click();
-  // Sem roteiro, o especialista em teste escreve antes: a tarefa mostra os Agentes trabalhando, e o Resumo mostra o post.
-  await expect(page.getByRole('tab', { name: 'Agentes' })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('tab', { name: 'Resumo' }).click();
+  // Sem roteiro, o especialista em teste escreve antes: a Bia aparece trabalhando embaixo do card, no próprio Resumo.
+  await expect(page.locator('[data-agent-crew] svg[data-mascot="tester"]').first()).toBeVisible();
   await expect(panel).toContainText('Esperando quem testa', { timeout: 15_000 });
   await expect(panel).toContainText('Postado em "Homologação - Pagamentos"');
   await expect(panel.getByRole('link', { name: 'Abrir a planilha' })).toHaveAttribute('href', /sharepoint\.com/);

@@ -645,6 +645,9 @@ test.describe('pipelines', () => {
 
     await why.getByRole('button', { name: 'Corrigir com a IA: Aprovação em lote' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Aprovação em lote' })).toBeVisible();
+    // Quem corrige aparece trabalhando no Resumo, embaixo do card (os mascotes); o pull request fica na aba Agentes.
+    await expect(page.locator('[data-agent-crew]')).toContainText('Zeca');
+    await page.getByRole('tab', { name: /^Agentes/ }).click();
     await expect(page.getByRole('region', { name: 'Agentes da tarefa' }).getByRole('link', { name: /Abrir o pull request de/ })).toBeVisible({ timeout: 20_000 });
   });
 

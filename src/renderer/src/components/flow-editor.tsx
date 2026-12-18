@@ -5,8 +5,9 @@ import type { AgentFlow, FlowAgentId, FlowStep, WorkKind } from '@shared/domain/
 import { FLOW_AGENTS, MAX_FLOW_STEPS, WORK_KINDS, cleanFlow, flowsOf } from '@shared/domain/ai/flows';
 import { Button, Field, Panel, PanelHeader, Pill, Select, Switch, TextInput, cx } from '@/components/kit';
 import { Checkbox } from '@/components/ui/checkbox';
-import { AGENT_ICON, FlowTrack, stepName, stepsOfFlow } from '@/components/agent-flow';
+import { FlowTrack, stepName, stepsOfFlow } from '@/components/agent-flow';
 import { useApp } from '@/lib/app';
+import { Mascot } from '@/components/mascot';
 import { t } from '@/textos';
 
 /**
@@ -66,16 +67,15 @@ function FlowForm({ flow, onCancel, onSave }: { flow: AgentFlow; onCancel: () =>
         <h4 className="text-sm font-medium">{e.steps}</h4>
         <ol className="flex flex-col rounded-md border border-border">
           {steps.map((step, index) => {
-            const Icon = AGENT_ICON[step.agent];
             const label = stepName(step.agent, kind);
             return (
               <li key={`${step.agent}-${index}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 last:border-b-0">
                 <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-caption font-semibold">{index + 1}</span>
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-kind-agent/15 text-kind-agent">
-                  <Icon aria-hidden className="size-4" />
-                </span>
+                <Mascot id={step.agent} size="sm" />
                 <span className="flex min-w-0 flex-1 basis-40 flex-col">
-                  <span className="font-medium">{label}</span>
+                  <span className="font-medium">
+                    {t.mascots.names[step.agent]} <span className="font-normal text-muted-foreground">· {label}</span>
+                  </span>
                   <span className="text-caption text-muted-foreground">{t.flows.stepDoes[step.agent]}</span>
                 </span>
                 <label className="flex cursor-pointer items-center gap-2 text-sm">

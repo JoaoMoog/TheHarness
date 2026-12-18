@@ -33,6 +33,7 @@ import type { Collapsed } from '@/lib/collapsed';
 import { GuessedDue, WaitingChip, WaitingPanel } from '@/components/follow-ups';
 import { hrefFor, navigate } from '@/lib/router';
 import { EmptyState } from '@/components/help';
+import { AgentCrew } from '@/components/agent-crew';
 import { AgentWorking, TaskAlerts, UrgentMark, useTaskAlerts } from '@/components/task-signals';
 import type { Alert } from '@/components/task-signals';
 import { CardChangedPill } from '@/components/card-change';
@@ -198,7 +199,9 @@ export function CurrentTask({ task, single = false }: { task: Task; single?: boo
       <StillAsk task={task} />
       {/* Uma coisa por vez: o tempo que sobra numa barra. Sem ele, livre até quando, numa linha. */}
       {single ? <TimeBar /> : <Today compact />}
-      <AgentWorking task={task} />
+      {/* Depois de "Fazer agora": os agentes aparecem aqui embaixo, trabalhando (os mascotes, 18/12). */}
+      <AgentCrew task={task} />
+      <AgentWorking task={task} besideCrew />
       {/* A Subida de hoje já está no caminho da tarefa: o aviso não repete. */}
       <TaskAlerts task={task} alerts={(alerts.get(task.id) ?? []).filter((alert) => !(routed && alert.promotionToday))} />
       <WaitingPanel task={task} compact />
