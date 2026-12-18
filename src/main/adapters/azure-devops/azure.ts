@@ -854,13 +854,22 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       if (ids.length > chosen.length) truncated = true;
       const fields = ['System.Id', 'System.TeamProject', 'System.WorkItemType', 'System.Title', 'System.State', 'System.AssignedTo', 'System.CreatedDate', 'System.ChangedDate', 'System.AreaPath', 'System.Parent'];
       const entries = await itemsOf(at, chosen, fields, authorization, signal);
-      const parentIds = [...new Set(entries.flatMap((entry) => (typeof entry.fields?.['System.Parent'] === 'number' ? [entry.fields['System.Parent'] as number] : [])))];
-      const parents = new Map(
-        (await itemsOf(at, parentIds, ['System.Id', 'System.WorkItemType', 'System.Title'], authorization, signal)).map((entry) => [
-          entry.id,
-          { id: entry.id, type: text(entry.fields?.['System.WorkItemType']), title: text(entry.fields?.['System.Title']) },
-        ]),
-      );
+      // Os de cima, subindo um nível por vez até a raiz: o caminho de cada card (Iniciativa › Épico › Feature), para filtrar e agrupar.
+      const parents = new Map<number, { id: number; type: string; title: string; parentId?: number }>();
+      let wanted = [...new Set(entries.flatMap((entry) => (typeof entry.fields?.['System.Parent'] === 'number' ? [entry.fields['System.Parent'] as number] : [])))];
+      for (let round = 0; round < MAX_DEPTH && wanted.length > 0; round += 1) {
+        const found = await itemsOf(at, wanted, ['System.Id', 'System.WorkItemType', 'System.Title', 'System.Parent'], authorization, signal);
+        for (const entry of found) {
+          const up = entry.fields?.['System.Parent'];
+          parents.set(entry.id, { id: entry.id, type: text(entry.fields?.['System.WorkItemType']), title: text(entry.fields?.['System.Title']), ...(typeof up === 'number' ? { parentId: up } : {}) });
+        }
+        wanted = [...new Set(found.flatMap((entry) => (typeof entry.fields?.['System.Parent'] === 'number' ? [entry.fields['System.Parent'] as number] : [])))].filter((id) => !parents.has(id));
+      }
+      const pathOfParent = (id: number | undefined): Array<{ id: number; type: string; title: string }> => {
+        const path: Array<{ id: number; type: string; title: string }> = [];
+        for (let at = id === undefined ? undefined : parents.get(id); at && !path.some((each) => each.id === at!.id); at = at.parentId === undefined ? undefined : parents.get(at.parentId)) path.unshift({ id: at.id, type: at.type, title: at.title });
+        return path;
+      };
       const cards: AllCard[] = [];
       for (const entry of entries) {
         const f = entry.fields ?? {};
@@ -869,7 +878,8 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
         const state = text(f['System.State']);
         const name = personName(f['System.AssignedTo']);
         const key = personMail(f['System.AssignedTo']);
-        const parent = typeof f['System.Parent'] === 'number' ? parents.get(f['System.Parent'] as number) : undefined;
+        const path = pathOfParent(typeof f['System.Parent'] === 'number' ? (f['System.Parent'] as number) : undefined);
+        const parent = path.at(-1);
         cards.push({
           id: entry.id,
           project,
@@ -884,6 +894,7 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
           ...(key ? { assignedToKey: key } : {}),
           ...(text(f['System.AreaPath']) ? { area: text(f['System.AreaPath']) } : {}),
           ...(parent ? { parent } : {}),
+          ...(path.length > 0 ? { path } : {}),
         });
       }
       // Na ordem da consulta: o que mexeu por último primeiro.

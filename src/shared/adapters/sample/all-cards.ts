@@ -19,12 +19,19 @@ export const SAMPLE_CARD_PEOPLE: CardPerson[] = [
 
 const CATEGORY: Record<string, CardCategory> = { New: 'proposed', Active: 'in-progress', Blocked: 'in-progress', Resolved: 'resolved', Closed: 'completed', Removed: 'removed' };
 
+const PIX_INITIATIVE = { id: 3001, type: 'Initiative', title: 'Pagamentos instantâneos 2027' };
+const PORTAL_INITIATIVE = { id: 3002, type: 'Initiative', title: 'Portal do cliente' };
+const PIX_EPIC = { id: 3100, type: 'Epic', title: 'PIX empresarial' };
+const BILLING_EPIC = { id: 3150, type: 'Epic', title: 'Cobrança registrada' };
+const SELF_SERVICE_EPIC = { id: 3300, type: 'Epic', title: 'Autoatendimento' };
+
+/** O caminho até a raiz de cada grupo do exemplo: as mesmas Iniciativas e Épicos do board do exemplo. */
 const PARENTS = {
-  pix: { id: 4501, type: 'Feature', title: 'PIX no portal' },
-  boletos: { id: 4502, type: 'Feature', title: 'Boletos com juros diários' },
-  aprovacao: { id: 4310, type: 'Feature', title: 'Aprovação de pedidos' },
-  pagamentos: { id: 4400, type: 'Epic', title: 'Pagamentos instantâneos' },
-  rtb: { id: 3600, type: 'Initiative', title: 'RTB' },
+  pix: [PIX_INITIATIVE, PIX_EPIC, { id: 4501, type: 'Feature', title: 'PIX no portal' }],
+  boletos: [PIX_INITIATIVE, BILLING_EPIC, { id: 4502, type: 'Feature', title: 'Boletos com juros diários' }],
+  aprovacao: [PORTAL_INITIATIVE, SELF_SERVICE_EPIC, { id: 4310, type: 'Feature', title: 'Aprovação de pedidos' }],
+  pagamentos: [PIX_INITIATIVE, PIX_EPIC],
+  rtb: [PORTAL_INITIATIVE],
 } as const;
 
 type Seed = [id: number, type: string, title: string, state: keyof typeof CATEGORY, who: number | null, yearsAgo: number, days: number, parent?: keyof typeof PARENTS];
@@ -79,7 +86,7 @@ export function sampleAllCards(now: Date): AllCard[] {
       changedAt: changed.toISOString(),
       ...(person ? { assignedTo: person.name, assignedToKey: person.key } : {}),
       area: 'Gestão de Demandas\\Pagamentos',
-      ...(parent ? { parent: PARENTS[parent] } : {}),
+      ...(parent ? { parent: PARENTS[parent].at(-1)!, path: PARENTS[parent].map((each) => ({ ...each })) } : {}),
     };
   }).sort((a, b) => b.changedAt.localeCompare(a.changedAt));
 }

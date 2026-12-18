@@ -34,6 +34,23 @@ export const tasksScreenTexts = {
     allLoading: 'lendo…',
   },
   /** "Todo o board" (18/12): os cards de todo mundo, com filtros e "Pôr responsável". */
+  /** Filtrar e agrupar por Iniciativa e Épico (18/12). */
+  uppers: {
+    label: 'Iniciativa e Épico',
+    labelHint: 'Mostrar só o que está dentro das Iniciativas e Épicos escolhidos',
+    summary: (n: number, one?: string) => (n === 0 ? 'Iniciativa / Épico' : n === 1 && one ? one : `${n} escolhidos`),
+    search: 'Procurar Iniciativa ou Épico',
+    initiatives: 'Iniciativas',
+    epicsAlone: 'Épicos sem Iniciativa',
+    closed: 'pronta',
+    none: 'Nenhuma Iniciativa ou Épico lido do board ainda.',
+    clear: 'Limpar escolha',
+    group: 'Agrupar',
+    groupBy: { none: 'Sem grupo', initiative: 'Por Iniciativa', epic: 'Por Épico' },
+    noInitiative: 'Sem Iniciativa',
+    noEpic: 'Sem Épico',
+    count: (n: number) => (n === 1 ? '1 item' : `${n} itens`),
+  },
   all: {
     listLabel: 'Cards do board',
     states: 'Estado',

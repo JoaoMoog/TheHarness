@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.118.0',
+    items: [
+      {
+        title: 'Filtrar e agrupar por Iniciativa e Épico',
+        text: 'Em Tarefas, o botão "Iniciativa / Épico" mostra só o que está dentro das que você marcar, nas suas tarefas e em "Todo o board". Em lista, "Agrupar" junta tudo por Iniciativa ou por Épico.',
+        go: { label: 'Ver Tarefas', to: { screen: 'tasks' } },
+      },
+    ],
+  },
+  {
     version: '0.117.1',
     items: [
       {

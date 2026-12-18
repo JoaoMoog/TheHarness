@@ -48,6 +48,8 @@ export interface AllCard {
   area?: string;
   /** O card de cima (a Feature, o Épico), quando tem. */
   parent?: { id: number; type: string; title: string };
+  /** Da raiz até o pai (Iniciativa › Épico › Feature): para filtrar e agrupar por Iniciativa e Épico. */
+  path?: Array<{ id: number; type: string; title: string }>;
 }
 
 export interface AllCardsAnswer {
@@ -137,7 +139,7 @@ export function searchAllCards(cards: readonly AllCard[], text: string): AllCard
   const wanted = text.trim().replace(/^#/, '');
   if (!wanted) return [...cards];
   if (/^\d+$/.test(wanted)) return cards.filter((card) => String(card.id).startsWith(wanted));
-  return cards.filter((card) => matches(wanted, card.title, card.assignedTo, card.type, card.state, card.parent?.title));
+  return cards.filter((card) => matches(wanted, card.title, card.assignedTo, card.type, card.state, ...(card.path ?? []).map((each) => each.title), card.parent?.title));
 }
 
 /** Quantos cards estão sem responsável (dos que não acabaram). */

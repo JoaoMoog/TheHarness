@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.117.1**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.118.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.118.0
+
+- **Filtrar e agrupar por Iniciativa e Épico.** Em Tarefas, o botão "Iniciativa / Épico" mostra só o que está dentro das que você marcar, nas suas tarefas e em "Todo o board". Em lista, "Agrupar" junta tudo por Iniciativa ou por Épico.
 
 ### 0.117.1
 

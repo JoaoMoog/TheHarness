@@ -1,6 +1,7 @@
 import type { Task } from './model';
 import type { TreeRow } from './card-tree';
 import { pathOf, workTasks } from './card-tree';
+import { underUppers } from './uppers';
 import { calendarDaysBetween, parseLocalDate } from '../../kernel/time';
 import { matches, pageOf } from '../../kernel/page';
 import type { Page } from '../../kernel/page';
@@ -28,9 +29,11 @@ export interface BoardFilter {
   effort: BoardEffort;
   /** Só as que precisam de atenção (atrasadas, paradas, sem card, esperando alguém). */
   attention: boolean;
+  /** As Iniciativas e os Épicos escolhidos: só o que está dentro deles. Vazio: todos. */
+  uppers: number[];
 }
 
-export const EMPTY_FILTER: BoardFilter = { stage: 'open', query: '', type: null, effort: 'all', attention: false };
+export const EMPTY_FILTER: BoardFilter = { stage: 'open', query: '', type: null, effort: 'all', attention: false, uppers: [] };
 
 /** Por que uma tarefa precisa de atenção, do mais grave para o mais leve. */
 export type AttentionReason = 'late' | 'due-soon' | 'stalled' | 'no-card' | 'waiting';
@@ -75,6 +78,7 @@ export function fitsBoard(task: Task, filter: BoardFilter, now: Date, cardRequir
   if (filter.type !== null && typeOf(task) !== filter.type) return false;
   if (filter.effort !== 'all' && task.effort !== filter.effort) return false;
   if (filter.attention && attentionOf(task, now, cardRequired).length === 0) return false;
+  if (!underUppers([...pathOf(task), ...(task.cardId === undefined ? [] : [{ id: task.cardId }])], filter.uppers)) return false;
   return matchesQuery(task, filter.query);
 }
 

@@ -13,6 +13,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ListSearch, Pager } from '@/components/pager';
 import { CardTypeBadge, levelRow } from '@/components/card-tree';
 import { useApp } from '@/lib/app';
+import { useRemembered } from '@/lib/remembered';
+import { GROUP_BYS, groupBy, underUppers, upperChoices } from '@shared/domain/tasks/uppers';
+import type { GroupBy, UpperChoice } from '@shared/domain/tasks/uppers';
+import { GroupHeader, GroupPick, UppersPick } from '@/components/uppers';
 import { t } from '@/textos';
 
 /**
@@ -251,7 +255,7 @@ function AssignButton({ people, label, onPick, compact, testId }: { people: read
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button size="sm" variant={compact ? 'ghost' : 'primary'} icon={<UserPlus aria-hidden className="size-3.5" />} aria-label={label} title={label} data-assign={testId}>
-          <span className={compact ? 'max-md:sr-only' : undefined}>{compact ? a.assign : label}</span>
+          <span className={compact ? 'max-md:sr-only' : undefined}>{compact ? (label === a.reassign ? a.reassign : a.assign) : label}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="max-h-[min(24rem,70dvh)] w-[min(16rem,calc(100vw-1.5rem))] overflow-y-auto p-2" aria-label={label}>
@@ -354,7 +358,7 @@ function AllCardRow({ card, picked, onPick, people, onAssign }: { card: AllCard;
 }
 
 /** O lugar "Todo o board": filtros numa linha, a lista em páginas e a barra dos escolhidos. */
-export function AllCardsPanel({ board }: { board: AllCardsState }): ReactNode {
+export function AllCardsPanel({ board, uppersOfBoard }: { board: AllCardsState; uppersOfBoard: readonly UpperChoice[] }): ReactNode {
   const { notify, now } = useApp();
   const listId = useId();
   const [search, setSearch] = useState('');
@@ -363,7 +367,16 @@ export function AllCardsPanel({ board }: { board: AllCardsState }): ReactNode {
   const [confirming, setConfirming] = useState<{ person: CardPerson; cards: AllCard[] } | null>(null);
   const { query, answer, facets, people } = board;
 
-  const cards = useMemo(() => searchAllCards(answer?.cards ?? [], search), [answer, search]);
+  // Iniciativa e Épico (18/12): escolhidos aqui, filtrados sobre o que veio; e "Agrupar" junta por um dos dois.
+  const [uppersChosen, setUppersChosen] = useState<number[]>([]);
+  const [grouping, setGrouping] = useRemembered<GroupBy>('todo-o-board-agrupar', GROUP_BYS);
+  const pathOfCard = (card: AllCard): NonNullable<AllCard['path']> => card.path ?? [];
+  const uppers = useMemo(() => upperChoices(uppersOfBoard, (answer?.cards ?? []).map((card) => card.path ?? [])), [uppersOfBoard, answer]);
+  const cards = useMemo(() => {
+    const found = searchAllCards(answer?.cards ?? [], search).filter((card) => underUppers([...(card.path ?? []), card], uppersChosen));
+    // Agrupado, cada grupo fica junto em todas as páginas.
+    return grouping === 'none' ? found : groupBy(found, (card) => card.path ?? [], grouping).flatMap((group) => group.items);
+  }, [answer, search, uppersChosen, grouping]);
   const shown = pageOf(cards, page, PAGE);
   const years = useMemo(() => yearsOf(now), [now]);
   const change = useCallback(
@@ -378,7 +391,7 @@ export function AllCardsPanel({ board }: { board: AllCardsState }): ReactNode {
   const pickedCards = (answer?.cards ?? []).filter((card) => picked.has(card.id));
   const onlyNobody = query?.people.length === 1 && query.people[0] === NOBODY;
   const startState = facets ? openStates(facets.states) : [];
-  const filtered = !!query && (query.people.length > 0 || query.year !== null || query.types.length > 0 || search.trim() !== '' || query.states.length !== startState.length || query.states.some((state) => !startState.includes(state)));
+  const filtered = !!query && (uppersChosen.length > 0 || query.people.length > 0 || query.year !== null || query.types.length > 0 || search.trim() !== '' || query.states.length !== startState.length || query.states.some((state) => !startState.includes(state)));
 
   const finished = (person: CardPerson, results: AssignResult[]): void => {
     setConfirming(null);
@@ -432,6 +445,23 @@ export function AllCardsPanel({ board }: { board: AllCardsState }): ReactNode {
             ))}
           </Select>
         ) : null}
+        <UppersPick
+          initiatives={uppers.initiatives}
+          epics={uppers.epics}
+          value={uppersChosen}
+          onChange={(ids) => {
+            setUppersChosen(ids);
+            setPage(0);
+            setPicked(new Set());
+          }}
+        />
+        <GroupPick
+          value={grouping}
+          onChange={(by) => {
+            setGrouping(by);
+            setPage(0);
+          }}
+        />
         {query && facets ? <TypesPick types={facets.types} value={query.types} onChange={(types) => change({ types })} /> : null}
         <ListSearch
           label={a.search}
@@ -449,6 +479,7 @@ export function AllCardsPanel({ board }: { board: AllCardsState }): ReactNode {
             icon={<FilterX aria-hidden className="size-3.5" />}
             onClick={() => {
               setSearch('');
+              setUppersChosen([]);
               change({ states: startState, people: [], year: null, types: [] });
             }}
           >
@@ -487,7 +518,9 @@ export function AllCardsPanel({ board }: { board: AllCardsState }): ReactNode {
           <span>{picked.size > 0 ? a.picked(picked.size) : a.pickAll}</span>
         </div>
         <ul aria-label={a.listLabel} aria-busy={board.loading || undefined} className={cx('divide-y divide-border transition-opacity', board.loading && 'opacity-60')}>
-          {shown.items.map((card) => (
+          {groupBy(shown.items, pathOfCard, grouping).flatMap((group) => [
+            ...(grouping === 'none' ? [] : [<GroupHeader key={`g${group.key}`} upper={group.upper} by={grouping} count={group.items.length} />]),
+            ...group.items.map((card) => (
             <AllCardRow
               key={card.id}
               card={card}
@@ -503,7 +536,8 @@ export function AllCardsPanel({ board }: { board: AllCardsState }): ReactNode {
               }
               onAssign={(person) => setConfirming({ person, cards: [card] })}
             />
-          ))}
+            )),
+          ])}
         </ul>
         </>
       )}

@@ -28,6 +28,7 @@ import type { ReactNode } from "react";
 import type { Task } from "@shared/domain/model";
 import { ENVIRONMENT_ORDER } from "@shared/domain/model";
 import {
+  pathOf,
   boardOnlyGroups,
   isUnder,
   levelOf,
@@ -37,6 +38,9 @@ import {
 } from "@shared/domain/tasks/card-tree";
 import type { TreeRow } from "@shared/domain/tasks/card-tree";
 import { boardCardsFor } from "@shared/domain/tasks/board-cards";
+import { GROUP_BYS, groupBy, keepUnder, upperChoices } from "@shared/domain/tasks/uppers";
+import type { GroupBy } from "@shared/domain/tasks/uppers";
+import { GroupHeader, GroupPick, UppersPick } from "@/components/uppers";
 import type { BoardCard } from "@shared/domain/tasks/board-cards";
 import {
   EMPTY_FILTER,
@@ -840,6 +844,7 @@ export function TasksScreen(): ReactNode {
   const [filter, setFilter] = useState<BoardFilter>(EMPTY_FILTER);
   const [view, setView] = useRemembered<View>("tarefas-vista", VIEWS);
   const [place, setPlace] = useRemembered<Place>("tarefas-lugar", PLACES);
+  const [grouping, setGrouping] = useRemembered<GroupBy>("tarefas-agrupar", GROUP_BYS);
   const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const listId = useId();
@@ -896,12 +901,17 @@ export function TasksScreen(): ReactNode {
 
   // Todas as Iniciativas e Épicos do board (18/12), não só os de cima das tarefas da pessoa. Com filtro de tarefa
   // (tipo, tamanho, atenção, um estado só), só as tarefas; com busca, os cards de cima cujo título combina (e os pais deles).
+  // As Iniciativas e os Épicos para o filtro (18/12): os do board e os do caminho das tarefas.
+  const boardInView = useMemo(
+    () => boardCardsFor(snapshot.boardCards?.cards ?? [], snapshot.systems, systemId),
+    [snapshot.boardCards, snapshot.systems, systemId],
+  );
+  const uppers = useMemo(
+    () => upperChoices(boardInView, scoped.map((task) => pathOf(task))),
+    [boardInView, scoped],
+  );
   const boardCards = useMemo(() => {
-    const all = boardCardsFor(
-      snapshot.boardCards?.cards ?? [],
-      snapshot.systems,
-      systemId,
-    );
+    const all = keepUnder(boardInView, filter.uppers);
     if (
       filter.stage !== "open" ||
       filter.type !== null ||
@@ -923,7 +933,7 @@ export function TasksScreen(): ReactNode {
         kept.set(at.id, at);
     }
     return [...kept.values()];
-  }, [snapshot.boardCards, snapshot.systems, systemId, filter]);
+  }, [boardInView, filter]);
   const rows = useMemo(
     () => (asTree ? taskTree(scoped, fits, boardCards) : []),
     [asTree, scoped, filter, now, cardFirst.required, boardCards],
@@ -952,7 +962,12 @@ export function TasksScreen(): ReactNode {
   const treeShown = asTree
     ? treePage(visibleRows(rows, collapsed.keys), page, TREE_PAGE)
     : null;
-  const listShown = asTree ? null : pageOf(flat, page, LIST_PAGE);
+  // Agrupado (18/12), cada Iniciativa ou Épico fica junto em todas as páginas.
+  const grouped = useMemo(
+    () => (grouping === "none" ? flat : groupBy(flat, (task) => pathOf(task), grouping).flatMap((group) => group.items)),
+    [flat, grouping],
+  );
+  const listShown = asTree ? null : pageOf(grouped, page, LIST_PAGE);
   const shownTasks = asTree
     ? rows.filter((row) => row.task && row.inside === 0).length
     : flat.length;
@@ -961,7 +976,8 @@ export function TasksScreen(): ReactNode {
     filter.query.trim() !== "" ||
     filter.type !== null ||
     filter.effort !== "all" ||
-    filter.attention;
+    filter.attention ||
+    filter.uppers.length > 0;
 
   // Os pedidos soltos seguem o tamanho e a busca; os outros filtros são de tarefa.
   const loose = snapshot.inbox
@@ -1138,6 +1154,14 @@ export function TasksScreen(): ReactNode {
             onChange={(query) => change({ query })}
             className="max-w-sm min-w-52 flex-1"
           />
+          {onRequests ? null : (
+            <UppersPick
+              initiatives={uppers.initiatives}
+              epics={uppers.epics}
+              value={filter.uppers}
+              onChange={(ids) => change({ uppers: ids })}
+            />
+          )}
           <FiltersButton filter={filter} types={types} onChange={change} />
           {filtered ? (
             <Button
@@ -1150,6 +1174,7 @@ export function TasksScreen(): ReactNode {
                   type: null,
                   effort: "all",
                   attention: false,
+                  uppers: [],
                 })
               }
             >
@@ -1161,7 +1186,7 @@ export function TasksScreen(): ReactNode {
 
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
         {onAll ? (
-          <AllCardsPanel board={allCards} />
+          <AllCardsPanel board={allCards} uppersOfBoard={boardInView} />
         ) : onRequests ? (
           <Panel
             aria-labelledby={listId}
@@ -1231,6 +1256,9 @@ export function TasksScreen(): ReactNode {
                 {asTree && treeShown ? (
                   <ExpandAllButton rows={rows} collapsed={collapsed} />
                 ) : null}
+                {asTree ? null : (
+                  <GroupPick value={grouping} onChange={(by) => { setGrouping(by); setPage(0); }} />
+                )}
                 {done ? null : (
                   <Segmented
                     size="sm"
@@ -1303,15 +1331,20 @@ export function TasksScreen(): ReactNode {
                         />
                       ),
                     )
-                  : listShown!.items.map((task) => (
-                      <BoardRow
-                        key={task.id}
-                        task={task}
-                        selected={task.id === selected?.id}
-                        onSelect={select}
-                        pick={pickOf(task)}
-                      />
-                    ))}
+                  : groupBy(listShown!.items, (task) => pathOf(task), grouping).flatMap((group) => [
+                      ...(grouping === "none"
+                        ? []
+                        : [<GroupHeader key={`g${group.key}`} upper={group.upper} by={grouping} count={group.items.length} />]),
+                      ...group.items.map((task) => (
+                        <BoardRow
+                          key={task.id}
+                          task={task}
+                          selected={task.id === selected?.id}
+                          onSelect={select}
+                          pick={pickOf(task)}
+                        />
+                      )),
+                    ])}
               </ul>
             )}
             {treeShown && treeShown.page.pages > 1 ? (

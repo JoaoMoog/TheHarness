@@ -171,3 +171,41 @@ test.describe('Todo o board', () => {
     if (await plain.count()) expect(await plain.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   });
 });
+
+/** 18/12, João: "deve ter como também filtrar por iniciativa, filtrar por épico, conseguir agrupar também". */
+test.describe('Iniciativa e Épico', () => {
+  test('nas suas tarefas: filtra por Iniciativa e agrupa a lista', async ({ page }) => {
+    await page.goto('/#tarefas');
+    const list = page.getByRole('list', { name: 'Lista de tarefas' });
+    await expect(list.getByRole('button', { name: /#4521/ })).toBeVisible();
+    await page.locator('[data-uppers-pick]').click();
+    await page.locator('[data-upper="3002"]').click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-uppers-pick]')).toContainText('Portal do cliente');
+    await expect(list.getByRole('button', { name: /#4521/ })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Limpar filtros' }).click();
+    await page.locator('label', { has: page.getByRole('radio', { name: 'Lista' }) }).click();
+    await page.locator('[data-group-by]').first().selectOption('initiative');
+    await expect(list.locator('[data-group="3001"]')).toBeVisible();
+    await expect(list.locator('[data-group="3002"]')).toBeVisible();
+  });
+
+  test('em Todo o board: filtra por Épico e agrupa por Épico', async ({ page }) => {
+    await page.goto('/#tarefas');
+    await page.locator('[data-kpi="all"]').click();
+    const place = page.locator('[data-tasks-place="all"]');
+    const list = place.getByRole('list', { name: 'Cards do board' });
+    await expect(list.locator('[data-board-card="4529"]')).toBeVisible();
+    await place.locator('[data-uppers-pick]').click();
+    await page.locator('[data-upper="3150"]').click();
+    await page.keyboard.press('Escape');
+    await expect(list.locator('[data-board-card="4533"]')).toBeVisible();
+    await expect(list.locator('[data-board-card="4529"]')).toHaveCount(0);
+
+    await place.locator('[data-group-by]').selectOption('epic');
+    await expect(list.locator('[data-group="3150"]')).toContainText('Cobrança registrada');
+    const results = await new AxeBuilder({ page }).include('[data-tasks-place="all"]').analyze();
+    expect(results.violations).toEqual([]);
+  });
+});
