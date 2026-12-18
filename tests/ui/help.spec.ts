@@ -85,7 +85,7 @@ test.describe('novidades desta versão', () => {
     await expect(news.getByText(/novidades de \d+ versões, num resumo só/)).toBeVisible();
     await expect(news.getByRole('heading', { name: /Em Inteligência/ })).toBeVisible();
     await expect(news.getByText('Os agentes ganharam cara e nome')).toBeVisible();
-    await expect(news.getByText('Iniciativa, Épico e Feature abrem no Maestro')).toBeVisible();
+    await expect(news.getByText('Sala com indicadores')).toBeVisible();
     await news.getByRole('button', { name: 'Entendi' }).click();
     await expect(news).toBeHidden();
 

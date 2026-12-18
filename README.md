@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.109.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.110.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.110.0
+
+- **A Sala numa tela só.** Na tela larga, a Sala inteira cabe sem rolar a página: indicadores no alto e, embaixo, as tarefas, o "Agora" e o resto em colunas que rolam por dentro. As ações ficam na linha do título.
 
 ### 0.109.0
 

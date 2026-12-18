@@ -14,7 +14,7 @@ const VOLUME = '/?cenario=volume';
 test.use({ viewport: { width: 1920, height: 1200 } });
 
 test.describe('a Sala compacta', () => {
-  test('o "Agora" fica no fim da Sala, com os erros em produção em cima da fila, cada um numa linha', async ({ page }) => {
+  test('o "Agora" fica numa coluna ao lado das tarefas, com os erros em produção em cima da fila, cada um numa linha', async ({ page }) => {
     await page.goto(VOLUME);
     const now = page.getByRole('region', { name: 'Agora' });
     const incidents = now.getByRole('region', { name: /^Erros em produção/ });
@@ -25,13 +25,14 @@ test.describe('a Sala compacta', () => {
     const below = (await front.boundingBox())!;
     // Um embaixo do outro, com a largura toda (0.65.0).
     expect(below.y).toBeGreaterThan(top.y + top.height - 1);
-    // No fim da Sala: depois de Minhas tarefas e dos blocos da direita, que começam na mesma linha.
+    // Numa coluna ao lado de Minhas tarefas, começando na mesma linha (0.110.0: a Sala cabe numa tela, sem rolar).
     const tasks = (await page.getByRole('region', { name: 'Minhas tarefas' }).boundingBox())!;
-    expect((await now.boundingBox())!.y).toBeGreaterThan(tasks.y);
-    const rightFirst = (await page.locator('[data-room-right] > div').first().boundingBox())!;
-    expect(Math.abs(rightFirst.y - tasks.y)).toBeLessThan(2);
+    const nowBox = (await now.boundingBox())!;
+    expect(nowBox.x).toBeGreaterThan(tasks.x + tasks.width);
+    expect(Math.abs(nowBox.y - tasks.y)).toBeLessThan(2);
     // Uma linha por erro e por item da fila.
-    for (const row of await incidents.getByRole('listitem').all()) expect((await row.boundingBox())!.height).toBeLessThan(48);
+    // O nome do alarme cabe em até duas linhas (0.102.1, a fila do Datadog vem no fim): a linha fica baixa mesmo assim.
+    for (const row of await incidents.getByRole('listitem').all()) expect((await row.boundingBox())!.height).toBeLessThan(60);
     for (const row of await now.locator('[data-now-next]').all()) expect((await row.boundingBox())!.height).toBeLessThan(48);
     // O "Agora" inteiro cabe em menos da metade da tela.
     expect((await now.boundingBox())!.height).toBeLessThan(600);

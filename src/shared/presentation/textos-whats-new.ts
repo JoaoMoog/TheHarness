@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.110.0',
+    items: [
+      {
+        title: 'A Sala numa tela só',
+        text: 'Na tela larga, a Sala inteira cabe sem rolar a página: indicadores no alto e, embaixo, as tarefas, o "Agora" e o resto em colunas que rolam por dentro. As ações ficam na linha do título.',
+        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.109.0',
     items: [
       {

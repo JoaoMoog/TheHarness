@@ -70,7 +70,8 @@ test.describe('o tamanho dos blocos da Sala', () => {
   test('a coluna da esquerda fica mais larga e o resto da Sala acompanha', async ({ page }) => {
     await page.goto('/');
     const side = page.locator('[data-sized-block="side"]');
-    const right = page.locator('[data-room-right]');
+    // A coluna logo depois da esquerda (o "Agora", 0.110.0) é a que anda junto.
+    const right = page.locator('[data-room-now]');
     const before = (await side.boundingBox())!;
     const rightBefore = (await right.boundingBox())!;
     await drag(page, side.getByRole('button', { name: 'Mudar o tamanho: Coluna da esquerda' }), 200, 0);

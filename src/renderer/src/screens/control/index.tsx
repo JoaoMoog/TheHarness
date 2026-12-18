@@ -324,10 +324,13 @@ export function ControlRoomScreen(): ReactNode {
   const [whole] = useWholeRoom();
   // Uma coisa por vez (o padrão): a tarefa atual, o próximo passo e as de hoje. "Ver a Sala inteira" mostra o resto.
   const single = oneThing && !whole && !starting;
+  // A Sala inteira cabe numa tela só (0.110.0, pedido do João: "ver todas as funcionalidades sem precisar scrollar"):
+  // na tela larga, as colunas ocupam o resto da altura e cada uma rola por dentro.
+  const fit = !single && !focusing;
   return (
-    <div className="flex flex-col gap-4">
+    <div className={cx('flex flex-col gap-4', fit && 'xl:min-h-0 xl:flex-1')} data-room-fit={fit || undefined}>
       <header className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
             <h1 data-screen-title tabIndex={-1} className="flex items-center gap-2 font-heading text-title outline-none">
               <Sparkles aria-hidden className="size-5 text-kind-release" />
@@ -337,12 +340,13 @@ export function ControlRoomScreen(): ReactNode {
               <LiveClock />
             </span>
           </div>
+          {/* As ações na mesma linha do título: uma linha a menos antes do que importa. */}
           <span className="flex flex-wrap items-center gap-2">
             {oneThing && !starting ? <WholeRoomToggle /> : null}
             {single ? null : <WhatISeeBar />}
+            <ActionBar />
           </span>
         </div>
-        <ActionBar />
         {/* Os indicadores (0.109.0): no lugar da frase do dia, dos erros em produção numa linha e da faixa das Subidas. */}
         {focusing || starting ? null : <RoomKpis />}
       </header>
@@ -360,35 +364,57 @@ export function ControlRoomScreen(): ReactNode {
           </SizedBlock>
           <SetupBanner />
           <FocusSummary />
-          {starting ? null : <PinnedBlocks />}
           {(() => {
-            // O "Agora" (com os erros em produção) vem depois dos outros blocos, a pedido do João (0.65.0).
-            const right = [...main, ...(starting ? [] : top)];
-            if (side.length === 0 && right.length === 0) return null;
-            // Com as tarefas na esquerda, o resto (o "Agora" no fim) fica na coluna da direita, ao lado delas:
-            // embaixo, a largura toda, deixava um buraco grande ao lado da lista de tarefas (0.86.0).
+            // Três colunas na tela larga (0.110.0): as tarefas, o "Agora" no meio e o resto (Datadog, custo, o que foi fixado, "Tudo certo") à direita.
+            // Cada coluna rola por dentro, para a Sala inteira caber na tela sem rolar a página.
+            const now = starting ? [] : top;
+            const extras = !starting;
+            const third = main.length > 0 || extras;
+            if (side.length === 0 && now.length === 0 && main.length === 0) return null;
+            const tabsOffset = side.length > 1;
+            // No notebook (xl), o "Agora" e o resto dividem a coluna da direita; no monitor grande (2xl), cada um tem a sua.
+            const both = now.length > 0 && third;
             return (
-              <div data-room-grid className={cx('grid grid-cols-1 items-start gap-4', side.length > 0 && right.length > 0 && 'xl:grid-cols-[var(--sala-esquerda,minmax(22rem,30rem))_minmax(0,1fr)]')}>
+              <div
+                data-room-grid
+                className={cx(
+                  'grid grid-cols-1 items-start gap-4 xl:min-h-0 xl:flex-1 xl:grid-rows-[minmax(0,1fr)] xl:items-stretch',
+                  side.length > 0
+                    ? cx('xl:grid-cols-[var(--sala-esquerda,minmax(22rem,30rem))_minmax(0,1fr)]', both && '2xl:grid-cols-[var(--sala-esquerda,minmax(22rem,30rem))_minmax(0,1.5fr)_minmax(0,1fr)]')
+                    : both && '2xl:grid-cols-2',
+                )}
+              >
                 {side.length > 0 ? (
-                  <div className="flex min-w-0 flex-col gap-4">
+                  <div data-room-left className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:pr-3">
                     <SideColumn blocks={side} />
                   </div>
                 ) : null}
-                {right.length > 0 ? (
-                  // Uma coluna só, cada bloco com a largura toda (0.65.0). Com as abas da esquerda, a direita começa na altura do bloco, não das abas.
-                  <div data-room-right className={cx('flex min-w-0 flex-col gap-4', side.length > 1 && 'xl:mt-12')}>
-                    {right.map((block) => (
-                      <div key={block} className="min-w-0">
-                        <RoomBlock block={block} shown={allShown} />
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
+                <div className={cx('flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto xl:pr-1 2xl:contents', tabsOffset && 'xl:mt-12')}>
+                  {now.length > 0 ? (
+                    <div data-room-now className={cx('flex min-w-0 flex-col gap-4 2xl:min-h-0 2xl:overflow-y-auto 2xl:pr-1', tabsOffset && '2xl:mt-12')}>
+                      {now.map((block) => (
+                        <div key={block} className="min-w-0">
+                          <RoomBlock block={block} shown={allShown} />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  {third ? (
+                    <div data-room-right className={cx('flex min-w-0 flex-col gap-4 2xl:min-h-0 2xl:overflow-y-auto 2xl:pr-1', tabsOffset && '2xl:mt-12')}>
+                      {main.map((block) => (
+                        <div key={block} className="min-w-0">
+                          <RoomBlock block={block} shown={allShown} />
+                        </div>
+                      ))}
+                      {extras ? <PinnedBlocks /> : null}
+                      {extras ? <CalmLines calm={arranged.calm} /> : null}
+                      {extras ? <CleanupSuggestion roomBlocks={[...top, ...side, ...candidates]} /> : null}
+                    </div>
+                  ) : null}
+                </div>
               </div>
             );
           })()}
-          {starting ? null : <CalmLines calm={arranged.calm} />}
-          {starting ? null : <CleanupSuggestion roomBlocks={[...top, ...side, ...candidates]} />}
         </>
       )}
     </div>

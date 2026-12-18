@@ -881,7 +881,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       {isWide ? <SideNav route={route} /> : null}
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar route={route} isWide={isWide} />
-        <main id="conteudo" tabIndex={-1} data-screen-scroller className={cx('gutter relative outline-none min-h-0 flex-1 overflow-y-auto pb-16', route.screen === 'control' ? 'pt-5' : 'pt-8')}>
+        <main id="conteudo" tabIndex={-1} data-screen-scroller className={cx('gutter relative outline-none min-h-0 flex-1 overflow-y-auto pb-16', route.screen === 'control' ? 'pt-5 xl:pb-5' : 'pt-8')}>
           {/*
             A Sala de controle usa a tela toda; as outras ficam numa coluna confortável de ler.
             Ajustes e Conexões, feitas de cartões em colunas, se abrem num monitor grande.
@@ -889,7 +889,8 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           <div
             className={cx(
               'mx-auto flex flex-col gap-6',
-              route.screen === 'control' ? 'max-w-[120rem]' : route.screen === 'settings' || route.screen === 'connections' ? 'max-w-[75rem] 2xl:max-w-[112rem]' : 'max-w-[75rem]',
+              // A Sala cabe numa tela só, sem rolar (0.110.0): na tela larga ela ocupa a altura toda e cada coluna rola por dentro.
+              route.screen === 'control' ? 'max-w-[120rem] xl:h-full xl:min-h-0' : route.screen === 'settings' || route.screen === 'connections' ? 'max-w-[75rem] 2xl:max-w-[112rem]' : 'max-w-[75rem]',
             )}
           >
             <SampleNotice />

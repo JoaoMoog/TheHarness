@@ -1,7 +1,7 @@
 {
   "name": "maestro",
   "productName": "Maestro",
-  "version": "0.109.0",
+  "version": "0.110.0",
   "private": true,
   "description": "Mesa de controle para organizar tarefas, subidas e pipelines.",
   "author": "Maestro",

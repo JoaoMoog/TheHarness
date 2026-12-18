@@ -94,6 +94,8 @@ test.describe('andar pelo app', () => {
   });
 
   test('uma tela nova abre no topo, não onde a anterior estava rolada', async ({ page }) => {
+    // A Sala cabe numa tela na tela larga (0.110.0): no celular ela ainda rola.
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/#sala');
     await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
     const main = page.getByRole('main');

@@ -40,6 +40,16 @@ test.describe('a Sala de controle', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a Sala inteira cabe numa tela, sem rolar a página: cada coluna rola por dentro (0.110.0)', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('[data-kpi-row]')).toBeVisible();
+    const main = page.getByRole('main');
+    const fits = await main.evaluate((element) => element.scrollHeight <= element.clientHeight + 1);
+    expect(fits).toBe(true);
+    // Os indicadores, as tarefas e o "Agora" estão à vista sem rolar.
+    for (const part of ['[data-kpi-row]', '[data-room-left]', '[data-room-now]']) await expect(page.locator(part)).toBeInViewport();
+  });
+
   test('o sino é o único número do que espera você, e abre a caixa', async ({ page }) => {
     await page.goto('/');
     const bell = page.locator('[data-alerts-button]').first();
