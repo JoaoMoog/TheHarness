@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.112.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.113.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.113.0
+
+- **O board inteiro na árvore de Tarefas.** Embaixo dos Épicos agora vêm as Features e, embaixo delas, as User Stories e os Bugs, de qualquer pessoa e de todas as colunas. O que não tem tarefa sua começa recolhido: abra para ver o nível de baixo.
 
 ### 0.112.0
 

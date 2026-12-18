@@ -398,7 +398,7 @@ export function TreeCardRow({ row, systemName, collapsed }: { row: TreeRow<Task>
   const card = row.card!;
   // Do board (18/12): a coluna em que está ("Backlog", "0.4", "Done"); sem coluna, o estado.
   const column = card.column ?? card.state;
-  const inside = row.inside > 0 ? c.tasks.tree.inside(row.inside) : undefined;
+  const inside = row.inside > 0 ? c.tasks.tree.inside(row.inside) : row.below ? c.tasks.tree.below(row.below) : undefined;
   return (
     <li
       className={cx('relative flex items-center gap-2 py-2 pr-4', levelRow(card.type))}
@@ -431,7 +431,7 @@ export function TreeCardRow({ row, systemName, collapsed }: { row: TreeRow<Task>
               {column}
             </span>
           ) : null}
-          <span>{[systemName, inside].filter(Boolean).join(' · ')}</span>
+          <span>{[card.assignedTo, systemName, inside].filter(Boolean).join(' · ')}</span>
         </span>
       </span>
     </li>

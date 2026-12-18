@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildSampleSnapshot, sampleBoardCards } from '@shared/adapters/sample/snapshot';
 import { boardCardsFor, boardParents } from '@shared/domain/tasks/board-cards';
 import type { BoardCard } from '@shared/domain/tasks/board-cards';
-import { groupKeys, taskTree, visibleRows } from '@shared/domain/tasks/card-tree';
+import { boardOnlyGroups, groupKeys, taskTree, visibleRows } from '@shared/domain/tasks/card-tree';
 import { scopeToMyBoards } from '@shared/domain/connections/my-boards';
 
 /** 18/12, João: "só aparece uma iniciativa para mim, sendo que tem várias criadas... tem que trazer tudo". */
@@ -40,6 +40,27 @@ describe('as Iniciativas e os Épicos do board na árvore de Tarefas', () => {
     expect(openFinance.inside).toBe(0);
     expect(groupKeys(rows)).toContain(openFinance.key);
     expect(visibleRows(rows, new Set([openFinance.key])).some((row) => row.key === epic.key)).toBe(false);
+  });
+
+  it('embaixo do Épico vêm as Features e as histórias de qualquer pessoa, e os grupos sem tarefa sua começam recolhidos', () => {
+    const rows = taskTree(sample.tasks, () => true, sampleBoardCards());
+    const at = (id: number) => rows.find((row) => row.card?.id === id)!;
+    expect(at(3431).depth).toBe(at(3430).depth + 1);
+    expect(at(5301).depth).toBe(at(3431).depth + 1);
+    expect(at(5301).card?.assignedTo).toBe('Marina Costa');
+    const closed = boardOnlyGroups(rows);
+    expect(closed).toEqual(expect.arrayContaining([at(3003).key, at(3430).key, at(3431).key]));
+    // O que tem tarefa sua não começa recolhido.
+    expect(closed).not.toContain(at(3001).key);
+    const shown = visibleRows(rows, new Set(closed));
+    expect(shown.some((row) => row.key === at(3003).key)).toBe(true);
+    expect(shown.some((row) => row.key === at(3430).key)).toBe(false);
+  });
+
+  it('o "Fica dentro de" só recebe os que guardam outros (Iniciativa, Épico, Feature), não as histórias', () => {
+    const parents = boardParents(sample.boardCards, sample.systems, undefined).map((each) => each.id);
+    expect(parents).toContain(3431);
+    expect(parents).not.toContain(5301);
   });
 
   it('um card de cima que já está pela trilha de uma tarefa ganha a coluna, sem repetir', () => {

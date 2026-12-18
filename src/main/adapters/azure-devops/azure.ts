@@ -62,8 +62,14 @@ const ITEMS_PER_CALL = 200;
 const CLOSED_WIQL = "('Closed', 'Done', 'Removed', 'Resolved', 'Completed', 'Cut', 'Concluído', 'Concluido', 'Fechado', 'Removido', 'Resolvido', 'Finalizado', 'Cancelado')";
 /** Os estados de quem saiu do board (não é uma coluna): removido, cortado, cancelado. */
 const GONE_WIQL = "('Removed', 'Cut', 'Removido', 'Cancelado')";
-/** Quantos cards de cima já prontos (a coluna Done) vêm, os mexidos por último primeiro. */
+/** Quantos cards de cima já prontos (a coluna Done) vêm por nível, os mexidos por último primeiro. */
 const BOARD_DONE_MAX = 300;
+/** Quantas Iniciativas/Épicos e quantas Features abertas vêm (o board todo, na prática). */
+const BOARD_OPEN_MAX = 2000;
+/** Quantas User Stories e Bugs abertos vêm. */
+const BOARD_STORIES_MAX = 5000;
+/** Das histórias prontas, as mexidas nestes últimos dias. */
+const BOARD_DONE_DAYS = 90;
 /** Os tipos que nunca são um card de cima: histórias, bugs, tasks e os escondidos (Test Case...). */
 const NOT_CONTAINER_WIQL =
   "[System.WorkItemType] NOT IN GROUP 'Microsoft.RequirementCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.BugCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.TaskCategory' AND [System.WorkItemType] NOT IN GROUP 'Microsoft.HiddenCategory'";
@@ -492,9 +498,9 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
   }
 
   /** Os cards da própria pessoa num projeto que batem com uma consulta: só os números. */
-  async function idsOf(at: string, project: string, query: string, authorization: string, signal?: AbortSignal): Promise<number[]> {
+  async function idsOf(at: string, project: string, query: string, authorization: string, signal?: AbortSignal, top = 500): Promise<number[]> {
     // Uma consulta é uma leitura, mesmo enviada por POST: pode ser pedida de novo quando o Azure está ocupado.
-    const { data } = await http.json<{ workItems?: Array<{ id?: number }> }>(`${at}/${encodeURIComponent(project)}/_apis/wit/wiql?$top=500&${API}`, {
+    const { data } = await http.json<{ workItems?: Array<{ id?: number }> }>(`${at}/${encodeURIComponent(project)}/_apis/wit/wiql?$top=${top}&${API}`, {
       auth: authorization,
       signal,
       method: 'POST',
@@ -769,29 +775,45 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
     },
 
     async boardCards(org, projects, signal) {
-      // Os cards de cima do board (18/12): as Iniciativas e os Épicos de todas as colunas, de qualquer pessoa.
-      // Antes a árvore só tinha o que ficava acima das tarefas da pessoa. Os prontos vêm também (a coluna Done),
-      // os mexidos por último primeiro; os removidos e cancelados não são coluna e ficam de fora.
+      // O board inteiro na árvore de Tarefas (18/12): Iniciativas, Épicos, Features e User Stories (e Bugs) de todas
+      // as colunas, de qualquer pessoa. Antes a árvore só tinha o que ficava acima das tarefas da pessoa, e depois
+      // parava nos Épicos. Os prontos vêm também (a coluna Done), os mexidos por último primeiro; os removidos e
+      // cancelados não são coluna e ficam de fora. Das histórias prontas, só as dos últimos meses.
       const at = base(org);
       const authorization = await auth(signal);
-      const portfolio = `[System.TeamProject] = @project AND ${NOT_CONTAINER_WIQL} AND [System.WorkItemType] NOT IN GROUP 'Microsoft.FeatureCategory'`;
-      const fields = ['System.Id', 'System.WorkItemType', 'System.Title', 'System.State', 'System.BoardColumn', 'System.Parent', 'System.AreaPath', 'System.TeamProject'];
+      const inProject = '[System.TeamProject] = @project';
+      const portfolio = `${inProject} AND ${NOT_CONTAINER_WIQL} AND [System.WorkItemType] NOT IN GROUP 'Microsoft.FeatureCategory'`;
+      const features = `${inProject} AND [System.WorkItemType] IN GROUP 'Microsoft.FeatureCategory'`;
+      const stories = `${inProject} AND ([System.WorkItemType] IN GROUP 'Microsoft.RequirementCategory' OR [System.WorkItemType] IN GROUP 'Microsoft.BugCategory')`;
+      const open = `[System.State] NOT IN ${CLOSED_WIQL}`;
+      const done = `[System.State] IN ${CLOSED_WIQL} AND [System.State] NOT IN ${GONE_WIQL}`;
+      const order = 'ORDER BY [System.ChangedDate] DESC';
+      const fields = ['System.Id', 'System.WorkItemType', 'System.Title', 'System.State', 'System.BoardColumn', 'System.Parent', 'System.AreaPath', 'System.TeamProject', 'System.AssignedTo'];
       const cards: BoardCard[] = [];
+      const seen = new Set<number>();
       for (const project of projects) {
-        const [open, done] = await Promise.all([
-          idsOf(at, project, `SELECT [System.Id] FROM WorkItems WHERE ${portfolio} AND [System.State] NOT IN ${CLOSED_WIQL} ORDER BY [System.ChangedDate] DESC`, authorization, signal),
-          idsOf(at, project, `SELECT [System.Id] FROM WorkItems WHERE ${portfolio} AND [System.State] IN ${CLOSED_WIQL} AND [System.State] NOT IN ${GONE_WIQL} ORDER BY [System.ChangedDate] DESC`, authorization, signal).catch(
-            () => [] as number[],
-          ),
+        const ask = (where: string, top: number): Promise<number[]> => idsOf(at, project, `SELECT [System.Id] FROM WorkItems WHERE ${where} ${order}`, authorization, signal, top);
+        const quiet = (where: string, top: number): Promise<number[]> => ask(where, top).catch(() => [] as number[]);
+        // As Iniciativas e os Épicos abertos têm de vir: sem eles, a árvore não tem por onde começar.
+        const found = await Promise.all([
+          ask(`${portfolio} AND ${open}`, BOARD_OPEN_MAX),
+          quiet(`${portfolio} AND ${done}`, BOARD_DONE_MAX),
+          quiet(`${features} AND ${open}`, BOARD_OPEN_MAX),
+          quiet(`${features} AND ${done}`, BOARD_DONE_MAX),
+          quiet(`${stories} AND ${open}`, BOARD_STORIES_MAX),
+          quiet(`${stories} AND ${done} AND [System.ChangedDate] >= @Today - ${BOARD_DONE_DAYS}`, BOARD_DONE_MAX),
         ]);
-        const ids = [...new Set([...open, ...done.slice(0, BOARD_DONE_MAX)])];
+        const ids = [...new Set(found.flat())].filter((id) => !seen.has(id));
         for (const entry of await itemsOf(at, ids, fields, authorization, signal)) {
           const got = entry.fields!;
+          seen.add(entry.id);
           const state = String(got['System.State'] ?? '');
           const parent = got['System.Parent'];
           const column = String(got['System.BoardColumn'] ?? '').trim();
           const area = String(got['System.AreaPath'] ?? '');
           const home = String(got['System.TeamProject'] ?? project);
+          const assigned = got['System.AssignedTo'];
+          const assignedTo = typeof assigned === 'object' && assigned && 'displayName' in assigned ? String((assigned as { displayName?: unknown }).displayName ?? '') : typeof assigned === 'string' ? assigned : '';
           cards.push({
             id: entry.id,
             type: String(got['System.WorkItemType'] ?? ''),
@@ -801,6 +823,7 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
             state,
             ...(column ? { column } : {}),
             ...(area ? { area } : {}),
+            ...(assignedTo ? { assignedTo } : {}),
             ...(typeof parent === 'number' ? { parentId: parent } : {}),
             ...(CLOSED_STATE.test(state) || CLOSED_WIQL.includes(`'${state}'`) ? { closed: true as const } : {}),
           });

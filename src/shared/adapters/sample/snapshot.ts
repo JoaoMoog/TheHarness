@@ -484,6 +484,15 @@ export function sampleBoardCards(): BoardCard[] {
     board(above(3420, 'Epic', 'Regras de risco em tempo real'), 'Active', '0.2', '', 3004),
     board(above(3006, 'Initiative', 'Migração do legado de cartões'), 'Done', 'Have done', '', undefined, true),
     board(above(3007, 'Initiative', 'LGPD 2026'), 'Done', 'Done', '', undefined, true),
+    // As Features e as histórias de quem não é você: o board inteiro, não só o que fica acima das suas tarefas.
+    board(above(3431, 'Feature', 'Tela de consentimento'), 'Active', '0.2', 'Pagamentos', 3430),
+    { ...board(above(5301, 'User Story', 'Pedir o consentimento ao abrir a conta'), 'Active', 'Doing', 'Pagamentos', 3431), assignedTo: 'Marina Costa' },
+    board(above(5302, 'User Story', 'Revogar o consentimento pelo app'), 'New', 'Backlog', 'Pagamentos', 3431),
+    board(above(3421, 'Feature', 'Score por transação'), 'Active', '0.4', '', 3420),
+    { ...board(above(5303, 'User Story', 'Calcular o score em menos de 200 ms'), 'Done', 'Done', '', 3421, true), assignedTo: 'Rafael Souza' },
+    board(above(3161, 'Feature', 'Boleto com QR Code'), 'New', 'Backlog', 'Pagamentos', 3160),
+    board(above(5304, 'User Story', 'Gerar o QR Code no boleto'), 'New', 'Backlog', 'Pagamentos', 3161),
+    { ...board(above(5305, 'Bug', 'QR Code some na segunda via'), 'Active', 'Doing', 'Pagamentos', 3161), assignedTo: 'Rafael Souza' },
   ];
 }
 

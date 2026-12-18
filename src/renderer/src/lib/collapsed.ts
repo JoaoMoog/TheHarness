@@ -76,3 +76,24 @@ export function useCollapsed(): Collapsed {
   }, []);
   return { keys, toggle, setAll };
 }
+
+/**
+ * O recolhido com linhas que começam fechadas (18/12: os grupos que só vêm do
+ * board). Abrir uma delas fica guardado como "+chave", para continuar aberta.
+ */
+export function withClosedByDefault(stored: Collapsed, closed: readonly string[]): Collapsed {
+  if (closed.length === 0) return stored;
+  const byDefault = new Set(closed);
+  const keys = new Set(stored.keys);
+  for (const key of byDefault) if (!stored.keys.has(`+${key}`)) keys.add(key);
+  return {
+    keys,
+    toggle: (key) => stored.toggle(byDefault.has(key) ? `+${key}` : key),
+    setAll: (all, collapse) => {
+      const plain = all.filter((key) => !byDefault.has(key));
+      const opened = all.filter((key) => byDefault.has(key)).map((key) => `+${key}`);
+      if (plain.length > 0) stored.setAll(plain, collapse);
+      if (opened.length > 0) stored.setAll(opened, !collapse);
+    },
+  };
+}

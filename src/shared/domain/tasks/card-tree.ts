@@ -100,7 +100,7 @@ export interface TreeRow<T extends Task> {
 }
 
 /** Um card de cima na árvore: com o estado e a coluna quando veio do board. */
-export type TreeCard = CardAncestor & Partial<Pick<BoardCard, 'state' | 'column' | 'closed'>>;
+export type TreeCard = CardAncestor & Partial<Pick<BoardCard, 'state' | 'column' | 'closed' | 'assignedTo'>>;
 
 /** Se a linha tem algo dentro: dá para recolher e expandir. */
 export const opens = (row: Pick<TreeRow<Task>, 'inside' | 'below'>): boolean => row.inside > 0 || (row.below ?? 0) > 0;
@@ -123,9 +123,9 @@ interface TreeNode<T extends Task> {
  * `fits` filtra as pontas (rápidas, demoradas); um card da pessoa que agrupa
  * outros aparece enquanto houver alguma ponta dentro dele.
  *
- * `board` (18/12): as Iniciativas e os Épicos do board, de todas as colunas,
- * entram também, mesmo sem tarefa da pessoa dentro: depois dos que têm tarefa,
- * os abertos antes dos prontos.
+ * `board` (18/12): o board inteiro (Iniciativas, Épicos, Features, User
+ * Stories), de todas as colunas, entra também, mesmo sem tarefa da pessoa
+ * dentro: depois dos que têm tarefa, os abertos antes dos prontos.
  */
 export function taskTree<T extends Task>(tasks: readonly T[], fits: (task: T) => boolean = () => true, board: readonly BoardCard[] = []): TreeRow<T>[] {
   const open = tasks.filter((task) => task.stage !== 'done');
@@ -163,6 +163,7 @@ export function taskTree<T extends Task>(tasks: readonly T[], fits: (task: T) =>
     url: card.url,
     state: card.state,
     ...(card.column ? { column: card.column } : {}),
+    ...(card.assignedTo ? { assignedTo: card.assignedTo } : {}),
     ...(card.closed ? { closed: card.closed } : {}),
   });
   const placeFromBoard = (card: BoardCard, seen: Set<number>): TreeNode<T> => {
@@ -201,7 +202,8 @@ export function taskTree<T extends Task>(tasks: readonly T[], fits: (task: T) =>
 
   const rows: TreeRow<T>[] = [];
   const emit = (node: TreeNode<T>, depth: number, skipped: CardAncestor[]): void => {
-    const shown = depth === 0 || node.task !== undefined || node.children.length !== 1;
+    // Um card que veio do board (tem estado) sempre aparece: no board inteiro, cada nível tem a linha dele.
+    const shown = depth === 0 || node.task !== undefined || node.children.length !== 1 || node.card?.state !== undefined;
     if (!shown) {
       emit(node.children[0]!, depth, [...skipped, node.card!]);
       return;
@@ -220,6 +222,14 @@ export function taskTree<T extends Task>(tasks: readonly T[], fits: (task: T) =>
   for (const root of roots) emit(root, 0, []);
   return rows;
 }
+
+/**
+ * Os grupos que só vêm do board (nenhuma tarefa da pessoa dentro): começam
+ * recolhidos, para o board inteiro não virar uma lista sem fim. Abrir um deles
+ * mostra o nível de baixo.
+ */
+export const boardOnlyGroups = <T extends Task>(rows: readonly TreeRow<T>[]): string[] =>
+  rows.flatMap((row) => (!row.task && row.inside === 0 && (row.below ?? 0) > 0 ? [row.key] : []));
 
 /** As pontas da árvore, na ordem em que aparecem: o que dá para fazer agora, sem esperar ninguém. */
 export const leavesOf = <T extends Task>(rows: readonly TreeRow<T>[]): T[] => rows.flatMap((row) => (row.task && row.inside === 0 ? [row.task] : []));

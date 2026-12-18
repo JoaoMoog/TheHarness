@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.113.0',
+    items: [
+      {
+        title: 'O board inteiro na árvore de Tarefas',
+        text: 'Embaixo dos Épicos agora vêm as Features e, embaixo delas, as User Stories e os Bugs, de qualquer pessoa e de todas as colunas. O que não tem tarefa sua começa recolhido: abra para ver o nível de baixo.',
+        go: { label: 'Ver Tarefas', to: { screen: 'tasks' } },
+      },
+    ],
+  },
+  {
     version: '0.112.0',
     items: [
       {

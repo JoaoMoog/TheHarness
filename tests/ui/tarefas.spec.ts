@@ -80,15 +80,20 @@ test.describe('a tela Tarefas', () => {
 });
 
 /** 18/12, João: "quando eu abro aqui só aparece uma iniciativa... tem várias criadas... tem que trazer tudo". */
-test('a árvore traz todas as Iniciativas e Épicos do board, de todas as colunas', async ({ page }) => {
+test('a árvore traz o board inteiro (Iniciativas, Épicos, Features e histórias), de todas as colunas', async ({ page }) => {
   await page.goto('/#tarefas');
   const list = page.getByRole('list', { name: 'Lista de tarefas' });
   // A Iniciativa sem tarefa da pessoa aparece, com a coluna do board.
   const openFinance = list.locator('[data-board-card="3003"]');
   await expect(openFinance).toBeVisible();
   await expect(openFinance.locator('[data-board-column]')).toHaveText('Backlog');
-  // O Épico dela fica dentro e recolhe junto.
-  await expect(list.locator('[data-board-card="3430"]')).toBeVisible();
+  // Sem tarefa sua dentro, começa recolhida; abrindo, vêm o Épico, a Feature e as histórias de qualquer pessoa.
+  await expect(list.locator('[data-board-card="3430"]')).toHaveCount(0);
+  await openFinance.getByRole('button', { name: 'Expandir Open Finance' }).click();
+  await list.locator('[data-board-card="3430"]').getByRole('button', { name: 'Expandir Consentimento de dados' }).click();
+  await list.locator('[data-board-card="3431"]').getByRole('button', { name: 'Expandir Tela de consentimento' }).click();
+  await expect(list.locator('[data-board-card="5301"]')).toContainText('Marina Costa');
+  await expect(list.locator('[data-board-card="5302"]')).toBeVisible();
   await openFinance.getByRole('button', { name: 'Recolher Open Finance' }).click();
   await expect(list.locator('[data-board-card="3430"]')).toHaveCount(0);
   // A que tem tarefa da pessoa também mostra a coluna.

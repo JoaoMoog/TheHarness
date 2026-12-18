@@ -7,7 +7,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Task } from '@shared/domain/model';
 import { ENVIRONMENT_ORDER } from '@shared/domain/model';
-import { isUnder, levelOf, taskTree, visibleRows, workTasks } from '@shared/domain/tasks/card-tree';
+import { boardOnlyGroups, isUnder, levelOf, taskTree, visibleRows, workTasks } from '@shared/domain/tasks/card-tree';
 import type { TreeRow } from '@shared/domain/tasks/card-tree';
 import { boardCardsFor } from '@shared/domain/tasks/board-cards';
 import type { BoardCard } from '@shared/domain/tasks/board-cards';
@@ -40,7 +40,7 @@ import { useApp, useMediaQuery, useStartTask } from '@/lib/app';
 import { AllCardsPanel, useAllCards } from './tasks-all';
 import { unassignedOf } from '@shared/domain/tasks/all-cards';
 import { useCardFirst } from '@/lib/card-first';
-import { useCollapsed } from '@/lib/collapsed';
+import { useCollapsed, withClosedByDefault } from '@/lib/collapsed';
 import type { Collapsed } from '@/lib/collapsed';
 import { useRemembered } from '@/lib/remembered';
 import { hrefFor, navigate } from '@/lib/router';
@@ -507,7 +507,7 @@ function StageChips({ value, counts, stages, onChange }: { value: BoardStage; co
 export function TasksScreen(): ReactNode {
   const { snapshot, features, systemId, now, open } = useApp();
   const cardFirst = useCardFirst();
-  const collapsed = useCollapsed();
+  const stored = useCollapsed();
   const wide = useMediaQuery('(min-width: 80rem)');
   const [filter, setFilter] = useState<BoardFilter>(EMPTY_FILTER);
   const [view, setView] = useRemembered<View>('tarefas-vista', VIEWS);
@@ -563,6 +563,10 @@ export function TasksScreen(): ReactNode {
   }, [snapshot.boardCards, snapshot.systems, systemId, filter]);
   const rows = useMemo(() => (asTree ? taskTree(scoped, fits, boardCards) : []), [asTree, scoped, filter, now, cardFirst.required, boardCards]); // eslint-disable-line react-hooks/exhaustive-deps
   const flat = useMemo(() => (asTree ? [] : done ? doneTasks(scoped).filter(fits) : workTasks(scoped.filter((task) => task.stage !== 'done')).filter(fits).sort(byUrgency)), [asTree, done, scoped, filter, now, cardFirst.required]); // eslint-disable-line react-hooks/exhaustive-deps
+  // O board inteiro é grande: os grupos sem tarefa da pessoa começam recolhidos (abrir um mostra o nível de baixo).
+  // Com busca, tudo aberto, para o que combinou aparecer.
+  const closedByDefault = useMemo(() => (filter.query.trim() ? [] : boardOnlyGroups(rows)), [rows, filter.query]);
+  const collapsed = useMemo(() => withClosedByDefault(stored, closedByDefault), [stored, closedByDefault]);
   const treeShown = asTree ? treePage(visibleRows(rows, collapsed.keys), page, TREE_PAGE) : null;
   const listShown = asTree ? null : pageOf(flat, page, LIST_PAGE);
   const shownTasks = asTree ? rows.filter((row) => row.task && row.inside === 0).length : flat.length;
@@ -722,7 +726,12 @@ export function TasksScreen(): ReactNode {
               {asTree && boardCards.length > 0 ? (
                 <span className="font-normal text-muted-foreground" title={s.fromBoardHint} data-board-count>
                   {' '}
-                  · {s.fromBoard(boardCards.filter((card) => levelOf(card.type) === 'initiative').length, boardCards.filter((card) => levelOf(card.type) === 'epic').length)}
+                  · {s.fromBoard({
+                    initiatives: boardCards.filter((card) => levelOf(card.type) === 'initiative').length,
+                    epics: boardCards.filter((card) => levelOf(card.type) === 'epic').length,
+                    features: boardCards.filter((card) => levelOf(card.type) === 'feature').length,
+                    stories: boardCards.filter((card) => ['story', 'bug', 'task'].includes(levelOf(card.type))).length,
+                  })}
                 </span>
               ) : null}
             </h2>

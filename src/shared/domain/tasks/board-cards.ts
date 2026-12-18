@@ -1,9 +1,13 @@
 import type { CardAncestor, SystemDef } from '../model';
+import { levelOf } from './card-tree';
+
+/** Os níveis que guardam outros (Iniciativa, Épico, Feature): os únicos que servem de "Fica dentro de". */
+const isContainerLevel = (type: string): boolean => ['initiative', 'epic', 'feature', 'other'].includes(levelOf(type));
 
 /**
- * Os cards de cima do board (18/12, pedido do João): as Iniciativas e os
- * Épicos de todas as colunas (Backlog, as de andamento, as de pronto, Done),
- * de qualquer pessoa. Antes a árvore de Tarefas só mostrava o que ficava acima
+ * O board inteiro (18/12, pedido do João): as Iniciativas, os Épicos, as
+ * Features e as User Stories (e Bugs) de todas as colunas (Backlog, as de
+ * andamento, as de pronto, Done), de qualquer pessoa. Antes a árvore de Tarefas só mostrava o que ficava acima
  * das tarefas da pessoa: quem tinha tarefa numa Iniciativa só via aquela uma.
  * Lidos do Azure junto com os cards da pessoa; ficam só na memória.
  */
@@ -18,6 +22,8 @@ export interface BoardCard extends CardAncestor {
   area?: string;
   /** O card logo acima (o Épico aponta para a Iniciativa). */
   parentId?: number;
+  /** Com quem o card está, como o Azure mostra o nome. */
+  assignedTo?: string;
   /** Num estado de pronto (Done, Closed, Concluído): aparece depois dos abertos. */
   closed?: true;
 }
@@ -63,6 +69,6 @@ export function boardParents(
   systemId: string | undefined,
 ): Array<{ id: number; type: string; title: string; parentId?: number }> {
   return boardCardsFor(reading?.cards ?? [], systems, systemId ?? null)
-    .filter((card) => !card.closed)
+    .filter((card) => !card.closed && isContainerLevel(card.type))
     .map((card) => ({ id: card.id, type: card.type, title: card.title, ...(card.parentId !== undefined ? { parentId: card.parentId } : {}) }));
 }
