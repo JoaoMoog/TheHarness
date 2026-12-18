@@ -1346,6 +1346,8 @@ function buildSampleSnapshotWithoutAudit(now: Date): Snapshot {
         PRONTO_ANTES_HML: { value: 'avisar', source: 'you' },
         // O app que a TI da empresa registrou para o calendário, como a pessoa o colou.
         M365_CLIENT_ID: { value: '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f', source: 'you' },
+        // De onde vêm as atualizações, como a TI preencheu: o app não tem origem embutida.
+        ATUALIZACOES: { value: 'github:empresa/maestro', source: 'you' },
       },
       new Set(),
     ),
