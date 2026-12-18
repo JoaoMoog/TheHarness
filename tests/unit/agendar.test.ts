@@ -11,7 +11,7 @@ const NOW = new Date('2026-12-18T14:00:00.000Z');
 describe('Agendar subidas: o lugar no menu', () => {
   it('tem lugar próprio, logo depois de Tarefas, no endereço #agendar', () => {
     expect(PLACES.map((place) => place.id).slice(0, 3)).toEqual(['room', 'tasks', 'schedule']);
-    expect(t.nav.place.schedule).toBe('Agendar subidas');
+    expect(t.nav.place.schedule).toBe('Gestão de release');
     expect(hashFor({ screen: 'schedule' })).toBe('#agendar');
     expect(parseHash('#agendar')).toEqual({ screen: 'schedule' });
     expect(placeOf({ screen: 'schedule' })).toBe('schedule');

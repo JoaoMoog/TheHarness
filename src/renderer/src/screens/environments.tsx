@@ -7,14 +7,11 @@ import { auditCsv, filterAudit, isFailure, isLanding } from '@shared/domain/deli
 import { dayAndTime, timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
 import { toLocalDateString } from '@shared/kernel/time';
-import { Button, Code, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader, Segmented, TextInput } from '@/components/kit';
+import { Button, Code, EmptyNote, Panel, PanelHeader, Pill, Segmented, TextInput } from '@/components/kit';
 import type { Tone } from '@/components/kit';
-import { DependenciesPanel } from '@/components/dependencies';
-import { PrEnvironmentsPanel } from '@/components/pr-environments';
 import { useApp } from '@/lib/app';
 import { useFold } from '@/lib/remembered';
 import { hrefFor } from '@/lib/router';
-import { HelpTip } from '@/components/help';
 import { t } from '@/textos';
 
 /** Quantos registros o histórico mostra de cada vez. */
@@ -120,7 +117,7 @@ function download(name: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function History(): ReactNode {
+export function History(): ReactNode {
   const { snapshot, now, systemId, notify } = useApp();
   const a = t.audit;
   const [environment, setEnvironment] = useState<EnvironmentId | 'all'>('all');
@@ -242,13 +239,3 @@ function History(): ReactNode {
   );
 }
 
-export function EnvironmentsScreen(): ReactNode {
-  return (
-    <>
-      <ScreenHeader title={t.environments.title} help={<HelpTip topic="environments" />} intro={t.environments.intro} />
-      <DependenciesPanel />
-      <PrEnvironmentsPanel />
-      <History />
-    </>
-  );
-}

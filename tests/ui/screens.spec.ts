@@ -4,8 +4,8 @@ import type { Page } from '@playwright/test';
 const SCREENS = [
   { hash: 'sala', title: 'Sala de controle' },
   { hash: 'tarefa-4521', title: 'Limite do PIX por horário' },
-  { hash: 'subidas', title: 'Subidas' },
-  { hash: 'ambientes', title: 'Ambientes' },
+  { hash: 'subidas', title: 'Gestão de release' },
+  { hash: 'ambientes', title: 'Gestão de release' },
   { hash: 'pipelines', title: 'Pipelines' },
   { hash: 'agentes', title: 'Agentes' },
   { hash: 'conexoes', title: 'Conexões' },
@@ -71,7 +71,7 @@ test.describe('andar pelo app', () => {
     await page.evaluate(() => {
       location.hash = '#subidas';
     });
-    await expect(page.getByRole('heading', { level: 1, name: 'Subidas' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Gestão de release' })).toBeVisible();
   });
 
   test('o menu marca o lugar atual e move o foco para o novo título', async ({ page }) => {
@@ -79,17 +79,17 @@ test.describe('andar pelo app', () => {
     const nav = page.getByRole('navigation', { name: 'Lugares do app' });
     await expect(nav.getByRole('link', { name: /^Sala/ })).toHaveAttribute('aria-current', 'page');
 
-    // Entregas abre na primeira aba dela (Subidas); as outras ficam nas abas do lugar.
-    await nav.getByRole('link', { name: 'Entregas' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Subidas' })).toBeVisible();
-    const inside = page.getByRole('navigation', { name: 'Partes de Entregas' });
-    await expect(inside.getByRole('link')).toHaveText(['Subidas', 'Ambientes', 'Pipelines']);
-    await inside.getByRole('link', { name: 'Pipelines' }).click();
+    // Inteligência abre na primeira aba dela (Agentes); as outras ficam nas abas do lugar.
+    await nav.getByRole('link', { name: 'Inteligência' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
+    const inside = page.getByRole('navigation', { name: 'Partes de Inteligência' });
+    await expect(inside.getByRole('link', { name: 'Custos' })).toBeVisible();
+    // Pipelines é um lugar só dele (a Gestão de release juntou Subidas e Ambientes).
+    await nav.getByRole('link', { name: 'Pipelines' }).click();
     const title = page.getByRole('heading', { level: 1, name: 'Pipelines' });
     await expect(title).toBeVisible();
     await expect(title).toBeFocused();
-    await expect(nav.getByRole('link', { name: 'Entregas' })).toHaveAttribute('aria-current', 'page');
-    await expect(inside.getByRole('link', { name: 'Pipelines' })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'Pipelines' })).toHaveAttribute('aria-current', 'page');
     await expect(page).toHaveURL(/#pipelines$/);
   });
 
@@ -142,8 +142,7 @@ test.describe('andar pelo app', () => {
     await expect(page.getByRole('link', { name: /Aprovação em lote/ }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /Extrato em PDF/ })).toHaveCount(0);
 
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Entregas' }).click();
-    await page.getByRole('navigation', { name: 'Partes de Entregas' }).getByRole('link', { name: 'Pipelines' }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Pipelines' }).click();
     await expect(page.getByRole('button', { name: /^approver-web/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^portal-api/ })).toHaveCount(0);
   });
@@ -169,8 +168,8 @@ test.describe('numa tela estreita', () => {
     await menu.click();
     await expect(places).toBeVisible();
 
-    await places.getByRole('link', { name: 'Entregas' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Subidas' })).toBeVisible();
+    await places.getByRole('link', { name: 'Gestão de release' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Gestão de release' })).toBeVisible();
     await expect(places).toBeHidden();
     expect(errors).toEqual([]);
   });

@@ -101,6 +101,8 @@ export interface FakeServicesOptions {
   schedulerRefused?: string;
   /** A branch de release de mentira tem um conflito no primeiro commit desta tarefa. */
   releaseConflictOn?: string;
+  /** A tarefa cuja branch traz a homologação junto (um commit "Merge branch 'homologation'"): a conferência do que vai segura a Subida. */
+  releaseEnvMergeOn?: string;
   /** A pasta onde o "computador" guarda os clones. */
   folder?: string;
   /** Os repositórios que não estão clonados no "computador". */
@@ -1403,6 +1405,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             picked.push({ taskId: task.taskId, commits: [] });
             return { picked, leftOut: [], conflict: { taskId: task.taskId, commit: commits[0]!, files: ['src/Pagamentos/Boleto.cs'] }, pushed: false };
           }
+          if (options.releaseEnvMergeOn === task.taskId) commits.push({ sha: `${(index + 1) * 1000 + 3}abcdef0123456789`.slice(0, 40), subject: `Merge branch 'homologation' into ${task.branch}` });
           picked.push({ taskId: task.taskId, commits, head: task.head ?? commits[commits.length - 1]!.sha });
         }
         const leftOut = hml ? [{ sha: '9999abcdef0123456789', subject: 'Ajuste no relatório de outra tarefa' }] : [];

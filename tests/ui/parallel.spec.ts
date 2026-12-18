@@ -58,6 +58,7 @@ test.describe('primeiro dia', () => {
 test.describe('ambiente de teste por PR', () => {
   test('mostra o custo do mês, liga um ambiente e desliga', async ({ page }) => {
     await page.goto('/#ambientes');
+    await page.locator('[data-desk-part="prEnvironments"]').click();
     const panel = page.getByTestId('pr-environments');
     await expect(panel.getByTestId('pr-env-month')).toContainText('de US$ 50,00');
     await expect(panel).toContainText('Extrato em PDF');
@@ -73,6 +74,7 @@ test.describe('ambiente de teste por PR', () => {
 
   test('configura a pipeline, o custo por hora e o teto, com o modelo de YAML', async ({ page }) => {
     await page.goto('/#ambientes');
+    await page.locator('[data-desk-part="prEnvironments"]').click();
     await page.getByTestId('pr-environments').getByRole('button', { name: 'Configurar' }).click();
     const dialog = page.getByRole('dialog', { name: 'Ambiente de teste por PR' });
     await expect(dialog.getByLabel('Ambiente por PR no portal-web')).toBeChecked();

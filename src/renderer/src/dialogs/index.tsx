@@ -1,4 +1,5 @@
 import { AgentsMdDialog } from '@/components/agents-md';
+import { SubirDialog } from './subir';
 import { CompareModelsDialog } from '@/components/compare-models';
 import { SpokenCardDialog } from './spoken-card';
 import { CloseCardDialog, LooseLinksDialog, TrailDialog } from './trail';
@@ -75,7 +76,14 @@ export function Overlays(): ReactNode {
     case 'start':
       return <StartDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'promote':
-      return <PromoteDialog taskId={overlay.taskId} environment={overlay.environment} scheduledFor={overlay.scheduledFor} />;
+      // Homologação sobe pelo "Subir" da Gestão de release (18/12); desenvolvimento segue no modal de sempre.
+      return overlay.environment === 'hml' ? (
+        <SubirDialog target="hml" taskId={overlay.taskId} />
+      ) : (
+        <PromoteDialog taskId={overlay.taskId} environment={overlay.environment} scheduledFor={overlay.scheduledFor} />
+      );
+    case 'release-desk':
+      return <SubirDialog target={overlay.target} taskId={overlay.taskId} taskIds={overlay.taskIds} />;
     case 'consent':
       return <ConsentDialog key={overlay.taskId} taskId={overlay.taskId} />;
     case 'release':
@@ -91,7 +99,7 @@ export function Overlays(): ReactNode {
     case 'teach':
       return <TeachDialog key={overlay.noteId ?? 'new'} noteId={overlay.noteId} systemId={overlay.systemId} />;
     case 'schedule-release':
-      return <ScheduleReleaseDialog taskIds={overlay.taskIds} scheduledFor={overlay.scheduledFor} />;
+      return <ScheduleReleaseDialog taskIds={overlay.taskIds} scheduledFor={overlay.scheduledFor} pipelines={overlay.pipelines} emergency={overlay.emergency} />;
     case 'pick-pipeline':
       return <PickPipelineDialog />;
     case 'homolog-notice':

@@ -70,7 +70,9 @@ export function useRoute(): Route {
         () => window.clearTimeout(late),
         () => window.clearTimeout(late),
       );
-      void transition.finished.finally(focusScreenTitle);
+      // Uma transição pulada (outra começou por cima) rejeita: não é erro, a tela muda do mesmo jeito.
+      transition.ready.catch(() => undefined);
+      transition.finished.catch(() => undefined).finally(focusScreenTitle);
     };
 
     window.addEventListener('hashchange', onHashChange);

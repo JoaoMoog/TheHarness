@@ -1,4 +1,5 @@
 import { readDraftHabits, readTaskPilot, readTeamsApprovals } from '../domain/tasks/pilot';
+import { readPipelinePicks, readReleaseGuard } from '../domain/delivery/release-desk';
 import { readAgentSolve } from '../domain/ai/agent-solve';
 import { readDevUrls, readLane } from '../domain/ai/esteira';
 import { readRehearsals } from '../domain/delivery/rehearsal';
@@ -1228,8 +1229,19 @@ function release(value: unknown): Release[] {
   if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['status'] !== 'string' || !Array.isArray(value['taskIds'])) return [];
   const premortem = readPremortem(value['premortem']);
   const runbook = readRunbook(value['runbook']);
-  const { premortem: _drop, runbook: _dropRunbook, ...rest } = value as unknown as Release;
-  return [{ ...rest, branches: Array.isArray(value['branches']) ? (value['branches'] as Release['branches']) : [], ...(premortem ? { premortem } : {}), ...(runbook ? { runbook } : {}) }];
+  const guard = readReleaseGuard(value['guard']);
+  const pipelines = readPipelinePicks(value['pipelines']);
+  const { premortem: _drop, runbook: _dropRunbook, guard: _dropGuard, pipelines: _dropPipelines, ...rest } = value as unknown as Release;
+  return [
+    {
+      ...rest,
+      branches: Array.isArray(value['branches']) ? (value['branches'] as Release['branches']) : [],
+      ...(premortem ? { premortem } : {}),
+      ...(runbook ? { runbook } : {}),
+      ...(guard ? { guard } : {}),
+      ...(pipelines ? { pipelines } : {}),
+    },
+  ];
 }
 
 export function readSettings(value: unknown): Settings {

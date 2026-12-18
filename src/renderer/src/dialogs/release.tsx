@@ -12,7 +12,9 @@ import { SCHEDULER_MAX_DAYS } from '@shared/domain/delivery/scheduler';
 import type { FreezeReason } from '@shared/domain/delivery/freeze';
 import { freezeText, zonedWhen } from '@shared/presentation/format/freeze';
 import { Button, CancelButton, Code, Field, Modal, Pill, Segmented, TextArea, TextInput, closeDialogThen, cx } from '@/components/kit';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck, Siren } from 'lucide-react';
+import { isEmergency } from '@shared/domain/delivery/release-desk';
+import type { PipelinePick } from '@shared/domain/delivery/release-desk';
 import { hrefFor, navigate } from '@/lib/router';
 import { ReleaseRisk } from '@/components/release-risk';
 import { PremortemPanel } from '@/components/premortem';
@@ -378,24 +380,38 @@ type Slot = 'pick' | 'other';
  * já marcada, a da noite e a sugerida), as tarefas aprovadas em homologação
  * para marcar, e o que o Maestro faz sozinho até a hora e depois dela.
  */
-export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt }: { taskIds?: string[]; scheduledFor?: string }): ReactNode {
+export function ScheduleReleaseDialog({
+  taskIds: preset,
+  scheduledFor: presetAt,
+  pipelines,
+  emergency: presetEmergency,
+}: {
+  taskIds?: string[];
+  scheduledFor?: string;
+  pipelines?: PipelinePick[];
+  emergency?: string;
+}): ReactNode {
   const { api, snapshot, now, close, notify, open, systemId } = useApp();
   const s = t.control.schedule;
   const candidates = releaseCandidates(snapshot, systemId);
-  const slots = releaseSlots(snapshot, now);
+  // Produção sobe das 18 h em diante: as horas oferecidas antes disso (manhã sugerida) ficam de fora; quem quiser escolhe em "Outra hora" e vira emergencial.
+  const slots = releaseSlots(snapshot, now).filter((each) => !isEmergency(each.at));
   const [chosen, setChosen] = useState<string[]>(() => preset ?? candidates.filter((candidate) => !candidate.blocked).map((candidate) => candidate.task.id));
-  const firstSlot = presetAt ?? slots.find((slot) => slot.id === 'suggested')?.at ?? slots[0]?.at;
+  const firstSlot = presetAt ?? slots.find((slot) => slot.id === 'tonight')?.at ?? slots[0]?.at;
   const [slot, setSlot] = useState<Slot>(firstSlot ? 'pick' : 'other');
   const [pickedAt, setPickedAt] = useState<string | undefined>(firstSlot);
   const [dateTime, setDateTime] = useState(() => (firstSlot ? isoToZoned(firstSlot) : tonight(now)));
   const [override, setOverride] = useState('');
+  const [emergency, setEmergency] = useState(presetEmergency ?? '');
   const [target, setTarget] = useState<BranchFrom>({ environment: 'prod' });
   const [premortem, setPremortem] = useState<Premortem | undefined>(undefined);
   const [runbook, setRunbook] = useState<ReleaseRunbook | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const scheduledFor = slot === 'pick' ? (pickedAt && chosenTime(isoToZoned(pickedAt), now) ? pickedAt : null) : chosenTime(dateTime, now);
   const frozen = scheduledFor ? freezeReason(scheduledFor, snapshot.settings.releaseFreeze) : null;
-  const blocked = chosen.length === 0 || !scheduledFor || (frozen !== null && !override.trim()) || targetMissing(target);
+  // Produção antes das 18 h é subida emergencial: só com o motivo (Gestão de release, 18/12).
+  const urgent = scheduledFor ? isEmergency(scheduledFor) : false;
+  const blocked = chosen.length === 0 || !scheduledFor || (frozen !== null && !override.trim()) || (urgent && !emergency.trim()) || targetMissing(target);
   const name = releaseName(scheduledFor ? new Date(scheduledFor) : now);
   const watch = healthConfig(snapshot.variables);
   // A conferida da saúde só existe com alarmes ou logs da AWS configurados.
@@ -408,7 +424,16 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
     if (blocked || !scheduledFor) return;
     setBusy(true);
     try {
-      await api.createRelease({ taskIds: chosen, scheduledFor, ...(frozen ? { freezeOverride: override.trim() } : {}), ...targetOf(target), ...(premortem ? { premortem } : {}), ...(runbook ? { runbook } : {}) });
+      await api.createRelease({
+        taskIds: chosen,
+        scheduledFor,
+        ...(frozen ? { freezeOverride: override.trim() } : {}),
+        ...targetOf(target),
+        ...(premortem ? { premortem } : {}),
+        ...(runbook ? { runbook } : {}),
+        ...(pipelines?.length ? { pipelines } : {}),
+        ...(urgent ? { emergency: emergency.trim() } : {}),
+      });
       notify(s.scheduled(dayAndTime(scheduledFor, now).toLowerCase()));
       close();
     } finally {
@@ -459,6 +484,19 @@ export function ScheduleReleaseDialog({ taskIds: preset, scheduledFor: presetAt 
       <form id="schedule-release-form" onSubmit={submit} className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         <div className="flex min-w-0 flex-col gap-5">
           <p className="font-semibold">{s.heading}</p>
+          {urgent ? (
+            <div className="flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive-soft px-3 py-2.5" data-emergency>
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-destructive">
+                <Siren aria-hidden className="size-4" />
+                {t.agendar.emergency.badge}
+              </p>
+              <p className="text-caption text-foreground">{t.agendar.emergency.hint}</p>
+              <label className="flex flex-col gap-1 text-caption font-medium">
+                {t.agendar.emergency.reason}
+                <TextInput value={emergency} onChange={(event) => setEmergency(event.target.value)} />
+              </label>
+            </div>
+          ) : null}
           {/* Homologação também se agenda (pedido do João, 18/12): o caminho fica à mão, sem procurar. */}
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground" data-schedule-hml-link>
             <ShieldCheck aria-hidden className="size-4" />

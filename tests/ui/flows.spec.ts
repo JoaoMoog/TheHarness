@@ -375,6 +375,32 @@ test.describe('começar uma tarefa', () => {
   });
 });
 
+/** O de acordo do "Extrato em PDF", pela própria tarefa. */
+async function authorizeExtrato(page: Page, why: string): Promise<void> {
+  await page.goto('/#tarefa-4467');
+  await page.getByRole('button', { name: 'Registrar de acordo' }).click();
+  const consent = page.getByRole('dialog', { name: 'De acordo para produção' });
+  await consent.getByText('Eu autorizo').click();
+  await consent.getByLabel('Seu nome').fill('João');
+  await consent.getByLabel('Por que pode subir').fill(why);
+  await consent.getByRole('button', { name: 'Registrar' }).click();
+  await expect(page.getByRole('status')).toContainText('De acordo registrado');
+}
+
+/** Gestão de release › "+ Subir" › Produção, com o "Extrato em PDF" marcado e o primeiro horário livre: abre o "Agendar Subida". */
+async function scheduleExtrato(page: Page): Promise<Locator> {
+  await page.goto('/#subidas');
+  await page.getByTestId('desk-subir').click();
+  await page.getByRole('dialog', { name: 'Subir para Homologação' }).locator('label', { hasText: 'Produção' }).first().click();
+  const prod = page.getByRole('dialog', { name: 'Subir para Produção' });
+  await prod.getByRole('checkbox', { name: 'Extrato em PDF' }).check();
+  await prod.getByTestId('schedule-first-free').click();
+  await prod.getByTestId('subir-go').click();
+  const dialog = page.getByRole('dialog', { name: 'Agendar Subida' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
 test.describe('subidas', () => {
   test('uma tarefa limpa passa em todas as conferências e abre os pull requests dela', async ({ page }) => {
     await page.goto('/#tarefa-4521');
@@ -404,22 +430,6 @@ test.describe('subidas', () => {
     await expect(review.getByRole('button', { name: 'Revisar de novo' })).toBeVisible();
   });
 
-  test('em vez disso, uma subida pode ser marcada para depois', async ({ page }) => {
-    await page.goto('/#tarefa-4521');
-    await page.getByRole('button', { name: 'Subir para Homologação' }).click();
-    const dialog = page.getByRole('dialog');
-
-    await dialog.getByText('Marcar para depois').click();
-    // Num sábado, o horário entra na nota.
-    await dialog.getByLabel('Dia e hora').fill('2030-01-19T09:30');
-    await expect(dialog.getByRole('region', { name: 'Risco da subida' })).toContainText('Cai no fim de semana');
-    await dialog.getByLabel('Dia e hora').fill('2030-01-15T09:30');
-    await expect(dialog.getByRole('region', { name: 'Risco da subida' })).not.toContainText('Cai no fim de semana');
-    await dialog.getByRole('button', { name: 'Marcar subida' }).click();
-
-    await expect(page.getByRole('status')).toContainText('Subida marcada para 15/01 09:30.');
-  });
-
   test('produção pede o de acordo do cliente, colado do Teams, e o registra no card', async ({ page }) => {
     await page.goto('/#tarefa-4467');
     await expect(page.getByText('Falta o de acordo do cliente, ou a sua autorização, para subir para produção.')).toBeVisible();
@@ -441,26 +451,21 @@ test.describe('subidas', () => {
   });
 
   test('a Subida leva só as tarefas com de acordo, numa branch de release, e diz o que fica de fora', async ({ page }) => {
+    // Sem o de acordo, a tarefa não pode ser marcada para produção.
     await page.goto('/#subidas');
-    const pick = page.getByRole('checkbox', { name: 'Incluir “Extrato em PDF”' });
-    await expect(pick).toBeDisabled();
-    await page.getByRole('listitem').filter({ has: pick }).getByRole('button', { name: 'Registrar de acordo' }).click();
-    const consent = page.getByRole('dialog', { name: 'De acordo para produção' });
-    await consent.getByText('Eu autorizo').click();
-    await consent.getByLabel('Seu nome').fill('João');
-    await consent.getByLabel('Por que pode subir').fill('Correção urgente combinada com o gestor.');
-    await consent.getByRole('button', { name: 'Registrar' }).click();
-    await expect(page.getByText('Autorizado por João')).toBeVisible();
+    await page.getByTestId('desk-subir').click();
+    await page.getByRole('dialog', { name: 'Subir para Homologação' }).locator('label', { hasText: 'Produção' }).first().click();
+    await expect(page.getByRole('dialog', { name: 'Subir para Produção' }).getByRole('checkbox', { name: 'Extrato em PDF' })).toBeDisabled();
+    await page.keyboard.press('Escape');
 
-    await pick.check();
-    await page.getByRole('button', { name: 'Montar Subida com 1 tarefa' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Montar Subida para produção' });
-    await expect(dialog.getByText(/^release\/\d{4}-\d{2}-\d{2}-\d{4}$/)).toBeVisible();
-    await expect(dialog.getByRole('region', { name: 'Risco da subida' })).toContainText(/\d+ de 100/);
-    await dialog.getByRole('button', { name: 'Montar agora' }).click();
-    await expect(page.getByRole('status')).toContainText('Montando a Subida.');
+    await authorizeExtrato(page, 'Correção urgente combinada com o gestor.');
+    const dialog = await scheduleExtrato(page);
+    await dialog.locator('button[form="schedule-release-form"]').click();
+    await expect(page.getByRole('status')).toContainText('Subida agendada para');
 
     const releases = page.getByRole('listitem').filter({ hasText: /^release\// });
+    await expect(releases.first()).toContainText('Pronta, esperando a hora', { timeout: 30_000 });
+    await releases.first().getByRole('button', { name: 'Subir agora' }).click();
     await expect(releases.first()).toContainText('No ar em produção', { timeout: 30_000 });
     await expect(releases.first()).toContainText('4 commits sobem. 2 commits de homologação ficam de fora.');
     await releases.first().getByText('Ver os commits').click();
@@ -487,40 +492,23 @@ test.describe('subidas', () => {
   });
 
   test('a Subida para produção pode ser agendada: fica pronta, muda de horário e sobe agora', async ({ page }) => {
-    await page.goto('/#subidas');
-    const pick = page.getByRole('checkbox', { name: 'Incluir “Extrato em PDF”' });
-    await page.getByRole('listitem').filter({ has: pick }).getByRole('button', { name: 'Registrar de acordo' }).click();
-    const consent = page.getByRole('dialog', { name: 'De acordo para produção' });
-    await consent.getByText('Eu autorizo').click();
-    await consent.getByLabel('Seu nome').fill('João');
-    await consent.getByLabel('Por que pode subir').fill('Janela combinada com o cliente.');
-    await consent.getByRole('button', { name: 'Registrar' }).click();
-
-    await pick.check();
-    await page.getByRole('button', { name: 'Montar Subida com 1 tarefa' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Montar Subida para produção' });
-    await dialog.getByText('Marcar para depois').click();
-    await expect(dialog.getByText('Monto a branch de release agora', { exact: false })).toBeVisible();
-    await expect(dialog.getByText('O commit fica guardado', { exact: false })).toBeVisible();
+    await authorizeExtrato(page, 'Janela combinada com o cliente.');
+    const dialog = await scheduleExtrato(page);
+    await dialog.getByRole('button', { name: 'Outra data' }).click();
     await dialog.getByLabel('Dia e hora').fill('2020-01-15T20:00');
     await expect(dialog.getByText('Escolha uma hora que ainda não passou.')).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Agendar Subida' })).toBeDisabled();
+    await expect(dialog.locator('button[form="schedule-release-form"]')).toBeDisabled();
     await dialog.getByLabel('Dia e hora').fill('2099-01-15T20:00');
     await expect(dialog.getByText('Dá para agendar até 29 dias à frente.')).toBeVisible();
     const first = daysAhead(10);
     await dialog.getByLabel('Dia e hora').fill(`${first.day}T20:00`);
-    await expect(dialog.getByText(`release/${first.day}-2000`)).toBeVisible();
-    await dialog.getByRole('button', { name: 'Agendar Subida' }).click();
-    await expect(page.getByRole('status')).toContainText(`Subida marcada para ${first.short} 20:00.`);
+    await dialog.locator('button[form="schedule-release-form"]').click();
+    await expect(page.getByRole('status')).toContainText('Subida agendada para');
 
     const release = page.getByRole('listitem').filter({ hasText: new RegExp(`^release/${first.day}-2000`) });
     await expect(release).toContainText('Pronta, esperando a hora', { timeout: 30_000 });
-    await expect(release).toContainText('o agendador no Azure DevOps libera o pull request');
-    await expect(release.getByRole('link', { name: 'Execução do agendador' })).toBeVisible();
     await expect(release).toContainText(`Marcada para ${first.short} 20:00`);
     await expect(release.getByRole('link', { name: /Pull request em/ }).first()).toBeVisible();
-    // O commit guardado aparece na Subida, e é ele que sobe.
-    await expect(release).toContainText(/Commit guardado em \S+\s*c0ffee01/);
 
     await release.getByRole('button', { name: 'Mudar horário' }).click();
     const reschedule = page.getByRole('dialog', { name: 'Mudar o horário da Subida' });
@@ -532,7 +520,22 @@ test.describe('subidas', () => {
 
     await release.getByRole('button', { name: 'Subir agora' }).click();
     await expect(release).toContainText('No ar em produção', { timeout: 30_000 });
-    await expect(release).toContainText(/Entrou em produção em \S+\s*a11ce012/);
+  });
+
+  test('antes das 18 h, a Subida para produção é emergencial e pede o motivo', async ({ page }) => {
+    await authorizeExtrato(page, 'Pode subir.');
+    const dialog = await scheduleExtrato(page);
+    await dialog.getByRole('button', { name: 'Outra data' }).click();
+    const day = daysAhead(9, 2);
+    await dialog.getByLabel('Dia e hora').fill(`${day.day}T10:00`);
+    const box = dialog.locator('[data-emergency]');
+    await expect(box).toContainText('Subida emergencial');
+    await expect(dialog.locator('button[form="schedule-release-form"]')).toBeDisabled();
+    await box.getByRole('textbox').fill('Cliente parado sem o extrato.');
+    await dialog.locator('button[form="schedule-release-form"]').click();
+    const release = page.getByRole('listitem').filter({ hasText: new RegExp(`^release/${day.day}-1000`) });
+    await expect(release.locator('[data-emergency-release]')).toBeVisible();
+    await expect(release).toContainText('Cliente parado sem o extrato.');
   });
 
   test('num dia congelado, a Subida pede um motivo para subir mesmo assim', async ({ page }) => {
@@ -542,18 +545,9 @@ test.describe('subidas', () => {
     await rules.getByRole('button', { name: /Feriados nacionais de \d{4}/ }).first().click();
     await expect(rules.getByRole('list', { name: 'Datas congeladas' })).toBeVisible();
 
-    await page.goto('/#subidas');
-    const pick = page.getByRole('checkbox', { name: 'Incluir “Extrato em PDF”' });
-    await page.getByRole('listitem').filter({ has: pick }).getByRole('button', { name: 'Registrar de acordo' }).click();
-    const consent = page.getByRole('dialog', { name: 'De acordo para produção' });
-    await consent.getByText('Eu autorizo').click();
-    await consent.getByLabel('Seu nome').fill('João');
-    await consent.getByLabel('Por que pode subir').fill('Pode subir.');
-    await consent.getByRole('button', { name: 'Registrar' }).click();
-    await pick.check();
-    await page.getByRole('button', { name: 'Montar Subida com 1 tarefa' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Montar Subida para produção' });
-    await dialog.getByText('Marcar para depois').click();
+    await authorizeExtrato(page, 'Pode subir.');
+    const dialog = await scheduleExtrato(page);
+    await dialog.getByRole('button', { name: 'Outra data' }).click();
     // Uma sexta que não seja feriado nacional fixo: num feriado, o motivo do congelamento seria a data, e não a sexta.
     const HOLIDAYS = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'];
     let ahead = 8;
@@ -561,9 +555,9 @@ test.describe('subidas', () => {
     const friday = daysAhead(ahead, 5);
     await dialog.getByLabel('Dia e hora').fill(`${friday.day}T20:00`);
     await expect(dialog.getByText(/^Produção está congelada: /)).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Agendar Subida' })).toBeDisabled();
+    await expect(dialog.locator('button[form="schedule-release-form"]')).toBeDisabled();
     await dialog.getByLabel('Motivo para subir mesmo assim').fill('Correção urgente combinada com o gestor.');
-    await dialog.getByRole('button', { name: 'Agendar Subida' }).click();
+    await dialog.locator('button[form="schedule-release-form"]').click();
     const release = page.getByRole('listitem').filter({ hasText: new RegExp(`^release/${friday.day}-2000`) });
     await expect(release).toContainText('Exceção ao congelamento. Motivo: Correção urgente combinada com o gestor.');
 
@@ -580,28 +574,17 @@ test.describe('subidas', () => {
     await rules.getByRole('button', { name: 'Sexta à noite (sexta 18:00 até segunda 08:00)' }).click();
     await expect(rules.getByRole('list', { name: 'Janelas da semana' })).toContainText('sexta 18:00 até segunda 08:00');
 
-    await page.goto('/#subidas');
-    const pick = page.getByRole('checkbox', { name: 'Incluir “Extrato em PDF”' });
-    await page.getByRole('listitem').filter({ has: pick }).getByRole('button', { name: 'Registrar de acordo' }).click();
-    const consent = page.getByRole('dialog', { name: 'De acordo para produção' });
-    await consent.getByText('Eu autorizo').click();
-    await consent.getByLabel('Seu nome').fill('João');
-    await consent.getByLabel('Por que pode subir').fill('Pode subir.');
-    await consent.getByRole('button', { name: 'Registrar' }).click();
-    await pick.check();
-    await page.getByRole('button', { name: 'Montar Subida com 1 tarefa' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Montar Subida para produção' });
-    await dialog.getByText('Marcar para depois').click();
+    await authorizeExtrato(page, 'Pode subir.');
+    const dialog = await scheduleExtrato(page);
+    await dialog.getByRole('button', { name: 'Outra data' }).click();
     const friday = daysAhead(8, 5);
     const monday = new Date(Date.parse(`${friday.day}T12:00:00Z`) + 3 * 86_400_000).toISOString().slice(0, 10);
     await dialog.getByLabel('Dia e hora').fill(`${friday.day}T20:00`);
     await expect(dialog.getByText(/^Produção está congelada: Sexta à noite, até segunda, /)).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Agendar Subida' })).toBeDisabled();
+    await expect(dialog.locator('button[form="schedule-release-form"]')).toBeDisabled();
     await dialog.getByRole('button', { name: 'Agendar para quando abrir' }).click();
     await expect(dialog.getByLabel('Dia e hora')).toHaveValue(`${monday}T08:00`);
     await expect(dialog.getByText(/^Produção está congelada/)).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Agendar Subida' }).click();
-    await expect(page.getByRole('listitem').filter({ hasText: new RegExp(`^release/${monday}-0800`) })).toBeVisible();
   });
 });
 

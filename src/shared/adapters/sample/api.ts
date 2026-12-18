@@ -581,9 +581,15 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     updateTask(taskId, (task) => ({ ...task, promotions: { ...task.promotions, [environment]: promotion } }));
   }
 
-  async function runPipelineHere({ pipelineId, branch, upToStageId, taskId }: RunPipelineInput): Promise<PipelineRun> {
+  async function runPipelineHere({ pipelineId, branch, upToStageId, taskId, skipStageIds }: RunPipelineInput): Promise<PipelineRun> {
     const pipeline = snapshot.pipelines.find((candidate) => candidate.id === pipelineId);
     if (!pipeline) throw new Error(`Unknown pipeline "${pipelineId}".`);
+    const skipped = new Set(skipStageIds ?? []);
+    const states = initialStageStates(pipeline, upToStageId);
+    for (const id of skipped) if (states[id]) states[id] = 'skipped';
+    const first = pipeline.stages.find((stage) => states[stage.id] === 'waiting' || states[stage.id] === 'running');
+    for (const stage of pipeline.stages) if (states[stage.id] === 'running' && stage.id !== first?.id) states[stage.id] = 'waiting';
+    if (first) states[first.id] = 'running';
     const run: PipelineRun = {
       id: nextId('run'),
       pipelineId,
@@ -592,7 +598,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       startedAt: stamp(),
       startedBy: 'Você',
       status: 'running',
-      stages: initialStageStates(pipeline, upToStageId),
+      stages: states,
       taskId,
     };
     update({ runs: [run, ...snapshot.runs] });
@@ -881,7 +887,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     findDeadBranches: () => branchHealth.findDeadBranches(),
     askDeleteBranches: (input) => branchHealth.askDeleteBranches(input),
 
-    async promote({ taskId, environment, scheduledFor, noticeOverride, queue }: PromoteInput) {
+    async promote({ taskId, environment, scheduledFor, noticeOverride, queue, pipelines }: PromoteInput) {
+      if (pipelines) setPromotion(taskId, environment, { ...findTask(taskId).promotions[environment], pipelines });
       // A fila da homologação: com alguém na frente, espera; na vez, o ensaio da junção decide se sobe.
       if (queue && environment === 'hml' && !scheduledFor) {
         const at = stamp();
@@ -912,13 +919,13 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       const kept = findTask(taskId).promotions[environment].noticeOverride;
       const override = kept ? { noticeOverride: kept } : {};
       if (scheduledFor) {
-        setPromotion(taskId, environment, { status: 'scheduled', scheduledFor, ...override });
+        setPromotion(taskId, environment, { status: 'scheduled', scheduledFor, ...override, ...(pipelines ? { pipelines } : {}) });
         updateTask(taskId, (task) => withHistory(task, `Subida para ${where} agendada.`));
         return;
       }
       const pullRequestId = 9900 + snapshot.tasks.length + ++sequence;
       // O exemplo mostra a revisão da IA já feita, com pontos de atenção que não seguram a subida.
-      setPromotion(taskId, environment, { status: 'pr-open', pullRequestId, updatedAt: stamp(), aiReview: sampleReview(stamp()), ...override });
+      setPromotion(taskId, environment, { status: 'pr-open', pullRequestId, updatedAt: stamp(), aiReview: sampleReview(stamp()), ...override, ...(pipelines ? { pipelines } : {}) });
       updateTask(taskId, (task) => withHistory(task, `Pull Request para ${where} aberto.`));
     },
 
@@ -974,6 +981,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       return created;
     },
 
+    acceptReleaseGuard: release.acceptReleaseGuard,
     cancelRelease: release.cancelRelease,
 
     async rollbackRelease(releaseId) {

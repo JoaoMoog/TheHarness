@@ -18,6 +18,30 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.116.0',
+    items: [
+      {
+        title: 'Gestão de release: tudo o que sobe numa tela',
+        text: 'Subidas, Entregas e Ambientes viraram um lugar só no menu. No alto, a linha vermelha diz o que ainda não pode ir para produção; embaixo, quatro colunas de bater o olho: Entrando, Homologando, Pronto e Vai subir. Clique num card para ver o caminho dele (card, branch, PR, pipeline, ambiente) e o próximo passo.',
+        go: { label: 'Abrir a Gestão de release', to: { screen: 'schedule' } },
+      },
+      {
+        title: '"+ Subir": branch, pipeline e etapas',
+        text: 'Escolha para onde, a branch (da tarefa ou qualquer outra), a pipeline e as etapas que rodam. Homologação já vem até a etapa de homologação e sobe na hora, sem horário. Produção sobe das 18 h em diante; antes disso a Subida fica marcada como emergencial e pede o motivo.',
+        go: { label: 'Abrir a Gestão de release', to: { screen: 'schedule' } },
+      },
+      {
+        title: 'Só sobe o que deve',
+        text: 'Ao montar a Subida, o Maestro confere cada commit: merge vindo de homologação, card que não está na Subida ou tarefa sem de acordo seguram a Subida até você ver e aceitar com um motivo.',
+      },
+      {
+        title: 'Pipelines ficou separado',
+        text: 'O lugar Pipelines continua no menu, com a última execução de cada uma. As bibliotecas, os ambientes de teste por PR, o histórico e as branches mortas estão nas partes da Gestão de release.',
+        go: { label: 'Ver Pipelines', to: { screen: 'pipelines' } },
+      },
+    ],
+  },
+  {
     version: '0.115.0',
     items: [
       {
@@ -1791,8 +1815,8 @@ export const whatsNewTexts = {
   places: {
     room: 'Na Sala',
     tasks: 'Em Tarefas',
-    schedule: 'Em Agendar subidas',
-    delivery: 'Em Entregas',
+    schedule: 'Em Gestão de release',
+    delivery: 'Em Pipelines',
     intelligence: 'Em Inteligência',
     settings: 'Em Ajustes',
     everywhere: 'Em todo o app',

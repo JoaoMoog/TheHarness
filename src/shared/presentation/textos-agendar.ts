@@ -1,19 +1,112 @@
 import type { NotReady, ScheduleTarget, SlotState } from '../domain/delivery/schedule-slots';
 
 /**
- * As palavras de Agendar subidas (`t.agendar`, 0.103.0): um lugar próprio no
- * menu para marcar subidas. Três passos curtos (para onde, o quê, quando) e
- * cada horário diz se dá.
+ * As palavras da Gestão de release (`t.agendar`; era "Agendar subidas" na
+ * 0.105.0). Para onde, a branch, a pipeline e as etapas, os agentes antes de
+ * subir e, em produção, o horário (antes das 18 h é emergencial).
  */
 export const agendarTexts = {
-  title: 'Agendar subidas',
-  intro: 'Escolha para onde, o que sobe e um horário. Cada horário mostra se dá para subir.',
-  steps: { target: 'Para onde', what: 'O que sobe', when: 'Quando' },
+  title: 'Gestão de release',
+  intro: 'Escolha para onde, a branch, a pipeline e as etapas. Homologação sobe na hora; produção, a partir das 18 h.',
+  steps: { target: 'Para onde', what: 'O que sobe', pipeline: 'Pipeline e etapas', agents: 'Os agentes antes de subir', when: 'Quando' },
   targets: { hml: 'Homologação', prod: 'Produção' } satisfies Record<ScheduleTarget, string>,
   targetHint: {
-    hml: 'Uma tarefa por vez. Depois de marcar, ela entra sozinha na hora, com as conferências de sempre.',
-    prod: 'As tarefas com de acordo viram uma Subida, com passo a passo e o pacote do banco.',
+    hml: 'Sobe na hora, sem marcar horário. A pipeline já vem até a etapa que publica em homologação.',
+    prod: 'As tarefas com de acordo viram uma Subida. Sobe a partir das 18 h; antes disso é emergencial.',
   } satisfies Record<ScheduleTarget, string>,
+  branch: {
+    tasks: 'Branch de uma tarefa',
+    other: 'Outra branch',
+    otherHint: 'Sem tarefa: roda só a pipeline nesta branch, sem o ensaio da junção.',
+    placeholder: 'feature/1234-nome',
+    repository: 'Repositório',
+  },
+  pipeline: {
+    label: 'Pipeline',
+    none: 'Este repositório não tem pipeline no Maestro.',
+    pickBranch: 'Escolha a branch para ver a pipeline.',
+    hint: {
+      hml: 'Já vem até a etapa que publica em homologação. Clique numa etapa para tirar ou pôr.',
+      prod: 'Já vem sem os deploys dos outros ambientes. Clique numa etapa para tirar ou pôr.',
+    } satisfies Record<ScheduleTarget, string>,
+    reset: 'Voltar ao padrão',
+    on: 'roda',
+    off: 'fica de fora',
+    stage: (label: string, state: string) => `${label}: ${state}`,
+    empty: 'Escolha ao menos uma etapa.',
+    noDeploy: (where: string) => `Nenhuma etapa escolhida publica em ${where}. Dá para seguir, mas confira.`,
+  },
+  agents: {
+    intro: 'O agente ensaia a junção com a homologação (dá conflito?) e confere se os testes pegam defeitos. Cada passo fica registrado na tarefa.',
+    free: 'Sem tarefa o ensaio não roda: a pipeline sobe a branch como está.',
+    now: 'Agora na homologação',
+    clear: 'Ninguém homologando agora.',
+  },
+  go: {
+    hml: 'Subir para homologação',
+    free: 'Rodar a pipeline',
+  },
+  started: {
+    hml: 'Subindo para homologação. O ensaio da junção roda antes; acompanhe embaixo.',
+    free: (branch: string) => `Pipeline rodando em ${branch}.`,
+    failed: 'Não deu para subir agora.',
+  },
+  emergency: {
+    badge: 'Subida emergencial',
+    hint: 'Produção sobe a partir das 18 h. Antes disso só em emergência: diga o motivo, ele fica registrado na Subida.',
+    reason: 'Motivo da emergência',
+    need: 'Diga o motivo da subida emergencial.',
+  },
+  track: {
+    title: 'Em homologação',
+    none: 'Nenhuma tarefa sua em homologação agora.',
+    steps: { pr: 'Pull request', pipeline: 'Pipeline', rehearsal: 'Ensaio', consent: 'De acordo' },
+    waiting: 'Esperando o de acordo',
+    toProd: 'Agendar para produção',
+  },
+  desk: {
+    lanes: { queue: 'Entrando', testing: 'Homologando', consent: 'Pronto', scheduled: 'Vai subir' },
+    laneHint: {
+      queue: 'Indo para homologação: fila, ensaio, PR ou pipeline.',
+      testing: 'Na branch de homologação, esperando o de acordo.',
+      consent: 'Com de acordo: pode ir na próxima Subida.',
+      scheduled: 'Subidas de produção marcadas ou subindo agora.',
+    },
+    guardWaiting: (count: number) => (count === 1 ? '1 na homologação sem de acordo' : `${count} na homologação sem de acordo`),
+    guardNoCard: (count: number) => (count === 1 ? '1 sem card' : `${count} sem card`),
+    guardTail: 'ficam fora da próxima Subida. Na Subida só vão os commits dos cards com de acordo.',
+    guardOk: 'Tudo na homologação tem card. Na Subida só vão os commits dos cards com de acordo.',
+    subir: 'Subir',
+    calendar: 'Calendário',
+    pick: 'Clique num card do quadro para ver o caminho dele e o próximo passo.',
+    trail: { card: (id: number) => `Card #${id}`, noCard: 'Sem card', pr: (repo: string, id: number) => `PR ${id} · ${repo}`, pipeline: (name: string) => `Pipeline ${name}` },
+    next: {
+      toHml: 'Subir para homologação',
+      consent: 'Registrar de acordo',
+      toProd: 'Agendar para produção',
+      open: 'Abrir a tarefa',
+      release: 'Ver a Subida',
+    },
+    folds: { releases: 'Subidas', calendar: 'Calendário e agenda', prEnvironments: 'Ambientes de teste por PR', libraries: 'Bibliotecas', history: 'Histórico dos ambientes', dead: 'Branches mortas' },
+  },
+  guard: {
+    title: 'Conferência do que vai',
+    hint: 'O agente compara a release com produção, commit por commit, e segura o que não devia ir.',
+    held: (count: number) => (count === 1 ? 'A conferência achou 1 commit que não devia ir. A Subida espera você.' : `A conferência achou ${count} commits que não deviam ir. A Subida espera você.`),
+    clean: 'Conferido: só vão commits dos cards com de acordo.',
+    finding: {
+      envMerge: (subject: string) => `Traz a homologação junto: "${subject}"`,
+      otherCard: (card: number, subject: string) => `É do card #${card}, que não está nesta Subida: "${subject}"`,
+      noConsent: (title: string) => `Sem de acordo: ${title}`,
+    },
+    accept: 'Seguir assim',
+    reason: 'Por que seguir assim',
+    accepted: (reason: string) => `Liberado por você: ${reason}`,
+    history: (name: string, reason: string) => `Conferência da Subida ${name} liberada: ${reason}`,
+  },
+  history: {
+    emergency: (name: string, reason: string) => `Subida emergencial ${name} marcada: ${reason}`,
+  },
   none: {
     hml: 'Nenhuma tarefa esperando para entrar em homologação.',
     prod: 'Nenhuma tarefa em homologação esperando produção.',
@@ -59,6 +152,7 @@ export const agendarTexts = {
   schedule: 'Agendar',
   scheduleCount: (count: number) => (count === 1 ? 'Agendar 1 tarefa' : `Agendar ${count} tarefas`),
   needChoice: 'Escolha o que sobe e um horário.',
+  needBranch: 'Escolha a branch.',
   upcoming: 'Já marcado',
   upcomingNone: 'Nada marcado nos próximos dias.',
   upcomingRelease: (count: number) => (count === 1 ? 'Subida · 1 tarefa' : `Subida · ${count} tarefas`),

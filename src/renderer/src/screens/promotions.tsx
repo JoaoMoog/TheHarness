@@ -1,87 +1,28 @@
-import { CalendarClock, Presentation } from 'lucide-react';
+import { CalendarClock } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { ENVIRONMENT_ORDER } from '@shared/domain/model';
-import type { EnvironmentId, PromotionStatus, Release, ReleaseStatus, Task } from '@shared/domain/model';
-import { RELEASE_CANCELABLE, RELEASE_RESCHEDULABLE, releaseCandidates, releaseCounts } from '@shared/domain/delivery/release';
+import type { Release, ReleaseStatus } from '@shared/domain/model';
+import { RELEASE_CANCELABLE, RELEASE_RESCHEDULABLE, releaseCounts } from '@shared/domain/delivery/release';
 import { freezeReason } from '@shared/domain/delivery/freeze';
 import { dayAndTime } from '@shared/presentation/format/dates';
 import { upcomingPromotions } from '@shared/domain/tasks/overview';
-import { nextAction, routeOptionsOf } from '@shared/domain/tasks/route';
 import { taskRoute } from '@shared/contracts/routes';
-import { Button, Code, Disclosure, EmptyNote, Panel, PanelHeader, Pill, ScreenHeader } from '@/components/kit';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Button, Code, Disclosure, EmptyNote, Panel, PanelHeader, Pill } from '@/components/kit';
 import { RollbackDatabase } from '@/components/db-revert';
 import { ReleaseDiagnosisView } from '@/components/release-diagnosis';
 import { ReleaseHealthView } from '@/components/release-health';
 import { Explain } from '@/components/explain';
-import { ReleasePlanPanel } from '@/components/release-plan';
-import { ReleaseBoardView } from '@/components/release-board';
-import { DeadBranchesPanel } from '@/components/dead-branches';
+import { GuardFindings } from '@/components/release-desk';
 import { ReleaseNotesView } from '@/components/release-notes';
 import type { Tone } from '@/components/kit';
-import { useApp, useSystemFilter } from '@/lib/app';
+import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
-import { EmptyState, HelpTip } from '@/components/help';
+import { EmptyState } from '@/components/help';
 import { askData } from '@/components/chat/ask-about';
 import { t } from '@/textos';
-import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 
-const STATUS_TONE: Record<PromotionStatus, Tone> = {
-  'not-started': 'neutral',
-  scheduled: 'neutral',
-  reviewing: 'info',
-  'review-blocked': 'danger',
-  'pr-open': 'warn',
-  'waiting-pipeline': 'warn',
-  'pipeline-running': 'info',
-  'pipeline-failed': 'danger',
-  live: 'ok',
-};
 
-/** Como uma tarefa aparece num ambiente. */
-function Cell({ task, environment, now }: { task: Task; environment: EnvironmentId; now: Date }): ReactNode {
-  const promotion = task.promotions[environment];
-
-  if (promotion.status === 'not-started') {
-    return (
-      <span className="text-muted-foreground">
-        <span aria-hidden>—</span>
-        <span className="sr-only">{t.promotionStatus['not-started']}</span>
-      </span>
-    );
-  }
-  if (promotion.status === 'scheduled' && promotion.scheduledFor) {
-    return (
-      <Pill tone="neutral" icon={<CalendarClock aria-hidden className="size-3.5 text-muted-foreground" />}>
-        {dayAndTime(promotion.scheduledFor, now)}
-      </Pill>
-    );
-  }
-
-  const client =
-    environment === 'hml' && promotion.status === 'live'
-      ? { waiting: t.promotions.clientTesting, approved: t.promotions.clientApproved, rejected: t.promotions.clientRejected, 'not-sent': null }[
-          task.clientValidation
-        ]
-      : null;
-
-  // O que a revisão da IA disse, enquanto o pull request está aberto.
-  const review =
-    promotion.aiReview?.status === 'done' && promotion.aiReview.verdict && (promotion.status === 'pr-open' || promotion.status === 'review-blocked')
-      ? `${t.prReview.commentTitle}: ${t.prReview.verdict[promotion.aiReview.verdict].toLowerCase()}`
-      : null;
-
-  return (
-    <span className="flex flex-col items-start gap-1">
-      <Pill tone={STATUS_TONE[promotion.status]}>{t.promotionStatus[promotion.status]}</Pill>
-      {review ? <span className="text-caption text-muted-foreground">{review}</span> : null}
-      {client ? <span className="text-caption text-muted-foreground">{client}</span> : null}
-    </span>
-  );
-}
-
-function Agenda(): ReactNode {
+export function Agenda(): ReactNode {
   const { snapshot, now, systemId, open, features } = useApp();
   const upcoming = upcomingPromotions(snapshot, systemId);
   return (
@@ -118,71 +59,6 @@ function Agenda(): ReactNode {
   );
 }
 
-function Board(): ReactNode {
-  const { snapshot, now, open, features } = useApp();
-  const inSystem = useSystemFilter();
-  const route = routeOptionsOf(features);
-  const tasks = snapshot.tasks.filter((task) => inSystem(task.systemId) && task.stage !== 'todo' && task.stage !== 'done');
-  const headingId = 'promotions-table';
-
-  return (
-    <Panel>
-      <PanelHeader title={t.promotions.table} id={headingId} />
-      {tasks.length === 0 ? (
-        <EmptyNote>{t.promotions.empty}</EmptyNote>
-      ) : (
-        // Uma tabela larga rola dentro da própria moldura; a página nunca rola para o lado.
-        <div tabIndex={0} role="region" aria-labelledby={headingId} className="relative overflow-x-auto pb-2">
-          <Table className="min-w-[46rem] text-left">
-            <TableHeader>
-              <TableRow className="text-caption text-muted-foreground hover:bg-transparent">
-                <th scope="col" className="px-5 py-2.5 font-medium">
-                  {t.promotions.task}
-                </th>
-                {ENVIRONMENT_ORDER.map((environment) => (
-                  <th key={environment} scope="col" className="px-3 py-2.5 font-medium">
-                    {t.environment[environment]}
-                  </th>
-                ))}
-                <td className="px-5 py-2.5" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {tasks.map((task) => {
-                const action = nextAction(task, route);
-                return (
-                  <TableRow key={task.id} className="align-top">
-                    <th scope="row" className="px-5 py-3.5 font-normal">
-                      <a href={hrefFor(taskRoute(task))} className="group flex flex-col gap-0.5">
-                        <span className="font-medium group-hover:underline">{task.title}</span>
-                        {task.cardId === undefined ? null : <Code className="text-muted-foreground">{task.cardId}</Code>}
-                      </a>
-                    </th>
-                    {ENVIRONMENT_ORDER.map((environment) => (
-                      <td key={environment} className="px-3 py-3.5">
-                        <Cell task={task} environment={environment} now={now} />
-                      </td>
-                    ))}
-                    <td className="px-5 py-3 text-right">
-                      {action.kind === 'promote' ? (
-                        <Button
-                          size="sm"
-                          onClick={() => open({ kind: 'promote', taskId: task.id, environment: action.environment })}
-                        >
-                          {t.tasks.action.promote(t.environment[action.environment])}
-                        </Button>
-                      ) : null}
-                    </td>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-    </Panel>
-  );
-}
 
 const RELEASE_TONE: Record<ReleaseStatus, Tone> = {
   scheduled: 'neutral',
@@ -198,72 +74,6 @@ const RELEASE_TONE: Record<ReleaseStatus, Tone> = {
   failed: 'danger',
   canceled: 'neutral',
 };
-
-/** O que pode subir para produção, com o de acordo de cada uma, para montar a Subida. */
-function ReleaseCandidates(): ReactNode {
-  const { snapshot, systemId, open } = useApp();
-  const candidates = releaseCandidates(snapshot, systemId);
-  const [chosen, setChosen] = useState<string[]>([]);
-  const r = t.release;
-  const ready = candidates.filter((candidate) => !candidate.blocked).map((candidate) => candidate.task.id);
-  const picked = chosen.filter((id) => ready.includes(id));
-
-  return (
-    <Panel>
-      <PanelHeader title={r.title} />
-      <p className="px-5 pb-3 text-muted-foreground">{r.intro}</p>
-      {candidates.length === 0 ? (
-        <EmptyNote>{r.empty}</EmptyNote>
-      ) : (
-        <>
-          <ul className="divide-y divide-border border-t border-border">
-            {candidates.map(({ task, blocked }) => {
-              const id = `release-pick-${task.id}`;
-              return (
-                <li key={task.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-                  <Checkbox
-                    id={id}
-                    aria-label={r.choose(task.title)}
-                    disabled={Boolean(blocked)}
-                    checked={picked.includes(task.id)}
-                    onCheckedChange={(on) => setChosen((current) => (on === true ? [...current, task.id] : current.filter((each) => each !== task.id)))}
-                  />
-                  <a href={hrefFor(taskRoute(task))} className="group flex min-w-0 flex-1 basis-56 flex-col">
-                    <span className="truncate font-medium group-hover:underline">{task.title}</span>
-                    {task.cardId === undefined ? null : <Code className="text-muted-foreground">{task.cardId}</Code>}
-                  </a>
-                  <span className="flex flex-wrap items-center gap-2">
-                    {blocked === 'in-release' ? (
-                      <Pill tone="info">{r.inRelease}</Pill>
-                    ) : blocked === 'no-branch' ? (
-                      <Pill tone="warn">{r.noBranch}</Pill>
-                    ) : task.consent ? (
-                      <Pill tone="ok">{r.consentBy(task.consent.kind, task.consent.by)}</Pill>
-                    ) : (
-                      <Pill tone="warn">{r.noConsent}</Pill>
-                    )}
-                    {blocked === 'in-release' || blocked === 'no-branch' ? null : (
-                      <Button size="sm" variant={task.consent ? 'ghost' : 'secondary'} onClick={() => open({ kind: 'consent', taskId: task.id })}>
-                        {task.consent ? r.changeConsent : r.recordConsent}
-                      </Button>
-                    )}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-5 py-3">
-            {/* O botão parado diz por quê: sem isso, ninguém sabe o que falta. */}
-            {picked.length === 0 ? <p className="text-caption text-muted-foreground">{r.buildHint}</p> : null}
-            <Button variant="primary" disabled={picked.length === 0} onClick={() => open({ kind: 'release', taskIds: picked })}>
-              {r.build(picked.length)}
-            </Button>
-          </div>
-        </>
-      )}
-    </Panel>
-  );
-}
 
 const ROLLBACK_TONE: Record<NonNullable<Release['rollback']>['status'], Tone> = {
   preparing: 'info',
@@ -292,6 +102,11 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <Code>{release.name}</Code>
         <Pill tone={RELEASE_TONE[release.status]}>{r.status[release.status]}</Pill>
+        {release.emergency ? (
+          <Pill tone="danger" data-emergency-release>
+            {t.agendar.emergency.badge}
+          </Pill>
+        ) : null}
         {(release.status === 'scheduled' || release.status === 'armed' || release.status === 'missed') && release.scheduledFor ? (
           <span className="text-sm text-muted-foreground">{r.scheduledFor(dayAndTime(release.scheduledFor, now).toLowerCase())}</span>
         ) : null}
@@ -395,6 +210,8 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
           </div>
         </div>
       ) : null}
+      {release.emergency ? <p className="text-sm text-muted-foreground">{release.emergency.reason}</p> : null}
+      <GuardFindings release={release} />
       {rollback ? (
         <div className="flex flex-col gap-1 text-sm" aria-label={rb.action}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -489,7 +306,7 @@ function ReleaseItem({ release }: { release: Release }): ReactNode {
   );
 }
 
-function Releases(): ReactNode {
+export function Releases(): ReactNode {
   const { snapshot } = useApp();
   const releases = (snapshot.releases ?? []).slice(0, 10);
   return (
@@ -508,32 +325,3 @@ function Releases(): ReactNode {
   );
 }
 
-export function PromotionsScreen(): ReactNode {
-  const { features, open } = useApp();
-  return (
-    <>
-      <ScreenHeader
-        title={t.promotions.title}
-        help={<HelpTip topic="promotions" />}
-        intro={t.promotions.intro}
-        actions={
-          <Button icon={<Presentation aria-hidden className="size-4" />} onClick={() => open({ kind: 'demo-script' })}>
-            {t.people.demo.button}
-          </Button>
-        }
-      />
-      <Panel>
-        <PanelHeader title={t.subidas.board.title} />
-        <div className="px-4 pb-4 sm:px-5">
-          <ReleaseBoardView />
-        </div>
-      </Panel>
-      <Agenda />
-      {features.release ? <ReleasePlanPanel /> : null}
-      {features.release ? <ReleaseCandidates /> : null}
-      {features.release ? <Releases /> : null}
-      <Board />
-      <DeadBranchesPanel />
-    </>
-  );
-}

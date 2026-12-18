@@ -14,7 +14,8 @@ import { dayInZone, freezeReason } from '../../domain/delivery/freeze';
 import { freezeRule } from '../../presentation/format/freeze';
 import { projectOfCard, releaseEvidenceText } from '../../domain/tasks/cards';
 import { stageForEnvironment, stagesToSkipFor } from '../../domain/delivery/pipeline';
-import { RELEASE_CANCELABLE, RELEASE_GRACE_MS, RELEASE_RESCHEDULABLE, consentCommentText, releaseCandidates, releaseName } from '../../domain/delivery/release';
+import { lastChosenStage, pickFor, pipelineFor, releaseFindings, skipNamesOf } from '../../domain/delivery/release-desk';
+import { RELEASE_CANCELABLE, RELEASE_GRACE_MS, RELEASE_RESCHEDULABLE, consentCommentText, hasConsent, releaseCandidates, releaseName } from '../../domain/delivery/release';
 import { variableValue } from '../../domain/connections/variables';
 import { withBoard } from '../../domain/tasks/board-state';
 import { changeTask } from '../../domain/connections/connected-state';
@@ -60,7 +61,7 @@ export interface ReleaseHost {
   refreshRun(runId: string): Promise<PipelineRun | undefined>;
 }
 
-export type ReleaseActions = Pick<MaestroApi, 'recordConsent' | 'createRelease' | 'cancelRelease' | 'rescheduleRelease' | 'rollbackRelease'> & {
+export type ReleaseActions = Pick<MaestroApi, 'recordConsent' | 'createRelease' | 'acceptReleaseGuard' | 'cancelRelease' | 'rescheduleRelease' | 'rollbackRelease'> & {
   /** Uma conferida: Subidas agendadas, pull requests e execuções em andamento. */
   tick(): Promise<void>;
   /** Espera as Subidas que estão sendo montadas agora (para os testes). */
@@ -285,6 +286,17 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     const toOpen = branches.filter((branch) => branch.picked.some((entry) => entry.commits.length > 0));
     if (toOpen.length === 0) return fail(id, t.releaseWork.nothing);
 
+    // A conferência do que vai (Gestão de release, fase 2): um commit que traz a homologação junto, ou de outro
+    // card, segura a Subida até a pessoa decidir. As tarefas continuam marcadas; nada abre no Azure.
+    const current = releaseOf(id) ?? release;
+    const findings = releaseFindings(read(), { taskIds: current.taskIds, branches }, hasConsent);
+    const accepted = current.guard?.accepted;
+    setRelease(id, { guard: { at: host.context().now, findings, ...(accepted ? { accepted } : {}) } });
+    if (findings.length > 0 && !accepted) {
+      setRelease(id, { status: 'conflict', problem: t.agendar.guard.held(findings.length) });
+      return;
+    }
+
     const tasks = release.taskIds.flatMap((taskId) => snapshot.tasks.filter((task) => task.id === taskId));
     const cards = tasks.flatMap((task) => (task.cardId === undefined ? [] : [task.cardId]));
     const notes = await writeNotes(releaseOf(id) ?? release, tasks, toOpen);
@@ -402,9 +414,10 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
     const without: string[] = [];
     for (const branch of release.branches.filter((candidate) => candidate.pullRequest)) {
       const repository = snapshot.repositories.find((candidate) => candidate.name === branch.repository);
-      const pipeline = repository ? snapshot.pipelines.find((candidate) => candidate.repositoryId === repository.id && candidate.azureId !== undefined) : undefined;
-      const deploy = pipeline ? stageForEnvironment(pipeline, 'prod') : undefined;
-      const skip = pipeline ? stagesToSkipFor(pipeline, 'prod', { skipOtherDeploys: true }) : null;
+      const pipeline = repository ? pipelineFor(snapshot.pipelines.filter((candidate) => candidate.azureId !== undefined), repository.id, release.pipelines) : undefined;
+      const pick = pipeline ? pickFor(release.pipelines, pipeline) : undefined;
+      const deploy = pipeline ? (pick ? lastChosenStage(pipeline, pick) : stageForEnvironment(pipeline, 'prod')) : undefined;
+      const skip = pipeline ? (pick ? skipNamesOf(pipeline, pick) : stagesToSkipFor(pipeline, 'prod', { skipOtherDeploys: true })) : null;
       if (!pipeline || !deploy || !skip) without.push(branch.repository);
       else each.push({ branch, pipeline, deployId: deploy.id, skip });
     }
@@ -923,7 +936,7 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       }
     },
 
-    async createRelease({ taskIds, scheduledFor, freezeOverride, target, premortem, runbook }) {
+    async createRelease({ taskIds, scheduledFor, freezeOverride, target, premortem, runbook, pipelines, emergency }) {
       needAzure('createPullRequest');
       if (!services.repos?.buildRelease) throw new NotAvailableError('buildRelease');
       const snapshot = read();
@@ -951,6 +964,8 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
         taskIds: chosen,
         branches: [],
         ...(override ? { freezeOverride: override } : {}),
+        ...(pipelines?.length ? { pipelines } : {}),
+        ...(emergency?.trim() ? { emergency: { reason: emergency.trim(), at: now } } : {}),
         ...(premortem ? { premortem: readPremortem(premortem) ?? premortem } : {}),
         ...checkedRunbook(runbook, now),
       };
@@ -958,11 +973,20 @@ export function releaseActions(host: ReleaseHost): ReleaseActions {
       setProd(
         release,
         { status: 'scheduled', ...(scheduledFor ? { scheduledFor } : { scheduledFor: undefined }), problem: undefined, pullRequests: undefined, runIds: undefined },
-        scheduledFor ? t.releaseWork.history.scheduled(name) : t.releaseWork.history.started(name),
+        emergency?.trim() ? t.agendar.history.emergency(name, emergency.trim()) : scheduledFor ? t.releaseWork.history.scheduled(name) : t.releaseWork.history.started(name),
       );
       // Agendada ou não, a branch é montada já: um conflito aparece agora, com gente olhando.
       void startBuild(release.id);
       return release;
+    },
+
+    async acceptReleaseGuard(releaseId, reason) {
+      const release = releaseOf(releaseId);
+      if (!release?.guard || !reason.trim()) return;
+      const now = host.context().now;
+      const kept = setRelease(releaseId, { guard: { ...release.guard, accepted: { at: now, reason: reason.trim() } }, status: 'scheduled', problem: undefined });
+      if (kept) setProd(kept, {}, t.agendar.guard.history(kept.name, reason.trim()));
+      void startBuild(releaseId);
     },
 
     async cancelRelease(releaseId) {

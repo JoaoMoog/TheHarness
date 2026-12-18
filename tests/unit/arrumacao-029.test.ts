@@ -11,7 +11,8 @@ const tabsOf = (id: string): string[] =>
 describe('o menu revisto (0.29.0)', () => {
   it('Sala é uma tela só (o Plano da semana virou modal, 0.43.0); Entregas só o que sobe; Inteligência com 4 abas; Ajustes com Funções', () => {
     expect(tabsOf('room')).toEqual(['control']);
-    expect(tabsOf('delivery')).toEqual(['promotions', 'environments', 'pipelines']);
+    expect(tabsOf('delivery')).toEqual(['pipelines']);
+    expect(tabsOf('schedule')).toEqual(['schedule']);
     expect(tabsOf('intelligence')).toEqual(['agents', 'brain', 'costs', 'learning']);
     expect(tabsOf('settings')).toEqual(['settings', 'connections', 'settings:functions', 'settings:advanced']);
   });

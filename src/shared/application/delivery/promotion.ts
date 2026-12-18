@@ -13,6 +13,7 @@ import { SUGGESTED_REVIEWERS, plainPullRequestText, readPullRequestText } from '
 import type { PullRequestText } from '../../domain/delivery/pr-text';
 import { noteLabel, pickNotes, systemSummary } from '../../domain/brain/brain-search';
 import { guessEnvironmentBranches, guessStage, stageForEnvironment, stagesSkipped, stagesToSkipFor } from '../../domain/delivery/pipeline';
+import { lastChosenStage, pickFor, pipelineFor, skipNamesOf } from '../../domain/delivery/release-desk';
 import { reviewComment, reviewHolds, reviewModeOf } from '../../domain/review/pr-review';
 import type { ReviewMode } from '../../domain/review/pr-review';
 import { variableValue } from '../../domain/connections/variables';
@@ -548,9 +549,11 @@ export function promotionActions(host: PromotionHost): PromotionActions {
     const runIds: string[] = [];
     const without: string[] = [];
     for (const repository of repositories) {
-      const pipeline = snapshot.pipelines.find((candidate) => candidate.repositoryId === repository.id && candidate.azureId !== undefined);
-      const deploy = pipeline ? stageForEnvironment(pipeline, environment) : undefined;
-      const skip = pipeline ? stagesToSkipFor(pipeline, environment, { onlyBuildAndDeploy: environment === 'dev' }) : null;
+      const picks = task.promotions[environment].pipelines;
+      const pipeline = pipelineFor(snapshot.pipelines.filter((candidate) => candidate.azureId !== undefined), repository.id, picks);
+      const pick = pipeline ? pickFor(picks, pipeline) : undefined;
+      const deploy = pipeline ? (pick ? lastChosenStage(pipeline, pick) : stageForEnvironment(pipeline, environment)) : undefined;
+      const skip = pipeline ? (pick ? skipNamesOf(pipeline, pick) : stagesToSkipFor(pipeline, environment, { onlyBuildAndDeploy: environment === 'dev' })) : null;
       if (!pipeline || !deploy || !skip) {
         without.push(repository.name);
         continue;
@@ -847,9 +850,11 @@ export function promotionActions(host: PromotionHost): PromotionActions {
       await retryFlaky(runId, true);
     },
 
-    async promote({ taskId, environment, scheduledFor, noticeOverride, queue }: PromoteInput) {
+    async promote({ taskId, environment, scheduledFor, noticeOverride, queue, pipelines }: PromoteInput) {
       // Produção sobe pela Subida, com o de acordo do cliente e só os commits da tarefa.
       if (environment === 'prod') throw new NotAvailableError('promote:prod');
+      // A pipeline e as etapas escolhidas na Gestão de release valem para esta subida.
+      if (pipelines) setPromotion(taskId, environment, { pipelines });
       if (environment === 'hml') {
         // Um aviso de homologação do time vale na hora da subida: com um motivo, sobe assim mesmo; sem, espera o aviso acabar.
         const notice = heldBy(taskId, scheduledFor ?? host.context().now);
@@ -875,11 +880,12 @@ export function promotionActions(host: PromotionHost): PromotionActions {
       await promoteNow(taskId, environment);
     },
 
-    async runPipeline({ pipelineId, branch, upToStageId, taskId }) {
+    async runPipeline({ pipelineId, branch, upToStageId, taskId, skipStageIds }) {
       const { org, azure } = needAzure('runPipeline');
       const pipeline = read().pipelines.find((candidate) => candidate.id === pipelineId);
       if (!pipeline || pipeline.azureId === undefined) throw new Error(`Unknown pipeline "${pipelineId}".`);
-      const skip = stagesSkipped(pipeline, upToStageId).map((stage) => stage.technicalName);
+      const extra = new Set(skipStageIds ?? []);
+      const skip = [...pipeline.stages.filter((stage) => extra.has(stage.id)), ...stagesSkipped(pipeline, upToStageId).filter((stage) => !extra.has(stage.id))].map((stage) => stage.technicalName);
       const started = await azure.runPipeline(org, pipeline.azureProject, pipeline.azureId, { branch, stagesToSkip: skip });
       const run: PipelineRun = {
         id: runIdOf(started.id),

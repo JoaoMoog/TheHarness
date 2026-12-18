@@ -167,9 +167,10 @@ export interface Place {
 export const PLACES: readonly Place[] = [
   { id: 'room', tabs: [{ screen: 'control' }] },
   { id: 'tasks', tabs: [{ screen: 'tasks' }] },
-  // Agendar subidas tem lugar próprio no menu (pedido do João, 18/12: "é bem importante").
+  // Gestão de release (18/12): junta o que era Agendar subidas, Entregas › Subidas e Ambientes numa tela só.
   { id: 'schedule', tabs: [{ screen: 'schedule' }] },
-  { id: 'delivery', tabs: [{ screen: 'promotions' }, { screen: 'environments' }, { screen: 'pipelines' }] },
+  // Pipelines fica num lugar próprio ("às vezes o usuário quer ver o que subiu em cada pipeline"); o id ficou o de Entregas.
+  { id: 'delivery', tabs: [{ screen: 'pipelines' }] },
   { id: 'intelligence', tabs: [{ screen: 'agents' }, { screen: 'brain' }, { screen: 'costs' }, { screen: 'learning' }] },
   { id: 'settings', tabs: [{ screen: 'settings' }, { screen: 'connections' }, { screen: 'settings', part: 'functions' }, { screen: 'settings', part: 'advanced' }] },
 ];
@@ -177,9 +178,9 @@ export const PLACES: readonly Place[] = [
 const PLACE_OF: Readonly<Record<Exclude<ScreenId, 'task'>, PlaceId>> = {
   control: 'room',
   tasks: 'tasks',
-  promotions: 'delivery',
+  promotions: 'schedule',
   schedule: 'schedule',
-  environments: 'delivery',
+  environments: 'schedule',
   pipelines: 'delivery',
   agents: 'intelligence',
   brain: 'intelligence',

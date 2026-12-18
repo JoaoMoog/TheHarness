@@ -46,7 +46,7 @@ export const GUIDE_STEPS: Readonly<Record<GuidePlaceId, readonly GuideStep[]>> =
   'my-tasks': [{ targets: [place('tasks'), '[data-guide="menu"]'] }],
   search: [{ targets: ['[data-guide="search"]'] }],
   tour: [{ targets: ['[data-tour="help"]'] }],
-  releases: [{ targets: [place('delivery'), '[data-guide="menu"]'] }],
+  releases: [{ targets: [place('schedule'), '[data-guide="menu"]'] }],
   pipelines: [{ targets: [place('delivery'), '[data-guide="menu"]'] }, { targets: [tab('pipelines')] }],
   brain: [{ targets: [place('intelligence'), '[data-guide="menu"]'] }, { targets: [tab('brain')] }],
 };

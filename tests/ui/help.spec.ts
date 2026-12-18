@@ -40,7 +40,7 @@ test.describe('a ajuda de cada bloco', () => {
   });
 
   test('as telas também têm o "?" ao lado do título', async ({ page }) => {
-    for (const [hash, title] of [['subidas', 'Subidas'], ['ambientes', 'Ambientes'], ['pipelines', 'Pipelines'], ['agentes', 'Agentes'], ['cerebro', 'Cérebro'], ['conexoes', 'Conexões']] as const) {
+    for (const [hash, title] of [['subidas', 'Gestão de release'], ['pipelines', 'Pipelines'], ['agentes', 'Agentes'], ['cerebro', 'Cérebro'], ['conexoes', 'Conexões']] as const) {
       await page.goto(`/#${hash}`);
       await expect(page.getByRole('button', { name: `O que é ${title}?` })).toBeVisible();
     }
@@ -87,7 +87,7 @@ test.describe('novidades desta versão', () => {
     await expect(news.getByText(/novidades de \d+ versões, num resumo só/)).toBeVisible();
     await expect(news.getByRole('heading', { name: /Em Inteligência/ })).toBeVisible();
     await expect(news.getByText('Os agentes ganharam cara e nome')).toBeVisible();
-    await expect(news.getByText('Sala com indicadores')).toBeVisible();
+    await expect(news.getByText('Gestão de release: tudo o que sobe numa tela')).toBeVisible();
     await news.getByRole('button', { name: 'Entendi' }).click();
     await expect(news).toBeHidden();
 

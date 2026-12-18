@@ -230,8 +230,8 @@ export const chatTexts = {
   screen: {
     control: 'Sala de controle',
     task: 'Tarefa aberta',
-    promotions: 'Subidas',
-    environments: 'Ambientes',
+    promotions: 'Gestão de release',
+    environments: 'Gestão de release',
     pipelines: 'Pipelines',
     agents: 'Agentes',
     brain: 'Cérebro',
@@ -240,7 +240,7 @@ export const chatTexts = {
     connections: 'Conexões',
     settings: 'Ajustes',
     tasks: 'Tarefas',
-    schedule: 'Agendar subidas',
+    schedule: 'Gestão de release',
   } satisfies Record<ScreenId, string>,
   suggestions: {
     control: ['Por onde começo?', 'O que mudou desde ontem?', 'O que está parado?'],

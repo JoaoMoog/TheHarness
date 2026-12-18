@@ -19,7 +19,7 @@ import { t } from '../../src/shared/presentation/textos';
 
 describe('o menu com 5 lugares', () => {
   it('tem cinco lugares: Sala, Tarefas (0.77.0), Entregas, Inteligência e Ajustes (a Hoje saiu)', () => {
-    expect(PLACES.map((place) => t.nav.place[place.id])).toEqual(['Sala', 'Tarefas', 'Agendar subidas', 'Entregas', 'Inteligência', 'Ajustes']);
+    expect(PLACES.map((place) => t.nav.place[place.id])).toEqual(['Sala', 'Tarefas', 'Gestão de release', 'Pipelines', 'Inteligência', 'Ajustes']);
   });
 
   it('cada tela fica num lugar: a tarefa em Tarefas, as Conexões em Ajustes', () => {
@@ -27,8 +27,8 @@ describe('o menu com 5 lugares', () => {
       [{ screen: 'control' }, 'room'],
       [{ screen: 'task', ref: '4521' }, 'tasks'],
       [{ screen: 'tasks' }, 'tasks'],
-      [{ screen: 'promotions' }, 'delivery'],
-      [{ screen: 'environments' }, 'delivery'],
+      [{ screen: 'promotions' }, 'schedule'],
+      [{ screen: 'environments' }, 'schedule'],
       [{ screen: 'pipelines', pipelineId: 'p1' }, 'delivery'],
       [{ screen: 'agents' }, 'intelligence'],
       [{ screen: 'brain' }, 'intelligence'],

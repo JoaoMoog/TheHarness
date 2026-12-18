@@ -157,6 +157,7 @@ const LISTED_METHODS = [
   'reviewPromotionAgain',
   'recordConsent',
   'createRelease',
+  'acceptReleaseGuard',
   'cancelRelease',
   'rescheduleRelease',
   'runPipeline',

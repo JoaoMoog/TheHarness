@@ -58,6 +58,7 @@ test.describe('Erro em produção, estimativa e bibliotecas', () => {
 
   test('as bibliotecas com falha vêm primeiro, e o agente atualiza só o que passou nos testes', async ({ page }) => {
     await page.goto('/#ambientes');
+    await page.locator('[data-desk-part="libraries"]').click();
     const panel = page.getByRole('region', { name: 'Bibliotecas e falhas de segurança' });
     await expect(panel).toBeVisible();
     // Cada projeto é uma linha recolhida; abre o projeto, depois o repositório.

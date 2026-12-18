@@ -1,6 +1,6 @@
 import { FestiveGarland, FestiveHat } from '@/components/festive';
 import {
-  ArrowUpFromLine,
+  Workflow,
   PanelLeftClose,
   PanelLeftOpen,
   CircleCheck,
@@ -72,7 +72,7 @@ const PLACE_ICONS: Record<PlaceId, LucideIcon> = {
   room: Gauge,
   tasks: ListTodo,
   schedule: CalendarClock,
-  delivery: ArrowUpFromLine,
+  delivery: Workflow,
   intelligence: Sparkles,
   settings: SlidersHorizontal,
 };
@@ -550,7 +550,7 @@ function TourButton(): ReactNode {
               <RouteIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-kind-release" />
               <span className="flex flex-col">
                 <span className="font-medium">{t.clareza.map.open}</span>
-                <span className="text-caption text-muted-foreground">{t.clareza.map.openHint}</span>
+                <span className="text-caption text-foreground/80">{t.clareza.map.openHint}</span>
               </span>
             </button>
           </li>
@@ -559,7 +559,7 @@ function TourButton(): ReactNode {
               <MessageCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
               <span className="flex flex-col">
                 <span className="font-medium">{t.chat.helpMenu.chat}</span>
-                <span className="text-caption text-muted-foreground">{t.chat.helpMenu.chatHint}</span>
+                <span className="text-caption text-foreground/80">{t.chat.helpMenu.chatHint}</span>
               </span>
             </button>
           </li>

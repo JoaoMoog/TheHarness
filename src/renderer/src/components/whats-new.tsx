@@ -31,7 +31,7 @@ import { t } from '@/textos';
 const w = t.whatsNew;
 
 type Group = PlaceId | 'everywhere';
-const GROUP_ORDER: readonly Group[] = ['room', 'tasks', 'delivery', 'intelligence', 'settings', 'everywhere'];
+const GROUP_ORDER: readonly Group[] = ['room', 'tasks', 'schedule', 'delivery', 'intelligence', 'settings', 'everywhere'];
 /** Quantas notas cada lugar mostra antes de "Mais N aqui". */
 const PER_GROUP = 3;
 

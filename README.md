@@ -25,10 +25,17 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.115.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.116.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.116.0
+
+- **Gestão de release: tudo o que sobe numa tela.** Subidas, Entregas e Ambientes viraram um lugar só no menu. No alto, a linha vermelha diz o que ainda não pode ir para produção; embaixo, quatro colunas de bater o olho: Entrando, Homologando, Pronto e Vai subir. Clique num card para ver o caminho dele (card, branch, PR, pipeline, ambiente) e o próximo passo.
+- **"+ Subir": branch, pipeline e etapas.** Escolha para onde, a branch (da tarefa ou qualquer outra), a pipeline e as etapas que rodam. Homologação já vem até a etapa de homologação e sobe na hora, sem horário. Produção sobe das 18 h em diante; antes disso a Subida fica marcada como emergencial e pede o motivo.
+- **Só sobe o que deve.** Ao montar a Subida, o Maestro confere cada commit: merge vindo de homologação, card que não está na Subida ou tarefa sem de acordo seguram a Subida até você ver e aceitar com um motivo.
+- **Pipelines ficou separado.** O lugar Pipelines continua no menu, com a última execução de cada uma. As bibliotecas, os ambientes de teste por PR, o histórico e as branches mortas estão nas partes da Gestão de release.
 
 ### 0.115.0
 
@@ -639,7 +646,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 | Ambientes de teste por PR | Um ambiente temporário para cada pull request, criado pela pipeline do seu time, com quanto ele custa. O Maestro desliga sozinho o que não está em uso. | Configure a pipeline e o custo por hora uma vez. Depois, suba um ambiente pelo PR e desligue quando acabar o teste. |
 | Plano da semana | Os cards abertos do time, quem deve pegar cada um (pelo que cada pessoa mexeu) e quais podem andar juntos sem esbarrar na mesma pasta. | Monte o plano no começo da semana, copie para a reunião e passe cada card para a pessoa com um clique. |
 | Primeiro dia | Um guia para quem chega no time: como roda o sistema, onde fica cada coisa, regras, quem sabe o quê e uma primeira tarefa pequena. | Escolha o sistema, monte o guia e mande para a pessoa nova. Quanto mais o Cérebro sabe, melhor o guia. |
-| Subidas | O caminho até a produção: as Subidas marcadas, o que está pronto para subir e o histórico. | Agende uma Subida para a melhor hora. O Maestro respeita as janelas de congelamento. |
+| Gestão de release | Tudo o que sobe, numa tela: o que entra, o que está em homologação, o que está pronto e o que vai para produção. A linha vermelha diz o que ainda não pode ir. | Clique num card para ver o caminho dele (card, branch, PR, pipeline) e o próximo passo. "+ Subir" escolhe branch, pipeline e etapas; produção sobe das 18 h em diante. |
 | Ambientes | O que está em desenvolvimento, homologação e produção, lado a lado, e o que só existe num deles. | Quando aparecer um commit fora do lugar, leve-o de volta para a dev. |
 | Pipelines | Uma pipeline por linha, agrupadas por projeto do Azure DevOps: a última execução de cada uma (de qualquer pessoa) e a etapa em que parou. | Use "Pedem atenção" para ver as que falharam ou esperam aprovação. Clique numa linha para ver as etapas e rodar. |
 | Agentes | Os agentes de IA que trabalham com você, o que cada um deve e não deve fazer, e o modelo de cada um. | Edite um agente ou o fluxo de um tipo de card para mudar como a IA trabalha. |

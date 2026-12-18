@@ -34,6 +34,7 @@ import { currentNotices, noticeForTask, projectsOfTask } from '@shared/domain/de
 import type { HomologNotice } from '@shared/domain/delivery/homolog-notice';
 import { useApp } from '@/lib/app';
 import { HomologSteps } from '@/components/release-board';
+import type { PipelinePick } from '@shared/domain/delivery/release-desk';
 import { t } from '@/textos';
 
 /* ------------------------------------------------------------- a subida */
@@ -60,10 +61,10 @@ function tomorrowMorning(now: Date): Date {
 }
 
 /** `queue`: só homologação, entra na fila e sobe sozinha na vez, depois do ensaio da junção. */
-type When = 'now' | 'later' | 'queue';
+export type When = 'now' | 'later' | 'queue';
 
 /** O que a pessoa escolheu diante de um aviso de homologação: subir mesmo assim, com um motivo. */
-interface NoticeChoice {
+export interface NoticeChoice {
   override: boolean;
   reason: string;
 }
@@ -73,7 +74,7 @@ function useBlockingNotice(task: Task, environment: EnvironmentId, at: Date): Ho
   return useBlockingNoticeOrNone(task, environment, at);
 }
 
-function useBlockingNoticeOrNone(task: Task | undefined, environment: EnvironmentId, at: Date): HomologNotice | undefined {
+export function useBlockingNoticeOrNone(task: Task | undefined, environment: EnvironmentId, at: Date): HomologNotice | undefined {
   const { snapshot } = useApp();
   if (!task || environment !== 'hml' || Number.isNaN(at.getTime())) return undefined;
   const notice = noticeForTask(snapshot, task, at);
@@ -124,7 +125,7 @@ function NoticeGuard({
   );
 }
 
-function PromoteForm({
+export function PromoteForm({
   task,
   environment,
   when,
@@ -133,6 +134,8 @@ function PromoteForm({
   setDateTime,
   choice,
   onChoice,
+  pipelines,
+  compact,
 }: {
   task: Task;
   environment: EnvironmentId;
@@ -142,6 +145,10 @@ function PromoteForm({
   setDateTime: (value: string) => void;
   choice: NoticeChoice;
   onChoice: (choice: NoticeChoice) => void;
+  /** A pipeline e as etapas escolhidas na Gestão de release. */
+  pipelines?: PipelinePick[];
+  /** Dentro do "Subir" da Gestão de release: sem repetir o título da tarefa. */
+  compact?: boolean;
 }): ReactNode {
   const { api, snapshot, now, notify, features } = useApp();
   const dismiss = useDismiss();
@@ -170,7 +177,7 @@ function PromoteForm({
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
     if (!allowed || (notice && !overriding)) return;
-    const override = overriding ? { noticeOverride: choice.reason.trim() } : {};
+    const override = { ...(overriding ? { noticeOverride: choice.reason.trim() } : {}), ...(pipelines?.length ? { pipelines } : {}) };
     if (when === 'queue') {
       await api.promote({ taskId: task.id, environment, queue: true, ...override });
       notify(t.subidas.queue.joined);
@@ -187,10 +194,12 @@ function PromoteForm({
 
   return (
     <form id="promote-form" onSubmit={submit} className="flex flex-col gap-6">
-      <p>
-        <span className="font-semibold">{task.title}</span>{' '}
-        {task.cardId === undefined ? null : <span className="text-sm text-muted-foreground">{t.common.card(task.cardId)}</span>}
-      </p>
+      {compact ? null : (
+        <p>
+          <span className="font-semibold">{task.title}</span>{' '}
+          {task.cardId === undefined ? null : <span className="text-sm text-muted-foreground">{t.common.card(task.cardId)}</span>}
+        </p>
+      )}
 
       {notice ? (
         <NoticeGuard
@@ -284,7 +293,8 @@ function PromoteForm({
           options={[
             { value: 'now', label: t.promote.now },
             ...(environment === 'hml' ? [{ value: 'queue' as const, label: t.subidas.queue.join }] : []),
-            { value: 'later', label: t.promote.later },
+            // Homologação sobe na hora (Gestão de release, 18/12): "Marcar para depois" só quando um aviso do time pede esperar.
+            ...(environment !== 'hml' || when === 'later' ? [{ value: 'later' as const, label: t.promote.later }] : []),
           ]}
         />
         {when === 'queue' ? <p className="text-sm text-muted-foreground">{t.subidas.queue.joinHint}</p> : null}

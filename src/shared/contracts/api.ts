@@ -36,6 +36,7 @@ import type {
 } from '../domain/model';
 import type { Snapshot } from '../domain/snapshot';
 import type { DeadBranchRepo } from '../domain/delivery/branch-health';
+import type { PipelinePick } from '../domain/delivery/release-desk';
 import type { SwitchInput, TodaySuggestion } from '../domain/control/thread';
 import type { CloudAsk } from '../domain/cloudformation/model';
 import type { RehearsalTarget } from '../domain/proof/model';
@@ -112,6 +113,8 @@ export interface RunPipelineInput {
   branch: string;
   upToStageId: string;
   taskId?: string;
+  /** Etapas que a pessoa tirou, mesmo antes do "até" (Gestão de release). */
+  skipStageIds?: string[];
 }
 
 export interface StartTaskInput {
@@ -207,6 +210,8 @@ export interface PromoteInput {
   noticeOverride?: string;
   /** Homologação: entra na fila (um por vez por repositório), com o ensaio da junção antes de subir. */
   queue?: boolean;
+  /** A pipeline e as etapas escolhidas na Gestão de release. */
+  pipelines?: PipelinePick[];
 }
 
 export interface HomologNoticeInput {
@@ -250,6 +255,10 @@ export interface ReleaseInput {
   premortem?: Premortem;
   /** O passo a passo conferido pela pessoa: a ordem e a hora de cada passo. */
   runbook?: ReleaseRunbook;
+  /** A pipeline e as etapas escolhidas na Gestão de release. */
+  pipelines?: PipelinePick[];
+  /** Produção antes das 18 h: o motivo da subida emergencial. */
+  emergency?: string;
 }
 
 /** As horas de uma tarefa num dia, conferidas pela pessoa, para o campo Completed Work do card. */
@@ -751,6 +760,8 @@ export interface MaestroApi {
   /** Monta a Subida para produção: uma branch de release por repositório, com só os commits destas tarefas. */
   createRelease(input: ReleaseInput): Promise<Release>;
   /** Desiste de uma Subida que ainda não entrou: agendada, em conflito ou que falhou. */
+  /** A conferência do que vai segurou a Subida: a pessoa viu os achados e manda seguir, com o motivo. */
+  acceptReleaseGuard(releaseId: string, reason: string): Promise<void>;
   cancelRelease(releaseId: string): Promise<void>;
   /** Muda a hora de uma Subida que espera (agendada ou perdida). Sem hora, ela sobe agora. */
   rescheduleRelease(input: RescheduleReleaseInput): Promise<void>;

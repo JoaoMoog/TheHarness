@@ -53,7 +53,7 @@ function PipelineDot({ branch }: { branch: TeamBranch }): ReactNode {
 function Where({ branch }: { branch: TeamBranch }): ReactNode {
   return (
     <>
-      {inHomologation(branch) && branch.reached.includes('hml') ? <span className="rounded bg-kind-release/20 px-1.5 text-[0.6875rem] font-semibold text-kind-release">{m.inHomolog}</span> : null}
+      {inHomologation(branch) && branch.reached.includes('hml') ? <span className="rounded bg-kind-release/20 px-1.5 text-[0.6875rem] font-semibold text-foreground">{m.inHomolog}</span> : null}
       {!branch.reached.includes('hml') && branch.reached.includes('dev') ? <span className="rounded bg-muted px-1.5 text-[0.6875rem] font-medium text-muted-foreground">{m.inDev}</span> : null}
       {branch.pullRequest ? (
         <span className="inline-flex items-center gap-0.5 rounded bg-kind-pr/15 px-1.5 text-[0.6875rem] font-medium text-kind-pr">

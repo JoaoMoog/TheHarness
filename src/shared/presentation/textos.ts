@@ -282,7 +282,7 @@ export const t = {
     menu: 'Menu',
     tasks: 'Tarefas',
     promotions: 'Subidas',
-    schedule: 'Agendar subidas',
+    schedule: 'Gestão de release',
     environments: 'Ambientes',
     pipelines: 'Pipelines',
     agents: 'Agentes',
@@ -296,12 +296,12 @@ export const t = {
     general: 'Geral',
     functions: 'O que eu vejo',
     advanced: 'Avançado',
-    /** Os seis lugares do menu (Tarefas voltou na 0.77.0; Agendar subidas chegou na 0.103.0). */
+    /** Os seis lugares do menu (Tarefas voltou na 0.77.0; Gestão de release juntou Entregas e Ambientes, e Pipelines ficou sozinho, na 0.114.0). */
     place: {
       room: 'Sala',
       tasks: 'Tarefas',
-      schedule: 'Agendar subidas',
-      delivery: 'Entregas',
+      schedule: 'Gestão de release',
+      delivery: 'Pipelines',
       intelligence: 'Inteligência',
       settings: 'Ajustes',
     },

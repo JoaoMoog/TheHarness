@@ -1,3 +1,4 @@
+import type { EmergencyRelease, PipelinePick, ReleaseGuard } from './release-desk';
 import type { ProdCheck } from '../tasks/trail';
 import type { Premortem } from './premortem';
 import type { ReleaseRunbook } from './runbook';
@@ -96,6 +97,12 @@ export interface Release {
   scheduler?: ReleaseSchedulerRun;
   /** A exceção ao congelamento: o motivo, quem decidiu, quando e a regra que estava valendo. */
   freezeOverride?: { reason: string; by: string; at: string; rule?: string };
+  /** Produção antes das 18 h: subida emergencial, com o motivo (Gestão de release). */
+  emergency?: EmergencyRelease;
+  /** A pipeline e as etapas que a pessoa escolheu; sem isto, as de sempre. */
+  pipelines?: PipelinePick[];
+  /** A conferência do que vai (o agente compara a release com produção); com achados, a Subida espera a pessoa. */
+  guard?: ReleaseGuard;
   /** Como produção ficou depois da Subida, pelo que a AWS diz (alarmes e logs). */
   health?: ReleaseHealth;
   /** As notas de versão: o que muda para quem usa, escritas pela IA (ou a lista das tarefas, sem ela). */

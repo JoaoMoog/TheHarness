@@ -27,10 +27,10 @@ test.describe('subidas', () => {
     expect(results.violations.filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')).toEqual([]);
   });
 
-  test('o quadro também fica no alto da tela Subidas', async ({ page }) => {
+  test('o quadro também fica no alto da Gestão de release', async ({ page }) => {
     await page.goto('/#subidas');
     await expect(page.locator('[data-release-board]')).toBeVisible();
-    await expect(page.locator('[data-release-board] [data-board-column]')).toHaveCount(5);
+    await expect(page.locator('[data-release-board] [data-desk-lane]')).toHaveCount(4);
   });
 
   test('subir para homologação: ensaia a junção, confere os testes e entra na fila', async ({ page }) => {

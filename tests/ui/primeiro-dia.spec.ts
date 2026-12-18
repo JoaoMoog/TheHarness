@@ -48,18 +48,17 @@ test.describe('a primeira vez', () => {
   });
 
   test('o menu recolhe para os ícones e o app lembra; as partes do lugar aberto ficam embaixo dele', async ({ page }) => {
-    await page.goto('/#subidas');
-    const parts = page.getByRole('navigation', { name: 'Partes de Entregas' });
-    await expect(parts.getByRole('link')).toHaveText(['Subidas', 'Ambientes', 'Pipelines']);
-    await parts.getByRole('link', { name: 'Ambientes' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Ambientes' })).toBeVisible();
+    await page.goto('/#agentes');
+    const parts = page.getByRole('navigation', { name: 'Partes de Inteligência' });
+    await parts.getByRole('link', { name: 'Custos' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Custos' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Recolher o menu' }).click();
-    await expect(page.getByRole('navigation', { name: 'Partes de Entregas' })).toHaveCount(0);
-    await expect(places(page).getByRole('link', { name: 'Entregas' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' })).toHaveCount(0);
+    await expect(places(page).getByRole('link', { name: 'Inteligência' })).toHaveAttribute('aria-current', 'page');
     await page.reload();
     await expect(page.getByRole('button', { name: 'Abrir o menu' })).toBeVisible();
     await page.getByRole('button', { name: 'Abrir o menu' }).click();
-    await expect(page.getByRole('navigation', { name: 'Partes de Entregas' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' })).toBeVisible();
   });
 });

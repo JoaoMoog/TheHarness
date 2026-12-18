@@ -11,6 +11,7 @@ import type { FixProblem, FixWork, FlowRun, Prevalidation, Reproduction, TestPla
 import type { Lane } from '../ai/esteira';
 import type { TaskRehearsals } from '../delivery/rehearsal';
 import type { TaskReach } from '../delivery/branch-health';
+import type { PipelinePick } from '../delivery/release-desk';
 import type { DefectScore } from '../quality/defects';
 import type { ReleaseConsent } from '../delivery/model';
 import type { HomologPost } from '../delivery/homolog-group';
@@ -201,6 +202,8 @@ export interface Promotion {
   noticeOverride?: { noticeId: string; reason: string; at: string };
   /** Na fila da homologação desde (ISO): entra quando ninguém estiver na frente nos mesmos repositórios e o ensaio passar. */
   queued?: string;
+  /** A pipeline e as etapas que a pessoa escolheu na Gestão de release; sem isto, as de sempre. */
+  pipelines?: PipelinePick[];
 }
 
 export type DocumentKind = 'test-script' | 'client-message' | 'database-package';

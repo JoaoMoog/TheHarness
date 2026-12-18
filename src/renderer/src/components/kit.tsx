@@ -83,9 +83,9 @@ export function ToneIcon({ tone, className }: { tone: Tone; className?: string }
   return <Icon aria-hidden className={cx('size-4 shrink-0', TONE_MARK[tone], className)} />;
 }
 
-export function Pill({ tone, children, icon }: { tone: Tone; children: ReactNode; icon?: ReactNode }): ReactNode {
+export function Pill({ tone, children, icon, ...rest }: { tone: Tone; children: ReactNode; icon?: ReactNode } & { [data: `data-${string}`]: string | boolean | undefined }): ReactNode {
   return (
-    <Badge variant={TONE_BADGE[tone]} className="h-6">
+    <Badge variant={TONE_BADGE[tone]} className="h-6" {...rest}>
       {icon ?? (tone === 'neutral' ? null : <ToneIcon tone={tone} className="size-3.5" />)}
       <span className="truncate">{children}</span>
     </Badge>

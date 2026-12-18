@@ -1017,6 +1017,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     reviewPromotionAgain: promotion.reviewPromotionAgain,
     recordConsent: release.recordConsent,
     createRelease: release.createRelease,
+    acceptReleaseGuard: release.acceptReleaseGuard,
     cancelRelease: release.cancelRelease,
     rescheduleRelease: release.rescheduleRelease,
 

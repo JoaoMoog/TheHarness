@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { PipelinePick } from '@shared/domain/delivery/release-desk';
 import type { SessionSystemWhy } from '@shared/domain/vscode/sessions';
 import type { FocusSeed } from '@shared/domain/tasks/notice';
 import type { ReactNode } from 'react';
@@ -37,7 +38,8 @@ export type Overlay =
   | { kind: 'paste-variables' }
   | { kind: 'teach'; noteId?: string; systemId?: string }
   /** "Agendar Subida" da Sala de controle: escolhe as tarefas e a hora. */
-  | { kind: 'schedule-release'; taskIds?: string[]; scheduledFor?: string }
+  | { kind: 'release-desk'; target?: 'hml' | 'prod'; taskId?: string; taskIds?: string[] }
+  | { kind: 'schedule-release'; taskIds?: string[]; scheduledFor?: string; pipelines?: PipelinePick[]; emergency?: string }
   /** "Rodar pipeline": qual pipeline, antes da janela de rodar. */
   | { kind: 'pick-pipeline' }
   /** "Avisar homologação": a janela em que ninguém do time sobe nada para homologação. */

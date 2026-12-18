@@ -390,6 +390,25 @@ describe('a Subida para produção', () => {
     expect(releaseCandidates(app.get()).find((each) => each.task.id === 't-4521')?.blocked).toBeUndefined();
   });
 
+  it('a conferência do que vai segura a Subida que traz a homologação junto; "Seguir assim" com motivo a solta', async () => {
+    const services = fakes({ releaseEnvMergeOn: 't-4521' });
+    const created = vi.spyOn(services.azure!, 'createPullRequest');
+    const app = host(services);
+    await app.actions.recordConsent(CLIENT);
+    await app.actions.createRelease({ taskIds: ['t-4521'] });
+    await app.actions.settled();
+    expect(created).not.toHaveBeenCalled();
+    expect(app.release().status).toBe('conflict');
+    expect(app.release().guard?.findings.map((each) => each.kind)).toEqual(['env-merge']);
+    // As tarefas continuam marcadas para a Subida: nada voltou para "não começou".
+    expect(app.task().promotions.prod.status).not.toBe('not-started');
+    await app.actions.acceptReleaseGuard(app.release().id, 'sabemos, é a mesma mudança');
+    await app.actions.settled();
+    expect(app.release().guard?.accepted?.reason).toBe('sabemos, é a mesma mudança');
+    expect(created).toHaveBeenCalled();
+    expect(app.release().status).toBe('pr-open');
+  });
+
   it('um pull request abandonado para a Subida', async () => {
     const app = host(fakes({ pullRequestStatus: 'abandoned' }));
     await app.actions.recordConsent(CLIENT);

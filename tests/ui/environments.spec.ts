@@ -3,8 +3,10 @@ import { expect, test } from '@playwright/test';
 
 test.describe('Ambientes', () => {
   test('sem lado a lado nem divergência: bibliotecas por projeto, ambientes de teste e o histórico de quem subiu', async ({ page }) => {
+    // Ambientes juntou na Gestão de release (0.114.0): o endereço antigo abre o histórico.
     await page.goto('/#ambientes');
-    await expect(page.getByRole('heading', { level: 1, name: 'Ambientes' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Gestão de release' })).toBeVisible();
+    await expect(page.locator('[data-desk-part="history"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('heading', { name: 'Lado a lado' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Divergência entre ambientes' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Levar para a dev' })).toHaveCount(0);
@@ -35,7 +37,8 @@ test.describe('Ambientes', () => {
   });
 
   test('as bibliotecas vêm por projeto, recolhidas, e o que fica aberto é lembrado', async ({ page }) => {
-    await page.goto('/#ambientes');
+    await page.goto('/#subidas');
+    await page.locator('[data-desk-part="libraries"]').click();
     const panel = page.getByRole('region', { name: 'Bibliotecas e falhas de segurança' });
     const projects = panel.getByTestId('dependency-project');
     await expect(projects).toHaveCount(2);
@@ -72,13 +75,13 @@ test.describe('Ambientes', () => {
     // Meio-dia: os dados de exemplo marcam uma subida para as 23:00, e depois disso ela já teria disparado sozinha.
     await page.clock.install({ time: new Date('2026-11-25T15:00:00Z') });
     await page.goto('/#subidas');
-    const row = page.getByRole('row').filter({ hasText: 'Limite do PIX por horário' });
-    await row.getByRole('button', { name: /Subir para/ }).click();
-    const dialog = page.getByRole('dialog');
+    await page.locator('[data-desk-lane="queue"] button').filter({ hasText: 'Limite do PIX por horário' }).click();
+    await page.getByTestId('desk-next').click();
+    const dialog = page.getByRole('dialog', { name: 'Subir para Homologação' });
+    await dialog.locator('label', { hasText: /^Agora$/ }).click();
     await dialog.getByRole('button', { name: 'Abrir Pull Request' }).click();
     await expect(dialog).toBeHidden();
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Entregas' }).click();
-    await page.getByRole('navigation', { name: 'Partes de Entregas' }).getByRole('link', { name: 'Ambientes' }).click();
+    await page.locator('[data-desk-part="history"]').click();
     const history = page.locator('section', { has: page.getByRole('heading', { name: 'Histórico e auditoria' }) });
     await history.getByRole('button', { name: 'Histórico e auditoria' }).click();
     const first = history.locator('li').first();
@@ -90,7 +93,7 @@ test.describe('Ambientes', () => {
   test('no celular, nada rola para o lado', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/#ambientes');
-    await expect(page.getByRole('heading', { level: 1, name: 'Ambientes' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Gestão de release' })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBe(0);
   });

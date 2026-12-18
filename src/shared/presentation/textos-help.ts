@@ -93,9 +93,9 @@ export const helpTexts = {
       todo: '"Aprovado" (ou 👍) libera para produção: o de acordo fica registrado com quem aprovou. "Falhou" volta a tarefa para você e vai como comentário no card. Para subir sem a aprovação, registre o de acordo com o motivo.',
     },
     promotions: {
-      title: 'Subidas',
-      what: 'O caminho até a produção: as Subidas marcadas, o que está pronto para subir e o histórico.',
-      todo: 'Agende uma Subida para a melhor hora. O Maestro respeita as janelas de congelamento.',
+      title: 'Gestão de release',
+      what: 'Tudo o que sobe, numa tela: o que entra, o que está em homologação, o que está pronto e o que vai para produção. A linha vermelha diz o que ainda não pode ir.',
+      todo: 'Clique num card para ver o caminho dele (card, branch, PR, pipeline) e o próximo passo. "+ Subir" escolhe branch, pipeline e etapas; produção sobe das 18 h em diante.',
     },
     environments: {
       title: 'Ambientes',

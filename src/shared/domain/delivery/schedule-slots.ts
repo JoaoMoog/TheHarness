@@ -54,7 +54,7 @@ export interface ScheduleDay {
 /** As horas da grade, no relógio de Brasília. Produção costuma subir à noite; homologação, no expediente. */
 export const SLOT_HOURS: Readonly<Record<ScheduleTarget, readonly number[]>> = {
   hml: [9, 10, 11, 14, 15, 16, 17],
-  prod: [12, 18, 20, 21, 22, 23],
+  prod: [18, 19, 20, 21, 22, 23],
 };
 /** Quantos dias úteis a grade mostra. */
 export const SCHEDULE_DAYS = 5;

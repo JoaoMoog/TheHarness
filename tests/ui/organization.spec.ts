@@ -9,9 +9,9 @@ import { showMoreOptions, showQuietBlocks } from './tabs';
 const nav = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Lugares do app' });
 
 test.describe('o menu com seis lugares', () => {
-  test('mostra Sala, Tarefas, Agendar subidas, Entregas, Inteligência e Ajustes, e cada um tem as abas dele', async ({ page }) => {
+  test('mostra Sala, Tarefas, Gestão de release, Pipelines, Inteligência e Ajustes, e cada um tem as abas dele', async ({ page }) => {
     await page.goto('/#sala');
-    await expect(nav(page).getByRole('link')).toHaveText([/^Sala/, 'Tarefas', 'Agendar subidas', 'Entregas', 'Inteligência', 'Ajustes']);
+    await expect(nav(page).getByRole('link')).toHaveText([/^Sala/, 'Tarefas', 'Gestão de release', 'Pipelines', 'Inteligência', 'Ajustes']);
 
     await nav(page).getByRole('link', { name: 'Inteligência' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
@@ -41,8 +41,12 @@ test.describe('o menu com seis lugares', () => {
 
   test('os endereços antigos e os novos chegam no lugar certo', async ({ page }) => {
     for (const [hash, title, place] of [
-      ['#subidas', 'Subidas', 'Entregas'],
-      ['#entregas', 'Subidas', 'Entregas'],
+      // Entregas e Ambientes juntaram na Gestão de release (0.114.0); Pipelines ficou num lugar próprio.
+      ['#subidas', 'Gestão de release', 'Gestão de release'],
+      ['#entregas', 'Gestão de release', 'Gestão de release'],
+      ['#ambientes', 'Gestão de release', 'Gestão de release'],
+      ['#agendar', 'Gestão de release', 'Gestão de release'],
+      ['#pipelines', 'Pipelines', 'Pipelines'],
       ['#cerebro', 'Cérebro', 'Inteligência'],
       ['#inteligencia', 'Agentes', 'Inteligência'],
       ['#conexoes', 'Conexões', 'Ajustes'],

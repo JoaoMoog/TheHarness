@@ -107,7 +107,7 @@ const EVENT_TONE: Record<BoardEvent['kind'], string> = {
   notice: 'border-warning/40 bg-warning-soft',
 };
 
-function Calendar({ board }: { board: ReleaseBoard }): ReactNode {
+export function Calendar({ board }: { board: ReleaseBoard }): ReactNode {
   return (
     <section aria-label={s.board.calendar} className="flex flex-col gap-2">
       <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -160,15 +160,16 @@ function Calendar({ board }: { board: ReleaseBoard }): ReactNode {
 
 /* ----------------------------------------------------------------- quadro */
 
-const COLUMN_ICON: Record<BoardColumn, typeof Rocket> = { queue: CircleDot, testing: FlaskConical, consent: BadgeCheck, scheduled: CalendarClock, live: Rocket };
+export const COLUMN_ICON: Record<BoardColumn, typeof Rocket> = { queue: CircleDot, testing: FlaskConical, consent: BadgeCheck, scheduled: CalendarClock, live: Rocket };
 /** Quantas linhas cada coluna mostra antes do "+N". */
 const COLUMN_ROWS = 6;
 
-function ItemRow({ item }: { item: BoardItem }): ReactNode {
+export function ItemRow({ item, onSelect, selected }: { item: BoardItem; onSelect?: (item: BoardItem) => void; selected?: boolean }): ReactNode {
   const { snapshot, open, now } = useApp();
   // Um clique mostra o resumo do que é (pedido do João, 18/12): a tarefa, a Subida ou a branch do colega.
   const teamBranchId = item.key.startsWith('team:') ? item.key.slice('team:'.length) : undefined;
   const dismissAndGo = (): void => {
+    if (onSelect) return onSelect(item);
     if (item.taskId) open({ kind: 'peek', target: { kind: 'task', taskId: item.taskId } });
     else if (item.releaseId) open({ kind: 'peek', target: { kind: 'release', releaseId: item.releaseId } });
     else if (teamBranchId) open({ kind: 'peek', target: { kind: 'team-branch', branchId: teamBranchId } });
@@ -223,7 +224,16 @@ function ItemRow({ item }: { item: BoardItem }): ReactNode {
   return (
     <li data-board-item={item.key} data-mine={item.mine || undefined}>
       {clickable ? (
-        <button type="button" onClick={dismissAndGo} aria-haspopup="dialog" className="flex w-full flex-col gap-1 rounded-md border border-border bg-card px-2.5 py-2 text-left text-sm hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <button
+          type="button"
+          onClick={dismissAndGo}
+          aria-haspopup={onSelect ? undefined : 'dialog'}
+          aria-pressed={onSelect ? Boolean(selected) : undefined}
+          className={cx(
+            'flex w-full flex-col gap-1 rounded-md border bg-card px-2.5 py-2 text-left text-sm hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            selected ? 'border-primary ring-1 ring-primary' : 'border-border',
+          )}
+        >
           {body}
         </button>
       ) : item.url ? (
@@ -267,7 +277,7 @@ function Column({ column, items }: { column: BoardColumn; items: readonly BoardI
 }
 
 /** A legenda dos ícones de conferência, numa linha. */
-function GateLegend(): ReactNode {
+export function GateLegend(): ReactNode {
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground" aria-hidden>
       {(Object.keys(GATE_ICON) as GateId[]).map((id) => {
