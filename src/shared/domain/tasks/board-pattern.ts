@@ -95,13 +95,16 @@ export function cardLevel(type: string): number {
  * acima (um Bug fica numa Feature), e só sem nenhum desses os de mais acima.
  * Os mais parecidos com o título vêm antes.
  */
-export function parentsThatFit<T extends { type: string; title: string }>(type: string, title: string, options: readonly T[]): T[] {
+export function parentsThatFit<T extends { type: string; title: string; id?: number; parentId?: number }>(type: string, title: string, options: readonly T[]): T[] {
   const level = cardLevel(type || 'User Story');
   const above = options.filter((option) => cardLevel(option.type) > level && !(option as { closed?: true }).closed);
   const next = above.filter((option) => cardLevel(option.type) === level + 1);
   const pool = next.length > 0 ? next : above;
   const words = wordsOf(title);
-  const score = (option: T): number => wordsOf(option.title).filter((word) => words.includes(word)).length;
+  // Correção, bug, coisa temporária (RTB) vai para baixo do Épico de RTB: os de RTB ganham dois pontos.
+  const rtb = isRtbWork(title);
+  const score = (option: T): number =>
+    wordsOf(option.title).filter((word) => words.includes(word)).length + (rtb && insideRtb(option, options) ? 2 : 0);
   return pool
     .map((option, index) => ({ option, index, score: score(option) }))
     .sort((a, b) => b.score - a.score || cardLevel(a.option.type) - cardLevel(b.option.type) || a.index - b.index)
@@ -150,7 +153,13 @@ export function parentsForAi<T extends { id: number; type: string; title: string
   const open = options.filter((option) => !option.closed);
   if (open.length <= max) return open;
   const words = wordsOf(said);
-  const scored = open.map((option, index) => ({ option, index, score: wordsOf(option.title).filter((word) => words.includes(word)).length }));
+  // Correção e coisa temporária: os cards de RTB vão junto, para a IA reaproveitar.
+  const rtb = isRtbWork(said);
+  const scored = open.map((option, index) => ({
+    option,
+    index,
+    score: wordsOf(option.title).filter((word) => words.includes(word)).length + (rtb && insideRtb(option, open) ? 2 : 0),
+  }));
   const byScore = scored.filter((each) => each.score > 0).sort((a, b) => b.score - a.score || a.index - b.index);
   const high = scored.filter((each) => each.score === 0 && cardLevel(each.option.type) >= 3);
   const rest = scored.filter((each) => each.score === 0 && cardLevel(each.option.type) < 3);
@@ -190,6 +199,73 @@ export function sharedWords(a: string, b: string, max = 3): string[] {
     if (out.length >= max) break;
   }
   return out;
+}
+
+/* ------------------------------------------------------------ RTB */
+
+/**
+ * RTB ("run the business"): correção de bug, ajuste simples, coisa
+ * temporária. No board do time fica sempre do mesmo jeito: uma Iniciativa
+ * mais genérica › um Épico de RTB › uma Feature por assunto ("RTB: corrigir o
+ * fluxo de pagamentos") › as histórias (desenvolvimento, validação,
+ * homologação).
+ */
+const RTB_CARD = /\brtb\b|run the business|sustentacao|manutencao corretiva/;
+const RTB_WORK = /\brtb\b|\bbugs?\b|corrig|correc|corret|\berros?\b|ajust|hotfix|tempora|paliativ|quebr|falh|incidente|sustentacao|nao funciona|parou de/;
+
+function plain(text: string): string {
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+}
+
+/** Um card de cima que é de RTB pelo nome ("Épico RTB", "Sustentação", "RTB: ..."). */
+export function isRtbCard(title: string): boolean {
+  return RTB_CARD.test(plain(title));
+}
+
+/** O trabalho é de RTB: correção, bug, erro, ajuste, coisa temporária ou dita como RTB. */
+export function isRtbWork(text: string): boolean {
+  return RTB_WORK.test(plain(text));
+}
+
+/** O card de cima é de RTB, ou fica debaixo de um card de RTB (a Feature dentro do Épico de RTB). */
+export function insideRtb<T extends { title: string; id?: number; parentId?: number }>(option: T, options: readonly T[]): boolean {
+  if (isRtbCard(option.title)) return true;
+  const byId = new Map(options.filter((each) => each.id !== undefined).map((each) => [each.id as number, each]));
+  const seen = new Set<number>();
+  for (let up = option.parentId; up !== undefined && !seen.has(up); up = byId.get(up)?.parentId) {
+    seen.add(up);
+    const above = byId.get(up);
+    if (!above) break;
+    if (isRtbCard(above.title)) return true;
+  }
+  return false;
+}
+
+/**
+ * Onde nasce uma Feature de RTB nova: o Épico de RTB aberto que mais divide
+ * palavras com o trabalho (ou com a Iniciativa dele). Sem Épico de RTB, nada:
+ * aí quem propõe cria "RTB <tema>" dentro da Iniciativa.
+ */
+export function rtbEpicFor<T extends { id: number; type: string; title: string; parentId?: number; closed?: true }>(title: string, options: readonly T[]): T | undefined {
+  const byId = new Map(options.map((each) => [each.id, each]));
+  const words = wordsOf(title);
+  const score = (option: T): number => {
+    const parent = option.parentId !== undefined ? byId.get(option.parentId) : undefined;
+    return wordsOf(`${option.title} ${parent?.title ?? ''}`).filter((word) => words.includes(word) && word !== 'rtb').length;
+  };
+  return options
+    .filter((option) => !option.closed && cardLevel(option.type) === 3 && isRtbCard(option.title))
+    .map((option, index) => ({ option, index, score: score(option) }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)[0]?.option;
+}
+
+/**
+ * Dois cards de RTB do mesmo assunto: as palavras que dividem (sem contar
+ * "rtb" e as de correção). Duas ou mais já contam como parecidos.
+ */
+export function sameRtbSubject(a: string, b: string): string[] {
+  const generic = new Set(['rtb', 'corrigir', 'correcao', 'ajuste', 'ajustar', 'erro', 'bug', 'fluxo']);
+  return sharedWords(a, b, 4).filter((word) => !generic.has(plain(word).replace(/s$/, '')));
 }
 
 const STOP = new Set(['para', 'com', 'dos', 'das', 'uma', 'que', 'por', 'nos', 'nas', 'sem', 'mais', 'card', 'novo', 'nova']);

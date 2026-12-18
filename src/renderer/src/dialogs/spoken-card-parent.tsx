@@ -1,7 +1,7 @@
-import { Check, ChevronRight, Plus, Search, Sparkles, Unlink, X } from 'lucide-react';
+import { Check, ChevronRight, Network, Plus, Search, Sparkles, Unlink, X } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import { cardLevel, parentMatches, parentsThatFit, sharedWords } from '@shared/domain/tasks/board-pattern';
+import { cardLevel, insideRtb, isRtbCard, isRtbWork, parentMatches, parentsThatFit, rtbEpicFor, sharedWords } from '@shared/domain/tasks/board-pattern';
 import type { ParentOption, SpokenCard, SpokenDraft, SpokenParent } from '@shared/domain/tasks/spoken-cards';
 import { Button, TextInput, cx } from '@/components/kit';
 import { LevelDot } from '@/components/card-tree';
@@ -37,14 +37,14 @@ export function typeForLevel(types: readonly string[], level: Level): string | u
 }
 
 /** Os cards lidos com o rascunho e os achados no Azure, sem repetir. */
-function mergeParents(first: readonly ParentOption[], more: readonly ParentOption[]): ParentOption[] {
+export function mergeParents(first: readonly ParentOption[], more: readonly ParentOption[]): ParentOption[] {
   if (more.length === 0) return [...first];
   const known = new Set(first.map((each) => each.id));
   return [...first, ...more.filter((each) => !known.has(each.id))];
 }
 
 /** A trilha de um card de cima, da raiz até ele. */
-function trailOf(id: number, byId: ReadonlyMap<number, ParentOption>): ParentOption[] {
+export function trailOf(id: number, byId: ReadonlyMap<number, ParentOption>): ParentOption[] {
   const out: ParentOption[] = [];
   const seen = new Set<number>();
   for (let at = byId.get(id); at && !seen.has(at.id); at = at.parentId !== undefined ? byId.get(at.parentId) : undefined) {
@@ -149,6 +149,7 @@ export function ParentPicker({
   draft,
   onChange,
   onPropose,
+  onFound,
 }: {
   card: SpokenCard;
   /** Os cards do rascunho que vêm antes deste: podem ser o pai dele. */
@@ -156,7 +157,9 @@ export function ParentPicker({
   draft: SpokenDraft;
   onChange: (next: SpokenCard) => void;
   /** Põe antes deste um card de cima novo (proposto), dentro de `parentId`, e este dentro dele. */
-  onPropose?: ((type: string, parentId: number | undefined) => void) | undefined;
+  onPropose?: ((type: string, parentId: number | undefined, title?: string) => void) | undefined;
+  /** Os cards de cima achados no Azure pela busca: o desenho "Como vai ficar" precisa da trilha deles. */
+  onFound?: ((options: readonly ParentOption[]) => void) | undefined;
 }): ReactNode {
   const { api } = useApp();
   const id = useId();
@@ -176,7 +179,9 @@ export function ParentPicker({
       api
         .searchSpokenParents({ ...(draft.systemId ? { systemId: draft.systemId } : {}), text })
         .then((more) => {
-          if (live) setRemote((current) => mergeParents(current, more));
+          if (!live) return;
+          setRemote((current) => mergeParents(current, more));
+          onFound?.(more);
         })
         .catch(() => undefined)
         .finally(() => live && setSearching(false));
@@ -185,13 +190,16 @@ export function ParentPicker({
       live = false;
       clearTimeout(timer);
     };
-  }, [api, draft.goes, draft.systemId, query]);
+  }, [api, draft.goes, draft.systemId, query, onFound]);
 
   const every = mergeParents(draft.parents, remote);
   const byId = new Map(every.map((each) => [each.id, each]));
   const choosable = every.filter((each) => !each.closed);
   const level = cardLevel(card.type || 'User Story');
-  const ranked = parentsThatFit(card.type || 'User Story', card.title, choosable);
+  // Todos vão (até os fechados): o card de RTB se reconhece pelo Épico de cima, mesmo quando só ele foi lido.
+  const ranked = parentsThatFit(card.type || 'User Story', card.title, every);
+  // Correção, bug, coisa temporária: o lugar é o RTB (Iniciativa › Épico de RTB › Feature do assunto).
+  const rtb = level <= 1 && isRtbWork(`${card.title} ${card.summary}`);
   const set = (parent: SpokenParent | undefined): void => {
     const { parent: _old, ...rest } = card;
     onChange(parent ? { ...rest, parent } : rest);
@@ -211,7 +219,10 @@ export function ParentPicker({
   // O nível logo acima, para "Feature nova aqui".
   const aboveType = typeForLevel(draft.types, Math.min(4, level + 1) as Level);
   // Onde a Feature nova mora: no Épico do melhor lugar (ou nele, se ele já é o Épico).
-  const homeId = best && cardLevel(best.type) > level + 1 ? best.id : best?.parentId;
+  const rtbHome = rtb && level + 1 === 2 ? rtbEpicFor(card.title, choosable) : undefined;
+  const bestIsRtb = best ? insideRtb(best, every) : false;
+  const homeId = rtbHome && !bestIsRtb ? rtbHome.id : best && cardLevel(best.type) > level + 1 ? best.id : best?.parentId;
+  const newTitle = rtb && level + 1 === 2 ? s.rtbFeatureTitle(card.title) : undefined;
 
   const text = query.trim();
   const results = text ? [...ranked, ...choosable.filter((each) => !ranked.includes(each))].filter((each) => parentMatches(each, text)) : [];
@@ -251,7 +262,14 @@ export function ParentPicker({
               <Sparkles aria-hidden className="size-3.5" />
               {chosen ? s.parentBest : s.parentLikely}
             </span>
-            {words.length > 0 ? <span className="text-caption text-muted-foreground">{s.parentWhy(words)}</span> : null}
+            <span className="inline-flex items-center gap-2">
+              {bestIsRtb ? (
+                <span className="rounded-full bg-warning-soft px-2 py-0.5 text-caption font-semibold text-warning" title={rtb ? s.rtbWhy : undefined} data-testid="spoken-parent-rtb">
+                  {s.rtb}
+                </span>
+              ) : null}
+              {words.length > 0 ? <span className="text-caption text-muted-foreground">{s.parentWhy(words)}</span> : null}
+            </span>
           </div>
           <Trail trail={trailOf(best.id, byId)} tail={s.parentThis} />
           {chosen ? null : (
@@ -292,7 +310,7 @@ export function ParentPicker({
           {aboveType && onPropose && level < 4 && !proposedAbove ? (
             <button
               type="button"
-              onClick={() => onPropose(aboveType, homeId)}
+              onClick={() => onPropose(aboveType, homeId, newTitle)}
               className="flex min-h-11 w-full items-center gap-2 rounded-md border border-dashed border-border-strong px-3 py-1.5 text-left text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground"
               data-testid="spoken-parent-propose"
             >
@@ -461,3 +479,111 @@ function Columns({
 
 /** Um tipo de exemplo por nível, só para a cor da bolinha no título da coluna. */
 const levelSample = { 4: 'Initiative', 3: 'Epic', 2: 'Feature' } as const;
+
+/* ------------------------------------------------------- como vai ficar */
+
+interface PlanNode {
+  key: string;
+  type: string;
+  title: string;
+  /** O número no Azure, quando o card já existe. */
+  id?: number;
+  /** Card do rascunho (ainda não existe no Azure). */
+  fresh: boolean;
+  rtb: boolean;
+  children: PlanNode[];
+}
+
+/**
+ * "Como vai ficar no board" (18/12, pedido do João): o desenho da árvore
+ * inteira antes de criar. Os cards que já existem (Iniciativa, Épico,
+ * Feature) em linha cheia, com o número; os novos do rascunho tracejados,
+ * com o selo "Novo". Os de RTB levam o selo RTB.
+ */
+export function StructurePreview({ cards, parents }: { cards: readonly SpokenCard[]; parents: readonly ParentOption[] }): ReactNode {
+  const byId = new Map(parents.map((each) => [each.id, each]));
+  const nodes = new Map<string, PlanNode>();
+  const roots: PlanNode[] = [];
+  const existing = (id: number): PlanNode => {
+    const key = `c:${id}`;
+    const known = nodes.get(key);
+    if (known) return known;
+    const option = byId.get(id);
+    const node: PlanNode = { key, type: option?.type ?? 'Feature', title: option?.title ?? '', id, fresh: false, rtb: option ? insideRtb(option, parents) : false, children: [] };
+    nodes.set(key, node);
+    const up = option?.parentId;
+    if (up !== undefined && byId.has(up)) existing(up).children.push(node);
+    else roots.push(node);
+    return node;
+  };
+  for (const card of cards) {
+    nodes.set(`d:${card.id}`, { key: `d:${card.id}`, type: card.type || 'User Story', title: card.title, fresh: true, rtb: false, children: [] });
+  }
+  for (const card of cards) {
+    const node = nodes.get(`d:${card.id}`) as PlanNode;
+    const parent = card.parent;
+    const home = parent?.kind === 'card' ? existing(parent.id) : parent?.kind === 'draft' ? nodes.get(`d:${parent.id}`) : undefined;
+    node.rtb = (home?.rtb ?? false) || (cardLevel(node.type) >= 2 && isRtbCard(card.title));
+    if (home) home.children.push(node);
+    else roots.push(node);
+  }
+  // Um card só, solto, não precisa de desenho.
+  if (cards.length === 1 && !cards[0]?.parent) return null;
+  const loose = roots.filter((each) => each.fresh && each.children.length === 0 && cardLevel(each.type) <= 1);
+  const trees = roots.filter((each) => !loose.includes(each));
+  return (
+    <section className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3" aria-label={s.structure} data-testid="spoken-structure">
+      <h3 className="inline-flex items-center gap-1.5 text-caption font-semibold">
+        <Network aria-hidden className="size-3.5" />
+        {s.structure}
+      </h3>
+      <ul className="flex flex-col gap-1">
+        {trees.map((node) => (
+          <PlanBranch key={node.key} node={node} />
+        ))}
+      </ul>
+      {loose.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <span className="text-caption text-muted-foreground">{s.structureLoose}</span>
+          <ul className="flex flex-col gap-1">
+            {loose.map((node) => (
+              <PlanBranch key={node.key} node={node} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function PlanBranch({ node }: { node: PlanNode }): ReactNode {
+  return (
+    <li className="flex min-w-0 flex-col gap-1" data-plan-node={node.id !== undefined ? `c:${node.id}` : node.key}>
+      <span
+        className={cx(
+          'inline-flex min-h-8 min-w-0 max-w-full items-center gap-1.5 self-start rounded-md border px-2 py-1 text-sm',
+          node.fresh ? 'border-dashed border-primary/60 bg-card font-medium' : 'border-border bg-background',
+        )}
+      >
+        <LevelDot type={node.type} />
+        <span className="min-w-0 truncate">{node.title || (node.id !== undefined ? `#${node.id}` : '')}</span>
+        {node.fresh ? (
+          <span className="shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-caption font-medium">{s.structureNew}</span>
+        ) : node.id !== undefined ? (
+          <span className="shrink-0 text-caption text-muted-foreground">
+            <span aria-hidden>#{node.id}</span>
+            <span className="sr-only">{s.structureExisting(node.id)}</span>
+          </span>
+        ) : null}
+        {node.rtb && cardLevel(node.type) >= 2 && !isRtbCard(node.title) ? <span className="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-caption font-semibold text-warning">{s.rtb}</span> : null}
+      </span>
+      {node.children.length > 0 ? (
+        <ul className="ml-1.5 flex flex-col gap-1 border-l border-border-strong pl-2 sm:ml-3 sm:pl-3">
+          {node.children.map((child) => (
+            <PlanBranch key={child.key} node={child} />
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}

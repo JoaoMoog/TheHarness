@@ -1,8 +1,8 @@
 import { ArrowUpRight, ChevronRight, GitBranch, ListChecks, Mic, Paperclip, Plus, RefreshCw, Sparkles, SquareKanban, Trash2, TriangleAlert } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { HOURS_MIN, MAX_SPOKEN_CARDS, cleanSpokenCards, snapHours } from '@shared/domain/tasks/spoken-cards';
-import type { SpokenCard, SpokenCreated, SpokenDraft } from '@shared/domain/tasks/spoken-cards';
+import type { ParentOption, SpokenCard, SpokenCreated, SpokenDraft } from '@shared/domain/tasks/spoken-cards';
 import type { BoardPattern, CardStory } from '@shared/domain/tasks/board-pattern';
 import { Button, CancelButton, Field, Modal, Select, TextArea, TextInput, ToneIcon, cx, useDismiss } from '@/components/kit';
 import { Spinner } from '@/components/ui/spinner';
@@ -15,7 +15,7 @@ import { t } from '@/textos';
 import { foundByDefault, foundLines } from '@shared/domain/tasks/card-research';
 import type { CardResearch, RepeatedRequest, SimilarCard } from '@shared/domain/tasks/card-research';
 import { AgentResearch, PeopleEditor, QuestionsEditor, TasksEditor } from './spoken-card-agent';
-import { LevelPicker, ParentPicker } from './spoken-card-parent';
+import { LevelPicker, ParentPicker, StructurePreview, mergeParents } from './spoken-card-parent';
 
 /**
  * "Criar card falando": um modal por cima de onde a pessoa está. Ela clica no
@@ -503,11 +503,14 @@ function Review({
   const remove = (index: number): void => setCards((current) => renumber(current.filter((_, position) => position !== index)));
   const add = (): void => setCards((current) => [...current, { id: `c${current.length + 1}`, title: s.newTitle, summary: '', acceptance: [], type: '' }]);
   // "Feature nova aqui": um card de cima proposto entra antes deste, dentro do card escolhido, e este passa a ficar dentro dele.
-  const propose = (index: number, type: string, parentId: number | undefined): void =>
+  // Os cards de cima achados no Azure pela busca: entram no desenho "Como vai ficar" com a trilha deles.
+  const [found, setFound] = useState<ParentOption[]>([]);
+  const onFound = useCallback((more: readonly ParentOption[]) => setFound((current) => mergeParents(current, more)), []);
+  const propose = (index: number, type: string, parentId: number | undefined, title?: string): void =>
     setCards((current) => {
       const target = current[index];
       if (!target || current.length >= MAX_SPOKEN_CARDS) return current;
-      const fresh: SpokenCard = { id: 'novo', title: s.newParentTitle(type, target.title), summary: '', acceptance: [], type, proposed: true, ...(parentId !== undefined ? { parent: { kind: 'card', id: parentId } } : {}) };
+      const fresh: SpokenCard = { id: 'novo', title: title ?? s.newParentTitle(type, target.title), summary: '', acceptance: [], type, proposed: true, ...(parentId !== undefined ? { parent: { kind: 'card', id: parentId } } : {}) };
       return renumber([...current.slice(0, index), fresh, { ...target, parent: { kind: 'draft', id: 'novo' } }, ...current.slice(index + 1)]);
     });
 
@@ -563,6 +566,7 @@ function Review({
           {from === 'task' ? t.cardRequired.forTask : t.cardRequired.fromRequest}
         </p>
       ) : null}
+      {azure ? <StructurePreview cards={cards} parents={mergeParents(first.parents, found)} /> : null}
       <ol className="flex flex-col gap-3">
         {cards.map((card, index) => (
           <CardEditor
@@ -574,7 +578,8 @@ function Review({
             single={cards.length === 1}
             onChange={(next) => change(index, next)}
             onRemove={() => remove(index)}
-            onPropose={cards.length < MAX_SPOKEN_CARDS ? (type, parentId) => propose(index, type, parentId) : undefined}
+            onPropose={cards.length < MAX_SPOKEN_CARDS ? (type, parentId, title) => propose(index, type, parentId, title) : undefined}
+            onFound={onFound}
           />
         ))}
       </ol>
@@ -623,6 +628,7 @@ function CardEditor({
   onChange,
   onRemove,
   onPropose,
+  onFound,
 }: {
   card: SpokenCard;
   index: number;
@@ -632,7 +638,8 @@ function CardEditor({
   onChange: (next: SpokenCard) => void;
   onRemove: () => void;
   /** Um card de cima novo, proposto, antes deste: e este fica dentro dele. */
-  onPropose?: ((type: string, parentId: number | undefined) => void) | undefined;
+  onPropose?: ((type: string, parentId: number | undefined, title?: string) => void) | undefined;
+  onFound?: ((options: readonly ParentOption[]) => void) | undefined;
 }): ReactNode {
   const id = useId();
   const before = all.slice(0, index);
@@ -703,7 +710,7 @@ function CardEditor({
           />
         </div>
       </details>
-      {before.length > 0 || draft.parents.length > 0 || draft.goes === 'azure' ? <ParentPicker card={card} before={before} draft={draft} onChange={onChange} onPropose={onPropose} /> : null}
+      {before.length > 0 || draft.parents.length > 0 || draft.goes === 'azure' ? <ParentPicker card={card} before={before} draft={draft} onChange={onChange} onPropose={onPropose} onFound={onFound} /> : null}
     </li>
   );
 }

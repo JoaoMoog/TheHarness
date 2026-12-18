@@ -22,6 +22,8 @@ export const reorgWords: ReorgWords = {
         return `Você já começou o ${ref(card)}, mas o card ainda está em “${card.state}”. Passo para em andamento?`;
       case 'idle':
         return `O ${ref(card)} está em “${card.state}” e nada acontece nele há ${days(card.idleDays)}. Como ele está?`;
+      case 'rtb-twin':
+        return `O ${ref(card)} parece repetir outro card de RTB. Fecho um dos dois?`;
       case 'loose':
         return `O ${ref(card)} está solto no board, sem ninguém acima dele na árvore. Coloco dentro de qual?`;
       case 'thin':
@@ -40,6 +42,15 @@ export const reorgWords: ReorgWords = {
     stillDoing: 'Ainda estou fazendo',
     notMine: 'Não sou responsável',
   },
+  twin: {
+    ask: (card, other, shared) =>
+      `O ${ref(card)} e o ${ref(other)} são de RTB e falam da mesma coisa (${shared.join(', ')}). Quer fechar este e continuar no outro?`,
+    closeThis: (other) => `Fechar este e seguir no #${other.cardId}`,
+    closeOther: (other) => `Fechar o #${other.cardId} e seguir neste`,
+    different: 'São coisas diferentes',
+    why: (other) => `Repetia o RTB #${other.cardId}.`,
+    note: (other) => `RTB repetido: o trabalho continua no #${other.cardId} “${other.title}”.`,
+  },
   why(signal: ReorgSignal, card: ReorgCard): string {
     switch (signal) {
       case 'live-open':
@@ -50,6 +61,8 @@ export const reorgWords: ReorgWords = {
         return 'O trabalho já começou.';
       case 'idle':
         return `Sem mexer há ${days(card.idleDays)}.`;
+      case 'rtb-twin':
+        return 'Outro card de RTB já cuida disso.';
       case 'loose':
         return 'Estava solto na árvore.';
       case 'thin':

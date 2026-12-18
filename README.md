@@ -25,10 +25,16 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.94.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.95.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.95.0
+
+- **Correção vai para o RTB.** Bug, correção e coisa temporária vão para baixo do Épico de RTB: o Maestro reaproveita a Feature de RTB do mesmo assunto ou propõe uma nova ("RTB: ..."), com a validação e a homologação dentro. Trabalho grande ganha Épico ou Iniciativa nova.
+- **"Como vai ficar no board" no Criar card.** Antes de criar, o modal desenha a árvore inteira: a Iniciativa, o Épico e a Feature que já existem, com o número, e os cards novos tracejados com o selo "Novo".
+- **Reorganizar acha RTB repetido.** Quando dois cards seus de RTB falam da mesma coisa, o Reorganizar pergunta se fecha um e segue no outro. Nada muda sem o seu ok.
 
 ### 0.94.0
 

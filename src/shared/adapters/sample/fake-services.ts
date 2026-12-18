@@ -3,7 +3,7 @@ import { agentsMdByRules } from '../../domain/brain/agents-md';
 import { sampleBuildSummaries } from './pipelines';
 import type { DecisionAnswer, DecisionInput } from '../../domain/ai/decisions';
 import { titleFromSpeech } from '../../domain/tasks/spoken-cards';
-import { boardPatternOf, cardLevel, parentsThatFit } from '../../domain/tasks/board-pattern';
+import { boardPatternOf, cardLevel, isRtbWork, parentsThatFit, rtbEpicFor } from '../../domain/tasks/board-pattern';
 import type { BoardContainer, BoardPattern } from '../../domain/tasks/board-pattern';
 import type { AzureCard, CardAbout } from '../../domain/tasks/cards';
 import type { ForecastItem } from '../../domain/tasks/forecast';
@@ -1556,12 +1556,15 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             const type = initiative ?? epicType ?? (broken ? bug : story);
             const tag = input.board?.tags.find((each) => part.toLowerCase().includes(each.toLowerCase())) ?? input.board?.tags[0];
             const fit = fitFor(type, title) ?? (!known ? input.parents.find((parent) => /feature/i.test(parent.type) && /aprova/i.test(part)) : undefined);
-            const epic = known && !fit && !initiative && !epicType ? input.parents.find((parent) => cardLevel(parent.type) === 3) : undefined;
+            // RTB (correção, coisa temporária) sem Feature do assunto: Feature nova "RTB: ..." dentro do Épico de RTB.
+            const rtbEpic = !fit && !initiative && !epicType && isRtbWork(part) ? rtbEpicFor(title, input.parents) : undefined;
+            const epic = rtbEpic ?? (known && !fit && !initiative && !epicType ? input.parents.find((parent) => cardLevel(parent.type) === 3) : undefined);
             const feature = input.types.find((each) => /^feature$/i.test(each)) ?? null;
+            const featureAt = cards.length;
             if (epic && feature) {
               cards.push({
-                title: `${title.split(' ').slice(0, 3).join(' ')}: melhorias`,
-                summary: `Agrupa o trabalho de ${title.toLowerCase()}.`,
+                title: rtbEpic ? `RTB: ${title.charAt(0).toLowerCase()}${title.slice(1)}` : `${title.split(' ').slice(0, 3).join(' ')}: melhorias`,
+                summary: rtbEpic ? `Junta a correção de ${title.toLowerCase()}: desenvolvimento, validação e homologação.` : `Agrupa o trabalho de ${title.toLowerCase()}.`,
                 acceptance: [],
                 type: feature,
                 parent: null,
@@ -1586,7 +1589,7 @@ export function createFakeServices(options: FakeServicesOptions): Services {
               summary: broken ? `Corrigir ${title.toLowerCase()}, que hoje atrapalha quem usa.` : `Entregar ${title.toLowerCase()} para quem usa o sistema.`,
               acceptance: broken ? ['O problema não acontece mais', 'Um teste cobre o caso', 'Quem pediu confirma que resolveu'] : [`${title} funcionando de ponta a ponta`, 'Testes do que mudou passando', 'Quem pediu confere em homologação'],
               type,
-              parent: epic && feature ? cards.length : null,
+              parent: epic && feature ? featureAt + 1 : null,
               parentCard: fit?.id ?? null,
               asked: known ? `Pedido feito no VS Code: ${title.toLowerCase()}.` : `Pedido por voz: ${title.toLowerCase()}.`,
               done: commits > 0 ? `A mudança está no código, em ${commits} commits na branch${tested ? ', com testes' : ''}.` : '',
@@ -1611,6 +1614,33 @@ export function createFakeServices(options: FakeServicesOptions): Services {
                 : [],
               questions: known ? [] : [{ text: broken ? 'Acontece com todos os clientes ou só com alguns?' : 'Precisa estar pronto para quando?', options: broken ? ['Todos', 'Só alguns', 'Não sei'] : ['Esta semana', 'Próxima sprint', 'Sem pressa'] }],
             });
+            // A correção de RTB segue o padrão do time: depois do desenvolvimento, a validação e a homologação, na mesma Feature.
+            if (rtbEpic && feature && !known && cards.length < 6) {
+              cards.push({
+                title: `Validar e homologar: ${title.charAt(0).toLowerCase()}${title.slice(1)}`,
+                summary: 'Conferir a correção em homologação com quem pediu.',
+                acceptance: ['Quem pediu confere em homologação', 'O caso que quebrava passa'],
+                type: story ?? type,
+                parent: featureAt + 1,
+                parentCard: null,
+                asked: '',
+                done: '',
+                next: '',
+                progress: 0,
+                tags: tag ? [tag] : [],
+                iteration: sprint?.path ?? null,
+                start: null,
+                target: null,
+                effort: null,
+                hours: 4,
+                proposed: false,
+                priority: 1,
+                requester: input.requester ?? null,
+                due: input.due ?? null,
+                tasks: [],
+                questions: [],
+              });
+            }
           }
           return {
             answer: JSON.stringify({ cards }),
@@ -2561,10 +2591,13 @@ function pretendBoardPattern(project: string, team: string, today: Date): BoardP
     { id: 7100, type: 'Initiative', title: 'Pagamentos instantâneos 2027' },
     { id: 7110, type: 'Epic', title: 'Conciliação e relatórios', parentId: 7100 },
     { id: 7111, type: 'Epic', title: 'Pix e limites', parentId: 7100 },
+    // RTB (correção, coisa temporária): Iniciativa › Épico de RTB › uma Feature por assunto.
+    { id: 7112, type: 'Epic', title: 'RTB Pagamentos', parentId: 7100 },
     { id: 7120, type: 'Feature', title: 'Relatório mensal de pagamentos', parentId: 7110 },
     { id: 7121, type: 'Feature', title: 'Conciliação diária', parentId: 7110 },
     { id: 7122, type: 'Feature', title: 'Limites do Pix por horário', parentId: 7111 },
     { id: 7123, type: 'Feature', title: 'Chaves Pix', parentId: 7111 },
+    { id: 7124, type: 'Feature', title: 'RTB: corrigir o fluxo de pagamentos', parentId: 7112 },
   ];
   return { ...pattern(), containers };
   function pattern(): BoardPattern {

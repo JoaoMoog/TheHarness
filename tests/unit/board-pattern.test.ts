@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { boardFieldsOf, boardPatternOf, cardLevel, fieldLabel, parentsThatFit, storyHtml, storyText, tagsValue } from '@shared/domain/tasks/board-pattern';
+import { boardFieldsOf, boardPatternOf, cardLevel, fieldLabel, insideRtb, isRtbCard, isRtbWork, parentsThatFit, rtbEpicFor, sameRtbSubject, storyHtml, storyText, tagsValue } from '@shared/domain/tasks/board-pattern';
 import { PARENTS_FOR_AI, parentMatches, parentScopes, parentsForAi, parentsUnder } from '@shared/domain/tasks/board-pattern';
 import type { BoardSample } from '@shared/domain/tasks/board-pattern';
 import { createAzureService } from '../../src/main/adapters/azure-devops/azure';
@@ -70,6 +70,32 @@ describe('o padrão do board', () => {
     expect(parentsThatFit('Feature', 'x', options).map((each) => each.id)).toEqual([2]);
     // Sem nenhum do nível logo acima, os de mais acima.
     expect(parentsThatFit('Bug', 'x', options.slice(0, 2)).map((each) => each.id)).toEqual([2, 1]);
+  });
+
+  it('RTB: correção e coisa temporária vão para o Épico de RTB, reaproveitando a Feature do assunto', () => {
+    expect(['Corrigir o fluxo de pagamentos', 'Bug no extrato', 'Ajuste temporário no boleto', 'RTB: limite do Pix'].map(isRtbWork)).toEqual([true, true, true, true]);
+    expect(isRtbWork('Nova tela de extrato')).toBe(false);
+    expect(['RTB Pagamentos', 'Sustentação', 'Run the business'].map(isRtbCard)).toEqual([true, true, true]);
+    const options = [
+      { id: 1, type: 'Initiative', title: 'Pagamentos 2027' },
+      { id: 2, type: 'Epic', title: 'Relatórios', parentId: 1 },
+      { id: 3, type: 'Epic', title: 'RTB Pagamentos', parentId: 1 },
+      { id: 4, type: 'Feature', title: 'Fluxo de pagamentos novo', parentId: 2 },
+      { id: 5, type: 'Feature', title: 'Fluxo de pagamentos', parentId: 3 },
+    ];
+    // Sem RTB, empate fica pela ordem; com correção, a Feature de dentro do RTB ganha.
+    expect(parentsThatFit('User Story', 'Fluxo de pagamentos com parcelas', options)[0]!.id).toBe(4);
+    expect(parentsThatFit('Bug', 'Corrigir o fluxo de pagamentos', options)[0]!.id).toBe(5);
+    expect(insideRtb(options[4]!, options)).toBe(true);
+    expect(insideRtb(options[3]!, options)).toBe(false);
+    expect(rtbEpicFor('Corrigir boleto', options)?.id).toBe(3);
+    expect(rtbEpicFor('Corrigir boleto', options.filter((each) => each.id !== 3))).toBeUndefined();
+    // Para a IA: com muitos, os de RTB vão junto quando é correção.
+    const many = [...options, ...Array.from({ length: 100 }, (_, index) => ({ id: 100 + index, type: 'Feature', title: `Tela ${index}`, parentId: 2 }))];
+    expect(parentsForAi(many, 'corrigir um erro', 10).map((each) => each.id)).toEqual(expect.arrayContaining([3, 5]));
+    // Mesmo assunto: duas palavras em comum, sem contar "corrigir", "erro", "rtb".
+    expect(sameRtbSubject('Corrigir erro no extrato do boleto', 'RTB: extrato do boleto com valor errado')).toEqual(['extrato', 'boleto']);
+    expect(sameRtbSubject('Corrigir erro no extrato', 'Corrigir erro no Pix')).toEqual([]);
   });
 
   it('horas: a estimativa e o que falta pelo andamento, só se o tipo tem os campos', () => {

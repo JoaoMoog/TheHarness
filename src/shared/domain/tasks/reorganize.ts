@@ -2,6 +2,7 @@ import type { CardAncestor, CardCategory, Task } from './model';
 import type { CardState } from './cards';
 import { endsWork } from './cards';
 import { levelOf } from './card-tree';
+import { isRtbCard, isRtbWork, sameRtbSubject } from './board-pattern';
 import { calendarDaysBetween } from '../../kernel/time';
 import { plain } from '../chat/intent';
 
@@ -42,8 +43,8 @@ export interface ReorgCard {
 }
 
 /** O que está desatualizado num card: um motivo para perguntar. A ordem é a da importância. */
-export type ReorgSignal = 'live-open' | 'children-done' | 'started-not-moved' | 'idle' | 'loose' | 'thin';
-export const SIGNAL_ORDER: readonly ReorgSignal[] = ['live-open', 'children-done', 'started-not-moved', 'idle', 'loose', 'thin'];
+export type ReorgSignal = 'live-open' | 'children-done' | 'started-not-moved' | 'idle' | 'rtb-twin' | 'loose' | 'thin';
+export const SIGNAL_ORDER: readonly ReorgSignal[] = ['live-open', 'children-done', 'started-not-moved', 'idle', 'rtb-twin', 'loose', 'thin'];
 
 /** Uma mudança sem o id (que sai dela). */
 export type ReorgChangeDraft = ReorgChange extends infer C ? (C extends ReorgChange ? Omit<C, 'id'> : never) : never;
@@ -240,6 +241,44 @@ export interface ReorgWords {
     notMine: string;
   };
   why(signal: ReorgSignal, card: ReorgCard): string;
+  /** Dois cards de RTB do mesmo assunto: fechar um e seguir no outro. */
+  twin: {
+    ask(card: ReorgCard, other: ReorgCard, shared: readonly string[]): string;
+    closeThis(other: ReorgCard): string;
+    closeOther(other: ReorgCard): string;
+    different: string;
+    why(other: ReorgCard): string;
+    /** O comentário no card que fecha: onde o trabalho continua. */
+    note(other: ReorgCard): string;
+  };
+}
+
+/** Um card de RTB: o título diz (RTB, correção, bug...) ou ele fica debaixo de um card de RTB. */
+function rtbCard(card: ReorgCard): boolean {
+  return isRtbCard(card.title) || card.path.some((each) => isRtbCard(each.title)) || isRtbWork(card.title);
+}
+
+/**
+ * Os cards de RTB repetidos (18/12, pedido do João: "já tem um outro aqui
+ * relacionado a RTB, você quer fechar esse, continuar com outro"): dois cards
+ * da pessoa, do mesmo nível, de RTB, que falam do mesmo assunto (duas
+ * palavras ou mais em comum, sem contar "corrigir", "erro"...). A pergunta vai
+ * no mais novo (número maior) e aponta para o mais antigo.
+ */
+export function rtbTwins(cards: readonly ReorgCard[]): Map<number, { other: ReorgCard; shared: string[] }> {
+  const out = new Map<number, { other: ReorgCard; shared: string[] }>();
+  const rtb = cards.filter((card) => card.category !== 'completed' && card.category !== 'removed' && rtbCard(card));
+  const sorted = [...rtb].sort((a, b) => a.cardId - b.cardId);
+  for (const [index, card] of sorted.entries()) {
+    for (const other of sorted.slice(0, index)) {
+      if (levelOf(other.type) !== levelOf(card.type) || (card.systemId && other.systemId && card.systemId !== other.systemId)) continue;
+      const shared = sameRtbSubject(card.title, other.title);
+      if (shared.length < 2) continue;
+      out.set(card.cardId, { other, shared });
+      break;
+    }
+  }
+  return out;
 }
 
 /**
@@ -259,6 +298,7 @@ export function reorgQuestions(
   const out: ReorgQuestion[] = [];
   const o = words.option;
   const skip = notMine(memory);
+  const twins = rtbTwins(cards);
   for (const card of cards) {
     if (skip.has(card.cardId)) continue;
     const can = moves.get(card.cardId) ?? [];
@@ -272,6 +312,30 @@ export function reorgQuestions(
     const notMineOption: ReorgOption = { id: 'not-mine', label: o.notMine, changes: [], remember: { cardId: card.cardId, title: card.title, kind: 'not-mine' } };
     const before = noteOf(memory, card.cardId)?.text;
     const base = { cardId: card.cardId, taskId: card.taskId, title: card.title, type: card.type, state: card.state, ...(before ? { before } : {}) };
+    const twin = twins.get(card.cardId);
+    if (twin && !skip.has(twin.other.cardId) && !held(memory, card, 'rtb-twin', now)) {
+      const other = twin.other;
+      const t = words.twin;
+      const close = (target: ReorgCard, keepIn: ReorgCard, label: string, id: string): ReorgOption | null => {
+        const targetMoves = moves.get(target.cardId) ?? [];
+        const to = stateTo(targetMoves, 'removed') ?? stateTo(targetMoves, 'done');
+        if (!to || to === target.state) return null;
+        return {
+          id,
+          label,
+          changes: [
+            withId({ kind: 'state', cardId: target.cardId, title: target.title, from: target.state, to, why: t.why(keepIn) }),
+            withId({ kind: 'comment', taskId: target.taskId, cardId: target.cardId, title: target.title, text: t.note(keepIn), why: t.why(keepIn) }),
+          ],
+        };
+      };
+      const real = [close(card, other, t.closeThis(other), 'close-this'), close(other, card, t.closeOther(other), 'close-other'), keeping('rtb-twin', t.different)].filter(
+        (each): each is ReorgOption => each !== null,
+      );
+      if (real.some((each) => each.changes.length > 0)) {
+        out.push({ id: `rtb-twin:${card.cardId}`, signal: 'rtb-twin', ...base, ask: t.ask(card, other, twin.shared), why: t.why(other), options: [...real, notMineOption] });
+      }
+    }
     for (const signal of signalsOf(card, hasChildren(card))) {
       if (held(memory, card, signal, now)) continue;
       const keep = keeping(signal, o.keep);

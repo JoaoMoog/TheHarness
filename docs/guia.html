@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.94.0</title>
+<title>Guia do Maestro 0.95.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -201,6 +201,12 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.95.0</h3>
+<ul class="news">
+<li><b>Correção vai para o RTB.</b> Bug, correção e coisa temporária vão para baixo do Épico de RTB: o Maestro reaproveita a Feature de RTB do mesmo assunto ou propõe uma nova (&quot;RTB: ...&quot;), com a validação e a homologação dentro. Trabalho grande ganha Épico ou Iniciativa nova.</li>
+<li><b>&quot;Como vai ficar no board&quot; no Criar card.</b> Antes de criar, o modal desenha a árvore inteira: a Iniciativa, o Épico e a Feature que já existem, com o número, e os cards novos tracejados com o selo &quot;Novo&quot;.</li>
+<li><b>Reorganizar acha RTB repetido.</b> Quando dois cards seus de RTB falam da mesma coisa, o Reorganizar pergunta se fecha um e segue no outro. Nada muda sem o seu ok.</li>
+</ul>
 <h3>0.94.0</h3>
 <ul class="news">
 <li><b>&quot;Onde fica este card?&quot; com o lugar já sugerido.</b> No Criar card, o tamanho do trabalho fica em quatro botões (Iniciativa, Épico, Feature, História) e o melhor lugar aparece com a trilha inteira: um clique em &quot;Fica aqui&quot;. Abaixo, dois parecidos e o card de cima novo, quando falta.</li>
@@ -218,12 +224,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <ul class="news">
 <li><b>O &quot;Fica dentro de&quot; acha todos os cards de cima.</b> Antes vinham só os 60 mexidos por último da área do time. Agora vêm as Iniciativas e os Épicos do projeto todo, os pais de cada um e até 500 cards da área; e a busca, pelo número ou nome, procura também no Azure.</li>
 <li><b>A IA escolhe o nível pelo tamanho do trabalho.</b> Projeto grande demais vira Iniciativa, projeto grande vira Épico, um pouco menor Feature, e o resto User Story ou Bug. Quando falta um card de cima, ela propõe os que faltam (marcados &quot;Novo&quot;), e nada vai para o Azure antes do &quot;Criar&quot;.</li>
-</ul>
-<h3>0.90.0</h3>
-<ul class="news">
-<li><b>O agente procura antes de você criar o card.</b> No &quot;Criar card&quot;, o agente olha o board (já existe algo parecido?), os pedidos repetidos, o código, o banco (só leitura), os logs de produção e quanto as parecidas levaram. Você marca o que vai no card, comenta no card que já existe ou junta os pedidos.</li>
-<li><b>Card completo: quem pediu, prazo, tarefas e perguntas.</b> O rascunho já vem com prioridade, quem pediu, prazo, as tarefas de dentro (com Script H/N e pedido ao SRE quando precisa) e até 3 perguntas do que faltou, com respostas para clicar.</li>
-<li><b>Rascunhos prontos em &quot;Para aprovar&quot;.</b> Pedidos do Teams (com os prints), sessões grandes do VS Code e reuniões com transcrição viram rascunhos de card. Aprove em lote ou abra para mexer. O card em dia também chega lá: &quot;O que foi feito&quot; e &quot;Como está&quot; novos quando o caminho anda.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -338,7 +338,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.94.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.95.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

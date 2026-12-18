@@ -18,6 +18,23 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.95.0',
+    items: [
+      {
+        title: 'Correção vai para o RTB',
+        text: 'Bug, correção e coisa temporária vão para baixo do Épico de RTB: o Maestro reaproveita a Feature de RTB do mesmo assunto ou propõe uma nova ("RTB: ..."), com a validação e a homologação dentro. Trabalho grande ganha Épico ou Iniciativa nova.',
+      },
+      {
+        title: '"Como vai ficar no board" no Criar card',
+        text: 'Antes de criar, o modal desenha a árvore inteira: a Iniciativa, o Épico e a Feature que já existem, com o número, e os cards novos tracejados com o selo "Novo".',
+      },
+      {
+        title: 'Reorganizar acha RTB repetido',
+        text: 'Quando dois cards seus de RTB falam da mesma coisa, o Reorganizar pergunta se fecha um e segue no outro. Nada muda sem o seu ok.',
+      },
+    ],
+  },
+  {
     version: '0.94.0',
     items: [
       {

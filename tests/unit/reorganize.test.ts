@@ -122,6 +122,27 @@ describe('as perguntas do PO', () => {
     expect(detailed.find((each) => each.signal === 'thin')!.options[0]!.changes[0]).toMatchObject({ kind: 'detail', cardId: 7, summary: 'Novo texto' });
   });
 
+  it('dois cards de RTB do mesmo assunto: pergunta no mais novo se fecha um e segue no outro', () => {
+    const rtb = [{ id: 30, type: 'Epic', title: 'RTB Pagamentos', url: '' }];
+    const older = card({ cardId: 40, title: 'Corrigir extrato do boleto', path: rtb });
+    const newer = card({ cardId: 41, title: 'Extrato do boleto com valor errado', path: rtb });
+    const other = card({ cardId: 42, title: 'Corrigir limite do Pix', path: rtb });
+    const moves = new Map([40, 41, 42, 50, 51].map((id) => [id, movesFrom('Active')]));
+    const questions = reorgQuestions([older, newer, other], moves, reorgWords).filter((each) => each.signal === 'rtb-twin');
+    expect(questions.map((each) => each.cardId)).toEqual([41]);
+    const [question] = questions;
+    expect(question!.ask).toContain('#40');
+    expect(question!.options.map((each) => each.label)).toEqual(['Fechar este e seguir no #40', 'Fechar o #40 e seguir neste', 'São coisas diferentes', 'Não sou responsável']);
+    expect(question!.options[0]!.changes).toEqual([
+      expect.objectContaining({ kind: 'state', cardId: 41, to: 'Removed' }),
+      expect.objectContaining({ kind: 'comment', cardId: 41, text: expect.stringContaining('#40') }),
+    ]);
+    expect(question!.options[1]!.changes[0]).toMatchObject({ kind: 'state', cardId: 40, to: 'Removed' });
+    // Quem não é de RTB não entra.
+    const plain = reorgQuestions([card({ cardId: 50, title: 'Extrato do boleto' }), card({ cardId: 51, title: 'Extrato do boleto novo' })], moves, reorgWords);
+    expect(plain.some((each) => each.signal === 'rtb-twin')).toBe(false);
+  });
+
   it('os números do panorama', () => {
     expect(reorgCounts([card({ live: true }), card({ idleDays: 30 }), card({ path: [], state: 'New', category: 'proposed' })])).toMatchObject({ cards: 3, doing: 2, todo: 1, idle: 1, live: 1, loose: 1 });
   });

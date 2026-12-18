@@ -83,7 +83,7 @@ test.describe('novidades desta versão', () => {
     await expect(news).toBeVisible({ timeout: 10_000 });
     await expect(news.getByText(/novidades de \d+ versões, num resumo só/)).toBeVisible();
     await expect(news.getByRole('heading', { name: /Em Inteligência/ })).toBeVisible();
-    await expect(news.getByText('"Onde fica este card?" com o lugar já sugerido')).toBeVisible();
+    await expect(news.getByText('Correção vai para o RTB')).toBeVisible();
     await expect(news.getByText('Iniciativa, Épico e Feature abrem no Maestro')).toBeVisible();
     await news.getByRole('button', { name: 'Entendi' }).click();
     await expect(news).toBeHidden();
