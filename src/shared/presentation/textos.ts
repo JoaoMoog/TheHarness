@@ -93,6 +93,7 @@ import { cardsAheadTexts } from './textos-cards-ahead';
 import { pilotTexts } from './textos-piloto';
 import { attachmentsTexts } from './textos-anexos';
 import { mascotTexts } from './textos-mascotes';
+import { esteiraTexts } from './textos-esteira';
 
 /**
  * Todas as palavras que o app mostra, num lugar só, para a linguagem poder ser
@@ -123,6 +124,8 @@ export const t = {
   resolver: resolverTexts,
   /** Os mascotes dos agentes: nome, apresentação e fala (`textos-mascotes.ts`). */
   mascots: mascotTexts,
+  /** A esteira: várias tarefas andando juntas, estação por estação (`textos-esteira.ts`). */
+  esteira: esteiraTexts,
   agentList: agentListTexts,
   /** A Sala de controle (`textos-control.ts`). */
   control: controlTexts,

@@ -266,6 +266,8 @@ export function chatRequestTitle(request: ChatRequest, snapshot: Pick<Snapshot, 
       return t.cardsAhead.draftTitle(request.title, request.draft.cards.length);
     case 'card-story':
       return t.cardsAhead.storyTitle(request.cardId, request.progress);
+    case 'lane-send':
+      return t.esteira.request.title(request.title);
   }
 }
 
@@ -298,6 +300,8 @@ export function chatRequestEffect(request: ChatRequest): string {
       return t.cardsAhead.draftEffect;
     case 'card-story':
       return t.cardsAhead.storyEffect;
+    case 'lane-send':
+      return t.esteira.actions.approveHint;
   }
 }
 
@@ -314,6 +318,7 @@ export const chatRequestDetail = (request: ChatRequest): string =>
       : request.kind === 'card-links' ? request.links.map(artifactLabel).join(' · ')
       : request.kind === 'card-draft' ? `${t.cardsAhead.draftFrom[request.source]} · ${request.draft.cards.map((card) => card.title).join(' · ')}`
       : request.kind === 'card-story' ? `${request.done}${request.next ? ` → ${request.next}` : ''}`
+      : request.kind === 'lane-send' ? t.esteira.request.detail(request.branch, request.pipelines)
       : 'text' in request ? `"${request.text.length > 280 ? `${request.text.slice(0, 279)}…` : request.text}"` : '';
 
 /** A chave de uma linha para aprovar, estável entre leituras. */

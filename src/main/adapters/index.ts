@@ -27,6 +27,7 @@ import { createAwsConsoleLogin } from './aws/console-login';
 import { createCopilotService } from './ai/copilot';
 import { createAgentSupport } from './ai/agent-support';
 import { createDatadogService } from './datadog/datadog';
+import { createWebLook } from './web/web-look';
 import { createVsCodeAgents } from './vscode/agent-host';
 import { createChatHistory } from './vscode/chat-history';
 import type { VsCodeAgentsService } from '@shared/application/ports';
@@ -525,6 +526,8 @@ export function createServices(secrets: Secrets | null): Services {
         : {},
     ),
     databases,
+    // A esteira abre a dev para conferir a tarefa: um GET simples, só lendo.
+    web: createWebLook({ fetch: fetchHere as typeof fetch }),
     // As bibliotecas de cada clone: a versão mais nova (npm, NuGet, PyPI, Go) e as falhas conhecidas (OSV). Só nomes e versões saem do computador.
     dependencies: createDependencyService({ fetch: fetchHere as typeof fetch, note: (what, detail) => note(what, detail) }),
     repos: createReposService({

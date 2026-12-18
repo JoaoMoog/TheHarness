@@ -151,7 +151,7 @@ export function ApprovalInbox(): ReactNode {
                   {starts ? (
                     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-kind-request/8 px-3 py-2" data-approval-batch={batch.id}>
                       <ListChecks aria-hidden className="size-4 shrink-0 text-kind-request" />
-                      <span className="min-w-0 flex-1 text-sm font-medium">{item.kind === 'chat-request' && item.request.origin === 'reorganize' ? t.reorganize.lotTitle(lot.length) : item.kind === 'chat-request' && item.request.origin === 'real-time' ? t.realTime.lotTitle(batch.name, lot.length) : item.kind === 'chat-request' && (item.request.origin === 'card-drafts' || item.request.origin === 'card-story') ? t.cardsAhead.lotTitle(batch.name, lot.length) : t.habits.recipes.lotTitle(batch.name, lot.length)}</span>
+                      <span className="min-w-0 flex-1 text-sm font-medium">{item.kind === 'chat-request' && item.request.origin === 'esteira' ? t.esteira.request.lotTitle(lot.length) : item.kind === 'chat-request' && item.request.origin === 'reorganize' ? t.reorganize.lotTitle(lot.length) : item.kind === 'chat-request' && item.request.origin === 'real-time' ? t.realTime.lotTitle(batch.name, lot.length) : item.kind === 'chat-request' && (item.request.origin === 'card-drafts' || item.request.origin === 'card-story') ? t.cardsAhead.lotTitle(batch.name, lot.length) : t.habits.recipes.lotTitle(batch.name, lot.length)}</span>
                       <Button
                         size="sm"
                         variant="ghost"

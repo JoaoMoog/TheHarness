@@ -1,5 +1,8 @@
 import { SolveButton, SolveWaitingLine } from '@/components/agent-solve';
-import { CircleDot, Code2, Ellipsis, SlidersHorizontal, ExternalLink, FilterX, GitBranch, GitCommitHorizontal, GitPullRequest, ListTree, Lock, Rows3, Trash2, TriangleAlert, X } from 'lucide-react';
+import { CircleDot, Code2, Ellipsis, SlidersHorizontal, ExternalLink, FilterX, GitBranch, GitCommitHorizontal, GitPullRequest, Layers, ListChecks, ListTree, Lock, Rows3, Trash2, TriangleAlert, X } from 'lucide-react';
+import { canJoinLane } from '@shared/domain/ai/esteira';
+import { EsteiraBoard, LaneStrip } from '@/components/esteira';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Task } from '@shared/domain/model';
@@ -119,10 +122,13 @@ function BoardRow({
   skipped = [],
   rowKey,
   collapsed,
+  pick,
 }: {
   task: Task;
   selected: boolean;
   onSelect: (id: string) => void;
+  /** Tarefas › Várias: a caixinha de escolher para a esteira. */
+  pick?: { picked: boolean; toggle: (id: string) => void };
   depth?: number;
   inside?: number;
   skipped?: TreeRow<Task>['skipped'];
@@ -152,6 +158,15 @@ function BoardRow({
       <span className="mt-0.5 flex shrink-0 items-center">
         <TreeToggle rowKey={rowKey ?? task.id} title={task.title} inside={inside} collapsed={collapsed} />
       </span>
+      {pick ? (
+        <span className="mt-0.5 flex shrink-0 items-center" title={canJoinLane(task) ? undefined : t.esteira.pick.already}>
+          {canJoinLane(task) ? (
+            <Checkbox checked={pick.picked} onCheckedChange={() => pick.toggle(task.id)} aria-label={t.esteira.pick.check(task.title)} data-pick-task={task.id} />
+          ) : (
+            <Layers aria-label={t.esteira.pick.already} className="size-4 text-kind-agent" />
+          )}
+        </span>
+      ) : null}
       <button type="button" onClick={() => onSelect(task.id)} title={s.detail.select(label)} aria-pressed={selected} className="min-w-0 flex-1 cursor-pointer rounded-sm text-left">
         <Skipped skipped={skipped} />
         <span className={cx('line-clamp-2 text-sm', inside > 0 ? 'font-semibold' : 'font-medium')}>
@@ -318,6 +333,7 @@ function TaskDetail({ task, onClose }: { task: Task; onClose?: () => void }): Re
         ) : null}
       </div>
       <PilotStrip task={task} />
+      <LaneStrip task={task} />
       <AgentCrew task={task} />
       <AgentWorking task={task} besideCrew />
       <TaskAlerts task={task} alerts={alerts.get(task.id) ?? []} />
@@ -479,7 +495,7 @@ function StageChips({ value, counts, stages, onChange }: { value: BoardStage; co
 }
 
 export function TasksScreen(): ReactNode {
-  const { snapshot, features, systemId, now } = useApp();
+  const { snapshot, features, systemId, now, open } = useApp();
   const cardFirst = useCardFirst();
   const collapsed = useCollapsed();
   const wide = useMediaQuery('(min-width: 80rem)');
@@ -488,8 +504,27 @@ export function TasksScreen(): ReactNode {
   const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const listId = useId();
+  // Tarefas › Várias: escolher algumas para a esteira.
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
+  const togglePick = (id: string): void =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const scoped = useMemo(() => snapshot.tasks.filter((task) => systemId === null || task.systemId === systemId), [snapshot.tasks, systemId]);
+  const pickedIds = [...picked].filter((id) => scoped.some((task) => task.id === id && canJoinLane(task)));
+  // Depois de pôr na esteira, a escolha termina sozinha.
+  const pickedAllOnLane = picked.size > 0 && [...picked].every((id) => scoped.some((task) => task.id === id && !canJoinLane(task)));
+  useEffect(() => {
+    if (!pickedAllOnLane) return;
+    setPicking(false);
+    setPicked(new Set());
+  }, [pickedAllOnLane]);
+  const pickOf = (task: Task): { picked: boolean; toggle: (id: string) => void } | undefined => (picking ? { picked: picked.has(task.id), toggle: togglePick } : undefined);
   const counts = useMemo(() => stageCounts(scoped), [scoped]);
   const types = useMemo(() => cardTypesOf(scoped.filter((task) => task.stage !== 'done')), [scoped]);
   const stages: BoardStage[] = ['open', ...boardStages(features), 'done'];
@@ -529,8 +564,30 @@ export function TasksScreen(): ReactNode {
         title={s.title}
         help={<HelpTip topic="tasks" />}
         intro={s.intro}
-        actions={<TasksMore />}
+        actions={
+          <>
+            {done ? null : (
+              <Button
+                size="sm"
+                variant={picking ? 'primary' : 'secondary'}
+                aria-pressed={picking}
+                title={t.esteira.pick.toggleHint}
+                icon={<ListChecks aria-hidden className="size-3.5" />}
+                onClick={() => {
+                  setPicking((on) => !on);
+                  setPicked(new Set());
+                }}
+                data-pick-toggle
+              >
+                {t.esteira.pick.toggle}
+              </Button>
+            )}
+            <TasksMore />
+          </>
+        }
       />
+
+      <EsteiraBoard />
 
       {overLimit ? (
         <p className="flex items-center gap-1.5 text-caption font-medium text-warning">
@@ -601,12 +658,13 @@ export function TasksScreen(): ReactNode {
                         skipped={row.skipped}
                         rowKey={row.key}
                         collapsed={collapsed}
+                        pick={pickOf(row.task)}
                       />
                     ) : (
                       <TreeCardRow key={row.key} row={row} collapsed={collapsed} systemName={systemName(rows.find((other) => other.task && isUnder(other.task, row.card!.id))?.task?.systemId)} />
                     ),
                   )
-                : listShown!.items.map((task) => <BoardRow key={task.id} task={task} selected={task.id === selected?.id} onSelect={select} />)}
+                : listShown!.items.map((task) => <BoardRow key={task.id} task={task} selected={task.id === selected?.id} onSelect={select} pick={pickOf(task)} />)}
             </ul>
           )}
           {treeShown && treeShown.page.pages > 1 ? (
@@ -616,6 +674,29 @@ export function TasksScreen(): ReactNode {
           ) : listShown && listShown.pages > 1 ? (
             <div className="border-t border-border px-4 py-2">
               <Pager label={s.pagerList} page={listShown} onPage={setPage} />
+            </div>
+          ) : null}
+          {picking ? (
+            <div data-pick-bar className="sticky bottom-0 z-[2] flex flex-wrap items-center gap-2 border-t border-border bg-card/95 px-4 py-2.5 backdrop-blur-sm">
+              <Layers aria-hidden className="size-4 text-kind-agent" />
+              <span className="text-sm font-medium">{t.esteira.pick.chosen(pickedIds.length)}</span>
+              <span className="ml-auto flex items-center gap-1.5">
+                {pickedIds.length > 0 ? (
+                  <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>
+                    {t.esteira.pick.clear}
+                  </Button>
+                ) : null}
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={pickedIds.length === 0}
+                  icon={<Layers aria-hidden className="size-3.5" />}
+                  onClick={() => open({ kind: 'esteira-start', taskIds: pickedIds })}
+                  data-pick-send
+                >
+                  {t.esteira.pick.send}
+                </Button>
+              </span>
             </div>
           ) : null}
           {loose.length > 0 && !done ? (

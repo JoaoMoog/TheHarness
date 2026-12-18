@@ -57,6 +57,7 @@ export type GlossaryTermId =
   | 'homologacao'
   | 'congelamento'
   | 'pipeline'
+  | 'esteira'
   | 'entrega'
   | 'card'
   | 'tarefa'
@@ -76,6 +77,7 @@ export const GLOSSARY_ORDER: readonly GlossaryTermId[] = [
   'aviso-de-homologacao',
   'congelamento',
   'pipeline',
+  'esteira',
   'entrega',
   'card',
   'tarefa',

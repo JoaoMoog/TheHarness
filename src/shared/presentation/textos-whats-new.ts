@@ -18,6 +18,24 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.100.0',
+    items: [
+      {
+        title: 'Esteira de várias tarefas',
+        text: 'Em Tarefas, toque em "Várias", marque as tarefas e mande para a esteira. Cada uma parte de produção num lugar separado e os agentes planejam e escrevem o código juntas, com o Copilot Fusion High (dá para trocar o modelo).',
+        go: { label: 'Ver as tarefas', to: { screen: 'tasks' } },
+      },
+      {
+        title: 'Você vê onde cada uma parou',
+        text: 'Uma linha por tarefa, com a equipe de mascotes em seis paradas: planejar, código, enviar, pipeline, teste na dev e homologação. A mão levantada mostra quando é com você.',
+      },
+      {
+        title: 'Nada sai sem o seu ok',
+        text: 'Pronto o código, o Maestro já escolhe a pipeline (você troca) e espera o seu ok para enviar e rodar até a dev. Depois abre a dev, confere pelos critérios do card e chama você para levar à homologação.',
+      },
+    ],
+  },
+  {
     version: '0.99.0',
     items: [
       {

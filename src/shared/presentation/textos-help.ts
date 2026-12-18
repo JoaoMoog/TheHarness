@@ -234,8 +234,12 @@ export const helpTexts = {
       pipeline: {
         term: 'Pipeline',
         meaning: 'A automação do Azure DevOps que compila, testa e publica o código de um repositório.',
-        aliases: ['build', 'esteira'],
-        avoid: ['esteira'],
+        aliases: ['build'],
+      },
+      esteira: {
+        term: 'Esteira',
+        meaning: 'Várias tarefas andando juntas, cada uma na sua pista: planejar, codificar, enviar (com o seu ok), pipeline da dev, testar na dev e homologação. O mascote mostra onde cada uma está.',
+        aliases: ['várias tarefas', 'lote', 'paralelo'],
       },
       entrega: {
         term: 'Entrega',

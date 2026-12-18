@@ -1,4 +1,5 @@
 import { FilteredFindings } from '@/components/review-findings';
+import { LaneStrip } from '@/components/esteira';
 import { GuessedDue, WaitingPanel } from '@/components/follow-ups';
 import { PilotStrip } from '@/components/pilot';
 import { BugOriginPanel, TaskJourneyPanel } from '@/components/learning';
@@ -812,6 +813,7 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
           <ArchivedNotice task={task} />
           <WhichSystem task={task} />
           <CardChangePanel task={task} />
+          <LaneStrip task={task} />
           <PilotStrip task={task} />
           {/* Sem espera, o "Esperando alguém" fica no "Mais", no alto. */}
           {task.waitingOn ? <WaitingPanel task={task} /> : null}

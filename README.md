@@ -25,10 +25,16 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.99.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.100.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.100.0
+
+- **Esteira de várias tarefas.** Em Tarefas, toque em "Várias", marque as tarefas e mande para a esteira. Cada uma parte de produção num lugar separado e os agentes planejam e escrevem o código juntas, com o Copilot Fusion High (dá para trocar o modelo).
+- **Você vê onde cada uma parou.** Uma linha por tarefa, com a equipe de mascotes em seis paradas: planejar, código, enviar, pipeline, teste na dev e homologação. A mão levantada mostra quando é com você.
+- **Nada sai sem o seu ok.** Pronto o código, o Maestro já escolhe a pipeline (você troca) e espera o seu ok para enviar e rodar até a dev. Depois abre a dev, confere pelos critérios do card e chama você para levar à homologação.
 
 ### 0.99.0
 
@@ -583,6 +589,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 - **Aviso de homologação**: Um card no Azure que avisa o time que você está testando em homologação. Enquanto ele vale, ninguém sobe nada por cima.
 - **Congelamento**: Uma janela em que nada sobe para produção, como o fim do mês ou uma data crítica. Uma exceção fica registrada com o motivo.
 - **Pipeline**: A automação do Azure DevOps que compila, testa e publica o código de um repositório.
+- **Esteira**: Várias tarefas andando juntas, cada uma na sua pista: planejar, codificar, enviar (com o seu ok), pipeline da dev, testar na dev e homologação. O mascote mostra onde cada uma está.
 - **Entrega**: Uma tarefa que chegou em produção (ou foi concluída sem Subida). "Entregas" no menu é onde ficam as Subidas, os ambientes e as pipelines.
 - **Card**: Um item do Azure Boards: iniciativa, épico, feature, história, tarefa ou bug. Cada tarefa do Maestro segue o card dela.
 - **Tarefa**: O seu trabalho no Maestro sobre um card: a branch, o onde parei, os agentes e a subida. Um pedido vira card, e o card vira tarefa quando você começa.

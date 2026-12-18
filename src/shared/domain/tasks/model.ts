@@ -8,6 +8,7 @@ import type { AgentSolve } from '../ai/agent-solve';
 /** O modelo deste contexto: tarefas, o que a pessoa está fazendo agora, a Caixa de entrada e as pendências. O resto do modelo está em `domain/model.ts`. */
 import type { EnvironmentId } from '../model';
 import type { FixProblem, FixWork, FlowRun, Prevalidation, Reproduction, TestPlan } from '../ai/model';
+import type { Lane } from '../ai/esteira';
 import type { ReleaseConsent } from '../delivery/model';
 import type { HomologPost } from '../delivery/homolog-group';
 import type { TaskSpend } from './cost';
@@ -276,6 +277,8 @@ export interface Task {
   flowRun?: FlowRun;
   /** "Resolver com o agente": a branch de onde ele parte e o que falta antes de começar (`domain/ai/agent-solve`). */
   solve?: AgentSolve;
+  /** A esteira (18/12): a pista desta tarefa, da leitura até a homologação (`domain/ai/esteira`). */
+  lane?: Lane;
   /** O trabalho de agente que parou quando o app fechou: o que já voltou sozinho e o que a pessoa deixou de lado (`domain/ai/resume`). */
   resume?: TaskResume;
   /** O de acordo para produção: do cliente (pelo Teams) ou uma autorização do dev, com a evidência. */

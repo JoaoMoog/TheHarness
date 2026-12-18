@@ -1055,6 +1055,18 @@ export type AssistInput =
       model: string;
     }
   | {
+      /**
+       * A esteira confere a tarefa na dev: o que o card pede, o que o agente diz
+       * que mudou e o que as páginas da dev devolveram. Nenhum código.
+       */
+      kind: 'dev-check';
+      task: { title: string; acceptance: string[] };
+      changed: { summary: string; check: string[] };
+      cases: string[];
+      pages: Array<{ url: string; status: number; ms: number; title?: string; text: string }>;
+      model: string;
+    }
+  | {
       /** O pré-mortem da Subida: o que sobe, o passado do sistema e o que o app consegue vigiar. Nenhum código. */
       kind: 'premortem';
       tasks: Array<{ title: string; card?: number }>;
@@ -1790,7 +1802,17 @@ export interface CodeSessionsService {
   scan(input: { since: string; max: number }): Promise<{ sessions: CodeSession[]; places: Array<{ app: string; found: number }> }>;
 }
 
+/**
+ * A esteira abre a dev para conferir a tarefa: um GET sem login, só lendo.
+ * `status` 0: não respondeu (fora do ar, nome errado, tempo esgotado).
+ */
+export interface WebLookService {
+  look(input: { url: string; signal?: AbortSignal }): Promise<{ status: number; ms: number; title?: string; text: string }>;
+}
+
 export interface Services {
+  /** Abrir a dev para a esteira conferir a tarefa (só leitura). */
+  web?: WebLookService;
   /** Leituras extras de "Pôr à prova" (só o app de computador). */
   probes?: ExtraProbes;
   /** Os bancos de dados, só lidos, para os agentes analisarem. */

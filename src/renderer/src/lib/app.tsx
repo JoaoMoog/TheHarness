@@ -50,6 +50,8 @@ export type Overlay =
   | { kind: 'peek-list'; list: 'attention' | 'reviews' | 'agents' }
   /** Depois de "Fazer agora": deixar os agentes fazerem, com o fluxo do tipo do card. */
   | { kind: 'agent-flow'; taskId: string; fromButton?: boolean }
+  /** "Pôr na esteira": as tarefas escolhidas em Tarefas › Várias. */
+  | { kind: 'esteira-start'; taskIds: string[] }
   /** "Editar" um agente (ou o modelo padrão de todos): o que ele deve e não deve fazer. */
   | { kind: 'agent-guide'; agent: AgentId | 'base' }
   /** O estado de um card no Azure e os filhos dele: um card de cima, que não é tarefa da pessoa. */

@@ -18,7 +18,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const text = (value: unknown, max: number): string | undefined => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined);
 
 const STATUSES: readonly ChatRequest['status'][] = ['waiting', 'done', 'refused', 'failed'];
-const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain', 'reorganize', 'vscode-session', 'real-time', 'agent-solve', 'card-trail', 'card-drafts', 'card-story', 'card-pilot'];
+const ORIGINS: readonly RequestOrigin[] = ['chat', 'recipe', 'daily', 'retro', 'notes', 'delivery', 'brain', 'reorganize', 'vscode-session', 'real-time', 'agent-solve', 'card-trail', 'card-drafts', 'card-story', 'card-pilot', 'esteira'];
 
 function batchOf(value: unknown): RequestBatch | undefined {
   if (!isRecord(value)) return undefined;
@@ -115,6 +115,11 @@ function draftOf(value: Record<string, unknown>): ChatRequestDraft | null {
       return taskId && cardId !== undefined && progress !== undefined && (done || next)
         ? { kind: 'card-story', taskId, cardId, title: text(value['title'], 300) ?? '', done, next, progress }
         : null;
+    }
+    case 'lane-send': {
+      const taskId = text(value['taskId'], 200);
+      const branch = text(value['branch'], 300);
+      return taskId && branch ? { kind: 'lane-send', taskId, title: text(value['title'], 300) ?? '', branch, pipelines: text(value['pipelines'], 600) ?? '' } : null;
     }
     case 'card-new': {
       const title = text(value['title'], 160);

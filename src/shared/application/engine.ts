@@ -34,6 +34,7 @@ import type { BrainLoaded, BrainStore } from './brain/brain-store';
 import { agentActions } from './ai/agents';
 import { autopilotActions } from './ai/autopilot';
 import { flowActions } from './ai/flows';
+import { esteiraActions } from './ai/esteira';
 import { resumeActions } from './ai/resume';
 import { promotionActions } from './delivery/promotion';
 import { homologGroupActions } from './delivery/homolog-group';
@@ -431,6 +432,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   /** "Pôr à prova", depois que existe. */
   let proofOwner: ProofActions | undefined;
 
+  // A esteira (definida mais abaixo, depende dos agentes) anda a cada mudança.
+  let esteira: ReturnType<typeof esteiraActions> | undefined;
   function update(incoming: Snapshot): void {
     // "Pôr à prova" é dono do próprio estado: um retrato de antes, gravado por outra parte, não apaga o que ele anotou.
     const proofNow = proofOwner?.current();
@@ -453,6 +456,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     for (const listener of listeners) listener();
     // Ligado, ou uma conexão voltou: o que espera na fila do Automático pode seguir.
     if (next.features !== before.features || next.settings.automatic !== before.settings.automatic) queueMicrotask(() => automatic?.kick());
+    // A esteira anda quando algo muda nas tarefas, nas execuções ou nos pedidos (a leitura acabou, a pipeline terminou, o ok chegou).
+    if (next.tasks !== before.tasks || next.runs !== before.runs || next.chatRequests !== before.chatRequests) queueMicrotask(() => void esteira?.tick());
     // Projetos escolhidos, um clone novo, a IA permitida num sistema: o Cérebro lê o que mudou, sozinho.
     if (
       next.systems !== before.systems ||
@@ -530,6 +535,19 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   // A subida pelos ambientes: os pull requests, as pipelines e o que está agendado.
   // Uma pipeline de tarefa quebrou por código ou teste: o agente corrige sozinho (BUILD_CORRECAO_IA).
   const promotion = promotionActions({ read: () => snapshot, write: update, context, services, failureExplained: (runId) => void agents.fixBrokenBuild(runId) });
+  // A esteira: várias tarefas andando juntas, cada uma na sua pista, até a homologação.
+  const lanes = esteiraActions({
+    read: () => snapshot,
+    write: update,
+    context,
+    services,
+    beginPlan: (taskId) => connected.beginPrevalidation(taskId),
+    beginCode: (taskId) => agents.beginFix(taskId, { hold: true, draft: true }),
+    stopWork: (taskId, station) => (station === 'plan' ? connected.cancelPrevalidation(taskId) : agents.stopAgentWork(taskId, 'fix')),
+    sendHeldFix: (taskId) => agents.sendHeldFix(taskId),
+    runPipeline: (input) => promotion.runPipeline(input),
+  });
+  esteira = lanes;
   // A Subida para produção: o de acordo, a branch de release, o pull request e a pipeline.
   const release = releaseActions({ read: () => snapshot, write: update, context, services, refreshRun: promotion.refreshRun });
   // A saúde de produção depois de uma Subida: os alarmes e os logs da AWS, por uma janela.
@@ -768,7 +786,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     createSpokenCards: (draft: Parameters<typeof spokenCards.createSpokenCards>[0]) => spokenCards.createSpokenCards(draft),
     refreshCards: () => cards.refreshCards(),
   };
-  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries), linkArtifacts: (taskId, links) => trail.linkArtifacts(taskId, links), createDraft: (request) => cardsAhead.approveDraft(request), updateStory: (request) => cardsAhead.updateStory(request) });
+  const chat = chatActions({ read: () => snapshot, write: update, context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries), linkArtifacts: (taskId, links) => trail.linkArtifacts(taskId, links), createDraft: (request) => cardsAhead.approveDraft(request), updateStory: (request) => cardsAhead.updateStory(request), sendLane: (taskId) => lanes.sendLane(taskId) });
   // O piloto do card (18/12): a próxima etapa pronta, as respostas do Teams, o conserto da homologação e o resumo para aprovar.
   const pilot = pilotActions({ read: () => snapshot, write: update, context, services, approve: (id) => chat.approveChatRequest(id), refuse: (id) => chat.refuseChatRequest(id), openEditor: (taskId) => start.openTaskInEditor(taskId), startSolve: (taskId) => solve.startSolve(taskId) });
   const reorganize = reorganizeActions({ ...reorganizeHost, approve: (requestId) => chat.approveChatRequest(requestId) });
@@ -1078,6 +1096,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     endHomologNotice: team.endHomologNotice,
     stopAgentWork: agents.stopAgentWork,
     runAgentFlow: flows.runAgentFlow,
+    startLanes: lanes.startLanes,
+    laneAction: lanes.laneAction,
+    setLanePipeline: lanes.setLanePipeline,
     ...solve,
     whoTakesCard: decisions.whoTakesCard,
     compareModels: compare.compareModels,

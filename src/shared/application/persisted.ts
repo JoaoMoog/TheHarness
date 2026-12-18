@@ -1,5 +1,6 @@
 import { readDraftHabits, readTaskPilot, readTeamsApprovals } from '../domain/tasks/pilot';
 import { readAgentSolve } from '../domain/ai/agent-solve';
+import { readDevUrls, readLane } from '../domain/ai/esteira';
 import { readFiles } from '../domain/tasks/attachments';
 import { readReorgMemory } from '../domain/tasks/reorganize';
 import { readNoticeTimes, readThread } from '../domain/control/thread';
@@ -859,6 +860,7 @@ function task(entry: unknown): Task[] {
       dataAnalysis: agentWork<DataAnalysis>(entry['dataAnalysis'], (value) => typeof value['question'] === 'string' && Array.isArray(value['databaseIds'])),
       flowRun: flowRun(entry['flowRun']),
       solve: readAgentSolve(entry['solve']),
+      lane: readLane(entry['lane'], 'O Maestro fechou no meio: tente de novo.'),
       resume: taskResume(entry['resume']),
       trailSent: Array.isArray(entry['trailSent']) ? entry['trailSent'].filter((key): key is string => typeof key === 'string' && key.length < 400).slice(-200) : undefined,
       pilot: readTaskPilot(entry['pilot']),
@@ -1319,8 +1321,9 @@ function optionalQualitySettings(value: Record<string, unknown>): Pick<Settings,
 }
 
 /** O jeito de cada agente, os fluxos e o "Fazer agora" que pergunta: só quando a pessoa mudou algo. */
-function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'agentLevels' | 'modelCatalogs' | 'workdays' | 'mutedAlerts' | 'parallelAgents' | 'prEnvironments'> {
+function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, 'agentGuides' | 'agentFlows' | 'askFlowOnFocus' | 'agentModels' | 'agentLevels' | 'modelCatalogs' | 'workdays' | 'mutedAlerts' | 'parallelAgents' | 'prEnvironments' | 'devUrls'> {
   const parallel = readParallelAgents(value['parallelAgents']);
+  const devUrls = readDevUrls(value['devUrls']);
   const prEnvironments = readPrEnvSettings(value['prEnvironments']);
   const workdays = readWorkdays(value['workdays'], value['dayLog']);
   const muted = mutedAlerts(value['mutedAlerts']);
@@ -1339,6 +1342,7 @@ function optionalAgentSettings(value: Record<string, unknown>): Pick<Settings, '
     ...(workdays ? { workdays } : {}),
     ...(muted ? { mutedAlerts: muted } : {}),
     ...(parallel !== undefined ? { parallelAgents: parallel } : {}),
+    ...(devUrls ? { devUrls } : {}),
     ...(prEnvironments ? { prEnvironments } : {}),
   };
 }

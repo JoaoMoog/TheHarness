@@ -139,10 +139,16 @@ export type ChatRequestDraft =
    */
   | { kind: 'card-draft'; title: string; source: DraftSource; sourceId: string; draft: SpokenDraft }
   /** O card que se mantém em dia (ideia 12): "O que foi feito" e "Como está" novos na descrição do card. */
-  | { kind: 'card-story'; taskId: string; cardId: number; title: string; done: string; next: string; progress: number };
+  | { kind: 'card-story'; taskId: string; cardId: number; title: string; done: string; next: string; progress: number }
+  /**
+   * A esteira (18/12): o código que o agente terminou só neste computador.
+   * Aprovado, a branch é enviada, o PR abre como rascunho e a pipeline da dev
+   * roda (`pipelines` é o que a pista mostra; vale o que estiver nela na hora).
+   */
+  | { kind: 'lane-send'; taskId: string; title: string; branch: string; pipelines: string };
 
 /** De onde veio o pedido: a conversa, uma receita, o modo daily, a retrospectiva, as notas ou o cartão de entrega. */
-export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain' | 'reorganize' | 'vscode-session' | 'real-time' | 'agent-solve' | 'card-trail' | 'card-drafts' | 'card-story' | 'card-pilot';
+export type RequestOrigin = 'chat' | 'recipe' | 'daily' | 'retro' | 'notes' | 'delivery' | 'brain' | 'reorganize' | 'vscode-session' | 'real-time' | 'agent-solve' | 'card-trail' | 'card-drafts' | 'card-story' | 'card-pilot' | 'esteira';
 
 /** Os pedidos que nasceram juntos (uma receita rodada): a caixa "Para aprovar" mostra como um lote. */
 export interface RequestBatch {

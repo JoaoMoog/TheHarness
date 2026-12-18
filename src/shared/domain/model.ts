@@ -167,6 +167,8 @@ export interface Settings {
   modelCatalogs?: Partial<Record<'copilot', AiModelCatalog>>;
   /** Quantos agentes automáticos trabalham ao mesmo tempo (`domain/ai/parallel`). Ausente: 3. */
   parallelAgents?: number;
+  /** O endereço da dev de cada sistema, para a esteira conferir a tarefa lá (`domain/ai/esteira`). Por id do sistema. */
+  devUrls?: Record<string, string>;
   /** O ambiente de teste por PR: qual pipeline cria, quanto custa e quando desliga sozinho (`domain/delivery/pr-environments`). */
   prEnvironments?: PrEnvSettings;
   /** A atualização automática do app (`domain/app/update`). Ausente: ligada. */

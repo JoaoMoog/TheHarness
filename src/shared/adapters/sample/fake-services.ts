@@ -995,6 +995,14 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async signOut() {},
     },
 
+    // A esteira abre a dev: a de mentira responde com a tela do portal (um endereço com "fora" não responde).
+    web: {
+      async look({ url, signal }) {
+        await abortable(delay * 0.3, signal);
+        if (/fora|offline/i.test(url)) return { status: 0, ms: 15_000, text: '' };
+        return { status: 200, ms: 240, title: 'Portal - dev', text: 'Portal de pagamentos (dev). Boletos. Segunda via. Valor mínimo com desconto aplicado. Pedidos de hoje.' };
+      },
+    },
     repos: {
       // Os commits da pessoa enquanto uma sessão de mentira durou (só as do exemplo têm).
       async sessionCommits({ path, since, until }) {
@@ -1196,9 +1204,12 @@ export function createFakeServices(options: FakeServicesOptions): Services {
         updated.add(`${path}#${branch}`);
         return { result: 'merged', conflicts: [] };
       },
-      async outgoingDiff({ branch, signal }) {
+      async outgoingDiff({ path, worktree, branch, signal }) {
         await abortable(delay * 0.2, signal);
-        return (branch && options.outgoing?.[branch]) || '';
+        if (branch && options.outgoing?.[branch]) return options.outgoing[branch]!;
+        // A pasta à parte de um agente: o que o agente de mentira mudou nela.
+        if (worktree) return (worktrees.get(path) ?? []).map((file) => `diff --git a/${file} b/${file}\n+// mudou\n`).join('');
+        return '';
       },
       async pushBranch({ path, signal }) {
         await abortable(delay * 0.5, signal);
@@ -1825,6 +1836,19 @@ export function createFakeServices(options: FakeServicesOptions): Services {
               done: input.task.acceptance.length > 0 ? input.task.acceptance.slice(0, 5) : [`${input.task.title} funciona como o card pede.`, 'Os testes que já existem continuam passando.'],
               files: files.length > 0 ? files.slice(0, 6) : ['portal-api:src/Boletos/Juros.cs', 'portal-api:tests/Boletos/JurosTests.cs'],
               steps: ['Ler como o código faz hoje.', 'Mudar a regra no lugar certo.', 'Criar o teste que prova a regra nova.', 'Conferir os testes vizinhos.'],
+            }),
+            credits: 0.2,
+            model: input.model,
+          };
+        }
+        if (input.kind === 'dev-check') {
+          const up = input.pages.some((page) => page.status > 0 && page.status < 400);
+          const criteria = input.task.acceptance.length > 0 ? input.task.acceptance : [input.task.title];
+          return {
+            answer: JSON.stringify({
+              verdict: up ? 'pass' : 'fail',
+              summary: up ? 'A dev abriu e a tela mostra o que o card pede.' : 'A dev não abriu.',
+              checks: criteria.slice(0, 4).map((line) => ({ text: up ? `Visto na dev: ${line.slice(0, 80)}` : `Não deu para ver: ${line.slice(0, 80)}`, ok: up })),
             }),
             credits: 0.2,
             model: input.model,

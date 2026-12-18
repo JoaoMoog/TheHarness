@@ -47,6 +47,8 @@ export interface ChatHost {
   createDraft?(request: { draft: SpokenDraft; source: DraftSource; sourceId: string; id: string }): Promise<{ created: unknown[]; problem?: string }>;
   /** "O que foi feito" e "Como está" novos na descrição do card (ideia 12). */
   updateStory?(request: { taskId: string; cardId: number; done: string; next: string; progress: number }): Promise<void>;
+  /** A esteira: o ok do envio (branch, PR rascunho, pipeline da dev) de uma pista. */
+  sendLane?(taskId: string): Promise<void>;
 }
 
 export type ChatActions = Pick<MaestroApi, 'chatAsk' | 'requestFromChat' | 'approveChatRequest' | 'refuseChatRequest' | 'editChatRequest'>;
@@ -158,6 +160,9 @@ export function chatActions(host: ChatHost): ChatActions {
         } else if (request.kind === 'card-story') {
           if (!host.updateStory) throw new Error('O Maestro não consegue mudar o card por aqui.');
           await host.updateStory(request);
+        } else if (request.kind === 'lane-send') {
+          if (!host.sendLane) throw new Error('O Maestro não consegue enviar por aqui.');
+          await host.sendLane(request.taskId);
         } else if (request.kind === 'agents-md') {
           if (!host.publishAgentsMd) throw new Error('O Maestro não consegue abrir o PR por aqui.');
           await host.publishAgentsMd(request.repositoryId, request.text);

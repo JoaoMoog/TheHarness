@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.99.0</title>
+<title>Guia do Maestro 0.100.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -201,6 +201,12 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.100.0</h3>
+<ul class="news">
+<li><b>Esteira de várias tarefas.</b> Em Tarefas, toque em &quot;Várias&quot;, marque as tarefas e mande para a esteira. Cada uma parte de produção num lugar separado e os agentes planejam e escrevem o código juntas, com o Copilot Fusion High (dá para trocar o modelo).</li>
+<li><b>Você vê onde cada uma parou.</b> Uma linha por tarefa, com a equipe de mascotes em seis paradas: planejar, código, enviar, pipeline, teste na dev e homologação. A mão levantada mostra quando é com você.</li>
+<li><b>Nada sai sem o seu ok.</b> Pronto o código, o Maestro já escolhe a pipeline (você troca) e espera o seu ok para enviar e rodar até a dev. Depois abre a dev, confere pelos critérios do card e chama você para levar à homologação.</li>
+</ul>
 <h3>0.99.0</h3>
 <ul class="news">
 <li><b>Conexões em cartões pequenos.</b> Cada conexão virou um cartão com uma bolinha de como está e uma linha só. Um clique abre o resto (entrar, testar, sair) num modal.</li>
@@ -224,12 +230,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <li><b>Homologação reprovada já volta com o conserto.</b> O Maestro lê o que falhou, explica, monta o plano e propõe a tarefa &quot;Corrigir homologação&quot; dentro do card. PR parado há um dia ganha lembrete ao revisor.</li>
 <li><b>Aprovar pelo Teams e rascunho que aprende.</b> No sino, ligue &quot;Aprovar pelo Teams&quot;: o resumo do que espera o seu ok chega numa conversa e você responde &quot;aprovar 1 3&quot; do celular, com o Maestro aberto no computador. O rascunho de card aprende o tipo e o lugar que você costuma corrigir.</li>
 </ul>
-<h3>0.95.0</h3>
-<ul class="news">
-<li><b>Correção vai para o RTB.</b> Bug, correção e coisa temporária vão para baixo do Épico de RTB: o Maestro reaproveita a Feature de RTB do mesmo assunto ou propõe uma nova (&quot;RTB: ...&quot;), com a validação e a homologação dentro. Trabalho grande ganha Épico ou Iniciativa nova.</li>
-<li><b>&quot;Como vai ficar no board&quot; no Criar card.</b> Antes de criar, o modal desenha a árvore inteira: a Iniciativa, o Épico e a Feature que já existem, com o número, e os cards novos tracejados com o selo &quot;Novo&quot;.</li>
-<li><b>Reorganizar acha RTB repetido.</b> Quando dois cards seus de RTB falam da mesma coisa, o Reorganizar pergunta se fecha um e segue no outro. Nada muda sem o seu ok.</li>
-</ul>
 <!-- /gerado:novidades -->
   </div>
 </section>
@@ -246,6 +246,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <dt>Aviso de homologação</dt><dd>Um card no Azure que avisa o time que você está testando em homologação. Enquanto ele vale, ninguém sobe nada por cima.</dd>
 <dt>Congelamento</dt><dd>Uma janela em que nada sobe para produção, como o fim do mês ou uma data crítica. Uma exceção fica registrada com o motivo.</dd>
 <dt>Pipeline</dt><dd>A automação do Azure DevOps que compila, testa e publica o código de um repositório.</dd>
+<dt>Esteira</dt><dd>Várias tarefas andando juntas, cada uma na sua pista: planejar, codificar, enviar (com o seu ok), pipeline da dev, testar na dev e homologação. O mascote mostra onde cada uma está.</dd>
 <dt>Entrega</dt><dd>Uma tarefa que chegou em produção (ou foi concluída sem Subida). &quot;Entregas&quot; no menu é onde ficam as Subidas, os ambientes e as pipelines.</dd>
 <dt>Card</dt><dd>Um item do Azure Boards: iniciativa, épico, feature, história, tarefa ou bug. Cada tarefa do Maestro segue o card dela.</dd>
 <dt>Tarefa</dt><dd>O seu trabalho no Maestro sobre um card: a branch, o onde parei, os agentes e a subida. Um pedido vira card, e o card vira tarefa quando você começa.</dd>
@@ -343,7 +344,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.99.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.100.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

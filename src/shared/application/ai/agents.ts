@@ -1,4 +1,5 @@
 import { solveBaseOf } from '../../domain/ai/agent-solve';
+import { laneActive, laneModelOf } from '../../domain/ai/esteira';
 import { approvedSpec, criteriaOf, specAsText, specForAgent } from '../../domain/ai/spec';
 import { alertForFix, waitingSecurityFix } from '../../domain/quality/security-alerts';
 import { screenTestCommand, screenTestOfRun } from '../../domain/quality/screen-test';
@@ -68,7 +69,9 @@ export type AgentActions = Pick<MaestroApi, 'validateWithAi' | 'startFix' | 'wri
    * Começa "Pode iniciar"; resolve quando o trabalho termina (a revisão do pull request inclusive).
    * `auto`: começou sozinha (o build quebrou, ou o agente de bug); `draft`: o pull request abre como rascunho.
    */
-  beginFix(taskId: string, options?: { auto?: boolean; draft?: boolean; why?: FixWhy }): { done: Promise<void> };
+  beginFix(taskId: string, options?: { auto?: boolean; draft?: boolean; why?: FixWhy; hold?: boolean }): { done: Promise<void> };
+  /** A esteira: envia o código que ficou pronto aqui (`hold`), abre o pull request como rascunho e a IA revisa. */
+  sendHeldFix(taskId: string): Promise<void>;
   /**
    * A pipeline quebrou e a IA explicou: com BUILD_CORRECAO_IA=fazer, o agente
    * corrige sozinho, abre o pull request e a IA revisa ele. Devolve o trabalho,
@@ -120,7 +123,9 @@ export function agentActions(host: AgentsHost): AgentActions {
   /** O que a IA leva sobre a tarefa: o pedido, as pendências, o que o Cérebro sabe e o que a pré-validação já achou. */
   function briefing(snapshot: Snapshot, task: Task, system: SystemDef, repositories: readonly RepositoryDef[], agent: AgentId) {
     const instructions = guideText(snapshot.settings, agent);
-    const followUps = snapshot.pending.filter((item) => item.taskId === task.id).map((item) => item.text);
+    // Na esteira, o que a dev mostrou que faltou volta para quem codifica.
+    const redo = agent === 'fixer' && laneActive(task.lane) ? (task.lane?.redo ?? []).map((line) => t.esteira.redoLine(line)) : [];
+    const followUps = [...snapshot.pending.filter((item) => item.taskId === task.id).map((item) => item.text), ...redo];
     const text = [task.title, task.summary, ...task.acceptance, ...followUps].join('\n');
     const summary = systemSummary(snapshot.brain, system.id);
     const inSummary = new Set(summary.map((note) => note.id));
@@ -139,7 +144,8 @@ export function agentActions(host: AgentsHost): AgentActions {
       systemName: system.name,
       notes: [...summary, ...matching].map((note) => ({ id: note.id, text: note.text, label: noteLabel(note), ...(inSummary.has(note.id) ? { summary: true } : {}) })),
       ...(prior ? { prevalidation: prior } : {}),
-      model: modelFor(snapshot, agent),
+      // Na esteira, planejar e codificar usam o modelo escolhido ao pôr a tarefa nela.
+      model: (agent === 'fixer' || agent === 'prevalidator' ? laneModelOf(task) : undefined) ?? modelFor(snapshot, agent),
       ...(instructions ? { instructions } : {}),
     };
   }
@@ -302,7 +308,7 @@ export function agentActions(host: AgentsHost): AgentActions {
     return cited.length > 0 ? cited : [...repositories];
   }
 
-  function beginFix(taskId: string, options: { auto?: boolean; draft?: boolean; why?: FixWhy } = {}): { done: Promise<void> } {
+  function beginFix(taskId: string, options: { auto?: boolean; draft?: boolean; why?: FixWhy; hold?: boolean } = {}): { done: Promise<void> } {
     const snapshot = read();
     const ai = needAi(snapshot, 'fix');
     const cost = { taskId, kind: 'fix', provider: aiTarget(snapshot), ...(options.auto ? { auto: true } : {}) } as const;
@@ -310,7 +316,6 @@ export function agentActions(host: AgentsHost): AgentActions {
     const repos = services.repos;
     if (!repos?.prepareFix || !repos.publishFix) throw new NotAvailableError('startFix');
     const prepareFix = repos.prepareFix.bind(repos);
-    const publishFix = repos.publishFix.bind(repos);
     const { task, system, repositories } = scope(snapshot, taskId);
     const context = host.context();
     const runId = context.newId('fx');
@@ -455,93 +460,60 @@ export function agentActions(host: AgentsHost): AgentActions {
         fail('secret-found', told);
         return;
       }
-      const message = `${fixTitle(task)}\n\n${answer.summary}`;
-      const sent: Array<{ repository: RepositoryDef; branch: FixBranch }> = [];
-      for (const each of prepared) {
-        const { changedFiles } = await publishFix({ worktree: each.worktree, branch, message, signal });
-        if (changedFiles.length > 0) sent.push({ repository: each.repository, branch: { ...each.branch, changedFiles } });
-      }
-      if (sent.length === 0) {
-        fail('no-changes', { ...told, branches: [] });
+      if (options.hold) {
+        // A esteira: o código fica só aqui, nas pastas à parte, até a pessoa aprovar o envio.
+        const diffOf = services.repos?.outgoingDiff?.bind(services.repos);
+        const changed: Array<{ repository: RepositoryDef; worktree: string; branch: FixBranch }> = [];
+        for (const each of prepared) {
+          const diff = diffOf ? await diffOf({ path: each.worktree, worktree: true, signal }).catch(() => 'unknown') : 'unknown';
+          const files = [...diff.matchAll(/^diff --git a\/(\S+)/gm)].map((match) => match[1]!);
+          if (diff.trim()) changed.push({ ...each, branch: { ...each.branch, changedFiles: files } });
+        }
+        if (changed.length === 0) {
+          fail('no-changes', { ...told, branches: [] });
+          return;
+        }
+        const now = host.context().now;
+        write(
+          changeFix(read(), taskId, runId, (current, latest) => ({
+            ...latest,
+            history: [{ at: now, text: t.esteira.history.held(branch) }, ...latest.history],
+            fix: {
+              ...current,
+              ...told,
+              branches: changed.map((each) => each.branch),
+              held: changed.map((each) => ({ repositoryId: each.repository.id, worktree: each.worktree })),
+              progress: undefined,
+              finishedAt: now,
+              status: 'done',
+              draft: true,
+            },
+          })),
+        );
         return;
       }
-
-      // O pull request de cada um, ligado ao card. A pessoa revisa e aprova no Azure.
-      const org = variableValue(read().variables, 'AZURE_DEVOPS_ORG');
-      const createPullRequest = services.azure?.createPullRequest?.bind(services.azure);
-      let prProblem: string | undefined;
-      // Num hotfix, o pull request para produção é o do "Subir agora", com o motivo: aqui só a branch.
-      if (org && createPullRequest && !task.hotfix) {
-        const description = [
-          ...(why === 'build' && pipelineName ? [t.agentWork.prBroke(pipelineName, failed?.failure?.summary), ''] : []),
-          ...(why === 'bug' && reproduction ? [t.autopilot.bug.prReproduced(reproduction.explanation), ''] : []),
-          ...(alert ? [t.security.prIntro(alert.title, t.security.severity[alert.severity]), ''] : []),
-          ...(screen ? [t.screenTest.prIntro(screen.file), ''] : []),
-          answer.summary,
-          ...(answer.check.length > 0 ? ['', t.agentWork.prCheck, ...answer.check.map((line) => `- ${line}`)] : []),
-          // Quem revisa entende o porquê: a especificação aprovada vai junto no pull request.
-          ...(approvedSpec(task) ? ['', specAsText(approvedSpec(task)!, t.spec.prHeading, t.spec.labels)] : []),
-          '',
-          why === 'bug' ? t.autopilot.bug.prFooter : options.auto ? t.agentWork.prFooterAuto : t.agentWork.prFooter,
-        ].join('\n');
-        for (const each of sent) {
-          try {
-            each.branch.pullRequest = await createPullRequest(org, each.repository.azureProject, each.repository.name, {
-              source: branch,
-              target: each.branch.base,
-              title: fixTitle(task),
-              description,
-              ...(task.cardId ? { workItemId: task.cardId } : {}),
-              ...(options.draft ? { draft: true } : {}),
-            });
-          } catch (error) {
-            prProblem = String((error as Error)?.message ?? error).slice(0, 300);
-          }
-        }
-      }
-
-      const now = host.context().now;
-      const branches = sent.map((each) => each.branch);
-      write(
-        changeFix(read(), taskId, runId, (current, latest) => ({
-          ...latest,
-          // A branch da correção vira a branch da tarefa nesses repositórios: o resto do app (promoção, subida) a segue.
-          repositories: [
-            ...latest.repositories.filter((entry) => !sent.some((each) => each.repository.id === entry.repositoryId)),
-            ...sent.map((each) => ({ repositoryId: each.repository.id, branch, unsentChanges: 0, changedFiles: each.branch.changedFiles.length })),
-          ],
-          history: [{ at: now, text: t.agentWork.history.fixed(branch) }, ...latest.history],
-          fix: {
-            ...current,
-            ...told,
-            branches,
-            progress: undefined,
-            finishedAt: now,
-            ...(prProblem ? { status: 'failed', problem: 'pr-failed', detail: prProblem } : { status: 'done' }),
-          },
-        })),
-      );
-
-      // O pull request aberto passa pela revisão da IA antes de alguém olhar.
-      const opened = sent.filter((each) => each.branch.pullRequest);
-      // Cada PR aberto entra em "O que o Maestro fez por você", com "Desfazer" (abandonar o PR).
-      for (const each of opened) {
-        const pr = each.branch.pullRequest!;
-        write(
-          recordDone(
-            read(),
-            {
-              kind: 'fix-pr',
-              text: t.done.did.fixPr(pr.id, each.repository.name, Boolean(options.draft)),
-              taskId,
-              url: pr.url,
-              undo: { kind: 'abandon-pr', project: each.repository.azureProject, repository: each.repository.name, pullRequestId: pr.id },
-            },
-            host.context(),
-          ),
-        );
-      }
-      if (org && opened.length > 0) await reviewFix(taskId, runId, opened, org);
+      const intro = [
+        ...(why === 'build' && pipelineName ? [t.agentWork.prBroke(pipelineName, failed?.failure?.summary), ''] : []),
+        ...(why === 'bug' && reproduction ? [t.autopilot.bug.prReproduced(reproduction.explanation), ''] : []),
+        ...(alert ? [t.security.prIntro(alert.title, t.security.severity[alert.severity]), ''] : []),
+        ...(screen ? [t.screenTest.prIntro(screen.file), ''] : []),
+      ];
+      await publishPrepared({
+        taskId,
+        runId,
+        task,
+        prepared,
+        branch,
+        told,
+        summary: answer.summary,
+        check: answer.check,
+        intro,
+        footer: why === 'bug' ? t.autopilot.bug.prFooter : options.auto ? t.agentWork.prFooterAuto : t.agentWork.prFooter,
+        draft: Boolean(options.draft),
+        pullRequests: !task.hotfix,
+        signal,
+        fail,
+      });
     })()
       .catch((error: unknown) => {
         if (error instanceof PrevalidationError) spend(error.credits, cost);
@@ -559,6 +531,168 @@ export function agentActions(host: AgentsHost): AgentActions {
       })
       .finally(run.end);
     return { done };
+  }
+
+  /**
+   * Grava e envia o que o agente mudou em cada pasta à parte, abre o pull
+   * request de cada repositório ligado ao card e manda a IA revisar. Um
+   * repositório sem mudança fica de fora; nenhum com mudança: a correção falha.
+   */
+  async function publishPrepared(input: {
+    taskId: string;
+    runId: string;
+    task: Task;
+    prepared: ReadonlyArray<{ repository: RepositoryDef; worktree: string; branch: FixBranch }>;
+    branch: string;
+    told: Partial<FixWork>;
+    summary: string;
+    check: readonly string[];
+    intro: readonly string[];
+    footer: string;
+    draft: boolean;
+    pullRequests: boolean;
+    signal: AbortSignal;
+    fail: (problem: FixProblem, extra?: Partial<FixWork>) => void;
+  }): Promise<void> {
+    const { taskId, runId, task, prepared, branch, told, signal, fail } = input;
+    const publishFix = services.repos!.publishFix!.bind(services.repos);
+    const message = `${fixTitle(task)}\n\n${input.summary}`;
+    const sent: Array<{ repository: RepositoryDef; branch: FixBranch }> = [];
+    for (const each of prepared) {
+      const { changedFiles } = await publishFix({ worktree: each.worktree, branch, message, signal });
+      if (changedFiles.length > 0) sent.push({ repository: each.repository, branch: { ...each.branch, changedFiles } });
+    }
+    if (sent.length === 0) {
+      fail('no-changes', { ...told, branches: [] });
+      return;
+    }
+
+    // O pull request de cada um, ligado ao card. A pessoa revisa e aprova no Azure.
+    const org = variableValue(read().variables, 'AZURE_DEVOPS_ORG');
+    const createPullRequest = services.azure?.createPullRequest?.bind(services.azure);
+    let prProblem: string | undefined;
+    // Num hotfix, o pull request para produção é o do "Subir agora", com o motivo: aqui só a branch.
+    if (org && createPullRequest && input.pullRequests) {
+      const description = [
+        ...input.intro,
+        input.summary,
+        ...(input.check.length > 0 ? ['', t.agentWork.prCheck, ...input.check.map((line) => `- ${line}`)] : []),
+        // Quem revisa entende o porquê: a especificação aprovada vai junto no pull request.
+        ...(approvedSpec(task) ? ['', specAsText(approvedSpec(task)!, t.spec.prHeading, t.spec.labels)] : []),
+        '',
+        input.footer,
+      ].join('\n');
+      for (const each of sent) {
+        try {
+          each.branch.pullRequest = await createPullRequest(org, each.repository.azureProject, each.repository.name, {
+            source: branch,
+            target: each.branch.base,
+            title: fixTitle(task),
+            description,
+            ...(task.cardId ? { workItemId: task.cardId } : {}),
+            ...(input.draft ? { draft: true } : {}),
+          });
+        } catch (error) {
+          prProblem = String((error as Error)?.message ?? error).slice(0, 300);
+        }
+      }
+    }
+
+    const now = host.context().now;
+    const branches = sent.map((each) => each.branch);
+    write(
+      changeFix(read(), taskId, runId, (current, latest) => {
+        const { held: _held, ...rest } = current;
+        return {
+          ...latest,
+          // A branch da correção vira a branch da tarefa nesses repositórios: o resto do app (promoção, subida) a segue.
+          repositories: [
+            ...latest.repositories.filter((entry) => !sent.some((each) => each.repository.id === entry.repositoryId)),
+            ...sent.map((each) => ({ repositoryId: each.repository.id, branch, unsentChanges: 0, changedFiles: each.branch.changedFiles.length })),
+          ],
+          history: [{ at: now, text: t.agentWork.history.fixed(branch) }, ...latest.history],
+          fix: {
+            ...rest,
+            ...told,
+            branches,
+            progress: undefined,
+            finishedAt: now,
+            ...(prProblem ? { status: 'failed', problem: 'pr-failed', detail: prProblem } : { status: 'done' }),
+          },
+        };
+      }),
+    );
+
+    // O pull request aberto passa pela revisão da IA antes de alguém olhar.
+    const opened = sent.filter((each) => each.branch.pullRequest);
+    // Cada PR aberto entra em "O que o Maestro fez por você", com "Desfazer" (abandonar o PR).
+    for (const each of opened) {
+      const pr = each.branch.pullRequest!;
+      write(
+        recordDone(
+          read(),
+          {
+            kind: 'fix-pr',
+            text: t.done.did.fixPr(pr.id, each.repository.name, input.draft),
+            taskId,
+            url: pr.url,
+            undo: { kind: 'abandon-pr', project: each.repository.azureProject, repository: each.repository.name, pullRequestId: pr.id },
+          },
+          host.context(),
+        ),
+      );
+    }
+    if (org && opened.length > 0) await reviewFix(taskId, runId, opened, org);
+  }
+
+  /**
+   * A esteira: a pessoa aprovou o envio do código que ficou pronto aqui. Grava,
+   * envia, abre o pull request como rascunho e manda a IA revisar. Resolve
+   * quando termina; falha com o motivo, para a esteira mostrar.
+   */
+  async function sendHeldFix(taskId: string): Promise<void> {
+    const snapshot = read();
+    const task = snapshot.tasks.find((candidate) => candidate.id === taskId);
+    const fix = task?.fix;
+    if (!task || !fix?.held || fix.held.length === 0) throw new Error(t.esteira.nothingToSend);
+    if (!services.repos?.publishFix) throw new NotAvailableError('startFix');
+    const prepared = fix.held.flatMap((each) => {
+      const repository = snapshot.repositories.find((candidate) => candidate.id === each.repositoryId);
+      const branch = repository ? fix.branches.find((candidate) => candidate.repository === repository.name) : undefined;
+      return repository && branch ? [{ repository, worktree: each.worktree, branch }] : [];
+    });
+    const branch = prepared[0]?.branch.branch;
+    if (!branch) throw new Error(t.esteira.nothingToSend);
+    let problem: string | undefined;
+    const fail = (kind: FixProblem, extra: Partial<FixWork> = {}): void => {
+      problem = kind;
+      write(
+        changeFix(read(), taskId, fix.runId, (current, latest) => ({
+          ...latest,
+          history: [{ at: host.context().now, text: t.agentWork.history.fixFailed }, ...latest.history],
+          fix: { ...current, ...extra, status: 'failed', progress: undefined, finishedAt: host.context().now, problem: kind },
+        })),
+      );
+    };
+    write(changeFix(read(), taskId, fix.runId, (current, latest) => ({ ...latest, fix: { ...current, progress: t.agentWork.sending } })));
+    await publishPrepared({
+      taskId,
+      runId: fix.runId,
+      task,
+      prepared,
+      branch,
+      told: {},
+      summary: fix.summary ?? fixTitle(task),
+      check: fix.check ?? [],
+      intro: [],
+      footer: t.agentWork.prFooter,
+      draft: true,
+      pullRequests: !task.hotfix,
+      signal: AbortSignal.timeout(REVIEW_TIMEOUT_MS),
+      fail,
+    });
+    const after = read().tasks.find((candidate) => candidate.id === taskId)?.fix;
+    if (problem || after?.status === 'failed') throw new Error(after?.detail ?? t.esteira.sendFailed);
   }
 
   /* ------------------------------------ a revisão do pull request da correção */
@@ -838,6 +972,7 @@ export function agentActions(host: AgentsHost): AgentActions {
   return {
     beginReproduction,
     beginFix,
+    sendHeldFix,
     fixBrokenBuild,
     beginTestPlan,
     async writeTestPlan(taskId) {

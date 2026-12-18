@@ -1,5 +1,6 @@
 import type { CloseStep } from '../domain/tasks/trail';
 import type {
+  AgentModelChoice,
   BrainNote,
   CapturedImage,
   AttachedFile,
@@ -873,6 +874,16 @@ export interface MaestroApi {
   startSolve(taskId: string): Promise<void>;
   /** Tira a pendência e o pedido do card que ainda esperava; o agente não começa. */
   dropSolve(taskId: string): Promise<void>;
+  /**
+   * A esteira (18/12): põe várias tarefas para andar juntas, cada uma na sua
+   * pista (planejar, codificar, enviar com o ok, pipeline, testar na dev,
+   * homologação). `model`: o de planejar e codificar; ausente, o mais forte da conta.
+   */
+  startLanes(input: { taskIds: string[]; model?: AgentModelChoice }): Promise<void>;
+  /** Um botão da pista: tentar de novo, corrigir com o que faltou na dev, pular o teste, tirar da esteira. */
+  laneAction(taskId: string, action: 'retry' | 'fix' | 'skip-test' | 'stop'): Promise<void>;
+  /** Troca a pipeline que leva um repositório da pista até a dev (nula: sem pipeline). */
+  setLanePipeline(taskId: string, repositoryId: string, pipelineId: string | null): Promise<void>;
   /** Para o fluxo de agentes da tarefa e o agente que estiver trabalhando nele. */
   stopAgentFlow(taskId: string): Promise<void>;
   /** "Pode seguir": o fluxo que esperava a pessoa (ou parou num passo) continua. */

@@ -22,6 +22,7 @@ import { codeReviewActions } from '../../application/review/code-review';
 import { agentActions } from '../../application/ai/agents';
 import { autopilotActions } from '../../application/ai/autopilot';
 import { flowActions } from '../../application/ai/flows';
+import { esteiraActions } from '../../application/ai/esteira';
 import { resumeActions } from '../../application/ai/resume';
 import { promotionActions } from '../../application/delivery/promotion';
 import { releaseActions } from '../../application/delivery/release';
@@ -182,6 +183,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const minutesBefore = (at: Date, minutes: number): string => new Date(at.getTime() - minutes * 60_000).toISOString();
   const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+  // Definida mais abaixo (depende dos agentes); a esteira anda a cada mudança.
+  let esteira: ReturnType<typeof esteiraActions> | undefined;
   function update(patch: Partial<Snapshot>): void {
     const before = snapshot;
     // "Pôr à prova" é dono do próprio estado, como no app.
@@ -193,6 +196,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     snapshot = withDidLog(before, withFlowLog(before, withWorkLog(before, withRoomAlerts(before, snapshot, context()), context().now), context().now), context().now);
     // Os sinais do pré-mortem das Subidas vigiadas, como no app.
     snapshot = withPremortemWatch(snapshot, context());
+    // A esteira anda quando algo muda nas tarefas, nas execuções ou nos pedidos, como no app.
+    if (snapshot.tasks !== before.tasks || snapshot.runs !== before.runs || snapshot.chatRequests !== before.chatRequests) queueMicrotask(() => void esteira?.tick());
     // Aqui, o que o organizador escreve também aparece na tela Agentes.
     if (snapshot.tasks !== before.tasks) {
       const known = new Set(before.tasks.map((task) => task.id));
@@ -389,6 +394,19 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   const learning = learningActions({ read: () => snapshot, write: (next) => update(next), context });
   // A Subida para produção roda o mesmo código do app: o Git e o Azure é que são de mentira.
   const { refreshRun, retryFlakyRun } = promotionActions({ read: () => snapshot, write: (next) => update(next), context, services, failureExplained: (runId) => void agents.fixBrokenBuild(runId) });
+  // A esteira: o mesmo código do app, com a IA, o Git, a dev e as pipelines de mentira.
+  const lanes = esteiraActions({
+    read: () => snapshot,
+    write: (next) => update(next),
+    context,
+    services,
+    beginPlan: (taskId) => connected.beginPrevalidation(taskId),
+    beginCode: (taskId) => agents.beginFix(taskId, { hold: true, draft: true }),
+    stopWork: (taskId, station) => (station === 'plan' ? connected.cancelPrevalidation(taskId) : agents.stopAgentWork(taskId, 'fix')),
+    sendHeldFix: (taskId) => agents.sendHeldFix(taskId),
+    runPipeline: (input) => runPipelineHere(input),
+  });
+  esteira = lanes;
   // Os pull requests para revisar: "Revisar com a IA" roda o mesmo código do app, com o Git e a IA de mentira.
   const reviewRequests = reviewRequestActions({ read: () => snapshot, write: (next) => update(next), context, services });
   const explanations = explainActions({ read: () => snapshot, write: (next) => update(next), context, services });
@@ -441,7 +459,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     createSpokenCards: (draft: Parameters<typeof spokenCards.createSpokenCards>[0]) => spokenCards.createSpokenCards(draft),
     refreshCards: () => cards.refreshCards(),
   };
-  const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries), linkArtifacts: (taskId, links) => trail.linkArtifacts(taskId, links), createDraft: (request) => cardsAhead.approveDraft(request), updateStory: (request) => cardsAhead.updateStory(request) });
+  const chat = chatActions({ read: () => snapshot, write: (next) => update(next), context, services, commentOnCard: (taskId, text) => cardWriting.commentOnCard(taskId, text), makeIncidentCard: (incidentId) => incidents.makeIncidentCard(incidentId), concludeTask: (taskId) => board.concludeTask(taskId), tellRequester: (taskId) => people.tellRequester(taskId, 'told'), publishAgentsMd: (repositoryId, text) => agentsMd.publishAgentsMd(repositoryId, text), reorganize: reorganizeWriters(reorganizeHost), sendHours: (entries) => myDay.sendHours(entries), linkArtifacts: (taskId, links) => trail.linkArtifacts(taskId, links), createDraft: (request) => cardsAhead.approveDraft(request), updateStory: (request) => cardsAhead.updateStory(request), sendLane: (taskId) => lanes.sendLane(taskId) });
   // O piloto do card (18/12): a próxima etapa pronta, as respostas do Teams, o conserto da homologação e o resumo para aprovar.
   const pilot = pilotActions({ read: () => snapshot, write: (next) => update(next), context, services, approve: (id) => chat.approveChatRequest(id), refuse: (id) => chat.refuseChatRequest(id), openEditor: (taskId) => start.openTaskInEditor(taskId), startSolve: (taskId) => solve.startSolve(taskId) });
   const reorganize = reorganizeActions({ ...reorganizeHost, approve: (requestId) => chat.approveChatRequest(requestId) });
@@ -550,6 +568,33 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
 
   function setPromotion(taskId: string, environment: PromoteInput['environment'], promotion: Promotion): void {
     updateTask(taskId, (task) => ({ ...task, promotions: { ...task.promotions, [environment]: promotion } }));
+  }
+
+  async function runPipelineHere({ pipelineId, branch, upToStageId, taskId }: RunPipelineInput): Promise<PipelineRun> {
+    const pipeline = snapshot.pipelines.find((candidate) => candidate.id === pipelineId);
+    if (!pipeline) throw new Error(`Unknown pipeline "${pipelineId}".`);
+    const run: PipelineRun = {
+      id: nextId('run'),
+      pipelineId,
+      branch,
+      upToStageId,
+      startedAt: stamp(),
+      startedBy: 'Você',
+      status: 'running',
+      stages: initialStageStates(pipeline, upToStageId),
+      taskId,
+    };
+    update({ runs: [run, ...snapshot.runs] });
+
+    const environment = environmentReached(pipeline, upToStageId);
+    if (taskId && environment) {
+      const current = findTask(taskId).promotions[environment];
+      if (current.status === 'waiting-pipeline' || current.status === 'pipeline-failed') {
+        setPromotion(taskId, environment, { ...current, status: 'pipeline-running', updatedAt: stamp() });
+      }
+    }
+    void simulateRun(run.id);
+    return run;
   }
 
   async function simulateRun(runId: string): Promise<void> {
@@ -916,32 +961,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
       );
     },
 
-    async runPipeline({ pipelineId, branch, upToStageId, taskId }: RunPipelineInput) {
-      const pipeline = snapshot.pipelines.find((candidate) => candidate.id === pipelineId);
-      if (!pipeline) throw new Error(`Unknown pipeline "${pipelineId}".`);
-      const run: PipelineRun = {
-        id: nextId('run'),
-        pipelineId,
-        branch,
-        upToStageId,
-        startedAt: stamp(),
-        startedBy: 'Você',
-        status: 'running',
-        stages: initialStageStates(pipeline, upToStageId),
-        taskId,
-      };
-      update({ runs: [run, ...snapshot.runs] });
+    runPipeline: runPipelineHere,
 
-      const environment = environmentReached(pipeline, upToStageId);
-      if (taskId && environment) {
-        const current = findTask(taskId).promotions[environment];
-        if (current.status === 'waiting-pipeline' || current.status === 'pipeline-failed') {
-          setPromotion(taskId, environment, { ...current, status: 'pipeline-running', updatedAt: stamp() });
-        }
-      }
-      void simulateRun(run.id);
-      return run;
-    },
 
     async savePipelineStages(pipelineId, stages) {
       update(change.savePipelineStages(snapshot, pipelineId, stages));
@@ -1035,6 +1056,9 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     },
     stopAgentWork: agents.stopAgentWork,
     runAgentFlow: flows.runAgentFlow,
+    startLanes: lanes.startLanes,
+    laneAction: lanes.laneAction,
+    setLanePipeline: lanes.setLanePipeline,
     ...solve,
     whoTakesCard: decisions.whoTakesCard,
     compareModels: compare.compareModels,

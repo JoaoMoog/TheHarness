@@ -1,4 +1,5 @@
 import { prevalidationKey } from '../../domain/ai/prevalidation';
+import { laneModelOf } from '../../domain/ai/esteira';
 import type { ClonedRepositories, ConnectInput, MaestroApi, ImportedConfiguration, Snapshot } from '../../contracts/api';
 import { parseDatadogUrl } from '../../domain/delivery/datadog';
 import { withOutsideSpend } from '../../domain/costs/spend-log';
@@ -651,7 +652,8 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
     }, timeoutMs);
 
     // O trabalho continua depois que isto retorna; a tarefa mostra em que pé ele está.
-    const model = modelFor(snapshot, 'prevalidator');
+    // Na esteira, planejar usa o modelo escolhido ao pôr a tarefa nela (de fábrica, o mais forte).
+    const model = laneModelOf(task) ?? modelFor(snapshot, 'prevalidator');
     const instructions = instructionsFor(snapshot);
     const done = meaningFor(snapshot, services, text)
       .then((meaning) => stillThere([...summary, ...matching(meaning)], repositories))

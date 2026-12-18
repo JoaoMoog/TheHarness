@@ -162,6 +162,11 @@ export interface FixWork {
   why?: 'security' | 'screen-test';
   /** No conserto de teste de tela: o que o agente achou. */
   verdict?: 'test-outdated' | 'app-broken' | 'unsure';
+  /**
+   * A esteira (18/12): o código ficou pronto só neste computador, nas pastas
+   * à parte, esperando o ok da pessoa para ser enviado (`sendHeldFix`).
+   */
+  held?: Array<{ repositoryId: string; worktree: string }>;
 }
 
 /** A IA revisa o pull request que o agente abriu, como revisa o de uma subida. */
