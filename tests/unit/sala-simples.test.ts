@@ -46,24 +46,18 @@ describe('blocos que só falam quando têm algo a dizer', () => {
     }
   });
 
-  it('a saúde toda verde é calma; um vermelho fala', () => {
-    const green: Snapshot = { ...sample, runs: [], releases: [], tasks: sample.tasks.map((task) => ({ ...task, promotions: { dev: { status: 'not-started' }, hml: { status: 'not-started' }, prod: { status: 'not-started' } } })) } as Snapshot;
-    expect(blockVoice('health', green, { now, systemId: null }).kind).toBe('calm');
-    expect(blockVoice('health', sample, { now, systemId: null }).kind).toBe('speaks');
-  });
 
   it('um bloco vazio continua falando: a tela vazia ensina o que conectar', () => {
     const empty: Snapshot = { ...sample, systems: [], repositories: [] } as Snapshot;
-    expect(blockVoice('health', empty, { now, systemId: null })).toEqual({ kind: 'speaks' });
     expect(blockVoice('awsCost', empty, { now, systemId: null })).toEqual({ kind: 'speaks' });
   });
 
   it('arruma a área principal: os calmos no pé, os abertos voltam (0.64.0: sem momento do dia)', () => {
-    const blocks: RoomBlockId[] = ['services', 'health', 'awsCost'];
+    const blocks: RoomBlockId[] = ['team', 'services', 'awsCost'];
     const voices = Object.fromEntries(blocks.map((block) => [block, { kind: 'speaks' }])) as Record<RoomBlockId, BlockVoice>;
-    voices.health = { kind: 'calm' };
-    expect(arrangeMain(blocks, voices)).toEqual({ shown: ['services', 'awsCost'], calm: ['health'] });
-    expect(arrangeMain(blocks, voices, { opened: ['health'] }).shown).toContain('health');
+    voices.services = { kind: 'calm' };
+    expect(arrangeMain(blocks, voices)).toEqual({ shown: ['team', 'awsCost'], calm: ['services'] });
+    expect(arrangeMain(blocks, voices, { opened: ['services'] }).shown).toContain('services');
     expect(roomVoices(sample, { now, systemId: null }).needsMe).toEqual({ kind: 'speaks' });
   });
 });

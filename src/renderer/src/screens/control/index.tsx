@@ -1,6 +1,5 @@
 import { BeforeStartLine } from '@/components/agent-solve';
 import { EsteiraBoard } from '@/components/esteira';
-import { ReleaseStrip } from '@/components/release-board';
 import { ChevronDown, ChevronUp, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Task } from '@shared/domain/model';
@@ -26,8 +25,8 @@ import { readRemembered, useRemembered, useRememberedFlag } from '@/lib/remember
 import { c } from './shared';
 import { ActionBar, LiveClock } from './actions';
 import { CurrentTask, MyTasks } from './my-tasks';
-import { HealthBlock } from './merged';
-import { DaySentenceLine } from './day-sentence';
+import { RoomKpis } from './kpis';
+import { DatadogServices } from '@/components/datadog-services';
 import { CleanupSuggestion } from './cleanup';
 import { markBlockUsed } from '@/lib/usage';
 import { CalmLines, NowCard } from './now';
@@ -37,23 +36,22 @@ import { ROOM_BLOCKS, isQuiet } from '@shared/domain/control/layout';
 import { useOpenedBlocks } from '@/lib/room-day';
 import { useMemo, useState } from 'react';
 import { emptyCause } from '@shared/domain/help/empty';
-import { DoneTodayLine, LaterLine, OrderChangeLine, ParkedLine, ProductionLine, TodayList, WholeRoomToggle, useOneThing, useWholeRoom } from '@/components/thread';
+import { DoneTodayLine, LaterLine, OrderChangeLine, ParkedLine, TodayList, WholeRoomToggle, useOneThing, useWholeRoom } from '@/components/thread';
 
 /* --------------------------------------------------------------------- a tela */
 
 /** Os nomes, para o canto de tamanho, do que não é bloco da lista da Sala (a esteira, as subidas, a tarefa atual). */
 const sizeNames = t.organize.room.resize.names;
 
-/** Cada bloco recebe os outros blocos que estão na Sala: a Saúde só oferece a aba do Datadog se ela também foi escolhida. */
+/** O que cada bloco da Sala mostra. */
 const ROOM_BLOCK_VIEW: Record<RoomBlockId, (props: { shown: readonly RoomBlockId[] }) => ReactNode> = {
   needsMe: NowCard,
   tasks: MyTasks,
   team: TeamPanel,
   // Mora dentro do "Agora" (NowCard): veja INSIDE_NOW.
   incidents: () => null,
-  // A saúde e os serviços do Datadog são um bloco só, com Repositórios e Datadog (0.60.0).
-  health: ({ shown }) => <HealthBlock start="health" both={shown.includes('services')} />,
-  services: ({ shown }) => <HealthBlock start="services" both={shown.includes('health')} />,
+  // A Saúde por repositório saiu na 0.109.0: os serviços do Datadog ficam sozinhos.
+  services: () => <DatadogServices />,
   awsCost: AwsCostPanel,
 };
 
@@ -276,15 +274,11 @@ function OneThingRoom({ task }: { task?: Task }): ReactNode {
     <div data-one-thing className="mx-auto flex w-full max-w-3xl flex-col gap-3">
       <NoticeBanner />
       <FocusSummary />
-      <ProductionLine />
       <OrderChangeLine />
       <ParkedLine />
       <BeforeStartLine />
       <SizedBlock id="esteira" name={sizeNames.esteira!}>
         <EsteiraBoard />
-      </SizedBlock>
-      <SizedBlock id="subidas" name={sizeNames.subidas!}>
-        <ReleaseStrip />
       </SizedBlock>
       {task ? (
         <SizedBlock id="current" name={sizeNames.current!}>
@@ -348,8 +342,9 @@ export function ControlRoomScreen(): ReactNode {
             {single ? null : <WhatISeeBar />}
           </span>
         </div>
-        {focusing || starting || single ? null : <DaySentenceLine />}
         <ActionBar />
+        {/* Os indicadores (0.109.0): no lugar da frase do dia, dos erros em produção numa linha e da faixa das Subidas. */}
+        {focusing || starting ? null : <RoomKpis />}
       </header>
       {single && !focusing ? (
         <OneThingRoom task={task} />
@@ -362,9 +357,6 @@ export function ControlRoomScreen(): ReactNode {
           <NoticeBanner />
           <SizedBlock id="esteira" name={sizeNames.esteira!}>
             <EsteiraBoard />
-          </SizedBlock>
-          <SizedBlock id="subidas" name={sizeNames.subidas!}>
-            <ReleaseStrip />
           </SizedBlock>
           <SetupBanner />
           <FocusSummary />

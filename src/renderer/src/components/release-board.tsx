@@ -39,8 +39,8 @@ import { t } from '@/textos';
  * as tarefas até a homologação; daqui para a frente, o mesmo caminho até
  * produção, do time todo:
  *
- * - `ReleaseStrip`: a faixa de quatro números logo abaixo da esteira, na Sala.
- *   Um clique abre o quadro em modal.
+ * - A faixa que ficava na Sala virou os indicadores "Em homologação" e
+ *   "Próxima subida" (0.109.0, `screens/control/kpis.tsx`); eles abrem o quadro em modal.
  * - `ReleaseBoardView`: os próximos dias úteis em cima (Subidas, entradas
  *   marcadas, produção fechada) e as cinco colunas embaixo, cada linha com as
  *   conferências em ícones.
@@ -94,69 +94,6 @@ export function GateIcons({ gates, className }: { gates: readonly BoardGate[]; c
         );
       })}
     </ul>
-  );
-}
-
-/* ------------------------------------------------------------------ faixa */
-
-function StripTile({ icon, value, tip, tone, testId }: { icon: ReactNode; value: string; tip: string; tone?: 'warn' | 'ok'; testId: string }): ReactNode {
-  return (
-    <span
-      title={tip}
-      data-release-tile={testId}
-      className={cx(
-        'inline-flex min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-caption',
-        tone === 'warn' ? 'bg-warning-soft font-medium text-warning' : tone === 'ok' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground',
-      )}
-    >
-      {icon}
-      <span className="truncate">{value}</span>
-      <span className="sr-only">· {tip}</span>
-    </span>
-  );
-}
-
-/**
- * A faixa das subidas, logo abaixo da esteira: em teste, com de acordo, a
- * próxima Subida e os choques. Sem nada no caminho, não aparece.
- */
-export function ReleaseStrip({ className }: { className?: string }): ReactNode {
-  const { open, now } = useApp();
-  const board = useReleaseBoard();
-  const { counts, next } = board;
-  if (counts.queue + counts.testing + counts.consent === 0 && !next && board.columns.live.length === 0) return null;
-  return (
-    <section aria-label={s.strip.label} data-release-strip className={cx('rounded-xl border border-border bg-card shadow-xs', className)}>
-      <button
-        type="button"
-        onClick={() => open({ kind: 'release-board' })}
-        className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-3 py-2.5 text-left outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring sm:px-4"
-        title={s.board.hint}
-      >
-        <span className="flex items-center gap-2 text-sm font-semibold">
-          <Rocket aria-hidden className="size-4 text-kind-release" />
-          {s.board.title}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-          <StripTile testId="testing" icon={<FlaskConical aria-hidden className="size-3.5" />} value={s.strip.testing(counts.queue + counts.testing)} tip={s.strip.tip.testing} />
-          <StripTile testId="consent" icon={<BadgeCheck aria-hidden className="size-3.5" />} value={s.strip.consent(counts.consent)} tip={s.strip.tip.consent} tone={counts.consent > 0 ? 'ok' : undefined} />
-          <StripTile
-            testId="next"
-            icon={next?.hotfix ? <Flame aria-hidden className="size-3.5" /> : <CalendarClock aria-hidden className="size-3.5" />}
-            value={next ? s.strip.next(dayAndTime(next.at, now).toLowerCase(), next.count) : s.strip.noNext}
-            tip={s.strip.tip.next}
-          />
-          <StripTile
-            testId="clashes"
-            icon={<Swords aria-hidden className="size-3.5" />}
-            value={counts.clashes > 0 ? s.strip.clashes(counts.clashes) : s.strip.noClash}
-            tip={s.strip.tip.clashes}
-            tone={counts.clashes > 0 ? 'warn' : undefined}
-          />
-        </span>
-        <span className="text-caption font-medium text-primary">{s.board.open}</span>
-      </button>
-    </section>
   );
 }
 

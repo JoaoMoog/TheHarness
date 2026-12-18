@@ -9,12 +9,13 @@ import { expect, test } from '@playwright/test';
  */
 
 test.describe('subidas', () => {
-  test('a faixa da Sala abre o quadro com o calendário e as cinco colunas', async ({ page }) => {
+  test('os indicadores de homologação e da próxima subida, na Sala, abrem o quadro com o calendário e as cinco colunas', async ({ page }) => {
     await page.goto('/');
-    const strip = page.locator('[data-release-strip]');
-    await expect(strip).toBeVisible();
-    await expect(strip.locator('[data-release-tile]')).toHaveCount(4);
-    await strip.getByRole('button').click();
+    // A faixa das Subidas virou dois indicadores no alto da Sala (0.109.0).
+    const testing = page.locator('[data-kpi="testing"]');
+    await expect(testing).toContainText('Em homologação');
+    await expect(page.locator('[data-kpi="next"]')).toContainText('Próxima subida');
+    await testing.click();
     const dialog = page.getByRole('dialog', { name: 'Subidas' });
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('[data-board-day]')).toHaveCount(5);

@@ -11,7 +11,25 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 
 export const tasksScreenTexts = {
   title: 'Tarefas',
-  intro: 'Tudo o que você está fazendo, com o card, a branch e o próximo passo. A Sala mostra o resumo; aqui você filtra, procura e mexe.',
+  intro: 'Um lugar para cada coisa: escolha no alto o que quer ver.',
+  /** Os lugares da tela (0.109.0): cada um é um indicador no alto; o board e os pedidos abrem aqui, o resto em modal. */
+  places: {
+    label: 'Onde está o trabalho',
+    board: 'No board',
+    overLimit: (limit: number) => `acima do limite de ${limit}`,
+    boardDetail: (doing: number) => (doing > 0 ? `${doing} fazendo` : 'nada em andamento'),
+    requests: 'Pedidos sem card',
+    requestsDetail: (teams: number, email: number, total: number) =>
+      total === 0 ? 'nenhum' : [teams > 0 ? `${teams} do Teams` : '', email > 0 ? plural(email, 'e-mail', 'e-mails') : ''].filter(Boolean).join(' · ') || 'anotados',
+    sessions: 'Sessões do VS Code',
+    sessionsDetail: (big: number) => (big > 0 ? plural(big, 'grande sem card', 'grandes sem card') : 'tudo ligado'),
+    loose: 'Trabalho sem card',
+    looseDetail: 'branch, PR ou pipeline',
+    looseNone: 'tudo ligado',
+    show: (name: string) => `Mostrar ${name}`,
+    openModal: (name: string) => `Abrir ${name}`,
+    noRequests: 'Nenhum pedido esperando virar card.',
+  },
   stages: {
     open: 'Abertas',
     todo: 'A fazer',

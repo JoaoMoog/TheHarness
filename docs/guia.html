@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.107.0</title>
+<title>Guia do Maestro 0.109.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -156,7 +156,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <tr><td>O time agora</td><td>Em que Features e cards cada pessoa do time está, até onde cada um chegou (PR, homologação, pipeline) e quando mexeu por último. Lido do Azure DevOps a cada minuto, com o bloco aberto. As sessões do VS Code dos colegas ficam no computador deles e não aparecem aqui.</td><td>Clique numa pessoa para ver tudo dela, ou num card para abrir o card. Em &quot;Quem é do time&quot;, tire quem não é do time.</td></tr>
 <tr><td>Parado e prazos</td><td>As tarefas que esperam alguém (uma pessoa ou o card de outro time) e os pedidos com prazo perto ou passado.</td><td>Copie a cobrança pronta ou avise quem pediu. Nada é enviado sozinho: o texto vai para a área de transferência.</td></tr>
 <tr><td>Erros em produção</td><td>Os alarmes de produção que acabaram de disparar, com os erros do log e a Subida que pode ter causado. Só aparece quando há um.</td><td>Crie o card de bug com um clique, ou deixe o Maestro criar e começar a investigação sozinho (Ajustes).</td></tr>
-<tr><td>Saúde por repositório</td><td>Cada repositório em desenvolvimento, homologação e produção: verde, rodando, quebrado ou instável.</td><td>O que tem problema vem primeiro. Clique numa célula para ver o log da pipeline.</td></tr>
 <tr><td>Serviços no Datadog</td><td>Cada serviço que o Datadog olha, com o pior estado dos monitores dele e os erros nos logs da última hora. Os que pedem atenção vêm primeiro. Só aparece com o Datadog conectado.</td><td>Clique em &quot;Ver erros no Datadog&quot; para abrir os logs do serviço. Um monitor em alerta também aparece em &quot;Erros em produção&quot; e pode virar card de bug.</td></tr>
 <tr><td>Custo da AWS</td><td>Quanto cada sistema custou na AWS na última semana, comparado com a semana anterior, lido do Cost Explorer pela tag de custo dos recursos. Um aumento grande logo depois de uma Subida aparece em destaque e vira aviso.</td><td>Defina a tag de custo dos recursos (AWS_CUSTO_TAG) em Ajustes › Avançado. Cada leitura custa US$ 0,01; o Maestro lê no máximo a cada 6 horas.</td></tr>
 <tr><td>Para aprovar</td><td>Tudo o que o Maestro faria lá fora e espera o seu ok: PR de correção, respostas a revisões, card novo ou mudado, comentário, post no Teams, pipeline de novo, PR de hotfix de volta para a dev, a mensagem para quem pediu e a página da wiki. Nada disso acontece sozinho.</td><td>No sino, aba &quot;Para aprovar&quot;: veja o que cada um vai fazer e aprove ou recuse, um a um ou marcando vários. Em &quot;Deixar rodar sozinho&quot; você libera um tipo, se quiser; tudo vem desligado.</td></tr>
@@ -201,6 +200,17 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.109.0</h3>
+<ul class="news">
+<li><b>Sala com indicadores.</b> No alto da Sala, seis números grandes: tarefas, o que espera você, erros em produção, pipelines, homologação e a próxima subida. Cada um abre o detalhe. Saíram a frase do dia e a faixa das Subidas.</li>
+<li><b>Tarefas em lugares.</b> Board, pedidos sem card, sessões do VS Code e trabalho sem card viraram indicadores no alto de Tarefas. Um clique mostra só aquele lugar, sem o scroll gigante.</li>
+<li><b>Sem a Saúde por repositório.</b> O bloco saiu da Sala. Pipelines falhando aparecem no indicador; os serviços do Datadog continuam no bloco deles.</li>
+</ul>
+<h3>0.108.0</h3>
+<ul class="news">
+<li><b>E-mail que te marca vira pedido.</b> O login do Microsoft 365 agora lê o Outlook: o e-mail que te cita com @, ou é só para você, entra em Tarefas ao lado dos do Teams, com o link para abrir. Agradecimento, robô e comunicado para todos ficam de fora; o X desconsidera.</li>
+<li><b>Só leitura.</b> O Maestro não responde, não move nem marca e-mail como lido. O card no Azure só sai com o seu ok. A TI precisa dar a permissão Mail.Read ao aplicativo.</li>
+</ul>
 <h3>0.107.0</h3>
 <ul class="news">
 <li><b>Clique numa subida do quadro.</b> Cada subida do quadro abre um resumo: o card, o caminho até produção, o que mudou e onde ela está agora.</li>
@@ -215,14 +225,6 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <ul class="news">
 <li><b>Agendar subidas no menu.</b> Um lugar só para marcar subidas, logo abaixo de Tarefas. Escolha homologação ou produção, o que sobe e um horário da semana.</li>
 <li><b>Cada horário diz se dá.</b> Verde dá, amarelo dá com atenção, vermelho já tem alguém (um aviso de homologação do time ou outra subida perto) e cinza está fechado. Clique para ver o motivo; &quot;Agendar&quot; abre o modal de sempre já com a hora.</li>
-</ul>
-<h3>0.104.0</h3>
-<ul class="news">
-<li><b>Sessões do VS Code mais curtas.</b> Cada sessão mostra como título o que você pediu ao Copilot, limpo, e uma linha com ícones (quando, pedidos, repositório, commits). &quot;Parece o pedido de...&quot; só aparece quando o assunto bate de verdade.</li>
-</ul>
-<h3>0.103.0</h3>
-<ul class="news">
-<li><b>Cada bloco da Sala do tamanho que você quiser.</b> Arraste o canto de baixo, à direita, de qualquer bloco (o Agora, a Saúde, a esteira, a coluna da esquerda) para aumentar ou diminuir. O app lembra. Dois cliques no canto, ou o botão de voltar ao lado dele, devolvem o tamanho de sempre.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -338,7 +340,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.107.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.109.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

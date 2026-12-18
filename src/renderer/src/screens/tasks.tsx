@@ -1,5 +1,5 @@
 import { SolveButton, SolveWaitingLine } from '@/components/agent-solve';
-import { CircleDot, Code2, Ellipsis, SlidersHorizontal, ExternalLink, FilterX, GitBranch, GitCommitHorizontal, GitPullRequest, Layers, ListChecks, ListTree, Lock, Rows3, Trash2, TriangleAlert, X } from 'lucide-react';
+import { CircleDot, Inbox, Code2, Ellipsis, SlidersHorizontal, ExternalLink, FilterX, GitBranch, GitCommitHorizontal, GitPullRequest, Layers, ListChecks, ListTree, Lock, Rows3, Trash2, TriangleAlert, X } from 'lucide-react';
 import { canJoinLane } from '@shared/domain/ai/esteira';
 import { EsteiraBoard, LaneStrip } from '@/components/esteira';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -21,7 +21,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ListSearch, Pager } from '@/components/pager';
 import { HelpTip } from '@/components/help';
 import { CardTreePath, CardTypeBadge } from '@/components/card-tree';
-import { LooseLinksNotice, TrailButton } from '@/components/trail';
+import { TrailButton } from '@/components/trail';
+import { KpiRow, KpiTile } from '@/components/kpi';
+import { looseLinks } from '@shared/domain/tasks/trail';
+import { bigWithoutCard } from '@shared/domain/vscode/sessions';
 import { TaskKind } from '@/components/task-kind';
 import { NextStep } from '@/components/next-step';
 import { RouteTrail, routeApplies } from '@/components/journey';
@@ -48,7 +51,6 @@ import {
   NoCardNotice,
   PendingChip,
   ReorganizeButton,
-  SessionsNotice,
   Skipped,
   TreeCardRow,
   TreeGuides,
@@ -71,6 +73,9 @@ const s = t.tasksScreen;
 const TREE_PAGE = 8;
 const LIST_PAGE = 20;
 const VIEWS = ['tree', 'list'] as const;
+/** Os lugares que abrem aqui na tela (0.109.0); as sessões do VS Code e o trabalho sem card abrem em modal. */
+const PLACES = ['board', 'requests'] as const;
+type Place = (typeof PLACES)[number];
 type View = (typeof VIEWS)[number];
 
 /** Do mais urgente para o mais calmo: prioridade, prazo e o que mexeu por último. */
@@ -501,6 +506,7 @@ export function TasksScreen(): ReactNode {
   const wide = useMediaQuery('(min-width: 80rem)');
   const [filter, setFilter] = useState<BoardFilter>(EMPTY_FILTER);
   const [view, setView] = useRemembered<View>('tarefas-vista', VIEWS);
+  const [place, setPlace] = useRemembered<Place>('tarefas-lugar', PLACES);
   const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const listId = useId();
@@ -549,6 +555,11 @@ export function TasksScreen(): ReactNode {
     .filter((item) => item.auto?.step !== 'organizing' && (systemId === null || item.systemId === undefined || item.systemId === systemId))
     .filter((item) => (filter.effort === 'all' || item.suggestion?.effort === filter.effort) && !filter.attention && filter.type === null)
     .filter((item) => matches(filter.query, item.text, item.suggestion?.title, item.from));
+  const allLoose = snapshot.inbox.filter((item) => item.auto?.step !== 'organizing' && (systemId === null || item.systemId === undefined || item.systemId === systemId));
+  const looseWork = looseLinks(snapshot).length;
+  const bigSessions = bigWithoutCard(snapshot.codeSessions).length;
+  const onRequests = place === 'requests';
+  const p = s.places;
   const limit = snapshot.settings.maxTasksInProgress;
   const overLimit = workTasks(scoped).filter((each) => each.stage === 'doing').length > limit;
 
@@ -589,16 +600,58 @@ export function TasksScreen(): ReactNode {
 
       <EsteiraBoard />
 
-      {overLimit ? (
-        <p className="flex items-center gap-1.5 text-caption font-medium text-warning">
-          <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-          {t.control.tasks.overLimit(limit)}
-        </p>
-      ) : null}
+      {/* Um lugar para cada coisa (0.109.0, pedido do João): antes era tudo numa lista só, com um scroll gigante. */}
+      <KpiRow label={p.label} columns={4}>
+        <KpiTile
+          id="board"
+          icon={<ListTree />}
+          label={p.board}
+          value={counts.open}
+          detail={overLimit ? p.overLimit(limit) : p.boardDetail(counts.doing)}
+          tone={overLimit ? 'warn' : 'neutral'}
+          hint={p.show(p.board)}
+          selected={!onRequests}
+          onClick={() => setPlace('board')}
+        />
+        <KpiTile
+          id="requests"
+          icon={<Inbox />}
+          label={p.requests}
+          value={allLoose.length}
+          detail={p.requestsDetail(allLoose.filter((item) => item.source === 'teams').length, allLoose.filter((item) => item.source === 'email').length, allLoose.length)}
+          tone={allLoose.length > 0 ? 'warn' : 'ok'}
+          hint={p.show(p.requests)}
+          selected={onRequests}
+          onClick={() => setPlace('requests')}
+        />
+        {snapshot.codeSessions ? (
+          <KpiTile
+            id="sessions"
+            icon={<Code2 />}
+            label={p.sessions}
+            value={snapshot.codeSessions.sessions.length}
+            detail={p.sessionsDetail(bigSessions)}
+            tone={bigSessions > 0 ? 'warn' : 'neutral'}
+            hint={p.openModal(p.sessions)}
+            onClick={() => open({ kind: 'code-sessions', ...(bigSessions > 0 ? { only: 'big' as const } : {}) })}
+          />
+        ) : null}
+        <KpiTile
+          id="loose-links"
+          icon={<GitBranch />}
+          label={p.loose}
+          value={looseWork}
+          detail={looseWork > 0 ? p.looseDetail : p.looseNone}
+          tone={looseWork > 0 ? 'warn' : 'ok'}
+          hint={p.openModal(p.loose)}
+          onClick={() => open({ kind: 'loose-links' })}
+        />
+      </KpiRow>
+
 
       {/* Estados, busca, filtros e o jeito de mostrar numa linha só (18/12): os filtros que se usam menos ficam no "Filtros". */}
       <div className="flex flex-wrap items-center gap-2">
-        <StageChips value={filter.stage} counts={counts} stages={stages} onChange={(stage) => change({ stage })} />
+        {onRequests ? null : <StageChips value={filter.stage} counts={counts} stages={stages} onChange={(stage) => change({ stage })} />}
         <ListSearch label={s.search} value={filter.query} onChange={(query) => change({ query })} className="max-w-sm min-w-52 flex-1" />
         <FiltersButton filter={filter} types={types} onChange={change} />
         {filtered ? (
@@ -609,7 +662,23 @@ export function TasksScreen(): ReactNode {
       </div>
 
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
-        <Panel aria-labelledby={listId} className="gap-0 py-0">
+        {onRequests ? (
+          <Panel aria-labelledby={listId} className="gap-0 py-0" data-tasks-place="requests">
+            <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+              <h2 id={listId} className="text-sm font-medium" title={s.looseHint}>
+                {p.requests} <span className="font-normal text-muted-foreground">· {loose.length}</span>
+              </h2>
+            </div>
+            {loose.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-muted-foreground">{p.noRequests}</p>
+            ) : (
+              <ul aria-label={s.looseLabel} className="divide-y divide-border">
+                <LooseRequests items={loose} />
+              </ul>
+            )}
+          </Panel>
+        ) : (
+        <Panel aria-labelledby={listId} className="gap-0 py-0" data-tasks-place="board">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
             <h2 id={listId} className="text-sm font-medium">
               {s.stages[filter.stage]} <span className="font-normal text-muted-foreground">· {s.shown(shownTasks, total)}</span>
@@ -639,8 +708,6 @@ export function TasksScreen(): ReactNode {
             ) : null}
           </div>
           <NoCardNotice className="border-b border-border" />
-          <SessionsNotice className="border-b border-border" />
-          <LooseLinksNotice className="border-b border-border" />
           {(treeShown ? treeShown.rows.length : (listShown?.items.length ?? 0)) === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-muted-foreground">{done ? s.noneDone : s.noneFound}</p>
           ) : (
@@ -699,17 +766,8 @@ export function TasksScreen(): ReactNode {
               </span>
             </div>
           ) : null}
-          {loose.length > 0 && !done ? (
-            <div className="border-t border-border">
-              <p className="px-4 pt-3 text-caption font-medium" title={s.looseHint}>
-                {s.loose(loose.length)}
-              </p>
-              <ul aria-label={s.looseLabel} className="divide-y divide-border">
-                <LooseRequests items={loose} />
-              </ul>
-            </div>
-          ) : null}
         </Panel>
+        )}
 
         {wide ? (
           <aside aria-label={selected ? s.detail.label(selected.title) : s.detail.pick} className="sticky top-4 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-xl border border-border bg-card p-4">

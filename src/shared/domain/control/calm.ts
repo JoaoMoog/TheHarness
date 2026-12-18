@@ -1,5 +1,4 @@
 import type { Snapshot } from '../snapshot';
-import { healthGrid, needsAttention } from './room';
 import { serviceNeedsAttention } from '../delivery/datadog';
 import { costConfig, costJumps } from '../delivery/aws-cost';
 import { BLOCK_COLUMN, ROOM_BLOCKS } from './layout';
@@ -31,13 +30,6 @@ export interface VoiceContext {
   systemId: string | null;
 }
 
-function healthVoice(snapshot: Snapshot, { now, systemId }: VoiceContext): BlockVoice {
-  const rows = healthGrid(snapshot, now, systemId);
-  if (rows.length === 0) return SPEAKS;
-  const busy = rows.some((row) => row.cells.some((cell) => cell.state === 'running' || cell.state === 'release'));
-  return busy || rows.some(needsAttention) ? SPEAKS : CALM;
-}
-
 function servicesVoice(snapshot: Snapshot): BlockVoice {
   const services = snapshot.datadog?.services ?? [];
   if (services.length === 0) return SPEAKS;
@@ -51,7 +43,6 @@ function awsCostVoice(snapshot: Snapshot, { now }: VoiceContext): BlockVoice {
 }
 
 const RULES: Partial<Record<RoomBlockId, (snapshot: Snapshot, context: VoiceContext) => BlockVoice>> = {
-  health: healthVoice,
   services: (snapshot) => servicesVoice(snapshot),
   awsCost: awsCostVoice,
 };

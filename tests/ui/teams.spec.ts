@@ -54,8 +54,9 @@ test('o Microsoft 365 entra uma vez para o calendário e o Teams, e as mensagens
   await screen.locator('[data-tasks-filters]').click();
   await page.getByRole('group', { name: 'Mostrar tarefas' }).getByRole('button', { name: 'Rápidas' }).click();
   await page.keyboard.press('Escape');
-  // Os pedidos ainda sem tarefa ficam embaixo da lista, e seguem o mesmo filtro.
-  const list = screen;
+  // Os pedidos ainda sem tarefa têm o lugar deles, no alto da tela (0.109.0), e seguem o mesmo filtro.
+  await screen.locator('[data-kpi="requests"]').click();
+  const list = screen.locator('[data-tasks-place="requests"]');
   await expect(list.getByRole('listitem').filter({ hasText: 'data de vencimento errada' })).toBeVisible();
   await expect(list.getByRole('listitem').filter({ hasText: 'relatório novo de inadimplência' })).toHaveCount(0);
 });

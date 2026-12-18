@@ -113,7 +113,6 @@ export const roomLayoutTexts = {
     incidents: 'Erros em produção',
     services: 'Serviços no Datadog',
     awsCost: 'Custo da AWS',
-    health: 'Saúde por repositório',
   } satisfies Record<RoomBlockId, string>,
   show: (name: string) => `Mostrar: ${name}`,
   up: (name: string) => `Subir: ${name}`,

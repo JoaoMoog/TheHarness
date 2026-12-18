@@ -24,7 +24,11 @@ test('o e-mail que marca você vira pedido, e dá para desconsiderar', async ({ 
 
   await page.keyboard.press('Escape');
   await page.goto('/#sala');
-  const screen = await openMyTasks(page);
+  const tasks = await openMyTasks(page);
+  // Os pedidos têm o lugar deles no alto de Tarefas (0.109.0), ao lado do board.
+  await expect(tasks.locator('[data-kpi="requests"]')).toContainText('e-mail');
+  await tasks.locator('[data-kpi="requests"]').click();
+  const screen = tasks.locator('[data-tasks-place="requests"]');
   const email = screen.getByRole('listitem').filter({ hasText: 'E-mail · Boletos com juros em dobro' });
   await expect(email).toHaveCount(1, { timeout: 10_000 });
   await expect(email.getByRole('link', { name: /E-mail · Boletos com juros em dobro/ })).toHaveAttribute('href', /outlook\.office\.com/);

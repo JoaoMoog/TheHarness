@@ -761,14 +761,14 @@ test.describe('configuração', () => {
 
   test('o limite de tarefas ao mesmo tempo muda o que a primeira tela avisa', async ({ page }) => {
     await page.goto('/#sala');
-    // O aviso do limite mora na tela Tarefas (0.77.0).
-    await expect((await openMyTasks(page)).getByText('Acima do seu limite de 3 ao mesmo tempo')).toBeVisible();
+    // O aviso do limite mora na tela Tarefas (0.77.0), no indicador "No board" (0.109.0).
+    await expect((await openMyTasks(page)).locator('[data-kpi="board"]')).toContainText('acima do limite de 3');
     await page.goto('/#ajustes');
     await page.getByRole('button', { name: 'Aumentar' }).click();
     await expect(page.locator('output')).toHaveText('4');
 
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Minhas tarefas' })).toBeVisible();
-    await expect((await openMyTasks(page)).getByText('Acima do seu limite')).toHaveCount(0);
+    await expect((await openMyTasks(page)).locator('[data-kpi="board"]')).not.toContainText('acima do limite');
   });
 });

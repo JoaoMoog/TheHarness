@@ -175,7 +175,6 @@ export const chatTexts = {
     environments: 'Ambientes',
     incidents: 'Erros em produção',
     datadog: 'Serviços no Datadog',
-    health: 'Saúde de produção',
     team: 'O time agora',
     voice: 'Voz',
   } satisfies Record<AppFunctionId, string>,

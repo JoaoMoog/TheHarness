@@ -13,7 +13,6 @@ export type HelpTopicId =
   | 'followUps'
   | 'team'
   | 'incidents'
-  | 'health'
   | 'services'
   | 'awsCost'
   | 'approvals'
@@ -96,7 +95,6 @@ export const TOPIC_TERMS: Readonly<Record<HelpTopicId, readonly GlossaryTermId[]
   team: ['aviso-de-homologacao', 'homologacao'],
   followUps: ['pedido', 'card'],
   incidents: ['card', 'subida', 'agente'],
-  health: ['homologacao', 'pipeline', 'subida'],
   services: ['card', 'agente'],
   awsCost: ['subida'],
   approvals: ['agente', 'automatico'],

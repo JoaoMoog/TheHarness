@@ -83,11 +83,6 @@ export async function openAsk(page: Page): Promise<Locator> {
   return dialog.getByRole('combobox');
 }
 
-/** A Saúde e os Serviços no Datadog são um bloco só (0.60.0): escolhe o jeito de ver no seletor do canto. */
-export async function showServices(page: Page): Promise<void> {
-  await page.getByRole('group', { name: 'Ver a saúde por' }).getByText(/^Datadog/).click();
-}
-
 /** A tela Tarefas ("Ver todas" na Sala): filtrar, recolher, atualizar do Azure e o aviso do limite moram ali (0.77.0). */
 export async function openMyTasks(page: Page): Promise<Locator> {
   // "Ver todas" leva à tela Tarefas (0.77.0), com a lista inteira, os filtros e o aviso do limite.

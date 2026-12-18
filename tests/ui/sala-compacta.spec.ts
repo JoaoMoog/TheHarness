@@ -28,7 +28,7 @@ test.describe('a Sala compacta', () => {
     // No fim da Sala: depois de Minhas tarefas e dos blocos da direita, que começam na mesma linha.
     const tasks = (await page.getByRole('region', { name: 'Minhas tarefas' }).boundingBox())!;
     expect((await now.boundingBox())!.y).toBeGreaterThan(tasks.y);
-    const rightFirst = (await page.locator('[data-room-block="health"]').boundingBox())!;
+    const rightFirst = (await page.locator('[data-room-right] > div').first().boundingBox())!;
     expect(Math.abs(rightFirst.y - tasks.y)).toBeLessThan(2);
     // Uma linha por erro e por item da fila.
     for (const row of await incidents.getByRole('listitem').all()) expect((await row.boundingBox())!.height).toBeLessThan(48);
@@ -45,15 +45,6 @@ test.describe('a Sala compacta', () => {
     await expect(page.getByRole('textbox', { name: 'Anotar um pedido' })).toHaveCount(0);
     await page.getByRole('main').getByRole('button', { name: 'Novo pedido ou card' }).click();
     await expect(page.getByRole('dialog', { name: 'Novo pedido ou card' })).toBeVisible();
-  });
-
-  test('a saúde por repositório mostra uma linha por célula, com o texto inteiro ao passar o mouse', async ({ page }) => {
-    await page.goto('/');
-    const health = page.getByRole('region', { name: 'Saúde por repositório' });
-    const cell = health.getByLabel(/approver-web.*Desenvolvimento/);
-    await expect(cell).toBeVisible();
-    expect((await cell.boundingBox())!.height).toBeLessThanOrEqual(34);
-    await expect(cell).toHaveAttribute('title', /aprova em lote/);
   });
 
   test('"Mais ações" separa as ações por assunto', async ({ page }) => {

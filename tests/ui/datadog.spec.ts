@@ -1,12 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { openConnection, showServices } from './tabs';
+import { openConnection } from './tabs';
 
 test.describe('Datadog', () => {
   test('a Sala mostra os serviços que pedem atenção primeiro, com os erros da última hora', async ({ page }) => {
     await page.goto('/#sala');
-    // Os serviços são uma aba da Saúde (0.60.0): o seletor do canto mostra quantos pedem atenção.
-    await expect(page.getByRole('group', { name: 'Ver a saúde por' })).toContainText('Datadog (2)');
-    await showServices(page);
+    // Os serviços do Datadog voltaram a ser um bloco só deles: a Saúde por repositório saiu (0.109.0).
     const panel = page.getByRole('region', { name: 'Serviços no Datadog' });
     await expect(panel).toBeVisible();
     await expect(panel.getByText(/1 em alerta · 1 em aviso/)).toBeVisible();

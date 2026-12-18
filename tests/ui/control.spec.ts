@@ -26,24 +26,18 @@ test.describe('a Sala de controle', () => {
     await expect(page.getByRole('list', { name: 'Os números de agora' })).toHaveCount(0);
 
     await showQuietBlocks(page);
-    for (const name of ['Minhas tarefas', 'Saúde por repositório', 'Agora']) {
+    // Os indicadores no alto (0.109.0): um número por coisa, cada um leva ao detalhe.
+    await expect(page.locator('[data-kpi-row] [data-kpi]')).toHaveCount(6);
+    for (const name of ['Minhas tarefas', 'Agora']) {
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     }
     // Projetos e Meu dia saíram na 0.86.0, como o Fluxo ao vivo e a Linha do tempo na 0.64.0.
-    for (const name of ['Fluxo ao vivo', 'Linha do tempo', 'Projetos', 'Meu dia']) await expect(page.getByRole('heading', { name, exact: true })).toHaveCount(0);
+    for (const name of ['Fluxo ao vivo', 'Linha do tempo', 'Projetos', 'Meu dia', 'Saúde por repositório']) await expect(page.getByRole('heading', { name, exact: true })).toHaveCount(0);
     // A tarefa atual, com o "onde parei" e o campo para comentar no card.
     await expect(page.getByText('Você está em', { exact: true })).toBeVisible();
     // Comentar no card fica em "Mais" da tarefa (0.61.0).
     await expect(await openComment(page)).toBeVisible();
     expect(errors).toEqual([]);
-  });
-
-  test('a saúde põe primeiro o que pede atenção, sem busca nem páginas quando são poucos repositórios', async ({ page }) => {
-    await page.goto('/');
-    const health = page.getByRole('region', { name: 'Saúde por repositório' });
-    await expect(health.getByRole('row').nth(1)).toBeVisible();
-    await expect(health.getByRole('searchbox')).toHaveCount(0);
-    await expect(health.getByRole('button', { name: 'Próxima página' })).toHaveCount(0);
   });
 
   test('o sino é o único número do que espera você, e abre a caixa', async ({ page }) => {

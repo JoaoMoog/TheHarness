@@ -33,22 +33,37 @@ export interface DaySentence {
 /** No máximo três pedaços: mais que isso deixa de ser uma frase. */
 export const DAY_PARTS = 3;
 
-export function daySentence(snapshot: Snapshot, now: Date, systemId: string | null): DaySentence {
-  const parts: DayPart[] = [];
+const inSystemOf =
+  (systemId: string | null) =>
+  (candidate: string | undefined): boolean =>
+    systemId === null || candidate === undefined || candidate === systemId;
 
-  const inSystem = (candidate: string | undefined): boolean => systemId === null || candidate === undefined || candidate === systemId;
-  const production = incidentGroups((snapshot.incidents ?? []).filter((incident) => inSystem(incident.systemId))).filter((group) => group.active).length;
-  if (production > 0) parts.push({ kind: 'production', count: production });
+/** Os erros em produção ativos (agrupados como na caixa), do sistema escolhido. */
+export function productionErrors(snapshot: Pick<Snapshot, 'incidents'>, systemId: string | null): number {
+  const inSystem = inSystemOf(systemId);
+  return incidentGroups((snapshot.incidents ?? []).filter((incident) => inSystem(incident.systemId))).filter((group) => group.active).length;
+}
 
+/** As pipelines cuja última execução de hoje falhou: se ela já passou de novo, não conta. */
+export function failedToday(snapshot: Pick<Snapshot, 'pipelines' | 'runs'>, now: Date, systemId: string | null): number {
+  const inSystem = inSystemOf(systemId);
   const pipelineSystem = new Map(snapshot.pipelines.map((pipeline) => [pipeline.id, pipeline.systemId]));
-  // Uma pipeline conta uma vez, pela última execução de hoje: se ela já passou de novo, não falhou mais.
   const lastToday = new Map<string, (typeof snapshot.runs)[number]>();
   for (const run of snapshot.runs) {
     if (!isSameDay(new Date(run.startedAt), now) || !inSystem(pipelineSystem.get(run.pipelineId))) continue;
     const seen = lastToday.get(run.pipelineId);
     if (!seen || seen.startedAt < run.startedAt) lastToday.set(run.pipelineId, run);
   }
-  const failed = [...lastToday.values()].filter((run) => run.status === 'failed').length;
+  return [...lastToday.values()].filter((run) => run.status === 'failed').length;
+}
+
+export function daySentence(snapshot: Snapshot, now: Date, systemId: string | null): DaySentence {
+  const parts: DayPart[] = [];
+
+  const production = productionErrors(snapshot, systemId);
+  if (production > 0) parts.push({ kind: 'production', count: production });
+
+  const failed = failedToday(snapshot, now, systemId);
   if (failed > 0) parts.push({ kind: 'failed', count: failed });
 
   const waiting = needsMe(snapshot, now, systemId);

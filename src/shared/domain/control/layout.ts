@@ -35,7 +35,8 @@ export const INSIDE_NOW: readonly RoomBlockId[] = ['incidents'];
  * do Datadog são uma aba da Saúde. Só somem quando o bloco de quem eles fazem parte está na lista;
  * sozinhos, continuam aparecendo (e mostram o mesmo bloco junto).
  */
-export const PART_OF: Readonly<Partial<Record<RoomBlockId, RoomBlockId>>> = { services: 'health' };
+// A Saúde por repositório saiu na 0.109.0 (pedido do João): os serviços do Datadog voltaram a ser um bloco só deles.
+export const PART_OF: Readonly<Partial<Record<RoomBlockId, RoomBlockId>>> = {};
 
 /** Tira da lista só os blocos que moram dentro do "Agora": a lista de "O que eu vejo" continua com todos os outros. */
 export const withoutNowParts = (blocks: readonly RoomBlockId[]): RoomBlockId[] => blocks.filter((block) => !INSIDE_NOW.includes(block));
@@ -63,11 +64,12 @@ export function canCollapse(block: RoomBlockId): boolean {
 // Na 0.64.0 saíram os números da Sala ('stats'), o Fluxo ao vivo ('feed') e a Linha do tempo ('timeline'):
 // repetiam o sino e o "Agora". Um jeito guardado com eles só os perde (`readLayout`).
 // Na 0.86.0 saíram o Meu dia ('myDay') e os Projetos ('forecasts'): ninguém usava, e deixavam um buraco ao lado das tarefas.
-export type RoomBlockId = 'needsMe' | 'tasks' | 'team' | 'incidents' | 'health' | 'services' | 'awsCost';
+// Na 0.109.0 saiu a Saúde por repositório ('health'): os indicadores no alto da Sala dizem o que importa dela.
+export type RoomBlockId = 'needsMe' | 'tasks' | 'team' | 'incidents' | 'services' | 'awsCost';
 export type RoomColumn = 'top' | 'side' | 'main';
 export type RoomMode = 'simple' | 'complete' | 'custom';
 
-export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'needsMe', 'tasks', 'team', 'health', 'services', 'awsCost'];
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'needsMe', 'tasks', 'team', 'services', 'awsCost'];
 export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
 
 export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
@@ -75,7 +77,6 @@ export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
   tasks: 'side',
   team: 'side',
   incidents: 'top',
-  health: 'main',
   services: 'main',
   awsCost: 'main',
 };

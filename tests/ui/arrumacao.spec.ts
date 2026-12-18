@@ -8,7 +8,7 @@ import { openAsk, openMoreActions, openSideTab, openTab, showMoreOptions, showQu
  */
 
 test.describe('Sala equilibrada', () => {
-  test('a coluna da esquerda fica em abas, e a Saúde fica à direita', async ({ page }) => {
+  test('a coluna da esquerda fica em abas, e os serviços do Datadog ficam à direita', async ({ page }) => {
     await page.goto('/#sala');
     const tabs = page.getByRole('tablist', { name: 'Partes da coluna da esquerda' });
     // Parado e prazos foi para a caixa "Precisa de mim" (0.29.0): na coluna ficam as tarefas e o time.
@@ -18,9 +18,10 @@ test.describe('Sala equilibrada', () => {
 
     await openSideTab(page, 'O time');
     await expect(page.getByRole('region', { name: 'Minhas tarefas' })).toHaveCount(0);
-    // A Saúde continua na tela, do lado direito (o Meu dia saiu na 0.86.0).
+    // Os serviços do Datadog continuam na tela, do lado direito (o Meu dia saiu na 0.86.0; a Saúde por repositório, na 0.109.0).
     await showQuietBlocks(page);
-    await expect(page.getByRole('heading', { name: 'Saúde por repositório' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Serviços no Datadog' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Saúde por repositório' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Meu dia' })).toHaveCount(0);
 
     // A aba escolhida fica lembrada.
@@ -31,15 +32,15 @@ test.describe('Sala equilibrada', () => {
   test('um bloco recolhe com um clique, e o app lembra', async ({ page }) => {
     await page.goto('/#sala');
     await showQuietBlocks(page);
-    await page.getByRole('button', { name: 'Recolher Saúde por repositório' }).click();
-    await expect(page.locator('[data-room-block="health"]')).toHaveCount(0);
-    const collapsed = page.getByRole('region', { name: 'Saúde por repositório' });
+    await page.getByRole('button', { name: 'Recolher Serviços no Datadog' }).click();
+    await expect(page.locator('[data-room-block="services"]')).toHaveCount(0);
+    const collapsed = page.getByRole('region', { name: 'Serviços no Datadog' });
     await expect(collapsed).toContainText('Recolhido');
 
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Mostrar Saúde por repositório' })).toBeVisible();
-    await page.getByRole('button', { name: 'Mostrar Saúde por repositório' }).click();
-    await expect(page.locator('[data-room-block="health"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mostrar Serviços no Datadog' })).toBeVisible();
+    await page.getByRole('button', { name: 'Mostrar Serviços no Datadog' }).click();
+    await expect(page.locator('[data-room-block="services"]')).toBeVisible();
     // O "Agora" e os erros em produção nunca recolhem.
     await expect(page.getByRole('button', { name: /^Recolher Agora/ })).toHaveCount(0);
   });

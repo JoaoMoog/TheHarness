@@ -152,7 +152,7 @@ describe('Sala do meu jeito', () => {
   });
 
   it('esconder um bloco passa para "Do meu jeito", partindo do que se via', () => {
-    const fromSimple = toggleBlock(setMode(COMPLETE_LAYOUT, 'simple'), 'health', false);
+    const fromSimple = toggleBlock(setMode(COMPLETE_LAYOUT, 'simple'), 'services', false);
     expect(fromSimple.mode).toBe('custom');
     expect(visibleBlocks(fromSimple, 'side')).toEqual(['tasks']);
     expect(visibleBlocks(fromSimple, 'main')).toEqual([]);
@@ -168,7 +168,7 @@ describe('Sala do meu jeito', () => {
     expect(moveBlock(COMPLETE_LAYOUT, 'tasks', -1)).toBe(COMPLETE_LAYOUT);
     expect(moveBlock(COMPLETE_LAYOUT, 'awsCost', 1)).toBe(COMPLETE_LAYOUT);
     const upOnce = moveBlock(COMPLETE_LAYOUT, 'awsCost', -1);
-    expect(visibleBlocks(upOnce, 'main')).toEqual(['health', 'awsCost', 'services']);
+    expect(visibleBlocks(upOnce, 'main')).toEqual(['awsCost', 'services']);
   });
 
   it('voltar a "Do meu jeito" recupera o que foi escolhido', () => {
@@ -179,8 +179,9 @@ describe('Sala do meu jeito', () => {
 
   it('Sala equilibrada: à esquerda só as abas das tarefas; sem Meu dia e Projetos (0.86.0), e só os fixos não recolhem', () => {
     expect(visibleBlocks(COMPLETE_LAYOUT, 'side')).toEqual(['tasks', 'team']);
-    expect(visibleBlocks(COMPLETE_LAYOUT, 'main')).toEqual(['health', 'services', 'awsCost']);
-    expect(canCollapse('health')).toBe(true);
+    // A Saúde por repositório saiu na 0.109.0.
+    expect(visibleBlocks(COMPLETE_LAYOUT, 'main')).toEqual(['services', 'awsCost']);
+    expect(canCollapse('services')).toBe(true);
     expect(canCollapse('awsCost')).toBe(true);
     expect(canCollapse('tasks')).toBe(false);
     expect(canCollapse('needsMe')).toBe(false);
@@ -189,9 +190,10 @@ describe('Sala do meu jeito', () => {
 
   it('lê o que foi guardado sem perder blocos: os desconhecidos saem, os que faltam entram', () => {
     // 'feed', 'timeline' e 'stats' saíram da Sala na 0.64.0: um jeito guardado com eles só os perde.
-    const read = normalizeLayout({ mode: 'custom', order: ['health', 'nada', 'feed', 'tasks', 'health', 'stats'], hidden: ['team', 'nada', 'timeline'] });
+    // A Saúde por repositório ('health') saiu na 0.109.0: some do mesmo jeito.
+    const read = normalizeLayout({ mode: 'custom', order: ['services', 'nada', 'feed', 'tasks', 'services', 'stats', 'health'], hidden: ['team', 'nada', 'timeline', 'health'] });
     expect(read.mode).toBe('custom');
-    expect(read.order[0]).toBe('health');
+    expect(read.order[0]).toBe('services');
     expect(new Set(read.order)).toEqual(new Set(ROOM_BLOCKS));
     expect(read.order).toHaveLength(ROOM_BLOCKS.length);
     expect(read.hidden).toEqual(['team']);

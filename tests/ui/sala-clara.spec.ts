@@ -8,28 +8,31 @@ import type { Page } from '@playwright/test';
  * (parado para quem pede menos movimento) e a limpeza sugerida.
  */
 
-const sentence = (page: Page) => page.locator('[data-day-sentence]');
-
 async function openHelp(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Ajuda', exact: true }).click();
 }
 
 test.describe('a Sala mais clara', () => {
-  test('uma frase no alto resume o dia, e cada parte leva para onde aquilo se resolve', async ({ page }) => {
+  test('os indicadores no alto resumem o dia, e cada um leva para onde aquilo se resolve', async ({ page }) => {
     await page.goto('/');
-    await expect(sentence(page)).toBeVisible();
-    // Nos dados de exemplo algo espera a pessoa; conforme a hora, uma pipeline do dia também falhou.
-    await expect(sentence(page)).toHaveAttribute('data-tone', /^(warn|bad)$/);
-    await expect(sentence(page)).toContainText(/\d+ coisas esperando você/);
-    // A frase fica logo abaixo do título, antes das ações.
+    // A frase do dia virou indicadores (0.109.0): um número por coisa, sem frase para ler.
+    await expect(page.locator('[data-day-sentence]')).toHaveCount(0);
+    const waiting = page.locator('[data-kpi="waiting"]');
+    await expect(waiting).toContainText(/Esperando você\s*\d+/);
+    // Os erros em produção ficam vermelhos quando há um.
+    await expect(page.locator('[data-kpi="production"]')).toHaveAttribute('data-tone', 'bad');
+    // Os indicadores ficam logo abaixo das ações.
     const order = await page.evaluate(() => {
-      const line = document.querySelector('[data-day-sentence]')!;
+      const row = document.querySelector('[data-kpi-row]')!;
       const actions = document.querySelector('[data-tour="actions"]')!;
-      return line.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING;
+      return row.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_PRECEDING;
     });
     expect(order).toBeTruthy();
-    await sentence(page).locator('[data-day-part="waiting"]').click();
+    await waiting.click();
     await expect(page.getByRole('dialog', { name: 'Caixa do Maestro' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.locator('[data-kpi="tasks"]').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
   });
 
   test('o "?" do alto abre o caminho do trabalho: sete passos, com o número de agora, e cada um leva até lá', async ({ page }) => {

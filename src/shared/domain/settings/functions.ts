@@ -21,7 +21,6 @@ export type AppFunctionId =
   | 'environments'
   | 'incidents'
   | 'datadog'
-  | 'health'
   | 'team'
   | 'voice';
 
@@ -48,7 +47,6 @@ export const APP_FUNCTIONS: readonly AppFunction[] = [
   { id: 'environments', screens: ['environments'], blocks: [] },
   { id: 'incidents', screens: [], blocks: ['incidents'] },
   { id: 'datadog', screens: [], blocks: ['services'] },
-  { id: 'health', screens: [], blocks: ['health'] },
   { id: 'team', screens: [], blocks: ['team'] },
   { id: 'voice', screens: [], blocks: [] },
 ];

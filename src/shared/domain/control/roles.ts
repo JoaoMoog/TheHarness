@@ -18,7 +18,7 @@ export type { RoomRole };
 const ROLE_BLOCKS: Readonly<Record<RoomRole, readonly string[]>> = {
   // O analista vê tudo: é a Sala Completa.
   dev: ROOM_BLOCKS,
-  lead: ['incidents', 'needsMe', 'news', 'team', 'followUps', 'tasks', 'awsCost', 'services', 'health', 'approvals'],
+  lead: ['incidents', 'needsMe', 'news', 'team', 'followUps', 'tasks', 'awsCost', 'services', 'approvals'],
 };
 
 const exists = (block: string): block is RoomBlockId => (ROOM_BLOCKS as readonly string[]).includes(block);

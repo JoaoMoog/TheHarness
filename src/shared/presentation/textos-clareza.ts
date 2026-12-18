@@ -15,6 +15,31 @@ export function joinParts(parts: readonly string[]): string {
 }
 
 export const clarezaTexts = {
+  /** Os indicadores do alto da Sala (0.109.0): um número por coisa, o detalhe curto e para onde o clique leva. */
+  kpis: {
+    label: 'Indicadores',
+    tasks: 'Tarefas agora',
+    waiting: 'Esperando você',
+    production: 'Erros em produção',
+    failed: 'Pipelines falhando',
+    testing: 'Em homologação',
+    next: 'Próxima subida',
+    urgent: (count: number) => plural(count, '1 urgente', `${count} urgentes`),
+    allGood: 'tudo certo',
+    none: 'nada',
+    consent: (count: number) => plural(count, '1 com de acordo', `${count} com de acordo`),
+    clashes: (count: number) => plural(count, '1 choque', `${count} choques`),
+    nextNone: 'nada marcado',
+    nextCount: (when: string, count: number) => `${when} · ${plural(count, '1 tarefa', `${count} tarefas`)}`,
+    open: {
+      tasks: 'Abrir Tarefas',
+      waiting: 'Abrir o que espera você',
+      production: 'Ver os erros em produção',
+      failed: 'Ver as pipelines',
+      testing: 'Abrir as subidas',
+      next: 'Abrir as subidas',
+    },
+  },
   /** "a, b e c". */
   list: joinParts,
   day: {

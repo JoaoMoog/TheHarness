@@ -7,19 +7,20 @@ test.describe('a ajuda de cada bloco', () => {
   test('o "?" de um bloco da Sala explica o bloco e leva à palavra no glossário', async ({ page }) => {
     await page.goto('/');
     await showQuietBlocks(page);
-    for (const block of ['Minhas tarefas', 'Saúde por repositório', 'Agora e Precisa de mim']) {
+    for (const block of ['Minhas tarefas', 'Agora e Precisa de mim']) {
       await expect(page.getByRole('button', { name: `O que é ${block}?` })).toBeVisible();
     }
     await openSideTab(page, 'O time');
     await expect(page.getByRole('button', { name: 'O que é O time agora?' })).toBeVisible();
-    await page.getByRole('button', { name: 'O que é Saúde por repositório?' }).click();
-    const tip = page.getByRole('dialog', { name: 'Saúde por repositório' });
-    await expect(tip.getByText(/em desenvolvimento, homologação e produção/)).toBeVisible();
-    await tip.getByRole('button', { name: 'Pipeline' }).click();
+    // A Saúde por repositório saiu na 0.109.0: os serviços do Datadog explicam o bloco deles do mesmo jeito.
+    await page.getByRole('button', { name: 'O que é Serviços no Datadog?' }).click();
+    const tip = page.getByRole('dialog', { name: 'Serviços no Datadog' });
+    await expect(tip.getByText(/Cada serviço que o Datadog olha/)).toBeVisible();
+    await tip.getByRole('button', { name: 'Agente' }).click();
 
     const glossary = page.getByRole('dialog', { name: 'Glossário do Maestro' });
     await expect(glossary).toBeVisible();
-    await expect(glossary.locator('[aria-current="true"]')).toContainText('Pipeline');
+    await expect(glossary.locator('[aria-current="true"]')).toContainText('Agente');
     await glossary.getByRole('searchbox', { name: 'Procurar uma palavra' }).fill('deploy');
     await expect(glossary.getByRole('term')).toHaveText(['Subida']);
     await page.keyboard.press('Escape');

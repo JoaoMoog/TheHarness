@@ -18,6 +18,25 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.109.0',
+    items: [
+      {
+        title: 'Sala com indicadores',
+        text: 'No alto da Sala, seis números grandes: tarefas, o que espera você, erros em produção, pipelines, homologação e a próxima subida. Cada um abre o detalhe. Saíram a frase do dia e a faixa das Subidas.',
+        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+      },
+      {
+        title: 'Tarefas em lugares',
+        text: 'Board, pedidos sem card, sessões do VS Code e trabalho sem card viraram indicadores no alto de Tarefas. Um clique mostra só aquele lugar, sem o scroll gigante.',
+        go: { label: 'Ver Tarefas', to: { screen: 'tasks' } },
+      },
+      {
+        title: 'Sem a Saúde por repositório',
+        text: 'O bloco saiu da Sala. Pipelines falhando aparecem no indicador; os serviços do Datadog continuam no bloco deles.',
+      },
+    ],
+  },
+  {
     version: '0.108.0',
     items: [
       {

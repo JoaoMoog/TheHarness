@@ -1,4 +1,4 @@
-import type { CellState, ForecastStatus, LaneId } from '../domain/control/room';
+import type { ForecastStatus, LaneId } from '../domain/control/room';
 
 /**
  * As palavras da Sala de controle (`t.control`), num arquivo só delas. Mesmas
@@ -117,15 +117,6 @@ export const controlTexts = {
     },
   },
 
-  /** Blocos que viraram um só, com um seletor no canto (0.60.0). */
-  merged: {
-    activityLabel: 'Ver o que aconteceu como',
-    list: 'Lista',
-    timeline: 'Linha do tempo',
-    healthLabel: 'Ver a saúde por',
-    repositories: 'Repositórios',
-    services: (alerting: number) => (alerting > 0 ? `Datadog (${alerting})` : 'Datadog'),
-  },
   timeline: {
     title: 'Linha do tempo',
     hint: 'O que rodou, o que está rodando e o que vai rodar',
@@ -204,30 +195,6 @@ export const controlTexts = {
     failed: 'Não deu certo agora. Tente de novo.',
   },
 
-  health: {
-    title: 'Saúde por repositório',
-    hint: 'O que pede atenção vem primeiro',
-    search: 'Procurar repositório ou sistema',
-    onlyProblems: 'Só com problema',
-    noMatch: 'Nenhum repositório com esse nome.',
-    noProblems: 'Nenhum repositório com problema agora.',
-    empty: 'Cadastre um sistema com repositórios em Conexões para ver a saúde aqui.',
-    repository: 'Repositório',
-    state: {
-      ok: 'verde',
-      running: 'rodando',
-      failed: 'quebrado',
-      flaky: 'instável',
-      release: 'Subida marcada',
-      unknown: 'sem notícia',
-    } satisfies Record<CellState, string>,
-    moving: (count: number) => plural(count, '1 subindo', `${count} subindo`),
-    live: (count: number) => plural(count, '1 no ar', `${count} no ar`),
-    release: (when: string, tasks: number) => `sobe ${when} · ${plural(tasks, '1 tarefa', `${tasks} tarefas`)}`,
-    viewRelease: 'ver Subida',
-    viewLog: 'ver log',
-    cell: (repository: string, environment: string, state: string) => `${repository} em ${environment}: ${state}`,
-  },
 
   forecast: {
     title: 'Projetos',

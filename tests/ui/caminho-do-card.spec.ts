@@ -47,9 +47,10 @@ test.describe('caminho do card', () => {
 
   test('o trabalho sem card pergunta "de qual card?" e some ao responder', async ({ page }) => {
     await page.goto('/#tarefas');
-    const notice = page.getByTestId('loose-links-notice').first();
-    await expect(notice).toBeVisible();
-    await notice.getByRole('button', { name: 'Ligar' }).click();
+    // Na tela Tarefas, o trabalho sem card é um dos lugares do alto (0.109.0): o indicador abre a lista em modal.
+    const tile = page.locator('[data-kpi="loose-links"]');
+    await expect(tile).toContainText('1');
+    await tile.click();
     const dialog = page.getByRole('dialog').filter({ has: page.getByTestId('loose-links') });
     const row = dialog.getByTestId('loose-link').filter({ hasText: 'fix/filtro-do-extrato' });
     await expect(row).toBeVisible();

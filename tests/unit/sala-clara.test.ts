@@ -111,10 +111,10 @@ describe('a limpeza sugerida', () => {
     let usage = normalizeUsage({ since: day(0) }, day(0));
     usage = markUsed(usage, 'costs', day(20));
     usage = markUsed(usage, 'team', day(5));
-    const offer = cleanupOffer(usage, ['costs', 'team', 'brain', 'quality', 'health'], day(25));
+    const offer = cleanupOffer(usage, ['costs', 'team', 'brain', 'quality', 'datadog'], day(25));
     expect(offer).not.toContain('costs');
     expect(offer).toHaveLength(OFFER_SIZE);
-    expect(offer.slice(0, 3)).toEqual(['brain', 'quality', 'health']);
+    expect(offer.slice(0, 3)).toEqual(['brain', 'quality', 'datadog']);
     expect(idleDays(usage, 'team', day(25))).toBe(20);
   });
 
