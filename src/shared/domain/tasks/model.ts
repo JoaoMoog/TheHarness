@@ -740,7 +740,7 @@ export interface TaskOrigin {
     files?: AttachedFile[];
     /** As mensagens do chat de que ele foi feito, para a mesma mensagem não ser registrada duas vezes. */
     messageIds?: string[];
-    /** Teams: a conversa de onde ele veio. */
+    /** Teams: a conversa de onde ele veio. E-mail: o assunto e o link para abrir no Outlook. */
     chat?: { name: string; url?: string };
   };
   /** Quem escreveu o título, a descrição e o resto: a IA, regras simples ou a pessoa. */
@@ -792,7 +792,8 @@ export interface CardAncestor {
 /* -------------------------------------------------------- Caixa de entrada */
 
 /** De onde um pedido veio. `conversation`: dito numa Conversa (uma versão mais antiga lê isso como `other`). */
-export type InboxSource = 'teams' | 'meeting' | 'other' | 'conversation';
+/** De onde veio um pedido. `email`: um e-mail do Outlook que marcou a pessoa (18/12). */
+export type InboxSource = 'teams' | 'email' | 'meeting' | 'other' | 'conversation';
 
 /**
  * O pedaço da tela de onde um pedido foi pego. `src` é algo que um elemento de imagem

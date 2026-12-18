@@ -95,7 +95,7 @@ export function createTaskFromRequest(
   if (!item) throw new Error(`Unknown request "${inboxId}".`);
   const requestedBy = how.requestedBy?.trim() || item.from;
   // Um pedido do Teams sempre ganha prazo: o que a mensagem disse, ou um que o Maestro dá pelo tamanho.
-  draft = item.source === 'teams' ? withDue(draft, new Date(context.now)) : draft;
+  draft = item.source === 'teams' || item.source === 'email' ? withDue(draft, new Date(context.now)) : draft;
   const task: Task = {
     id: context.newId('t'),
     title: draft.title,

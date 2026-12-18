@@ -1022,10 +1022,11 @@ export const t = {
     intro: 'Tudo o que te pediram e ainda não virou tarefa.',
     empty: 'Nada esperando. Anote um pedido acima.',
     count: (count: number) => plural(count, '1 pedido', `${count} pedidos`),
-    source: { teams: 'Teams', meeting: 'Reunião', other: 'Outro', conversation: 'Conversa' } satisfies Record<InboxSource, string>,
+    source: { teams: 'Teams', email: 'E-mail', meeting: 'Reunião', other: 'Outro', conversation: 'Conversa' } satisfies Record<InboxSource, string>,
     /** Como um pedido é chamado quando ninguém anotou quem pediu. */
     unnamed: {
       teams: 'Mensagem do Teams',
+      email: 'E-mail do Outlook',
       meeting: 'Pedido de reunião',
       other: 'Anotação',
       conversation: 'Pedido dito na conversa',
@@ -1703,6 +1704,8 @@ export const t = {
     effort: { quick: 'Rápida', long: 'Demorada' },
     fromChat: (name: string) => `Teams · ${name}`,
     openInTeams: 'Abrir a conversa no Teams',
+    fromMail: (subject: string) => `E-mail · ${subject}`,
+    openInOutlook: 'Abrir o e-mail no Outlook',
     filter: { all: 'Todas', quick: 'Rápidas', long: 'Demoradas' },
     filterLabel: 'Mostrar tarefas',
   },
@@ -1740,7 +1743,7 @@ export const t = {
       copilot: 'Inteligência artificial (toda a IA do app)',
       bedrock: 'Produção e custos',
       azure: 'Cards, código e pipelines',
-      calendar: 'Calendário e Teams, com um login só',
+      calendar: 'Calendário, Teams e e-mail, com um login só',
       folders: 'Onde ficam os repositórios',
       teams: 'Pedidos e avisos',
       datadog: 'Saúde e erros dos serviços',
@@ -1846,6 +1849,12 @@ export const t = {
         off: 'Teams: o aplicativo não tem a permissão (Chat.Read)',
         notYet: 'Teams: ainda não entrou com este login',
       },
+      mail: {
+        on: 'E-mail: lendo os e-mails que te marcam',
+        off: 'E-mail: o aplicativo não tem a permissão (Mail.Read)',
+        notYet: 'E-mail: ainda não entrou com este login',
+        readOnly: 'Só leitura: o Maestro não responde, não move nem marca e-mail como lido. Entra o que te cita com @ ou é para você em "Para".',
+      },
       askIt: 'Peça à TI a permissão que falta e clique em Conectar de novo: o login é o mesmo.',
       notYet: 'Clique em Conectar de novo e entre com a mesma conta: um login só liga o calendário e o Teams.',
       reconnect: 'Conectar de novo',
@@ -1900,9 +1909,9 @@ export const t = {
         'Um ajuste de algo em andamento vira pendência da tarefa.',
       ],
       automaticOff: 'O Automático está desligado: os pedidos esperam em "Para aprovar" e viram tarefa com um clique.',
-      cardLabel: 'Quando um pedido do Teams vira tarefa',
+      cardLabel: 'Quando um pedido do Teams ou do e-mail vira tarefa',
       cardOption: { propor: 'Deixar o card do board para eu aprovar', fazer: 'Criar o card no board sozinho' },
-      cardSaved: 'Pronto. Vale para os próximos pedidos do Teams.',
+      cardSaved: 'Pronto. Vale para os próximos pedidos do Teams e do e-mail.',
     },
     entraGuide: {
       title: 'Como cadastrar o aplicativo no Entra ID (uma vez só)',
@@ -1919,6 +1928,7 @@ export const t = {
         ['User.Read', 'saber quem entrou'],
         ['offline_access', 'manter o login'],
         ['Chat.Read', 'ler as suas conversas do Teams'],
+        ['Mail.Read', 'ler os e-mails que te marcam (só leitura)'],
         ['ChatMessage.Send', 'postar no grupo de homologação'],
         ['Files.ReadWrite', 'compartilhar o roteiro de teste (Excel) com o grupo'],
         ['Calendars.ReadWrite', 'ler o calendário e marcar o bloco do modo foco'],
@@ -1927,7 +1937,7 @@ export const t = {
         'Precisa ser uma conta de trabalho ou escola (Microsoft 365). Contas pessoais (outlook.com, hotmail) não leem conversas do Teams pelo Graph.',
       copy: 'Copiar o pedido para a TI',
       forIt:
-        'Podem cadastrar um aplicativo para o Maestro no Microsoft Entra ID? Plataforma "Mobile and desktop applications" com o redirect URI http://localhost, "Allow public client flows" ligado, sem client secret. Permissões delegadas do Microsoft Graph: User.Read, offline_access, Chat.Read, ChatMessage.Send, Files.ReadWrite e Calendars.ReadWrite, com consentimento de administrador se a política da empresa exigir. Preciso do Application (client) ID e do Directory (tenant) ID.',
+        'Podem cadastrar um aplicativo para o Maestro no Microsoft Entra ID? Plataforma "Mobile and desktop applications" com o redirect URI http://localhost, "Allow public client flows" ligado, sem client secret. Permissões delegadas do Microsoft Graph: User.Read, offline_access, Chat.Read, Mail.Read, ChatMessage.Send, Files.ReadWrite e Calendars.ReadWrite, com consentimento de administrador se a política da empresa exigir. Preciso do Application (client) ID e do Directory (tenant) ID.',
     },
     step: {
       starting: 'Começando…',
@@ -2040,6 +2050,10 @@ export const t = {
         'O aplicativo não tem permissão para ler as conversas do Teams.',
         'Falta a permissão Chat.Read no aplicativo do Entra ID. A mensagem abaixo diz o que pedir.',
       ],
+      'mail-no-read': [
+        'O aplicativo não tem permissão para ler os e-mails do Outlook.',
+        'Falta a permissão Mail.Read no aplicativo do Entra ID. Depois de adicionar, conecte o Microsoft 365 de novo.',
+      ],
       'teams-no-send': [
         'O aplicativo não tem permissão para postar no grupo do Teams.',
         'Faltam as permissões ChatMessage.Send e Files.ReadWrite no aplicativo do Entra ID. Depois de adicionar, conecte o Microsoft 365 de novo.',
@@ -2098,6 +2112,8 @@ export const t = {
         `O aplicativo ${app} (Maestro) entrou, mas não pode postar no Teams. Faltam as permissões delegadas do Microsoft Graph ChatMessage.Send (mandar mensagem no grupo de homologação) e Files.ReadWrite (guardar o roteiro de teste no OneDrive e compartilhar com o grupo), com consentimento de administrador se a política da empresa exigir.`,
       'teams-no-chat': (app: string) =>
         `O aplicativo ${app} (Maestro) entrou, mas sem permissão para ler as conversas do Teams. Falta a permissão delegada do Microsoft Graph Chat.Read, com consentimento de administrador se a política da empresa exigir.`,
+      'mail-no-read': (app: string) =>
+        `O aplicativo ${app} (Maestro) entrou, mas sem permissão para ler os e-mails. Falta a permissão delegada do Microsoft Graph Mail.Read (só leitura: o Maestro não manda nem mexe em e-mail), com consentimento de administrador se a política da empresa exigir.`,
     } satisfies Partial<Record<ConnectionProblemKind, (app: string) => string>>,
     forItTitle: 'Mensagem para a TI',
     copyForIt: 'Copiar mensagem para a TI',

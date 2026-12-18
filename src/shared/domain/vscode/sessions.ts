@@ -584,7 +584,7 @@ export function linkCodeSessions(input: LinkInput): LinkedCodeSession[] {
   const { tasks, repositories, inbox, decisions, commits, now } = input;
   const byDecision = new Map(decisions.map((decision) => [decision.sessionId, decision]));
   const byCard = new Map(tasks.filter((task) => task.cardId !== undefined).map((task) => [task.cardId!, task]));
-  const loose = inbox.filter((item) => item.source === 'teams' || item.source === 'meeting').map((item) => ({ item, words: meaningfulWords(`${item.suggestion?.title ?? ''} ${item.text}`) }));
+  const loose = inbox.filter((item) => item.source === 'teams' || item.source === 'email' || item.source === 'meeting').map((item) => ({ item, words: meaningfulWords(`${item.suggestion?.title ?? ''} ${item.text}`) }));
   return input.sessions.map((session) => {
     const repo = repositoryOfSession(session, repositories);
     const mine = (commits.get(session.id) ?? []).slice(0, COMMITS_KEPT);

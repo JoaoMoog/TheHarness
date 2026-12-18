@@ -188,7 +188,10 @@ export const controlTexts = {
     testPlan: 'Roteiro de teste pronto para anexar',
     request: (from?: string) => (from ? `Card escrito a partir do pedido de ${from}` : 'Card escrito a partir de um pedido'),
     teamsCard: (type?: string) => (type ? `Criar o card no board como ${type}` : 'Criar o card no board'),
-    teamsCardDetail: (title: string, from?: string) => (from ? `${title} · pedido de ${from} pelo Teams` : `${title} · pelo Teams`),
+    teamsCardDetail: (title: string, from?: string, email = false) => {
+      const where = email ? 'por e-mail' : 'pelo Teams';
+      return from ? `${title} · pedido de ${from} ${where}` : `${title} · ${where}`;
+    },
     createCard: 'Criar card',
     releasePlan: (count: number) => plural(count, 'Subida sugerida: 1 tarefa aprovada', `Subida sugerida: ${count} tarefas aprovadas`),
     releasePlanDetail: (when: string | null) => (when ? `na melhor hora: ${when}` : 'escolha a hora'),

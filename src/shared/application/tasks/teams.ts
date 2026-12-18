@@ -10,6 +10,7 @@ import type { Organized } from '../../domain/tasks/organize';
 import { TEAMS_FIRST_LOOK_MS, basicModel, batchMessages, inboxInputOf, isSmallTalk, looksLikeRequest, seenMessageIds, withoutChatter } from '../../domain/tasks/teams';
 import { acceptedFile, cleanFileName, typeOfFile } from '../../domain/tasks/attachments';
 import type { TeamsBatch, TeamsMessage } from '../../domain/tasks/teams';
+import { MAIL_FIRST_LOOK_MS, isMailForMe, mailBatchOf } from '../../domain/tasks/email';
 import { withAutomaticCredits } from '../../domain/tasks/usage';
 import { withDue } from '../../domain/tasks/follow-up';
 import { variableValue } from '../../domain/connections/variables';
@@ -174,13 +175,19 @@ export function teamsActions(host: TeamsHost): TeamsActions {
    * do app. O que não der para baixar (sem permissão, tipo que o app não guarda, grande demais) fica só com o link.
    */
   async function filesOf(batch: TeamsBatch): Promise<AttachedFile[]> {
-    const teams = services.teams;
+    // O anexo do e-mail vem do Outlook; o da conversa, do OneDrive/SharePoint de quem mandou.
+    const from = batch.source === 'email' ? services.mail : services.teams;
     const store = services.images;
     const kept: AttachedFile[] = [];
     for (const file of batch.files ?? []) {
       const name = cleanFileName(file.name);
-      const got = acceptedFile(name) && teams?.fileOf && store?.saveFile ? await teams.fileOf({ url: file.url, signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS) }).catch(() => null) : null;
+      const got = acceptedFile(name) && from?.fileOf && store?.saveFile ? await from.fileOf({ url: file.url, signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS) }).catch(() => null) : null;
       const saved = got && store?.saveFile ? await store.saveFile({ bytes: got.bytes, type: typeOfFile(name), name }).catch(() => null) : null;
+      // O endereço do anexo de e-mail é do Graph (só abre com o login): no card, fica só o arquivo baixado.
+      if (batch.source === 'email') {
+        if (saved) kept.push(saved);
+        continue;
+      }
       kept.push(saved ? { ...saved, url: file.url } : { name, type: typeOfFile(name), size: 0, url: file.url });
     }
     return kept;
@@ -192,7 +199,8 @@ export function teamsActions(host: TeamsHost): TeamsActions {
     // Só conversa ("oi, tudo bem?", "pode falar?"): nem a IA é chamada. O pedido que vier depois é lido sozinho.
     if (isSmallTalk(batch.text)) return false;
     // A resposta que uma tarefa esperava, ou a de quem pediu depois que subiu: vai para a tarefa, não vira pedido.
-    if (host.pilot && (await host.pilot.received(batch).catch(() => false))) return false;
+    // (Só no Teams: a resposta pelo e-mail não é lida como resposta de tarefa.)
+    if (batch.source !== 'email' && host.pilot && (await host.pilot.received(batch).catch(() => false))) return false;
     const item: InboxItem = { id: context.newId('in'), ...inboxInputOf(batch) };
     const quick = await quickLook(item, cardTypes);
     // Com certeza não é pedido: nem a conversa do organizador (mais cara) é feita.
@@ -240,7 +248,7 @@ export function teamsActions(host: TeamsHost): TeamsActions {
     const since = now().getTime() - CARD_WINDOW_MS;
     const wanted = snapshot.tasks.filter(
       (task: Task) =>
-        task.origin?.request.source === 'teams' &&
+        (task.origin?.request.source === 'teams' || task.origin?.request.source === 'email') &&
         task.cardId === undefined &&
         !task.cardCreation &&
         task.systemId !== undefined &&
@@ -317,9 +325,56 @@ export function teamsActions(host: TeamsHost): TeamsActions {
     createWantedCards();
   }
 
+  /**
+   * Os e-mails do Outlook (18/12): com o login do Microsoft 365 ativo, os que
+   * chegaram desde a última leitura e são para a pessoa (marcada com @, ou em
+   * "Para" numa lista curta) passam pelo mesmo caminho das mensagens do Teams:
+   * conversa solta fica de fora, a IA decide se é pedido, o pedido entra em
+   * "Minhas tarefas" com o tipo do card. Só lido: nada vai para o Outlook.
+   * Sem a permissão Mail.Read, para de tentar até a pessoa conectar de novo.
+   */
+  async function readMail(): Promise<void> {
+    const mail = services.mail;
+    const login = connected.connectionOf(read(), 'calendar');
+    const teamsOn = connected.connectionOf(read(), 'teams')?.status === 'connected';
+    if (!mail || !login || login.mailBlocked || (login.status !== 'connected' && !teamsOn)) return;
+    const started = now();
+    const since = login.mailReadAt ?? new Date(started.getTime() - MAIL_FIRST_LOOK_MS).toISOString();
+    let messages;
+    let me: string | undefined;
+    try {
+      me = await mail.myAddress?.().catch(() => undefined);
+      messages = await mail.messagesSince({ since });
+    } catch (error) {
+      if (isAbort(error)) return;
+      // Sem Mail.Read: o cartão do Microsoft 365 diz o que pedir à TI, e o app para de perguntar.
+      if (error instanceof ConnectError && error.kind === 'mail-no-read') write(connected.patchMail(read(), { mailBlocked: true }));
+      throw error;
+    }
+    const seen = seenMessageIds(read());
+    const fresh = messages.filter((message) => isMailForMe(message, { ...(me ? { address: me } : {}) })).map(mailBatchOf).filter((batch) => !batch.messageIds.some((id) => seen.has(id) || triaged.has(id)));
+    for (const batch of fresh) for (const id of batch.messageIds) triaged.add(id);
+    const cardTypes = fresh.length > 0 ? await cardTypeNames(read(), services) : [];
+    for (const batch of fresh) {
+      if (disposed) return;
+      await handle(batch, cardTypes);
+    }
+    const overlap = new Date(started.getTime() - OVERLAP_MS).toISOString();
+    write(connected.patchMail(read(), { mailReadAt: overlap > since ? overlap : since }));
+    createWantedCards();
+  }
+
+  async function readAll(): Promise<void> {
+    // O Teams e o e-mail, um depois do outro: a falha de um não impede o outro.
+    let failed: unknown;
+    await readMessages().catch((error: unknown) => (failed = error));
+    await readMail().catch((error: unknown) => (failed ??= error));
+    if (failed !== undefined) throw failed;
+  }
+
   return {
     refreshTeams() {
-      reading ??= readMessages().finally(() => {
+      reading ??= readAll().finally(() => {
         reading = null;
       });
       return reading;

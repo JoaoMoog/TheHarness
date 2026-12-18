@@ -8,6 +8,7 @@ import type { BoardContainer, BoardPattern } from '../../domain/tasks/board-patt
 import type { AzureCard, CardAbout } from '../../domain/tasks/cards';
 import type { ForecastItem } from '../../domain/tasks/forecast';
 import type { TeamsMessage } from '../../domain/tasks/teams';
+import type { MailMessage } from '../../domain/tasks/email';
 import { SAMPLE_GROUP_CHATS } from './teams';
 import type { AiModelInfo, AzureProject, LocalAiState } from '../../domain/model';
 import type {
@@ -73,9 +74,11 @@ export interface FakeServicesOptions {
   /** "?cenario=volume": muitos monitores no Datadog, como num time grande. */
   volume?: boolean;
   /** O que dá errado, para ensaiar. */
-  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; teams?: ConnectError['kind']; datadog?: ConnectError['kind']; clone?: CloneError['kind']; fix?: FixError['kind'] };
+  fail?: { azure?: ConnectError['kind']; ai?: ConnectError['kind']; bedrock?: ConnectError['kind']; calendar?: ConnectError['kind']; teams?: ConnectError['kind']; mail?: ConnectError['kind']; datadog?: ConnectError['kind']; clone?: CloneError['kind']; fix?: FixError['kind'] };
   /** As mensagens que o Teams de mentira tem nas conversas da pessoa. */
   teamsMessages?: () => TeamsMessage[];
+  /** Os e-mails que o Outlook de mentira tem na caixa de entrada da pessoa (18/12). */
+  mailMessages?: () => MailMessage[];
   /** O que a própria pessoa escreveu (a resposta ao resumo do "Para aprovar", ideia 10 do piloto). */
   myTeamsMessages?: () => TeamsMessage[];
   /** O que o app postou no Teams de mentira (o grupo de homologação), para conferir. */
@@ -2291,6 +2294,20 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       },
       async endBlock() {},
       async signOut() {},
+    },
+    // O Outlook de mentira (18/12): só lido, como o de verdade.
+    mail: {
+      async myAddress() {
+        return 'voce@empresa.com.br';
+      },
+      async messagesSince({ since, signal }) {
+        await abortable(delay * 0.3, signal);
+        if (options.fail?.mail) throw new ConnectError(options.fail.mail, 'pretend failure');
+        return (options.mailMessages?.() ?? []).filter((message) => message.at > since);
+      },
+      async fileOf() {
+        return { bytes: new TextEncoder().encode('anexo de mentira') };
+      },
     },
     teams: {
       async signIn({ step, signal, deviceCode }) {

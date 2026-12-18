@@ -36,8 +36,8 @@ test('o Microsoft 365 entra uma vez para o calendário e o Teams, e as mensagens
   await expect(m365).toContainText('Última leitura: 3 mensagens novas, 2 viraram pedidos.', { timeout: 10_000 });
 
   // O card no board: para aprovar (padrão) ou sozinho.
-  await m365.getByLabel('Quando um pedido do Teams vira tarefa').selectOption('fazer');
-  await expect(page.getByRole('status')).toContainText('Vale para os próximos pedidos do Teams.');
+  await m365.getByLabel('Quando um pedido do Teams ou do e-mail vira tarefa').selectOption('fazer');
+  await expect(page.getByRole('status')).toContainText('Vale para os próximos pedidos do Teams e do e-mail.');
 
   await page.goto('/#sala');
   const mine = page.getByRole('list', { name: 'As outras' });

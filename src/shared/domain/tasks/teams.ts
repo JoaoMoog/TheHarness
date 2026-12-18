@@ -47,6 +47,8 @@ export interface TeamsFile {
 
 /** Algumas mensagens seguidas da mesma pessoa, na mesma conversa: um pedido só. */
 export interface TeamsBatch {
+  /** De onde veio: das conversas do Teams (o padrão) ou de um e-mail do Outlook (18/12). */
+  source?: 'email';
   chatId: string;
   chatName: string;
   chatUrl?: string;
@@ -147,7 +149,7 @@ const SMALL_TALK = [
   // cortesia e resposta curta
   'ok', 'okay', 'oks', 'blz', 'beleza', 'show', 'top', 'perfeito', 'otimo', 'otima', 'combinado', 'certo', 'certinho', 'entendi', 'entendido', 'fechado', 'fechou',
   'sim', 'nao', 'claro', 'boa', 'legal', 'massa', 'maravilha', 'obrigado', 'obrigada', 'brigado', 'brigada', 'muito obrigado', 'muito obrigada', 'valeu', 'vlw', 'grato', 'grata',
-  'agradeco', 'de nada', 'imagina', 'por nada', 'disponha', 'tmj', 'falou', 'flw', 'abraco', 'abracos', 'abs', 'bjs', 'beijos', 'ate mais', 'ate logo', 'ate amanha',
+  'agradeco', 'pela ajuda', 'pela forca', 'pelo apoio', 'pela atencao', 'pelo retorno', 'pela paciencia', 'de nada', 'imagina', 'por nada', 'disponha', 'tmj', 'falou', 'flw', 'abraco', 'abracos', 'abs', 'bjs', 'beijos', 'ate mais', 'ate logo', 'ate amanha',
   'ate segunda', 'bom fim de semana', 'bom almoco', 'bom descanso', 'bom trabalho', 'boa semana', 'feliz natal', 'feliz ano novo', 'boas festas', 'parabens',
   // o chamado para conversar: o pedido vem depois, numa outra mensagem
   'pode falar', 'podemos falar', 'consegue falar', 'da pra falar', 'tem um minuto', 'tem um minutinho', 'tem um tempinho', 'um minuto', 'um minutinho',
@@ -157,7 +159,7 @@ const SMALL_TALK = [
 /** Palavras que só ligam as de cima ("e você?", "pode me ajudar com uma coisa?"): sozinhas, não dizem nada. */
 const FILLER = new Set([
   'e', 'ai', 'ae', 'voce', 'vc', 'ce', 'tu', 'contigo', 'por', 'aqui', 'entao', 'so', 'mesmo', 'ne', 'tambem', 'td', 'tudo', 'pode', 'consegue', 'poderia', 'podia',
-  'preciso', 'precisava', 'tenho', 'queria', 'posso', 'te', 'me', 'com', 'de', 'numa', 'num', 'em', 'agora', 'hoje', 'rapidinho', 'rapido', 'ja', 'la', 'pessoal', 'galera',
+  'preciso', 'precisava', 'tenho', 'queria', 'posso', 'te', 'me', 'com', 'de', 'numa', 'num', 'em', 'agora', 'hoje', 'rapidinho', 'rapido', 'ja', 'la', 'pessoal', 'galera', 'ontem', 'novamente',
   'gente', 'time', 'amigo', 'amiga', 'querido', 'querida', 'prezado', 'prezada', 'meu', 'minha', 'caro', 'cara', 'mano', 'pedir', 'perguntar', 'falar', 'muito', 'pra', 'para', 'voces',
 ]);
 const PHRASES = [...new Set(SMALL_TALK)].map((phrase) => phrase.split(' ')).sort((a, b) => b.length - a.length);
@@ -233,7 +235,7 @@ export function looksLikeRequest(text: string): boolean {
  * fica. Devolve o mesmo snapshot quando não há nada a tirar.
  */
 export function withoutChatter<T extends Pick<Snapshot, 'inbox'>>(snapshot: T): T {
-  const inbox = snapshot.inbox.filter((item) => item.source !== 'teams' || item.auto?.step === 'organizing' || !isSmallTalk(item.text));
+  const inbox = snapshot.inbox.filter((item) => (item.source !== 'teams' && item.source !== 'email') || item.auto?.step === 'organizing' || !isSmallTalk(item.text));
   return inbox.length === snapshot.inbox.length ? snapshot : { ...snapshot, inbox };
 }
 
@@ -242,10 +244,11 @@ export function inboxInputOf(batch: TeamsBatch): Omit<InboxItem, 'id' | 'receive
   return {
     text: batch.text,
     from: batch.from,
-    source: 'teams',
+    source: batch.source ?? 'teams',
     receivedAt: batch.at,
     messageIds: batch.messageIds,
-    chat: { name: batch.chatName, id: batch.chatId, ...(batch.chatUrl ? { url: batch.chatUrl } : {}) },
+    // O e-mail não leva o id da conversa: a conversa com o Maestro só responde no Teams.
+    chat: { name: batch.chatName, ...(batch.source === 'email' ? {} : { id: batch.chatId }), ...(batch.chatUrl ? { url: batch.chatUrl } : {}) },
   };
 }
 

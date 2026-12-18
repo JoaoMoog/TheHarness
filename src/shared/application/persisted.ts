@@ -159,6 +159,9 @@ export interface KeptConnection {
   checkedAt?: string;
   cardsReadAt?: string;
   messagesReadAt?: string;
+  /** Microsoft 365: até quando os e-mails já foram lidos, e se falta Mail.Read. */
+  mailReadAt?: string;
+  mailBlocked?: boolean;
   signedInAt?: string;
 }
 
@@ -313,7 +316,7 @@ const isRecord = (value: unknown): value is Loose => typeof value === 'object' &
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const text = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback);
 const optionalText = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined);
-const SOURCES: readonly InboxSource[] = ['teams', 'meeting', 'other', 'conversation'];
+const SOURCES: readonly InboxSource[] = ['teams', 'email', 'meeting', 'other', 'conversation'];
 const source = (value: unknown): InboxSource => (SOURCES.includes(value as InboxSource) ? (value as InboxSource) : 'other');
 
 function images(value: unknown): InboxItem['images'] {
@@ -349,11 +352,14 @@ function draft(value: unknown): TaskDraft | undefined {
 
 const effort = (value: unknown): TaskEffort | undefined => (value === 'quick' || value === 'long' ? value : undefined);
 
-/** Teams: a conversa de onde um pedido veio. O endereço só é aceito quando é do próprio Teams. */
+/** Os endereços aceitos de onde um pedido veio: a conversa no Teams, ou o e-mail no Outlook na web (18/12). */
+const CHAT_URL = /^https:\/\/(teams\.(microsoft|cloud\.microsoft)\.com|outlook\.(office|office365|live|cloud\.microsoft)(\.com)?)\//i;
+
+/** Teams: a conversa de onde um pedido veio (e-mail: o assunto e o link). O endereço só é aceito quando é do próprio Teams ou do Outlook. */
 function chatOf(value: unknown): InboxItem['chat'] {
   if (!isRecord(value) || typeof value['name'] !== 'string') return undefined;
   const url = optionalText(value['url']);
-  return compact({ name: value['name'], id: optionalText(value['id']), url: url && /^https:\/\/teams\.(microsoft|cloud\.microsoft)\.com\//.test(url) ? url : undefined });
+  return compact({ name: value['name'], id: optionalText(value['id']), url: url && CHAT_URL.test(url) ? url : undefined });
 }
 
 function request(entry: unknown): InboxItem[] {
@@ -767,6 +773,8 @@ function keptConnection(value: unknown): KeptConnection[] {
       checkedAt: optionalText(value['checkedAt']),
       cardsReadAt: optionalText(value['cardsReadAt']),
       messagesReadAt: optionalText(value['messagesReadAt']),
+      mailReadAt: optionalText(value['mailReadAt']),
+      mailBlocked: value['mailBlocked'] === true ? true : undefined,
       signedInAt: optionalText(value['signedInAt']),
     }),
   ];
@@ -1741,6 +1749,8 @@ export function connectionsOf(kept: readonly KeptConnection[], available: Readon
       checkedAt: last?.checkedAt,
       cardsReadAt: last?.cardsReadAt,
       messagesReadAt: last?.messagesReadAt,
+      mailReadAt: last?.mailReadAt,
+      mailBlocked: last?.mailBlocked,
       signedInAt: last?.signedInAt,
     });
   });
@@ -1849,6 +1859,8 @@ export function toPersisted(snapshot: Snapshot, now: Date = new Date()): Persist
                 checkedAt: connection.checkedAt,
                 cardsReadAt: connection.cardsReadAt,
                 messagesReadAt: connection.messagesReadAt,
+                mailReadAt: connection.mailReadAt,
+                mailBlocked: connection.mailBlocked,
                 signedInAt: connection.signedInAt,
               }),
             ]

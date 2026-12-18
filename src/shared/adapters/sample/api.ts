@@ -69,7 +69,7 @@ import { teamsActions } from '../../application/tasks/teams';
 import { homologGroupActions } from '../../application/delivery/homolog-group';
 import { followUpActions } from '../../application/tasks/follow-up';
 import { threadActions } from '../../application/control/thread';
-import { sampleTeamsMessages } from './teams';
+import { sampleMailMessages, sampleTeamsMessages } from './teams';
 import { connectedActions } from '../../application/connections/connected';
 import { repositoryBranches } from '../../application/connections/branches';
 import { setSecretPresence } from '../../domain/connections/connected-state';
@@ -223,6 +223,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     awsWay: () => snapshot.variables.find((each) => each.name === 'AWS_ENTRADA')?.value,
     // As conversas do Teams de mentira: as mesmas mensagens, fixas desde a primeira vez que alguém pergunta.
     teamsMessages: () => (teamsSample ??= sampleTeamsMessages(new Date(stamp()))),
+    // E os e-mails do Outlook de mentira, que chegam junto (18/12).
+    mailMessages: () => (mailSample ??= sampleMailMessages(new Date(stamp()))),
     // Os avisos de conexão do exemplo: a cota do Copilot perto do fim, um pool com agente desligado e fila,
     // e um pool todo desligado sem ninguém esperando (só informação, sem aviso).
     copilotQuota: { remainingPercent: 14, resetAt: firstOfNextMonth(now()), unlimited: false, overageAllowed: false },
@@ -244,6 +246,7 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
   proof = proofActions({ read: () => snapshot, write: (next) => update(next), context, services: () => services });
   const services = watchServices({ ...fakes, images: memoryImageStore(), health: pretendAwsCost(() => new Date(stamp()), (options.agentDelayMs ?? 900) * 0.5) }, proof.hooks);
   let teamsSample: ReturnType<typeof sampleTeamsMessages> | undefined;
+  let mailSample: ReturnType<typeof sampleMailMessages> | undefined;
   const { dispose: _stop, ...connected } = connectedActions({
     read: () => snapshot,
     write: (next) => update(next),

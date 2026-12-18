@@ -136,7 +136,7 @@ export function useApprovalLine(): (item: Approval) => ApprovalLine {
       case 'teams-card':
         return {
           title: a.teamsCard(item.task.cardType),
-          detail: a.teamsCardDetail(item.task.title, item.task.requestedBy),
+          detail: a.teamsCardDetail(item.task.title, item.task.requestedBy, item.task.origin?.request.source === 'email'),
           action: a.createCard,
           run: () => api.createCard(item.task.id),
         };

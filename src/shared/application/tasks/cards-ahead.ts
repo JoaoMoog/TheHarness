@@ -106,7 +106,7 @@ export function cardsAheadActions(host: CardsAheadHost): CardsAheadActions {
 
     for (const item of snapshot.inbox) {
       const key = `teams:${item.id}`;
-      if (item.source !== 'teams' || !item.suggestion || item.auto || !fresh(key) || at - Date.parse(item.receivedAt) > FRESH_MS) continue;
+      if ((item.source !== 'teams' && item.source !== 'email') || !item.suggestion || item.auto || !fresh(key) || at - Date.parse(item.receivedAt) > FRESH_MS) continue;
       const draft = item.suggestion;
       list.push({
         key,
@@ -115,7 +115,7 @@ export function cardsAheadActions(host: CardsAheadHost): CardsAheadActions {
           const result = await spoken.understandSpokenCards({
             text: item.text,
             ...((item.systemId ?? draft.systemId) ? { systemId: (item.systemId ?? draft.systemId)! } : {}),
-            ready: { title: draft.title, summary: draft.summary, acceptance: draft.acceptance, ...(draft.cardType ? { type: draft.cardType } : {}), facts: [`Pedido de ${item.from ?? 'alguém'} no Teams${item.chat?.name ? ` (${item.chat.name})` : ''}`] },
+            ready: { title: draft.title, summary: draft.summary, acceptance: draft.acceptance, ...(draft.cardType ? { type: draft.cardType } : {}), facts: [`Pedido de ${item.from ?? 'alguém'} ${item.source === 'email' ? 'por e-mail' : 'no Teams'}${item.chat?.name ? ` (${item.chat.name})` : ''}`] },
             inboxId: item.id,
           });
           return offer({ ...result, inboxId: item.id }, 'teams', item.id, t.cardsAhead.asked.teams(item.from ?? '')) ? 1 : 0;

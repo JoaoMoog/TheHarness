@@ -472,7 +472,7 @@ export function forApproval(snapshot: Snapshot, now: Date, systemId: string | nu
       const state = dossierState(task, dossier);
       if (state.outdated) items.push({ kind: 'dossier', at: task.lastActivityAt > state.attached!.at ? task.lastActivityAt : state.attached!.at, task, version: state.next });
     }
-    if (task.origin?.request.source === 'teams' && task.cardId === undefined && !task.cardCreation && task.systemId !== undefined && snapshot.features.cardsCreate) {
+    if ((task.origin?.request.source === 'teams' || task.origin?.request.source === 'email') && task.cardId === undefined && !task.cardCreation && task.systemId !== undefined && snapshot.features.cardsCreate) {
       items.push({ kind: 'teams-card', at: task.origin.createdAt, task });
     } else if (snapshot.features.cardsCreate && withoutCard(task)) {
       // Toda tarefa fica no Azure: a que ficou só aqui (de antes, ou sem sistema) espera o card, ou ser excluída.

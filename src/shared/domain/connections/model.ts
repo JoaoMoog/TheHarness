@@ -81,6 +81,8 @@ export type ConnectionProblemKind =
   | 'm365-no-permission'
   /** Teams: o aplicativo não tem permissão para ler as conversas (Chat.Read). */
   | 'teams-no-chat'
+  /** Outlook: o aplicativo não tem permissão para ler os e-mails (Mail.Read). */
+  | 'mail-no-read'
   /** Teams: o aplicativo não tem permissão para escrever no grupo (ChatMessage.Send) ou guardar a planilha (Files.ReadWrite). */
   | 'teams-no-send'
   /** O login expirou ou foi revogado: é preciso entrar de novo. */
@@ -121,6 +123,13 @@ export interface Connection {
   cardsReadAt?: string;
   /** Teams: até quando as mensagens já foram lidas. A próxima leitura pega só o que chegou depois. */
   messagesReadAt?: string;
+  /**
+   * Microsoft 365 (no registro do calendário, que é o do login): até quando os e-mails já foram lidos (18/12).
+   * A próxima leitura pega só o que chegou depois.
+   */
+  mailReadAt?: string;
+  /** Microsoft 365: o aplicativo não pode ler os e-mails (falta Mail.Read). Volta a tentar quando a pessoa conecta de novo. */
+  mailBlocked?: boolean;
   /** Quando a pessoa entrou pela última vez com o botão Conectar: o login da AWS pelo navegador vale no máximo 12 horas a partir daí. */
   signedInAt?: string;
 }

@@ -49,6 +49,7 @@ import { openInEditor } from './git/editor';
 import { M365_DONE, createM365Service } from './microsoft365/m365';
 import { createGraphLogin } from './microsoft365/graph-login';
 import { createTeamsService } from './microsoft365/teams';
+import { createMailService } from './microsoft365/mail';
 import { maskUrl, note } from './journal';
 import { downloadMotor, motorHere } from './ai/motor';
 import { findGit } from './git/git';
@@ -541,6 +542,8 @@ export function createServices(secrets: Secrets | null): Services {
     // O Microsoft 365: um login só (o aplicativo do Entra ID de M365_CLIENT_ID) para o calendário e o Teams.
     calendar: createM365Service({ login: microsoft365 }),
     teams: createTeamsService({ login: microsoft365 }),
+    // Os e-mails do Outlook (18/12): o mesmo login, só leitura (Mail.Read).
+    mail: createMailService({ login: microsoft365 }),
     // Os prints que chegam com os pedidos do Teams, na pasta de anexos do app.
     images: createImageStore(),
     // A IA local: os arquivos numa pasta só deles, os modelos num processo à parte.

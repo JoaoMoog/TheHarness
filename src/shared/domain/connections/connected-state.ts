@@ -44,6 +44,14 @@ export function patchConnection(
   };
 }
 
+/** Só o que o app sabe da leitura dos e-mails (no registro do calendário, o do login do Microsoft 365): o resto fica como está. */
+export function patchMail(snapshot: Snapshot, patch: Pick<Connection, 'mailReadAt' | 'mailBlocked'>): Snapshot {
+  return {
+    ...snapshot,
+    connections: snapshot.connections.map((connection) => (connection.id === 'calendar' ? { ...connection, ...patch } : connection)),
+  };
+}
+
 export const connectionOf = (snapshot: Snapshot, id: ConnectionId): Connection | undefined =>
   snapshot.connections.find((connection) => connection.id === id);
 

@@ -734,7 +734,7 @@ export function TaskScreen({ taskRef }: { taskRef: string }): ReactNode {
             <EstimatePill task={task} />
             {task.origin?.request.chat ? (
               <span className="text-sm text-muted-foreground">
-                <FromTeams chat={task.origin.request.chat} />
+                <FromTeams chat={task.origin.request.chat} source={task.origin.request.source} />
               </span>
             ) : null}
             {task.requestedBy ? (

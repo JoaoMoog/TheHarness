@@ -140,7 +140,7 @@ export function originOf(item: InboxItem, how: Pick<TaskOrigin, 'draftBy' | 'aut
 /** Uma tarefa nova a partir de um pedido e do que ela deve dizer. */
 function taskFrom(item: InboxItem, given: TaskDraft, context: ChangeContext, card?: { cardId: number }): Omit<Task, 'history'> {
   // Um pedido do Teams sempre ganha prazo: o que a mensagem disse, ou um que o Maestro dá pelo tamanho.
-  const draft = item.source === 'teams' ? withDue(given, new Date(context.now)) : given;
+  const draft = item.source === 'teams' || item.source === 'email' ? withDue(given, new Date(context.now)) : given;
   return {
     id: card ? `t-${card.cardId}` : context.newId('t'),
     cardId: card?.cardId,

@@ -49,6 +49,7 @@ import type { RememberIdea } from '../domain/brain/brain-judge';
 import type { RepoFacts, StudyAnswer, StudyInput } from '../domain/brain/study';
 import type { OrganizeInput } from '../domain/tasks/organize';
 import type { TeamsMessage } from '../domain/tasks/teams';
+import type { MailMessage } from '../domain/tasks/email';
 import type { PostReaction } from '../domain/delivery/homolog-group';
 import type { AzureCard, CardFieldChange, CardState, CardStatus, CardTarget, CardTypeInfo } from '../domain/tasks/cards';
 import type { BoardContainer, BoardPattern } from '../domain/tasks/board-pattern';
@@ -1509,6 +1510,26 @@ export interface CalendarService {
   signOut(): Promise<void>;
 }
 
+/* ----------------------------------------------------------------- Outlook */
+
+/**
+ * Os e-mails do Outlook da pessoa, só lidos, pelo Microsoft Graph, com o
+ * mesmo login do Microsoft 365 (a permissão delegada Mail.Read). O app nunca
+ * manda, move, apaga nem marca um e-mail como lido.
+ */
+export interface MailService {
+  /**
+   * Os e-mails que chegaram na Caixa de Entrada depois de `since` (ISO), os
+   * mais antigos primeiro, com o que é preciso para saber se são para a
+   * pessoa (`toMe`, `mentioned`). Sem Mail.Read: `ConnectError('mail-no-read')`.
+   */
+  messagesSince(input: { since: string; signal?: AbortSignal }): Promise<MailMessage[]>;
+  /** O endereço da própria pessoa: o que ela mesma mandou não é pedido. */
+  myAddress?(signal?: AbortSignal): Promise<string | undefined>;
+  /** Os bytes de um arquivo anexado a um e-mail (o endereço vem em `MailMessage.files`). */
+  fileOf?(input: { url: string; signal?: AbortSignal }): Promise<{ bytes: Uint8Array } | null>;
+}
+
 /* ------------------------------------------------------------------ Teams */
 
 /**
@@ -1864,6 +1885,8 @@ export interface Services {
   calendar?: CalendarService;
   /** As conversas do Teams, para os pedidos chegarem sozinhos. */
   teams?: TeamsService;
+  /** Os e-mails do Outlook, só lidos, pelo mesmo login do Microsoft 365 (18/12). */
+  mail?: MailService;
   /** O Datadog: a saúde dos serviços, os monitores em alerta e, para os agentes, o MCP. */
   datadog?: DatadogService;
   /** Os agentes do VS Code deste computador (Agent Host Protocol). */

@@ -414,6 +414,8 @@ export function connectedActions(host: ConnectedHost): ConnectedActions {
           ),
         );
       }
+      // Um login novo volta a tentar os e-mails (a TI pode ter dado Mail.Read) e começa a ler de agora (menos uma hora).
+      write(connected.patchMail(read(), { mailBlocked: undefined, mailReadAt: undefined }));
       if (reaches.calendar) await refreshMeetings();
     } catch (error) {
       if (signal.aborted || isAbort(error)) return;

@@ -584,7 +584,7 @@ export function LooseRequest({ item }: { item: InboxItem }): ReactNode {
         <span className="flex min-w-0 items-center gap-1.5 truncate text-caption text-muted-foreground">
           {/* A certeza fica na linha de baixo: na coluna estreita, o título não some. */}
           <CertaintyChip item={item} />
-          {item.chat ? <FromTeams chat={item.chat} /> : null}
+          {item.chat ? <FromTeams chat={item.chat} source={item.source} /> : null}
           <span className="truncate">{[item.chat ? undefined : item.from, timeAgo(item.receivedAt, now)].filter(Boolean).join(' · ')}</span>
         </span>
       </span>

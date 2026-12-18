@@ -228,6 +228,12 @@ function Microsoft365Reach(): ReactNode {
             : noPermission(teams)
               ? { key: 'teams', on: false, text: m.teams.off, why: 'permission' as const }
               : { key: 'teams', on: false, text: m.teams.notYet, why: 'not-yet' as const },
+          // O e-mail (18/12): o mesmo login; sem Mail.Read, o app para de tentar até conectar de novo.
+          calendar?.mailBlocked
+            ? { key: 'mail', on: false, text: m.mail.off, why: 'permission' as const }
+            : calendarOn || teamsOn
+              ? { key: 'mail', on: true, text: m.mail.on, more: m.mail.readOnly }
+              : { key: 'mail', on: false, text: m.mail.notYet, why: 'not-yet' as const },
         ]
       : []),
   ];

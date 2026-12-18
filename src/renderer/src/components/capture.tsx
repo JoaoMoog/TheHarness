@@ -1,4 +1,4 @@
-import { AudioLines, MessagesSquare, StickyNote, Users } from 'lucide-react';
+import { AudioLines, Mail, MessagesSquare, StickyNote, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ClipboardEvent, DragEvent, FormEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
@@ -24,6 +24,7 @@ import { t } from '@/textos';
 
 export const SOURCE_ICON: Record<InboxSource, LucideIcon> = {
   teams: MessagesSquare,
+  email: Mail,
   meeting: Users,
   other: StickyNote,
   conversation: AudioLines,

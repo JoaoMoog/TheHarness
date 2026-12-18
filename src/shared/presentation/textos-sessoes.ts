@@ -43,7 +43,9 @@ export const sessionsTexts = {
   card: (id: number): string => `#${id}`,
   linkedBy: { manual: 'você ligou', 'card-number': 'citou o número do card', branch: 'pela branch' } as const,
   request: (from: string | undefined, chat: string | undefined, source: string): string =>
-    source === 'teams' ? `Pedido no Teams${from ? ` de ${from}` : chat ? ` (${chat})` : ''}` : `Pedido${from ? ` de ${from}` : ''}`,
+    source === 'teams' || source === 'email'
+      ? `Pedido ${source === 'email' ? 'por e-mail' : 'no Teams'}${from ? ` de ${from}` : chat ? ` (${chat})` : ''}`
+      : `Pedido${from ? ` de ${from}` : ''}`,
   maybeRequest: (from: string | undefined): string => `Parece o pedido${from ? ` de ${from}` : ''}`,
   noCardNoted: 'Sem card, como você disse',
   big: 'Trabalho grande',
