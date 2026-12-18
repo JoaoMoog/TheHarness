@@ -901,8 +901,12 @@ export interface MaestroApi {
    * e o estado de pendente do card vira um pedido "Para aprovar".
    */
   solveWithAgent(taskId: string, input: SolveInput): Promise<{ started: boolean; requestId?: string }>;
-  /** "Pode começar": a pendência foi respondida e o agente começa a partir da branch guardada. */
-  startSolve(taskId: string): Promise<void>;
+  /**
+   * "Pode começar": a pendência foi respondida e o agente começa a partir da
+   * branch guardada. A resposta, quando a pessoa escreve, vira memória do
+   * Maestro (passa pelo juiz do Cérebro) e vai no histórico da tarefa.
+   */
+  startSolve(taskId: string, answer?: string): Promise<void>;
   /** Tira a pendência e o pedido do card que ainda esperava; o agente não começa. */
   dropSolve(taskId: string): Promise<void>;
   /**

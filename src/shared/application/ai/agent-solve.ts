@@ -5,6 +5,7 @@ import { cleanPending, withSolve } from '../../domain/ai/agent-solve';
 import type { AgentSolve } from '../../domain/ai/agent-solve';
 import { changeTask } from '../../domain/connections/connected-state';
 import { clearWaitingOn, setWaitingOn } from '../../domain/tasks/follow-up';
+import { learn } from '../../domain/brain/brain-state';
 import type { ChangeContext } from '../../domain/tasks/transitions';
 import { t } from '../../presentation/textos';
 
@@ -89,10 +90,27 @@ export function solveActions(host: SolveHost): SolveActions {
       return { started: true };
     },
 
-    async startSolve(taskId) {
+    async startSolve(taskId, answer) {
       const task = taskOf(taskId);
       if (task.solve?.status !== 'waiting') return;
-      write(note(read(), taskId, r.history.answered));
+      const said = answer?.trim().slice(0, 600);
+      let next = note(read(), taskId, said ? r.history.answeredWith(said) : r.history.answered);
+      // A resposta que destravou a tarefa vira memória do Maestro, se o juiz do Cérebro achar que vale.
+      if (said) {
+        next = learn(
+          next,
+          {
+            kind: 'how-it-works',
+            text: said,
+            systemId: task.systemId,
+            repositoryIds: [],
+            paths: [],
+            source: { kind: 'answer', taskId, ...(task.solve.pending?.what ? { said: task.solve.pending.what.slice(0, 300) } : {}) },
+          },
+          host.context(),
+        ).snapshot;
+      }
+      write(next);
       await begin(taskId);
     },
 

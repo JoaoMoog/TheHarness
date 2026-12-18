@@ -59,9 +59,13 @@ test.describe('resolver com o agente', () => {
     await expect(before).toContainText('release/2.3');
     await expect(before).toContainText('card para "Blocked" em Para aprovar');
 
+    // A resposta que destrava vira memória do Maestro.
+    await before.getByRole('textbox', { name: 'O que responderam sobre: Erro ao gerar segunda via de boleto' }).fill('O desconto não vale para boleto vencido, só para boleto em dia.');
     await before.getByRole('button', { name: 'Pode começar: Erro ao gerar segunda via de boleto' }).click();
     await expect(page.getByText('O agente começou. Acompanhe na tarefa.')).toBeVisible();
     await expect(before).toHaveCount(0);
+    await page.goto('/#cerebro');
+    await expect(page.getByRole('main').getByText('O desconto não vale para boleto vencido, só para boleto em dia.').first()).toBeVisible();
   });
 
   test('"Tirar pendência" tira da Sala sem começar', async ({ page }) => {

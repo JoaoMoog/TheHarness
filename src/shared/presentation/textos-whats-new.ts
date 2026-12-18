@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.122.1',
+    items: [
+      {
+        title: 'A resposta que destrava a tarefa também fica na memória',
+        text: 'Em "Antes de começar", escreva o que responderam antes de "Pode começar". O Maestro guarda isso no Cérebro (se valer para o futuro) e anota no histórico da tarefa.',
+        go: { label: 'Ver o Cérebro', to: { screen: 'brain' } },
+      },
+    ],
+  },
+  {
     version: '0.122.0',
     items: [
       {

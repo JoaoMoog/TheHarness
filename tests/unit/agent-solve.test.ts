@@ -107,6 +107,23 @@ describe('Resolver com o agente: as ações', () => {
     expect(beforeStart(it.get())).toHaveLength(0);
   });
 
+  it('a resposta que destrava vira memória do Maestro (pelo juiz) e vai no histórico; coisa do dia não', async () => {
+    const it = app();
+    await it.actions.solveWithAgent(TASK, { from: { environment: 'prod' }, pending: { who: 'Ana', what: 'Como o SAP recebe as baixas?' } });
+    await it.actions.startSolve(TASK, 'O Pagamentos manda as baixas para o SAP por arquivo toda noite.');
+    const kept = it.get().brain.find((note) => note.text === 'O Pagamentos manda as baixas para o SAP por arquivo toda noite.');
+    expect(kept).toMatchObject({ source: { kind: 'answer', taskId: TASK, said: 'Como o SAP recebe as baixas?' }, trust: 'high', systemId: it.task().systemId });
+    expect(it.task().history.some((entry) => entry.text.includes('O Pagamentos manda as baixas'))).toBe(true);
+    expect(it.ran).toEqual([{ taskId: TASK }]);
+
+    const other = app();
+    await other.actions.solveWithAgent(TASK, { from: { environment: 'prod' }, pending: { what: 'falta o ok' } });
+    const before = other.get().brain.length;
+    await other.actions.startSolve(TASK, 'Ana disse que hoje pode.');
+    expect(other.get().brain).toHaveLength(before);
+    expect(other.ran).toEqual([{ taskId: TASK }]);
+  });
+
   it('o fluxo escolhido no modal é o que roda depois de "Pode começar"', async () => {
     const it = app();
     await it.actions.solveWithAgent(TASK, { from: { environment: 'prod' }, pending: { what: 'falta o layout' }, flowId: 'other' });

@@ -44,6 +44,7 @@ export const resolverTexts = {
     asked: 'Resolver com o agente: sem pendência, o agente começou.',
     waiting: (who?: string) => (who ? `Resolver com o agente: esperando ${who} antes de começar.` : 'Resolver com o agente: pendência antes de começar.'),
     answered: 'Pendência respondida: o agente começou.',
+    answeredWith: (answer: string) => `Pendência respondida: “${answer}”. O agente começou.`,
     dropped: 'Pendência de "Resolver com o agente" retirada.',
   },
 
@@ -65,6 +66,10 @@ export const resolverTexts = {
     open: 'Abrir tarefa',
     more: (count: number) => (count === 1 ? 'mais 1' : `mais ${count}`),
     startedToast: 'O agente começou. Acompanhe na tarefa.',
+    /** A resposta que destrava: opcional, vira memória do Maestro. */
+    answer: 'O que responderam?',
+    answerPlaceholder: 'O que responderam? (opcional, fica na memória)',
+    answerFor: (title: string) => `O que responderam sobre: ${title}`,
   },
 
   /** Na tela da tarefa e no detalhe da tela Tarefas. */

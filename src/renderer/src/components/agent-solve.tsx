@@ -8,7 +8,7 @@ import { startBaseOf } from '@shared/domain/tasks/naming';
 import { flowActive } from '@shared/domain/ai/flows';
 import { taskRoute } from '@shared/contracts/routes';
 import { timeAgo } from '@shared/presentation/format/dates';
-import { Button, Code } from '@/components/kit';
+import { Button, Code, TextInput } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
@@ -49,6 +49,7 @@ export function SolveButton({ task, size = 'sm', variant, className }: { task: T
 export function SolveWaitingLine({ task }: { task: Task }): ReactNode {
   const { api, notify } = useApp();
   const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState('');
   if (task.solve?.status !== 'waiting') return null;
   const pending = task.solve.pending;
   return (
@@ -58,6 +59,13 @@ export function SolveWaitingLine({ task }: { task: Task }): ReactNode {
         {r.task.waiting(pending?.who)}
         {pending?.what ? <span className="block text-caption whitespace-pre-line text-muted-foreground">{pending.what}</span> : null}
       </span>
+      <TextInput
+        aria-label={r.room.answerFor(task.title)}
+        placeholder={r.room.answerPlaceholder}
+        className="h-8 min-w-0 flex-1 basis-56 text-sm"
+        value={answer}
+        onChange={(event) => setAnswer(event.target.value)}
+      />
       <Button
         size="sm"
         variant="primary"
@@ -66,7 +74,7 @@ export function SolveWaitingLine({ task }: { task: Task }): ReactNode {
         onClick={() => {
           setBusy(true);
           void api
-            .startSolve(task.id)
+            .startSolve(task.id, answer.trim() || undefined)
             .then(() => notify(r.room.startedToast))
             .catch((error: unknown) => notify(error instanceof Error ? error.message : String(error)))
             .finally(() => setBusy(false));
@@ -97,6 +105,7 @@ export function BeforeStartLine(): ReactNode {
   const { api, snapshot, systemId, now, notify } = useApp();
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const items = beforeStart(snapshot, systemId);
   if (items.length === 0) return null;
   const shown = all ? items : items.slice(0, SHOWN);
@@ -142,6 +151,13 @@ export function BeforeStartLine(): ReactNode {
                 </span>
                 {request && solve.card ? <span>{r.room.cardAsked(solve.card.to)}</span> : null}
               </p>
+              <TextInput
+                aria-label={r.room.answerFor(task.title)}
+                placeholder={r.room.answerPlaceholder}
+                className="h-8 text-sm"
+                value={answers[task.id] ?? ''}
+                onChange={(event) => setAnswers((current) => ({ ...current, [task.id]: event.target.value }))}
+              />
               <span className="flex flex-wrap gap-1.5">
                 <Button
                   size="sm"
@@ -150,7 +166,7 @@ export function BeforeStartLine(): ReactNode {
                   disabled={busy !== null || !snapshot.features.ai}
                   aria-label={r.room.startFor(task.title)}
                   icon={<Play aria-hidden className="size-4" />}
-                  onClick={() => act(`start-${task.id}`, () => api.startSolve(task.id), r.room.startedToast)}
+                  onClick={() => act(`start-${task.id}`, () => api.startSolve(task.id, answers[task.id]?.trim() || undefined), r.room.startedToast)}
                 >
                   {r.room.start}
                 </Button>
