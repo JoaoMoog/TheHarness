@@ -22,6 +22,25 @@ const LEVEL_DOT: Record<CardLevel, string> = {
   other: 'bg-muted-foreground',
 };
 
+/**
+ * O tom da linha de cada nível (18/12, pedido do João): a linha inteira da
+ * Iniciativa num roxo bem claro, a do Épico no tom do Épico, e assim por
+ * diante, com uma faixa da mesma cor na beirada. Tarefas e tipos sem nível
+ * ficam sem tom, para os alertas continuarem sendo o que chama atenção.
+ */
+const LEVEL_ROW: Record<CardLevel, string> = {
+  initiative: 'bg-[oklch(0.62_0.17_300)]/[0.08] shadow-[inset_3px_0_0_oklch(0.62_0.17_300)] dark:bg-[oklch(0.62_0.17_300)]/[0.14]',
+  epic: 'bg-[oklch(0.7_0.15_60)]/[0.09] shadow-[inset_3px_0_0_oklch(0.7_0.15_60)] dark:bg-[oklch(0.7_0.15_60)]/[0.13]',
+  feature: 'bg-[oklch(0.6_0.14_250)]/[0.07] shadow-[inset_3px_0_0_oklch(0.6_0.14_250)] dark:bg-[oklch(0.6_0.14_250)]/[0.13]',
+  story: 'bg-[oklch(0.65_0.13_160)]/[0.05] shadow-[inset_3px_0_0_oklch(0.65_0.13_160)] dark:bg-[oklch(0.65_0.13_160)]/[0.09]',
+  task: '',
+  bug: 'bg-destructive/[0.03] shadow-[inset_3px_0_0_var(--destructive)] dark:bg-destructive/[0.06]',
+  other: '',
+};
+
+/** As classes do tom da linha de um card pelo tipo dele; vazio sem tipo. */
+export const levelRow = (type: string | undefined): string => (type ? LEVEL_ROW[levelOf(type)] : '');
+
 export const levelName = (type: string): string => {
   const level = levelOf(type);
   return level === 'other' ? type || t.cardTree.level.other : t.cardTree.level[level];

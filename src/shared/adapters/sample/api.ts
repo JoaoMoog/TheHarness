@@ -1,3 +1,4 @@
+import { allCardsActions } from '../../application/tasks/all-cards';
 import { solveActions } from '../../application/ai/agent-solve';
 import { withSampleMessyBoard } from './messy-board';
 import { withSampleLocalTask } from './local-tasks';
@@ -457,6 +458,8 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     runBugFlow: (taskId) => flows.runAgentFlow(taskId, 'bug'),
   });
   // "Reorganizar o board": o Maestro como PO; as mudanças viram pedidos "Para aprovar" e só o ok da pessoa as aplica.
+  // "Todo o board" (Tarefas): ler os cards de todo mundo e pôr responsável, só pelo "Confirmar" da pessoa.
+  const allCardsApi = allCardsActions({ read: () => snapshot, services, refreshCards: () => cards.refreshCards() });
   const reorganizeHost = {
     read: () => snapshot,
     write: (next: Snapshot) => update(next),
@@ -762,6 +765,9 @@ export function createSampleApi(options: SampleApiOptions = {}): MaestroApi {
     previewConclude: board.previewConclude,
     cardStatus: board.cardStatus,
     setCardState: board.setCardState,
+    allCards: allCardsApi.allCards,
+    allCardsFacets: allCardsApi.allCardsFacets,
+    assignCards: allCardsApi.assignCards,
     concludeTask: board.concludeTask,
     undoCardMove: board.undoCardMove,
     completeCard: cardWriting.completeCard,

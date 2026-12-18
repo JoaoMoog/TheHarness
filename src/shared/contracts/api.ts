@@ -61,6 +61,7 @@ import type { RiskFacts } from '../domain/delivery/risk';
 import type { ReleaseContents } from '../domain/delivery/release-contents';
 import type { TaskCommits } from '../domain/tasks/task-board';
 import type { CardStateResult, CardStatus } from '../domain/tasks/cards';
+import type { AssignResult, AllCardsAnswer, AllCardsQuery, AllCardsFacets, CardPerson } from '../domain/tasks/all-cards';
 import type { SpecLists } from '../domain/ai/spec';
 import type { Premortem } from '../domain/delivery/premortem';
 import type { ReleaseRunbook } from '../domain/delivery/runbook';
@@ -425,6 +426,12 @@ export interface MaestroApi {
   cardStatus(cardId: number): Promise<CardStatus | null>;
   /** Muda o estado de um card para um que a pessoa escolheu, só se ele ainda estiver na revisão `rev`. As tarefas do card acompanham. */
   setCardState(cardId: number, state: string, rev: number): Promise<CardStateResult>;
+  /** "Todo o board" (Tarefas): os cards de qualquer pessoa nos boards à vista, com os filtros (vários estados, pessoa ou sem responsável, ano, tipo). `null` sem Azure. Só leitura. */
+  allCards(query: AllCardsQuery, systemId?: string | null): Promise<AllCardsAnswer | null>;
+  /** Os estados e tipos dos processos e as pessoas dos boards à vista, para os filtros e para "Pôr responsável". `null` sem Azure. */
+  allCardsFacets(systemId?: string | null): Promise<AllCardsFacets | null>;
+  /** "Pôr responsável", depois do "Confirmar" da pessoa: cada card vai para a pessoa só se ainda estiver como foi lido. */
+  assignCards(cardIds: number[], person: CardPerson): Promise<AssignResult[]>;
   /** "Desfazer" depois que o card se moveu sozinho: ele volta, e a tarefa deixa de ser aquela em que a pessoa está. */
   undoCardMove(taskId: string): Promise<void>;
   requestReview(taskId: string): Promise<void>;

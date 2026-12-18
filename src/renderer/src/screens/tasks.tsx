@@ -1,5 +1,5 @@
 import { SolveButton, SolveWaitingLine } from '@/components/agent-solve';
-import { CircleDot, Inbox, Code2, Ellipsis, SlidersHorizontal, ExternalLink, FilterX, GitBranch, GitCommitHorizontal, GitPullRequest, Layers, ListChecks, ListTree, Lock, Rows3, Trash2, TriangleAlert, X } from 'lucide-react';
+import { CircleDot, Inbox, Users, Code2, Ellipsis, SlidersHorizontal, ExternalLink, FilterX, GitBranch, GitCommitHorizontal, GitPullRequest, Layers, ListChecks, ListTree, Lock, Rows3, Trash2, TriangleAlert, X } from 'lucide-react';
 import { canJoinLane } from '@shared/domain/ai/esteira';
 import { EsteiraBoard, LaneStrip } from '@/components/esteira';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -22,7 +22,7 @@ import { Button, Code, Modal, Panel, ScreenHeader, Select, Segmented, cx } from 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ListSearch, Pager } from '@/components/pager';
 import { HelpTip } from '@/components/help';
-import { CardTreePath, CardTypeBadge } from '@/components/card-tree';
+import { CardTreePath, CardTypeBadge, levelRow } from '@/components/card-tree';
 import { TrailButton } from '@/components/trail';
 import { KpiRow, KpiTile } from '@/components/kpi';
 import { looseLinks } from '@shared/domain/tasks/trail';
@@ -37,6 +37,8 @@ import { WaitingChip } from '@/components/follow-ups';
 import { CardChangedPill } from '@/components/card-change';
 import { askData } from '@/components/chat/ask-about';
 import { useApp, useMediaQuery, useStartTask } from '@/lib/app';
+import { AllCardsPanel, useAllCards } from './tasks-all';
+import { unassignedOf } from '@shared/domain/tasks/all-cards';
 import { useCardFirst } from '@/lib/card-first';
 import { useCollapsed } from '@/lib/collapsed';
 import type { Collapsed } from '@/lib/collapsed';
@@ -76,7 +78,7 @@ const TREE_PAGE = 8;
 const LIST_PAGE = 20;
 const VIEWS = ['tree', 'list'] as const;
 /** Os lugares que abrem aqui na tela (0.109.0); as sessões do VS Code e o trabalho sem card abrem em modal. */
-const PLACES = ['board', 'requests'] as const;
+const PLACES = ['board', 'all', 'requests'] as const;
 type Place = (typeof PLACES)[number];
 type View = (typeof VIEWS)[number];
 
@@ -154,7 +156,8 @@ function BoardRow({
   const label = `${task.cardId === undefined ? '' : `#${task.cardId} `}${task.title}`;
   return (
     <li
-      className={cx('relative flex items-start gap-2 py-2.5 pr-3 transition-colors', selected ? 'bg-accent/60' : 'hover:bg-muted/50')}
+      className={cx('relative flex items-start gap-2 py-2.5 pr-3 transition-colors', selected ? 'bg-accent/60' : cx(levelRow(type), 'hover:bg-muted/50'))}
+      data-level-row={type}
       style={indentOf(depth, collapsed !== undefined)}
       aria-current={selected || undefined}
       data-board-task={task.id}
@@ -575,6 +578,9 @@ export function TasksScreen(): ReactNode {
   const looseWork = looseLinks(snapshot).length;
   const bigSessions = bigWithoutCard(snapshot.codeSessions).length;
   const onRequests = place === 'requests';
+  const onAll = place === 'all';
+  // "Todo o board": lido já ao abrir a tela, para o indicador mostrar quantos estão sem responsável.
+  const allCards = useAllCards(features.cards);
   const p = s.places;
   const limit = snapshot.settings.maxTasksInProgress;
   const overLimit = workTasks(scoped).filter((each) => each.stage === 'doing').length > limit;
@@ -593,7 +599,7 @@ export function TasksScreen(): ReactNode {
         intro={s.intro}
         actions={
           <>
-            {done ? null : (
+            {done || onAll ? null : (
               <Button
                 size="sm"
                 variant={picking ? 'primary' : 'secondary'}
@@ -617,7 +623,7 @@ export function TasksScreen(): ReactNode {
       <EsteiraBoard />
 
       {/* Um lugar para cada coisa (0.109.0, pedido do João): antes era tudo numa lista só, com um scroll gigante. */}
-      <KpiRow label={p.label} columns={4}>
+      <KpiRow label={p.label} columns={5}>
         <KpiTile
           id="board"
           icon={<ListTree />}
@@ -626,8 +632,19 @@ export function TasksScreen(): ReactNode {
           detail={overLimit ? p.overLimit(limit) : p.boardDetail(counts.doing)}
           tone={overLimit ? 'warn' : 'neutral'}
           hint={p.show(p.board)}
-          selected={!onRequests}
+          selected={place === 'board'}
           onClick={() => setPlace('board')}
+        />
+        <KpiTile
+          id="all"
+          icon={<Users />}
+          label={p.all}
+          value={allCards.answer ? allCards.answer.cards.length : '–'}
+          detail={allCards.answer ? p.allDetail(unassignedOf(allCards.answer.cards).length) : allCards.enabled ? p.allLoading : undefined}
+          tone={allCards.answer && unassignedOf(allCards.answer.cards).length > 0 ? 'warn' : 'neutral'}
+          hint={p.show(p.all)}
+          selected={onAll}
+          onClick={() => setPlace('all')}
         />
         <KpiTile
           id="requests"
@@ -666,6 +683,7 @@ export function TasksScreen(): ReactNode {
 
 
       {/* Estados, busca, filtros e o jeito de mostrar numa linha só (18/12): os filtros que se usam menos ficam no "Filtros". */}
+      {onAll ? null : (
       <div className="flex flex-wrap items-center gap-2">
         {onRequests ? null : <StageChips value={filter.stage} counts={counts} stages={stages} onChange={(stage) => change({ stage })} />}
         <ListSearch label={s.search} value={filter.query} onChange={(query) => change({ query })} className="max-w-sm min-w-52 flex-1" />
@@ -676,9 +694,12 @@ export function TasksScreen(): ReactNode {
           </Button>
         ) : null}
       </div>
+      )}
 
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
-        {onRequests ? (
+        {onAll ? (
+          <AllCardsPanel board={allCards} />
+        ) : onRequests ? (
           <Panel aria-labelledby={listId} className="gap-0 py-0" data-tasks-place="requests">
             <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
               <h2 id={listId} className="text-sm font-medium" title={s.looseHint}>
@@ -791,11 +812,11 @@ export function TasksScreen(): ReactNode {
         </Panel>
         )}
 
-        {wide ? (
+        {onAll ? null : wide ? (
           <aside aria-label={selected ? s.detail.label(selected.title) : s.detail.pick} className="sticky top-4 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-xl border border-border bg-card p-4">
             {selected ? <TaskDetail task={selected} /> : <p className="py-6 text-center text-sm text-muted-foreground">{s.detail.pick}</p>}
           </aside>
-        ) : selected ? (
+        ) : selected && !onAll ? (
           <Modal title={s.detail.title} kind="card" onClose={() => setSelectedId(null)} width="lg">
             <TaskDetail task={selected} />
           </Modal>

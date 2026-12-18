@@ -19,6 +19,8 @@ import { TEAM_BRANCHES_PER_REPOSITORY, TEAM_CARDS_MAX as TEAM_WORK_CARDS_MAX, TE
 import type { FoundBranch, TeamBuild, TeamCard, TeamPullRequest } from '@shared/domain/delivery/team';
 import { NOTICE_TAG, noticeCardType, noticeDescription, noticeTitle, readNoticeText } from '@shared/domain/delivery/homolog-notice';
 import type { HomologNotice } from '@shared/domain/delivery/homolog-notice';
+import { ALL_CARDS_MAX, allCardsWiql, orderStates } from '@shared/domain/tasks/all-cards';
+import type { AllCard, CardPerson } from '@shared/domain/tasks/all-cards';
 import { NeedsLoginError } from './az';
 import type { AzCli } from './az';
 import type { EntraLogin } from './entra';
@@ -812,6 +814,95 @@ export function createAzureService({ http, az, pat, entra, login }: AzureService
       const authorization = await auth();
       const { data } = await http.json<WorkItemEntry>(`${at}/_apis/wit/workitems/${id}?fields=${CARD_FIELDS.join(',')}&${API}`, { auth: authorization });
       return cardOf(at, data, authorization);
+    },
+
+    async allCards(org, scopes, query, signal) {
+      // "Todo o board" (18/12): os cards de qualquer pessoa nas áreas dos boards; o Azure filtra estado, tipo, pessoa e ano. Só leitura.
+      const at = base(org);
+      const authorization = await auth(signal);
+      const ids: number[] = [];
+      let truncated = false;
+      for (const scope of scopes) {
+        const found = await idsOf(at, scope.project, allCardsWiql(scope.area, query), authorization, signal);
+        if (found.length >= ALL_CARDS_MAX) truncated = true;
+        for (const id of found) if (!ids.includes(id)) ids.push(id);
+      }
+      const chosen = ids.slice(0, ALL_CARDS_MAX);
+      if (ids.length > chosen.length) truncated = true;
+      const fields = ['System.Id', 'System.TeamProject', 'System.WorkItemType', 'System.Title', 'System.State', 'System.AssignedTo', 'System.CreatedDate', 'System.ChangedDate', 'System.AreaPath', 'System.Parent'];
+      const entries = await itemsOf(at, chosen, fields, authorization, signal);
+      const parentIds = [...new Set(entries.flatMap((entry) => (typeof entry.fields?.['System.Parent'] === 'number' ? [entry.fields['System.Parent'] as number] : [])))];
+      const parents = new Map(
+        (await itemsOf(at, parentIds, ['System.Id', 'System.WorkItemType', 'System.Title'], authorization, signal)).map((entry) => [
+          entry.id,
+          { id: entry.id, type: text(entry.fields?.['System.WorkItemType']), title: text(entry.fields?.['System.Title']) },
+        ]),
+      );
+      const cards: AllCard[] = [];
+      for (const entry of entries) {
+        const f = entry.fields ?? {};
+        const project = text(f['System.TeamProject']);
+        const type = text(f['System.WorkItemType']);
+        const state = text(f['System.State']);
+        const name = personName(f['System.AssignedTo']);
+        const key = personMail(f['System.AssignedTo']);
+        const parent = typeof f['System.Parent'] === 'number' ? parents.get(f['System.Parent'] as number) : undefined;
+        cards.push({
+          id: entry.id,
+          project,
+          type,
+          title: text(f['System.Title']),
+          state,
+          category: await categoryOf(at, project, type, state, authorization, signal),
+          url: `${at}/${encodeURIComponent(project)}/_workitems/edit/${entry.id}`,
+          createdAt: text(f['System.CreatedDate']),
+          changedAt: text(f['System.ChangedDate']),
+          ...(name ? { assignedTo: name } : {}),
+          ...(key ? { assignedToKey: key } : {}),
+          ...(text(f['System.AreaPath']) ? { area: text(f['System.AreaPath']) } : {}),
+          ...(parent ? { parent } : {}),
+        });
+      }
+      // Na ordem da consulta: o que mexeu por último primeiro.
+      const order = new Map(chosen.map((id, index) => [id, index]));
+      cards.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+      return { at: new Date().toISOString(), cards, truncated };
+    },
+
+    async allCardsFacets(org, boards, signal) {
+      const at = base(org);
+      const authorization = await auth(signal);
+      type Kind = { name?: string; isDisabled?: boolean; states?: Array<{ name?: string; category?: string }> };
+      const states: CardState[] = [];
+      const kinds = new Set<string>();
+      for (const project of [...new Set(boards.map((board) => board.project))]) {
+        const { data } = await http.json<{ value?: Kind[] }>(`${at}/${encodeURIComponent(project)}/_apis/wit/workitemtypes?${API}`, { auth: authorization, signal });
+        for (const kind of data.value ?? []) {
+          if (!kind.name || kind.isDisabled) continue;
+          kinds.add(kind.name);
+          // Alguns servidores não mandam os estados junto: aí vêm do tipo, como no resto do app.
+          const own = kind.states
+            ? kind.states.flatMap((entry) => (entry.name && entry.category && CATEGORIES[entry.category] ? [{ name: entry.name, category: CATEGORIES[entry.category]! }] : []))
+            : await statesIn(at, project, kind.name, authorization, signal);
+          states.push(...own);
+        }
+      }
+      const people: CardPerson[] = [];
+      for (const board of boards) {
+        const team = board.board || (await defaultTeamOf(at, board.project, authorization));
+        if (!team) continue;
+        const { data } = await http
+          .json<{ value?: Array<{ identity?: { displayName?: string; uniqueName?: string; isContainer?: boolean } }> }>(
+            `${at}/_apis/projects/${encodeURIComponent(board.project)}/teams/${encodeURIComponent(team)}/members?$top=500&${API}`,
+            { auth: authorization, signal },
+          )
+          .catch(() => ({ data: { value: [] } }));
+        for (const member of data.value ?? []) {
+          const who = member.identity;
+          if (who?.uniqueName && !who.isContainer) people.push({ name: who.displayName ?? who.uniqueName, key: who.uniqueName.trim().toLowerCase() });
+        }
+      }
+      return { states: orderStates(states), types: [...kinds].sort((a, b) => a.localeCompare(b, 'pt-BR')), people };
     },
 
     async similarCards(org, project, words, signal) {

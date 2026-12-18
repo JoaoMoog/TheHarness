@@ -18,6 +18,21 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.112.0',
+    items: [
+      {
+        title: 'Todo o board em Tarefas',
+        text: 'Em Tarefas, o lugar "Todo o board" mostra os cards de todo mundo: filtre por vários estados do Azure de uma vez, por pessoa, pelos sem responsável e pelo ano. Escolha um ou vários cards e ponha um responsável; só vai ao Azure depois do "Confirmar".',
+        go: { label: 'Ver Tarefas', to: { screen: 'tasks' } },
+      },
+      {
+        title: 'Cada linha com a cor do tipo',
+        text: 'Na árvore das tarefas, a linha da Iniciativa ganha um tom roxo, a do Épico o tom do Épico, a da Feature o dela, e assim por diante: fica mais fácil ver onde cada coisa está.',
+        go: { label: 'Ver Tarefas', to: { screen: 'tasks' } },
+      },
+    ],
+  },
+  {
     version: '0.111.0',
     items: [
       {

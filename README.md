@@ -25,10 +25,15 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.111.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.112.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.112.0
+
+- **Todo o board em Tarefas.** Em Tarefas, o lugar "Todo o board" mostra os cards de todo mundo: filtre por vários estados do Azure de uma vez, por pessoa, pelos sem responsável e pelo ano. Escolha um ou vários cards e ponha um responsável; só vai ao Azure depois do "Confirmar".
+- **Cada linha com a cor do tipo.** Na árvore das tarefas, a linha da Iniciativa ganha um tom roxo, a do Épico o tom do Épico, a da Feature o dela, e assim por diante: fica mais fácil ver onde cada coisa está.
 
 ### 0.111.0
 

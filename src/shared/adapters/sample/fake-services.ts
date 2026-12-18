@@ -33,6 +33,9 @@ import { suggestTitle } from '../../domain/tasks/request';
 import { movesFrom, sortChildren } from '../../domain/tasks/cards';
 import { sampleMeetings } from './meetings';
 import { sampleBuilds, sampleFoundBranches, sampleNotices, samplePullRequests, sampleTeamCards } from './team';
+import { SAMPLE_CARD_PEOPLE, sampleAllCards } from './all-cards';
+import { fitsAllCardsQuery } from '../../domain/tasks/all-cards';
+import type { CardPerson } from '../../domain/tasks/all-cards';
 import type { HomologNotice } from '../../domain/delivery/homolog-notice';
 import type { RepoFacts } from '../../domain/brain/study';
 import { volumeDatadogMonitors } from './volume';
@@ -354,6 +357,10 @@ export function createFakeServices(options: FakeServicesOptions): Services {
     { name: 'Closed', category: 'completed' },
     { name: 'Removed', category: 'removed' },
   ];
+  /** Quem ficou com cada card do board de mentira ("Pôr responsável"). */
+  const assignedOnBoard = new Map<number, CardPerson>();
+  /** Os cards cujo estado a pessoa mudou: só esses trocam o estado do board de mentira. */
+  const movedOnBoard = new Set<number>();
   /** O que mudou em cada card de mentira; um card em que ninguém mexeu é novo e vazio. */
   const cards = new Map<number, CardNow>();
   /** O Completed Work de cada card "no Azure", em horas. */
@@ -719,7 +726,12 @@ export function createFakeServices(options: FakeServicesOptions): Services {
             if (options.refuseHours?.includes(id)) throw new CardRefusedError(`TF51535: Cannot find field Microsoft.VSTS.Scheduling.CompletedWork.`);
             worked.set(id, Number(change.value));
           }
+          if (change.path === '/fields/System.AssignedTo') {
+            const key = String(change.value).toLowerCase();
+            assignedOnBoard.set(id, SAMPLE_CARD_PEOPLE.find((person) => person.key === key) ?? { name: key, key });
+          }
           if (change.path === '/fields/System.State') {
+            movedOnBoard.add(id);
             const state = STATES.find((known) => known.name === change.value);
             card = { ...card, state: String(change.value), category: state?.category ?? 'in-progress' };
           }
@@ -977,6 +989,20 @@ export function createFakeServices(options: FakeServicesOptions): Services {
       async teamBranches(_org, _project, repository, { signal }) {
         await abortable(delay / 4, signal);
         return sampleFoundBranches(new Date(), repository);
+      },
+      async allCards(_org, _scopes, query, signal) {
+        await abortable(delay / 2, signal);
+        const all = sampleAllCards(new Date()).map((card) => {
+          const person = assignedOnBoard.get(card.id);
+          const moved = cards.get(card.id);
+          const state = moved && movedOnBoard.has(card.id) ? { state: moved.state, category: moved.category } : {};
+          return { ...card, ...state, ...(person ? { assignedTo: person.name, assignedToKey: person.key } : {}) };
+        });
+        return { at: new Date().toISOString(), cards: all.filter((card) => fitsAllCardsQuery(card, query)), truncated: false };
+      },
+      async allCardsFacets(_org, _boards, signal) {
+        await abortable(delay / 4, signal);
+        return { states: STATES, types: ['Bug', 'Epic', 'Feature', 'Initiative', 'Task', 'User Story'], people: SAMPLE_CARD_PEOPLE };
       },
       async teamWorkCards() {
         return sampleTeamCards(new Date());

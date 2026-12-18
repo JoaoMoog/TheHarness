@@ -97,3 +97,72 @@ test('a árvore traz todas as Iniciativas e Épicos do board, de todas as coluna
   await page.getByRole('searchbox', { name: /Procurar/ }).fill('LGPD');
   await expect(list.locator('[data-board-card="3007"] [data-board-column]')).toHaveText('Done');
 });
+
+test.describe('Todo o board', () => {
+  test('filtra por vários estados, pessoa, sem responsável e ano; põe responsável só depois do Confirmar', async ({ page }) => {
+    await page.goto('/#tarefas');
+    const tile = page.locator('[data-kpi="all"]');
+    await expect(tile).toContainText('sem responsável');
+    await tile.click();
+    const place = page.locator('[data-tasks-place="all"]');
+    const list = place.getByRole('list', { name: 'Cards do board' });
+    // De início, só o que não acabou: nada fechado nem removido.
+    await expect(list.locator('[data-board-card="4551"]')).toBeVisible();
+    await expect(list.locator('[data-board-card="4557"]')).toHaveCount(0);
+
+    // Vários estados ao mesmo tempo, os mesmos do Azure.
+    await place.locator('[data-board-filter="states"]').click();
+    await page.getByRole('button', { name: 'Concluídos', exact: true }).click();
+    await page.locator('[data-pick-value="New"]').click();
+    await page.keyboard.press('Escape');
+    await expect(list.locator('[data-board-card="4557"]')).toBeVisible();
+    await expect(list.locator('[data-board-card="4551"]')).toBeVisible();
+    await expect(list.locator('[data-board-card="4544"]')).toHaveCount(0);
+
+    // Por ano.
+    await place.locator('[data-board-filter="year"]').selectOption(String(new Date().getFullYear() - 1));
+    await expect(list.locator('[data-board-card="4120"]')).toBeVisible();
+    await expect(list.locator('[data-board-card="4557"]')).toHaveCount(0);
+    await place.getByRole('button', { name: 'Limpar filtros' }).click();
+
+    // Por pessoa.
+    await place.locator('[data-board-filter="people"]').click();
+    await page.locator('[data-pick-value="carla.mendes@empresa.com.br"]').click();
+    await page.keyboard.press('Escape');
+    await expect(list.locator('[data-board-card]')).toHaveCount(2);
+    await expect(list.locator('[data-board-card="4540"]')).toBeVisible();
+    await expect(list.locator('[data-board-card="4556"]')).toBeVisible();
+
+    // Sem responsável: o atalho troca a pessoa.
+    await place.locator('[data-board-filter="nobody"]').click();
+    await expect(list.locator('[data-board-card="4540"]')).toHaveCount(0);
+    const nobody = await list.locator('[data-board-card]').count();
+    expect(nobody).toBeGreaterThan(2);
+    await expect(list.locator('[data-nobody]')).toHaveCount(nobody);
+
+    // Dois escolhidos, um responsável, e só vai ao Azure com o Confirmar.
+    await list.locator('[data-board-card="4551"]').getByRole('checkbox').click();
+    await list.locator('[data-board-card="4552"]').getByRole('checkbox').click();
+    await expect(place).toContainText('2 cards escolhidos');
+    await place.locator('[data-assign="picked"]').click();
+    await page.locator('[data-assign-to="ana.ribeiro@empresa.com.br"]').click();
+    const dialog = page.getByRole('dialog', { name: 'Confirmar o responsável' });
+    await expect(dialog).toContainText('Ana Ribeiro fica com estes 2 cards');
+    await dialog.getByRole('button', { name: 'Confirmar' }).click();
+    await expect(page.getByText('Ana Ribeiro ficou com 2 cards.')).toBeVisible();
+    await expect(list.locator('[data-board-card="4551"]')).toHaveCount(0);
+    await expect(list.locator('[data-board-card="4552"]')).toHaveCount(0);
+
+    const results = await new AxeBuilder({ page }).include('[data-tasks-place="all"]').analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+  test('cada linha da árvore ganha o tom do tipo do card', async ({ page }) => {
+    await page.goto('/#tarefas');
+    const initiative = page.locator('[data-tasks-place="board"] li[data-level-row="Initiative"]').first();
+    const plain = page.locator('[data-tasks-place="board"] li[data-level-row="Task"]').first();
+    await expect(initiative).toBeVisible();
+    expect(await initiative.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+    if (await plain.count()) expect(await plain.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+  });
+});

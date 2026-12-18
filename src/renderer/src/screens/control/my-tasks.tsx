@@ -25,7 +25,7 @@ import { pageOf } from '@shared/kernel/page';
 import { ConcludeButton, NextSuggestion, useNow } from '@/components/now';
 import { Today } from '@/components/day';
 import { FromTeams, TaskKind } from '@/components/task-kind';
-import { CardTypeBadge } from '@/components/card-tree';
+import { CardTypeBadge, levelRow } from '@/components/card-tree';
 import { useApp, useStartTask } from '@/lib/app';
 import { useCardFirst } from '@/lib/card-first';
 import { tasksWithoutCard, withoutCard } from '@shared/domain/tasks/card-required';
@@ -401,7 +401,8 @@ export function TreeCardRow({ row, systemName, collapsed }: { row: TreeRow<Task>
   const inside = row.inside > 0 ? c.tasks.tree.inside(row.inside) : undefined;
   return (
     <li
-      className="relative flex items-center gap-2 py-2 pr-4"
+      className={cx('relative flex items-center gap-2 py-2 pr-4', levelRow(card.type))}
+      data-level-row={card.type}
       style={indentOf(row.depth, collapsed !== undefined)}
       aria-label={[`${card.type} ${card.title}`, column, inside].filter(Boolean).join(', ')}
       data-board-card={card.state !== undefined ? card.id : undefined}
@@ -484,7 +485,7 @@ function TaskRow({
             : null;
   return (
     <li
-      className="relative flex items-center gap-3 py-2.5 pr-4"
+      className={cx('relative flex items-center gap-3 py-2.5 pr-4', levelRow(type))}
       style={indentOf(depth, collapsed !== undefined)}
       data-ask={askData({ kind: 'task', id: task.id, label: `${task.cardId === undefined ? '' : `#${task.cardId} `}${task.title}` })}
     >

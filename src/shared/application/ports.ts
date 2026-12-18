@@ -10,6 +10,7 @@ import type { AgentsMdFacts } from '../domain/brain/agents-md';
 import type { ForecastData } from '../domain/tasks/forecast';
 import type { FileHeat } from '../domain/delivery/hotspots';
 import type { TaskCommit } from '../domain/tasks/task-board';
+import type { AllCardsAnswer, AllCardsQuery, CardPerson } from '../domain/tasks/all-cards';
 import type { FoundBranch, TeamBuild, TeamCard, TeamPullRequest } from '../domain/delivery/team';
 import type { HomologNotice } from '../domain/delivery/homolog-notice';
 import type { PairVerdict } from '../domain/brain/brain-ai';
@@ -274,6 +275,13 @@ export interface AzureService {
   boardCards?(org: string, projects: string[], signal?: AbortSignal): Promise<BoardCard[]>;
   /** Um card, pelo número: para ligar uma tarefa a um card que já existe. */
   card(org: string, id: number): Promise<AzureCard>;
+  /**
+   * "Todo o board" (Tarefas): os cards de qualquer pessoa (ou de ninguém) nas
+   * áreas destes boards, com os filtros que o Azure aplica na consulta. Só leitura.
+   */
+  allCards?(org: string, scopes: Array<{ project: string; area: string }>, query: AllCardsQuery, signal?: AbortSignal): Promise<AllCardsAnswer>;
+  /** Os estados e tipos dos processos destes projetos e as pessoas dos times destes boards (`board` vazio: o time padrão). Só leitura. */
+  allCardsFacets?(org: string, boards: Array<{ project: string; board: string }>, signal?: AbortSignal): Promise<{ states: CardState[]; types: string[]; people: CardPerson[] }>;
   /** Para onde vai um card do quadro de um time: lido das configurações do time, guardado depois da primeira vez. */
   cardTarget(org: string, project: string, team: string): Promise<CardTarget>;
   /**

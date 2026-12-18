@@ -1,3 +1,4 @@
+import { allCardsActions } from './tasks/all-cards';
 import { solveActions } from './ai/agent-solve';
 import { withTokens } from '../domain/costs/spend-log';
 import type { TokenTally } from '../domain/costs/spend-log';
@@ -780,6 +781,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const cardWriting = cardWritingActions({ read: () => snapshot, write: update, context, services });
   // A conversa com o Maestro: responde com os fatos do app e guarda o que pede para escrever fora, esperando aprovação.
   // "Reorganizar o board": o Maestro como PO; as mudanças viram pedidos "Para aprovar" e só o ok da pessoa as aplica.
+  // "Todo o board" (Tarefas): ler os cards de todo mundo e pôr responsável, só pelo "Confirmar" da pessoa.
+  const allCardsApi = allCardsActions({ read: () => snapshot, services, refreshCards: () => cards.refreshCards() });
   const reorganizeHost = {
     read: () => snapshot,
     write: update,
@@ -894,6 +897,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     previewConclude: board.previewConclude,
     cardStatus: board.cardStatus,
     setCardState: board.setCardState,
+    allCards: allCardsApi.allCards,
+    allCardsFacets: allCardsApi.allCardsFacets,
+    assignCards: allCardsApi.assignCards,
     concludeTask: board.concludeTask,
     undoCardMove: board.undoCardMove,
     requestReview: codeReview.requestReview,

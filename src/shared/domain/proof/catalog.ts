@@ -88,7 +88,7 @@ const each = (feature: RealFeatureId, methods: readonly string[]): Record<string
 
 export const METHOD_FEATURES: Readonly<Record<ServiceKey, Readonly<Record<string, RealFeatureId>>>> = {
   azure: {
-    ...each('azure-read-cards', ['discover', 'check', 'myCards', 'teamCards', 'boardCards', 'card', 'cardTarget', 'cardTypes', 'findCreated', 'finishedCards', 'statesOf', 'cardNow', 'cardStatus', 'completedWork', 'comments']),
+    ...each('azure-read-cards', ['discover', 'check', 'myCards', 'teamCards', 'boardCards', 'allCards', 'allCardsFacets', 'card', 'cardTarget', 'cardTypes', 'findCreated', 'finishedCards', 'statesOf', 'cardNow', 'cardStatus', 'completedWork', 'comments']),
     ...each('azure-create-card', ['createCard']),
     ...each('azure-change-card', ['changeCard', 'deleteCard']),
     ...each('azure-comment', ['saveComment', 'deleteComment']),
