@@ -18,12 +18,22 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.123.0',
+    items: [
+      {
+        title: 'A Sala de controle agora se chama Dashboard',
+        text: 'Mesmo lugar, mesmo conteúdo, nome novo: no menu, no título, na ajuda, no passeio e no glossário.',
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.122.2',
     items: [
       {
-        title: 'A Sala cabe com a conversa aberta',
-        text: 'Com a conversa com o Maestro aberta ao lado, a Sala se arruma pelo espaço que sobra: menos colunas e indicadores em duas linhas, em vez de espremer o "Agora".',
-        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+        title: 'O Dashboard cabe com a conversa aberta',
+        text: 'Com a conversa com o Maestro aberta ao lado, o Dashboard se arruma pelo espaço que sobra: menos colunas e indicadores em duas linhas, em vez de espremer o "Agora".',
+        go: { label: 'Ver o Dashboard', to: { screen: 'control' } },
       },
     ],
   },
@@ -61,7 +71,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     items: [
       {
         title: 'Compartilhe a sua configuração com o time',
-        text: 'Em Ajustes › Compartilhar, "Exportar configuração" salva num arquivo o seu jeito de trabalhar: projetos, boards, repositórios e branches, agentes, Sala e o resto. Quem recebe clica em "Aplicar configuração" (também nos Primeiros passos) e o Maestro fica igual. Os projetos que faltam já vêm marcados ao entrar no Azure. Logins e tokens nunca vão.',
+        text: 'Em Ajustes › Compartilhar, "Exportar configuração" salva num arquivo o seu jeito de trabalhar: projetos, boards, repositórios e branches, agentes, Dashboard e o resto. Quem recebe clica em "Aplicar configuração" (também nos Primeiros passos) e o Maestro fica igual. Os projetos que faltam já vêm marcados ao entrar no Azure. Logins e tokens nunca vão.',
         go: { label: 'Ver em Ajustes', to: { screen: 'settings' } },
       },
     ],
@@ -87,7 +97,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       {
         title: 'Indicadores com o nome inteiro',
         text: 'No notebook, o nome de um indicador que não cabe numa linha passa para a segunda, em vez de ficar cortado. Os números continuam alinhados.',
-        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+        go: { label: 'Ver o Dashboard', to: { screen: 'control' } },
       },
     ],
   },
@@ -95,14 +105,14 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.119.0',
     items: [
       {
-        title: 'A Sala ficou arrumada e fixa',
+        title: 'O Dashboard ficou arrumado e fixo',
         text: 'Cada cartão tem o seu lugar. No monitor grande são três colunas: ambientes e próximas subidas, o "Agora" e o time. No notebook o time fica embaixo das subidas. Mover os cartões à mão saiu; aumentar e diminuir pelo canto continua.',
-        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+        go: { label: 'Ver o Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Serviços no Datadog virou um número',
-        text: 'No alto da Sala, ao lado dos outros indicadores: quantos serviços pedem atenção e quantos estão em alerta. Um clique abre a lista inteira.',
-        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+        text: 'No alto do Dashboard, ao lado dos outros indicadores: quantos serviços pedem atenção e quantos estão em alerta. Um clique abre a lista inteira.',
+        go: { label: 'Ver o Dashboard', to: { screen: 'control' } },
       },
     ],
   },
@@ -154,18 +164,18 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.115.0',
     items: [
       {
-        title: 'A Sala virou o painel dos ambientes',
+        title: 'O Dashboard virou o painel dos ambientes',
         text: 'Logo abaixo dos indicadores, os três ambientes: quantas tarefas estão em desenvolvimento, homologação e produção, o que está subindo e o que parou. Ao lado, as próximas subidas da semana num calendário. Um clique leva às Subidas.',
-        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+        go: { label: 'Ver o Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'O time numa linha por pessoa',
-        text: 'Na Sala, cada pessoa do time numa linha só, com o que está fazendo agora. Um clique mostra tudo da pessoa; "Ver o time todo" abre as frentes e as branches num modal.',
-        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+        text: 'No Dashboard, cada pessoa do time numa linha só, com o que está fazendo agora. Um clique mostra tudo da pessoa; "Ver o time todo" abre as frentes e as branches num modal.',
+        go: { label: 'Ver o Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Minhas tarefas mora na tela Tarefas',
-        text: 'A lista saiu da Sala: as tarefas ficam na tela Tarefas, agora com o botão do próximo passo em cada linha (Começar, Criar card, Subir). A tarefa de agora continua em "Voltar para uma coisa por vez".',
+        text: 'A lista saiu do Dashboard: as tarefas ficam na tela Tarefas, agora com o botão do próximo passo em cada linha (Começar, Criar card, Subir). A tarefa de agora continua em "Voltar para uma coisa por vez".',
         go: { label: 'Ver Tarefas', to: { screen: 'tasks' } },
       },
     ],
@@ -219,9 +229,9 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.110.0',
     items: [
       {
-        title: 'A Sala numa tela só',
-        text: 'Na tela larga, a Sala inteira cabe sem rolar a página: indicadores no alto e, embaixo, as tarefas, o "Agora" e o resto em colunas que rolam por dentro. As ações ficam na linha do título.',
-        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+        title: 'O Dashboard numa tela só',
+        text: 'Na tela larga, o Dashboard inteiro cabe sem rolar a página: indicadores no alto e, embaixo, as tarefas, o "Agora" e o resto em colunas que rolam por dentro. As ações ficam na linha do título.',
+        go: { label: 'Ver o Dashboard', to: { screen: 'control' } },
       },
     ],
   },
@@ -229,9 +239,9 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.109.0',
     items: [
       {
-        title: 'Sala com indicadores',
-        text: 'No alto da Sala, seis números grandes: tarefas, o que espera você, erros em produção, pipelines, homologação e a próxima subida. Cada um abre o detalhe. Saíram a frase do dia e a faixa das Subidas.',
-        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+        title: 'Dashboard com indicadores',
+        text: 'No alto do Dashboard, seis números grandes: tarefas, o que espera você, erros em produção, pipelines, homologação e a próxima subida. Cada um abre o detalhe. Saíram a frase do dia e a faixa das Subidas.',
+        go: { label: 'Ver o Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Tarefas em lugares',
@@ -240,7 +250,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: 'Sem a Saúde por repositório',
-        text: 'O bloco saiu da Sala. Pipelines falhando aparecem no indicador; os serviços do Datadog continuam no bloco deles.',
+        text: 'O bloco saiu do Dashboard. Pipelines falhando aparecem no indicador; os serviços do Datadog continuam no bloco deles.',
       },
     ],
   },
@@ -315,9 +325,9 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.103.0',
     items: [
       {
-        title: 'Cada bloco da Sala do tamanho que você quiser',
+        title: 'Cada bloco do Dashboard do tamanho que você quiser',
         text: 'Arraste o canto de baixo, à direita, de qualquer bloco (o Agora, a Saúde, a esteira, a coluna da esquerda) para aumentar ou diminuir. O app lembra. Dois cliques no canto, ou o botão de voltar ao lado dele, devolvem o tamanho de sempre.',
-        go: { label: 'Ver a Sala', to: { screen: 'control' } },
+        go: { label: 'Ver o Dashboard', to: { screen: 'control' } },
       },
     ],
   },
@@ -349,7 +359,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     items: [
       {
         title: 'Subidas numa faixa só',
-        text: 'Logo abaixo da esteira, na Sala: quantas estão em teste, quantas têm de acordo, a próxima Subida e os choques. Um clique abre o calendário da semana e o caminho até produção, do time todo.',
+        text: 'Logo abaixo da esteira, no Dashboard: quantas estão em teste, quantas têm de acordo, a próxima Subida e os choques. Um clique abre o calendário da semana e o caminho até produção, do time todo.',
         go: { label: 'Ver as subidas', to: { screen: 'promotions' } },
       },
       {
@@ -427,7 +437,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: 'Os agentes trabalham embaixo do card',
-        text: 'Depois de "Fazer agora" e "Começar com o agente", a equipe aparece embaixo do próprio card, na Sala, na tela Tarefas e no Resumo da tarefa. O da vez pula e diz num balão o que está fazendo; dá para parar ou dar o "Pode seguir" dali mesmo.',
+        text: 'Depois de "Fazer agora" e "Começar com o agente", a equipe aparece embaixo do próprio card, no Dashboard, na tela Tarefas e no Resumo da tarefa. O da vez pula e diz num balão o que está fazendo; dá para parar ou dar o "Pode seguir" dali mesmo.',
       },
     ],
   },
@@ -576,12 +586,12 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       {
         title: 'Iniciativa, Épico e Feature abrem no Maestro',
         text: 'Em Minhas tarefas, clicar num card de cima abre uma janela com o que ele é e faz (a descrição e o que precisa ter para terminar), com quem está, a sprint, o estado e os filhos. Um filho abre na mesma janela; nada leva mais ao Azure sem você pedir.',
-        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
       },
       {
-        title: 'Sala sem buraco',
+        title: 'Dashboard sem buraco',
         text: 'Saíram os blocos Projetos e Meu dia (daily pronta, horas no card, passar o bastão e minha semana). O "Agora" foi para o lado das tarefas, em vez de ficar sozinho lá embaixo.',
-        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
       },
     ],
   },
@@ -594,9 +604,9 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
         go: { label: 'Ver as tarefas', to: { screen: 'tasks' } },
       },
       {
-        title: '"Antes de começar" na Sala',
-        text: 'Na Sala de uma coisa por vez, as tarefas que esperam uma resposta aparecem juntas, com quem e o quê. "Copiar pergunta" deixa a mensagem pronta; "Pode começar" põe o agente para trabalhar a partir da branch escolhida.',
-        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+        title: '"Antes de começar" no Dashboard',
+        text: 'No Dashboard de uma coisa por vez, as tarefas que esperam uma resposta aparecem juntas, com quem e o quê. "Copiar pergunta" deixa a mensagem pronta; "Pode começar" põe o agente para trabalhar a partir da branch escolhida.',
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
       },
     ],
   },
@@ -606,7 +616,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       {
         title: 'A visão do líder: quem está em quê',
         text: '"O time agora" deixou de ser uma lista de branches. Cada pessoa aparece com as Features e os cards em que está, até onde cada card chegou (PR, dev, homologação, pipeline) e quando mexeu por último. Dá para ver também por Feature: quem está em cada uma. Com o bloco aberto, o Maestro lê o time a cada minuto.',
-        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Quem é e quem não é do time',
@@ -614,7 +624,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: 'Dois perfis: Analista e Líder',
-        text: 'A Sala pronta por perfil agora tem só Analista (vê tudo) e Líder (vê o time e os custos). QA e PO saíram.',
+        text: 'O Dashboard pronto por perfil agora tem só Analista (vê tudo) e Líder (vê o time e os custos). QA e PO saíram.',
       },
     ],
   },
@@ -634,7 +644,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       {
         title: 'As de hoje escolhidas pelo Copilot',
         text: 'Ao escolher as de hoje, o Copilot olha o que você está fazendo: as sessões do VS Code, os commits e os cards. Ele já marca até três tarefas, diz o que entregar em cada uma e o dia numa frase. Você confere e começa; nada vai para o Azure.',
-        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
       },
     ],
   },
@@ -666,8 +676,8 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     items: [
       {
         title: 'Uma coisa por vez',
-        text: 'A Sala mostra a tarefa em que você está, o próximo passo pequeno (o Copilot sugere um de até 15 minutos) e as de hoje. O resto fica a um clique, em "Ver a Sala inteira". Dá para desligar em Ajustes.',
-        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+        text: 'O Dashboard mostra a tarefa em que você está, o próximo passo pequeno (o Copilot sugere um de até 15 minutos) e as de hoje. O resto fica a um clique, em "Ver o Dashboard inteiro". Dá para desligar em Ajustes.',
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Trocar de tarefa sem perder o fio',
@@ -679,7 +689,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: 'Menos interrupção',
-        text: 'Os avisos que não são urgentes chegam juntos (11:00 e 15:00, você muda em Ajustes); produção, Subidas e pedidos urgentes chegam na hora. A Sala mostra quanto falta até a próxima reunião, pergunta depois de 1 h 30 min na mesma tarefa e, 10 minutos antes de uma reunião, oferece guardar onde você parou. O "Feito hoje" se monta sozinho.',
+        text: 'Os avisos que não são urgentes chegam juntos (11:00 e 15:00, você muda em Ajustes); produção, Subidas e pedidos urgentes chegam na hora. O Dashboard mostra quanto falta até a próxima reunião, pergunta depois de 1 h 30 min na mesma tarefa e, 10 minutos antes de uma reunião, oferece guardar onde você parou. O "Feito hoje" se monta sozinho.',
       },
     ],
   },
@@ -701,7 +711,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     items: [
       {
         title: 'Tarefas tem tela própria',
-        text: 'No menu lateral, "Tarefas" mostra tudo o que você está fazendo: por estado (a fazer, fazendo, homologação, prontas, concluídas), por tipo do card e as que precisam de atenção, com busca por título, número, branch ou Iniciativa, em árvore ou em lista, com páginas. Escolha uma e veja ao lado o card no Azure, onde parou, a branch, os commits e os PRs. A Sala continua com o resumo; o "Ver todas" leva para cá.',
+        text: 'No menu lateral, "Tarefas" mostra tudo o que você está fazendo: por estado (a fazer, fazendo, homologação, prontas, concluídas), por tipo do card e as que precisam de atenção, com busca por título, número, branch ou Iniciativa, em árvore ou em lista, com páginas. Escolha uma e veja ao lado o card no Azure, onde parou, a branch, os commits e os PRs. O Dashboard continua com o resumo; o "Ver todas" leva para cá.',
         go: { label: 'Abrir Tarefas', to: { screen: 'tasks' } },
       },
     ],
@@ -726,7 +736,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       {
         title: 'Reorganizar traz o board inteiro de uma vez',
         text: 'Ao abrir, o Reorganizar lê agora do Azure todos os seus cards abertos, inclusive os esquecidos há meses, e pergunta de todos de uma vez, em vez de mostrar alguns e trazer outros a cada vez que você abre.',
-        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+        go: { label: 'Ver no Dashboard', to: { screen: 'control' } },
       },
     ],
   },
@@ -754,7 +764,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       {
         title: 'O Reorganizar lembra do que você respondeu',
         text: 'Diga "não sou responsável" (ou "é de outro sistema") e o Maestro não pergunta mais desse card nas próximas vezes. "Deixar como está" segura a mesma pergunta por 14 dias, e o que você contar de um card ("esperando a infra") volta na conversa seguinte. Em "O que eu lembro", no alto da conversa, dá para esquecer. Fica só neste computador.',
-        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+        go: { label: 'Ver no Dashboard', to: { screen: 'control' } },
       },
     ],
   },
@@ -778,7 +788,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       {
         title: 'Reorganizar o board, conversando',
         text: 'Em Minhas tarefas, "Reorganizar" abre uma conversa com o Maestro no papel de PO. Ele lê os seus cards no Azure e pergunta o que está desatualizado: o que já está em produção e segue aberto, o que está parado, o que começou e o card não andou, o que está solto na árvore. Responda com os botões, escrevendo ou falando.',
-        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+        go: { label: 'Ver no Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Descrição melhor e cards que faltam',
@@ -805,7 +815,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: 'Sem "Levar para a dev" de commit solto',
-        text: 'O aviso de commit fora do lugar saiu da Sala, da saúde por repositório e de "Para aprovar", junto com o agente automático que levava o commit para a dev. O "Levar para a dev" do hotfix continua igual.',
+        text: 'O aviso de commit fora do lugar saiu do Dashboard, da saúde por repositório e de "Para aprovar", junto com o agente automático que levava o commit para a dev. O "Levar para a dev" do hotfix continua igual.',
       },
     ],
   },
@@ -845,7 +855,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       {
         title: 'Toda tarefa nasce como card no Azure',
         text: 'Com o Azure DevOps conectado, "Criar card no Azure" (no pedido solto, no aviso e no Anotar pedido) abre o rascunho do card: você confere tipo, título e lugar na árvore, e só o "Criar" manda. A tarefa vem ligada ao card. Sem o Azure, as tarefas continuam no Maestro.',
-        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+        go: { label: 'Ver no Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Tarefas antigas sem card',
@@ -870,8 +880,8 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.65.0',
     items: [
       {
-        title: 'Sala alinhada, com o "Agora" no fim',
-        text: 'Os blocos da direita ficam numa coluna só, começando na mesma linha de Minhas tarefas, sem buracos. O "Agora" foi para o fim da Sala, com os erros em produção em cima da fila.',
+        title: 'Dashboard alinhado, com o "Agora" no fim',
+        text: 'Os blocos da direita ficam numa coluna só, começando na mesma linha de Minhas tarefas, sem buracos. O "Agora" foi para o fim do Dashboard, com os erros em produção em cima da fila.',
       },
       {
         title: 'Pools de agentes num aviso só',
@@ -883,12 +893,12 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.64.0',
     items: [
       {
-        title: 'Saíram três coisas repetidas da Sala',
+        title: 'Saíram três coisas repetidas do Dashboard',
         text: 'Os seis números do alto, o Fluxo ao vivo e a Linha do tempo saíram: repetiam o sino e o "Agora". "PRs para revisar" e "Agentes trabalhando" agora ficam em "Mais ações".',
       },
       {
-        title: 'A Sala fica no mesmo lugar o dia todo',
-        text: 'A Sala não troca mais blocos de lugar conforme a hora, e a linha "Para depois" saiu. De manhã, a daily continua aparecendo no "Agora".',
+        title: 'O Dashboard fica no mesmo lugar o dia todo',
+        text: 'O Dashboard não troca mais blocos de lugar conforme a hora, e a linha "Para depois" saiu. De manhã, a daily continua aparecendo no "Agora".',
       },
     ],
   },
@@ -906,12 +916,12 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.62.0',
     items: [
       {
-        title: 'Sala de controle limpa',
-        text: 'A Sala simples agora mostra só o "Agora" (com os erros em produção) e Minhas tarefas, com a tarefa atual à esquerda e a lista à direita. O Fluxo ao vivo, a saúde e os outros blocos continuam a um clique, em "O que eu vejo" ou na Sala completa.',
+        title: 'Dashboard limpo',
+        text: 'O Dashboard simples agora mostra só o "Agora" (com os erros em produção) e Minhas tarefas, com a tarefa atual à esquerda e a lista à direita. O Fluxo ao vivo, a saúde e os outros blocos continuam a um clique, em "O que eu vejo" ou no Dashboard completo.',
       },
       {
         title: 'Menos repetição',
-        text: 'O número do que espera você fica só no sino. O alto da Sala mostra o título e a data, sem relógio nem selo do momento. A tarefa atual diz a Subida de hoje uma vez só, a agenda cabe numa linha, e comentar no card ficou em "Mais".',
+        text: 'O número do que espera você fica só no sino. O alto do Dashboard mostra o título e a data, sem relógio nem selo do momento. A tarefa atual diz a Subida de hoje uma vez só, a agenda cabe numa linha, e comentar no card ficou em "Mais".',
       },
       {
         title: 'Minhas tarefas mais enxuta',
@@ -944,8 +954,8 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
         text: 'O sino, o número "Precisa de você" e o menu agora contam a mesma coisa: o que espera você (aprovar, revisar, prazos, avisos não lidos). Clicar em qualquer um abre a mesma caixa.',
       },
       {
-        title: 'Blocos juntos na Sala',
-        text: 'O Fluxo ao vivo e a Linha do tempo viraram um bloco só, "O que aconteceu", com a troca entre Lista e Linha do tempo no cabeçalho. Os serviços do Datadog entraram na Saúde: troque entre Repositórios e Datadog. A Sala lembra a sua escolha.',
+        title: 'Blocos juntos no Dashboard',
+        text: 'O Fluxo ao vivo e a Linha do tempo viraram um bloco só, "O que aconteceu", com a troca entre Lista e Linha do tempo no cabeçalho. Os serviços do Datadog entraram na Saúde: troque entre Repositórios e Datadog. O Dashboard lembra a sua escolha.',
       },
       {
         title: '"Novo pedido ou card"',
@@ -957,12 +967,12 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.59.0',
     items: [
       {
-        title: 'Sala de controle mais compacta',
+        title: 'Dashboard mais compacto',
         text: 'O "Agora" ficou com metade da altura: no monitor grande, os erros em produção ficam ao lado do que fazer agora, e cada aviso cabe numa linha, com um selo que diz de onde veio (Pipelines, Saúde de produção...). A saúde por repositório, o Fluxo ao vivo, a linha do tempo e os números também encolheram; o texto inteiro aparece ao passar o mouse.',
       },
       {
         title: 'Cada coisa no seu lugar',
-        text: '"Mais ações" agora separa as ações por assunto: Subir e pipelines, Seu tempo, Para o time e Olhar e entender. Cada bloco da Sala ganhou um ícone. E anotar pedido tem um lugar só: o botão "Anotar pedido" no alto (tecla N); a caixa repetida dentro de Minhas tarefas saiu.',
+        text: '"Mais ações" agora separa as ações por assunto: Subir e pipelines, Seu tempo, Para o time e Olhar e entender. Cada bloco do Dashboard ganhou um ícone. E anotar pedido tem um lugar só: o botão "Anotar pedido" no alto (tecla N); a caixa repetida dentro de Minhas tarefas saiu.',
       },
       {
         title: 'Linha do tempo que não cresce sem fim',
@@ -985,7 +995,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     items: [
       {
         title: 'Criar card falando, agora dentro do Anotar pedido',
-        text: 'Menos botões na Sala: o microfone fica ao lado do texto no "Anotar pedido" (a tecla M abre já ouvindo). Fale, confira o texto e escolha: guardar o pedido, virar tarefa ou "Criar card no Azure", que monta o rascunho com tipo, título e onde o card fica na árvore. Só o seu clique em "Criar" manda para o Azure.',
+        text: 'Menos botões no Dashboard: o microfone fica ao lado do texto no "Anotar pedido" (a tecla M abre já ouvindo). Fale, confira o texto e escolha: guardar o pedido, virar tarefa ou "Criar card no Azure", que monta o rascunho com tipo, título e onde o card fica na árvore. Só o seu clique em "Criar" manda para o Azure.',
       },
     ],
   },
@@ -1106,8 +1116,8 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
         go: { label: 'Abrir o Cérebro', to: { screen: 'brain' } },
       },
       {
-        title: 'Máquina do tempo da Sala',
-        text: 'Em Mais ações (ou Ctrl K): arraste a régua e veja a Sala como estava ontem às 15h, com os pontinhos do que aconteceu no dia. Só leitura, guardada por 90 dias neste computador.',
+        title: 'Máquina do tempo do Dashboard',
+        text: 'Em Mais ações (ou Ctrl K): arraste a régua e veja o Dashboard como estava ontem às 15h, com os pontinhos do que aconteceu no dia. Só leitura, guardada por 90 dias neste computador.',
       },
       {
         title: 'Quando fica pronto, com chance',
@@ -1124,8 +1134,8 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
         go: { label: 'Ver as receitas', to: { screen: 'settings' } },
       },
       {
-        title: 'Fixe uma resposta da conversa na Sala',
-        text: 'Perguntou algo útil na conversa, como "PRs do Portal esperando revisão há mais de 2 dias"? Clique em "Fixar na Sala" e a resposta vira um bloco que se atualiza sozinho. Cabem 3; o Copilot só entra na primeira vez, se a regra não entender a pergunta. Bloco sem uso por 14 dias sai sozinho.',
+        title: 'Fixe uma resposta da conversa no Dashboard',
+        text: 'Perguntou algo útil na conversa, como "PRs do Portal esperando revisão há mais de 2 dias"? Clique em "Fixar no Dashboard" e a resposta vira um bloco que se atualiza sozinho. Cabem 3; o Copilot só entra na primeira vez, se a regra não entender a pergunta. Bloco sem uso por 14 dias sai sozinho.',
       },
       {
         title: 'Modo daily para a tela compartilhada',
@@ -1186,8 +1196,8 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     items: [
       {
         title: 'O dia numa frase',
-        text: 'Logo abaixo do título da Sala, uma frase resume o dia: o que está mal, o que espera você e o que vem. Clique em qualquer parte para ir até ela.',
-        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+        text: 'Logo abaixo do título do Dashboard, uma frase resume o dia: o que está mal, o que espera você e o que vem. Clique em qualquer parte para ir até ela.',
+        go: { label: 'Ver no Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'O caminho do trabalho, numa figura',
@@ -1195,12 +1205,12 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: 'Cores que ensinam',
-        text: 'Cada tipo de coisa tem uma cor e um ícone, iguais nos números da Sala, no Fluxo ao vivo, no alto dos modais e no mapa. A legenda está no glossário.',
+        text: 'Cada tipo de coisa tem uma cor e um ícone, iguais nos números do Dashboard, no Fluxo ao vivo, no alto dos modais e no mapa. A legenda está no glossário.',
         go: { label: 'Ver o glossário', to: 'glossary' },
       },
       {
         title: 'Limpeza sugerida',
-        text: 'Se uma função fica 14 dias sem uso, o pé da Sala sugere esconder (no máximo uma vez por semana). Só esconde se você clicar, e tudo volta em "O que eu vejo".',
+        text: 'Se uma função fica 14 dias sem uso, o pé do Dashboard sugere esconder (no máximo uma vez por semana). Só esconde se você clicar, e tudo volta em "O que eu vejo".',
       },
     ],
   },
@@ -1210,11 +1220,11 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       {
         title: 'Menu na lateral',
         text: 'Os lugares do app ficam num menu à esquerda, com as partes do lugar aberto logo embaixo. As conexões ficam no pé do menu. "Recolher" deixa só os ícones.',
-        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+        go: { label: 'Ver no Dashboard', to: { screen: 'control' } },
       },
       {
-        title: 'Sala mais leve para começar',
-        text: 'Quem abre o Maestro pela primeira vez vê a Sala no modo Simples e, sem conexão, só os Primeiros passos e as tarefas. "Agendar Subida" foi para "Mais ações". Para ver tudo, use "O que eu vejo".',
+        title: 'Dashboard mais leve para começar',
+        text: 'Quem abre o Maestro pela primeira vez vê o Dashboard no modo Simples e, sem conexão, só os Primeiros passos e as tarefas. "Agendar Subida" foi para "Mais ações". Para ver tudo, use "O que eu vejo".',
         go: { label: 'Abrir O que eu vejo', to: { screen: 'settings', part: 'functions' } },
       },
     ],
@@ -1225,7 +1235,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       {
         title: 'Erros em produção mais curtos',
         text: 'Cada erro do Datadog ou do CloudWatch virou uma linha só, e o mesmo monitor que dispara de novo fica junto (2×, 3×). O "Agora" mostra os três que pedem atenção; o resto fica em "Ver todos", num modal. Clique no nome para ver a causa e os erros dos logs.',
-        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+        go: { label: 'Ver no Dashboard', to: { screen: 'control' } },
       },
     ],
   },
@@ -1256,9 +1266,9 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.42.0',
     items: [
       {
-        title: 'Check-in virou um chat por cima da Sala',
-        text: 'O botão Check-in, no alto da Sala, abre uma janela por cima da tela, sem levar você para outro lugar. O Maestro pergunta, você responde como numa conversa: digitando, nos botões Sim e Não, ou clicando no microfone e falando. O que você fala vira texto aqui mesmo e vai como mensagem. Fechar a janela não encerra: o check-in espera você voltar.',
-        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+        title: 'Check-in virou um chat por cima do Dashboard',
+        text: 'O botão Check-in, no alto do Dashboard, abre uma janela por cima da tela, sem levar você para outro lugar. O Maestro pergunta, você responde como numa conversa: digitando, nos botões Sim e Não, ou clicando no microfone e falando. O que você fala vira texto aqui mesmo e vai como mensagem. Fechar a janela não encerra: o check-in espera você voltar.',
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
       },
     ],
   },
@@ -1320,7 +1330,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: 'Um relógio só para o dia',
-        text: 'O check-in e a Sala de controle agora concordam sobre quando é manhã, meio do dia e fim do dia: o fim do dia começa 30 minutos antes do lembrete de registrar o dia.',
+        text: 'O check-in e o Dashboard agora concordam sobre quando é manhã, meio do dia e fim do dia: o fim do dia começa 30 minutos antes do lembrete de registrar o dia.',
       },
       {
         title: 'Túnel SSH nos bancos de dados',
@@ -1350,8 +1360,8 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
         text: 'Quando a revisão não acha como testar um repositório, o próprio aviso traz o campo, com sugestões tiradas do repositório (package.json, .csproj, pom.xml). O comando vale só para ele; também dá para mudar em Conexões, na parte Sistemas.',
       },
       {
-        title: 'A Sala com uma escolha só',
-        text: 'Na primeira vez, a Sala pergunta o seu papel e se monta. Os modos Simples, Completa e Do meu jeito saíram: o botão "O que eu vejo" junta o papel, os blocos, as telas (as antigas Funções) e como a Sala se comporta.',
+        title: 'O Dashboard com uma escolha só',
+        text: 'Na primeira vez, o Dashboard pergunta o seu papel e se monta. Os modos Simples, Completa e Do meu jeito saíram: o botão "O que eu vejo" junta o papel, os blocos, as telas (as antigas Funções) e como o Dashboard se comporta.',
         go: { label: 'Abrir O que eu vejo', to: { screen: 'settings', part: 'functions' } },
       },
       {
@@ -1448,13 +1458,13 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     items: [
       {
         title: 'Uma linha só de navegação',
-        text: 'Os lugares (Sala, Entregas, Inteligência, Ajustes) e as abas de dentro do lugar aberto agora ficam na mesma faixa, no alto. O conteúdo começa mais perto do topo. No celular, as abas continuam em cima da tela.',
-        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+        text: 'Os lugares (Dashboard, Entregas, Inteligência, Ajustes) e as abas de dentro do lugar aberto agora ficam na mesma faixa, no alto. O conteúdo começa mais perto do topo. No celular, as abas continuam em cima da tela.',
+        go: { label: 'Ver no Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Erros em produção dentro do "Agora"',
         text: 'Os alarmes de produção deixaram de ser um bloco à parte: ficam no alto do cartão "Agora", com os mesmos botões (criar card e chamar o agente, não é nada, sala de guerra). O mesmo problema não aparece mais em dois lugares.',
-        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+        go: { label: 'Ver no Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Primeiro dia direto do Cérebro',
@@ -1472,8 +1482,8 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     items: [
       {
         title: 'Telas mais calmas e fáceis de ler',
-        text: 'Os títulos dos blocos agora são escritos normalmente, e não em letras maiúsculas pequenas, igual em todas as telas. Os números da Sala ficam na cor do texto: só ficam vermelhos quando pedem ação, e o tipo de cada um aparece num ponto ao lado do nome. "Agendar Subida" virou um botão como os outros.',
-        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+        text: 'Os títulos dos blocos agora são escritos normalmente, e não em letras maiúsculas pequenas, igual em todas as telas. Os números do Dashboard ficam na cor do texto: só ficam vermelhos quando pedem ação, e o tipo de cada um aparece num ponto ao lado do nome. "Agendar Subida" virou um botão como os outros.',
+        go: { label: 'Ver no Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Cada botão parado diz por quê',
@@ -1503,25 +1513,25 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.30.0',
     items: [
       {
-        title: '"Agora" no alto da Sala',
+        title: '"Agora" no alto do Dashboard',
         text: 'Um cartão grande com a coisa mais importante do momento e o botão que resolve. Resolveu, aparece a próxima; "Depois" tira da frente só por hoje. Embaixo ficam as próximas, e o sino continua com a caixa inteira.',
-        go: { label: 'Ver na Sala', to: { screen: 'control' } },
+        go: { label: 'Ver no Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Blocos que só falam quando têm algo a dizer',
-        text: 'O que está bem (a saúde toda verde, nenhum aumento de custo, nenhum serviço em alerta) vira um nome na linha "Tudo certo", no pé da Sala. Um clique abre o bloco. Em Sala do meu jeito dá para mostrar sempre todos.',
+        text: 'O que está bem (a saúde toda verde, nenhum aumento de custo, nenhum serviço em alerta) vira um nome na linha "Tudo certo", no pé do Dashboard. Um clique abre o bloco. Em Dashboard do meu jeito dá para mostrar sempre todos.',
       },
       {
-        title: 'A Sala acompanha o dia',
-        text: 'De manhã, a daily e por onde começar no alto; durante o dia, sua tarefa e os agentes; no fim do dia, registrar o dia e passar o bastão. A linha do momento diz por que a Sala mudou, deixa espiar os outros momentos e desligar.',
+        title: 'O Dashboard acompanha o dia',
+        text: 'De manhã, a daily e por onde começar no alto; durante o dia, sua tarefa e os agentes; no fim do dia, registrar o dia e passar o bastão. A linha do momento diz por que o Dashboard mudou, deixa espiar os outros momentos e desligar.',
       },
       {
         title: 'Cada tarefa com o seu caminho',
-        text: 'Na Sala, cada tarefa mostra em que ponto está, do código à produção, e só o próximo passo como botão. O resto (editor, onde parei, PR, concluir) fica em "Mais".',
+        text: 'No Dashboard, cada tarefa mostra em que ponto está, do código à produção, e só o próximo passo como botão. O resto (editor, onde parei, PR, concluir) fica em "Mais".',
       },
       {
         title: 'Peça ao Maestro',
-        text: 'Escreva no alto da Sala o que quer fazer: "sobe o #4521 para homologação", "foco 30 min", "registrar o dia". O Maestro mostra o que vai fazer antes de fazer, e o que não é pedido vira busca.',
+        text: 'Escreva no alto do Dashboard o que quer fazer: "sobe o #4521 para homologação", "foco 30 min", "registrar o dia". O Maestro mostra o que vai fazer antes de fazer, e o que não é pedido vira busca.',
       },
     ],
   },
@@ -1530,21 +1540,21 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     items: [
       {
         title: 'Menu revisto',
-        text: 'Sala tem a Sala e o Plano da semana. Entregas tem Subidas, Ambientes e Pipelines. Inteligência tem Agentes, Cérebro (com o Primeiro dia dentro), Custos e Qualidade, que antes se chamava Aprender. Os links antigos continuam abrindo o lugar certo.',
+        text: 'O Dashboard tem o painel e o Plano da semana. Entregas tem Subidas, Ambientes e Pipelines. Inteligência tem Agentes, Cérebro (com o Primeiro dia dentro), Custos e Qualidade, que antes se chamava Aprender. Os links antigos continuam abrindo o lugar certo.',
         go: { label: 'Ver em Qualidade', to: { screen: 'learning' } },
       },
       {
         title: 'Uma caixa só: "Precisa de mim"',
-        text: 'Aprovações, PRs para revisar, prazos, novidades e avisos ficam juntos no sino, com filtros. A Sala mostra os 5 primeiros e "Ver tudo" abre a caixa.',
+        text: 'Aprovações, PRs para revisar, prazos, novidades e avisos ficam juntos no sino, com filtros. O Dashboard mostra os 5 primeiros e "Ver tudo" abre a caixa.',
       },
       {
         title: 'Desligar o que você não usa',
-        text: 'Em Ajustes › Funções, desligue o que não faz parte do seu trabalho (Cérebro, Custos, Ambientes, voz e outras). Some do menu, da Sala e do passeio; liga de novo quando quiser.',
+        text: 'Em Ajustes › Funções, desligue o que não faz parte do seu trabalho (Cérebro, Custos, Ambientes, voz e outras). Some do menu, do Dashboard e do passeio; liga de novo quando quiser.',
         go: { label: 'Abrir as Funções', to: { screen: 'settings', part: 'functions' } },
       },
       {
         title: 'Custo num lugar só',
-        text: 'Custos tem tudo: o uso do Copilot, a média por vez de cada trabalho da IA, em quê cada tarefa gastou e a AWS por sistema. Agentes, a tarefa e a Sala mostram só o número, com o link para Custos.',
+        text: 'Custos tem tudo: o uso do Copilot, a média por vez de cada trabalho da IA, em quê cada tarefa gastou e a AWS por sistema. Agentes, a tarefa e o Dashboard mostram só o número, com o link para Custos.',
         go: { label: 'Ver em Custos', to: { screen: 'costs' } },
       },
       {
@@ -1574,13 +1584,13 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
         text: '"Gerar diagnóstico" agora cobre também Teams, AWS, Datadog, bancos e o atualizador, sem senhas nem tokens, para mandar a quem ajuda.',
       },
       {
-        title: 'Sala pronta por papel',
-        text: 'Escolha Dev, QA, PO ou Líder e a Sala se monta com os blocos de cada papel: o QA vê homologação e saúde, o PO vê projetos e prazos, o líder vê o time e os custos. Dá para ajustar depois, como sempre.',
+        title: 'Dashboard pronto por papel',
+        text: 'Escolha Dev, QA, PO ou Líder e o Dashboard se monta com os blocos de cada papel: o QA vê homologação e saúde, o PO vê projetos e prazos, o líder vê o time e os custos. Dá para ajustar depois, como sempre.',
         go: { label: 'Escolher nos Ajustes', to: { screen: 'settings' } },
       },
       {
         title: 'Kit para o time',
-        text: 'Em Ajustes, "Kit para o time" baixa um arquivo com a Sala do papel do colega, os agentes, os fluxos e os sistemas, sem nenhum segredo. Ele importa em Levar para outro computador.',
+        text: 'Em Ajustes, "Kit para o time" baixa um arquivo com o Dashboard do papel do colega, os agentes, os fluxos e os sistemas, sem nenhum segredo. Ele importa em Levar para outro computador.',
       },
       {
         title: 'Quanto o Maestro consulta',
@@ -1676,7 +1686,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: 'Seus ajustes em outro computador',
-        text: 'Em Ajustes, "Exportar ajustes" guarda num arquivo os agentes, os fluxos, a Sala do meu jeito, os congelamentos e os repositórios escolhidos. No outro computador, "Importar" e escolha o que trazer. Senhas e tokens nunca vão no arquivo.',
+        text: 'Em Ajustes, "Exportar ajustes" guarda num arquivo os agentes, os fluxos, o Dashboard do meu jeito, os congelamentos e os repositórios escolhidos. No outro computador, "Importar" e escolha o que trazer. Senhas e tokens nunca vão no arquivo.',
         go: { label: 'Ver em Ajustes', to: { screen: 'settings' } },
       },
       {
@@ -1726,7 +1736,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       {
         title: 'Sala de guerra do incidente',
         text: 'Ao aceitar um erro em produção, o Maestro abre a sala de guerra: linha do tempo montada sozinha (alarme, Subida suspeita, o que cada um fez), botões de rollback e hotfix e a mensagem de status pronta para colar no Teams, com lembrete a cada 30 minutos.',
-        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Relatório pós-incidente',
@@ -1742,7 +1752,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: 'Custo da AWS por sistema',
-        text: 'Um bloco novo na Sala mostra quanto cada sistema custou na semana pelo Cost Explorer, e avisa quando o custo sobe muito depois de uma Subida. Precisa da tag de custo dos recursos (AWS_CUSTO_TAG).',
+        text: 'Um bloco novo no Dashboard mostra quanto cada sistema custou na semana pelo Cost Explorer, e avisa quando o custo sobe muito depois de uma Subida. Precisa da tag de custo dos recursos (AWS_CUSTO_TAG).',
       },
     ],
   },
@@ -1755,9 +1765,9 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
         go: { label: 'Escolher o grupo', to: { screen: 'connections' } },
       },
       {
-        title: 'Sala equilibrada',
+        title: 'Dashboard equilibrado',
         text: 'A coluna da esquerda virou abas: Minhas tarefas, Parado e prazos e O time. O Check-in e o Meu dia foram para a direita, e cada bloco da direita recolhe pela setinha do canto. O app lembra.',
-        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Três ações no alto e "Mais ações"',
@@ -1783,12 +1793,12 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     version: '0.21.0',
     items: [
       {
-        title: 'A Hoje saiu: tudo fica na Sala',
-        text: 'O menu ficou com quatro lugares: Sala, Entregas, Inteligência e Ajustes. As tarefas, os pedidos e o que precisa de você já estavam na Sala; o que só existia na Hoje veio junto.',
-        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+        title: 'A Hoje saiu: tudo fica no Dashboard',
+        text: 'O menu ficou com quatro lugares: Dashboard, Entregas, Inteligência e Ajustes. As tarefas, os pedidos e o que precisa de você já estavam no Dashboard; o que só existia na Hoje veio junto.',
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
       },
       {
-        title: 'Novidades no alto da Sala',
+        title: 'Novidades no alto do Dashboard',
         text: 'O que mudou desde o seu último "Visto" e por onde começar, com a IA pondo em ordem. Está também no modo Simples.',
       },
       {
@@ -1797,16 +1807,16 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: '"Por onde começo?" e "Atualizar cards"',
-        text: 'Sem tarefa atual, a Sala sugere uma com o porquê e o primeiro passo, e mostra seu tempo livre pelo calendário. "Atualizar cards" fica no alto de "Minhas tarefas".',
+        text: 'Sem tarefa atual, o Dashboard sugere uma com o porquê e o primeiro passo, e mostra seu tempo livre pelo calendário. "Atualizar cards" fica no alto de "Minhas tarefas".',
       },
       {
         title: 'PRs para revisar com a IA',
-        text: 'Clique em "PRs para revisar" na Sala para ver o que a IA achou de cada PR, pedir uma revisão nova, votar e usar o "Explica pra mim".',
+        text: 'Clique em "PRs para revisar" no Dashboard para ver o que a IA achou de cada PR, pedir uma revisão nova, votar e usar o "Explica pra mim".',
       },
       {
         title: 'Avise quem pediu: chegou em produção',
         text: 'Quando o pedido de alguém chega em produção, o Maestro prepara a mensagem com o texto das notas de versão e o jeito de usar. Você confere, copia e cola no Teams. Aparece na tarefa, em "Para aprovar" e no sino.',
-        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Roteiro da demo da sprint',
@@ -1828,13 +1838,13 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     items: [
       {
         title: 'Datadog conectado',
-        text: 'Conecte o Datadog com um token em Ajustes › Conexões. O Maestro só lê: a saúde de cada serviço e os erros da última hora vão para a Sala.',
+        text: 'Conecte o Datadog com um token em Ajustes › Conexões. O Maestro só lê: a saúde de cada serviço e os erros da última hora vão para o Dashboard.',
         go: { label: 'Ir para Conexões', to: { screen: 'connections' } },
       },
       {
         title: 'Monitor em alerta vira card de bug',
         text: 'Um monitor do Datadog que entra em alerta aparece em "Erros em produção", com os erros dos logs do serviço, e vira card de bug com um clique.',
-        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Os agentes consultam o Datadog',
@@ -1847,17 +1857,17 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
     items: [
       {
         title: 'Menu com 5 lugares',
-        text: 'Sala, Trabalho, Entregas, Inteligência e Ajustes. Lugares com mais de uma parte mostram abas embaixo do título; Ajustes virou perguntas, com o Avançado e uma busca.',
+        text: 'Dashboard, Trabalho, Entregas, Inteligência e Ajustes. Lugares com mais de uma parte mostram abas embaixo do título; Ajustes virou perguntas, com o Avançado e uma busca.',
         go: { label: 'Ir para Ajustes', to: { screen: 'settings' } },
       },
       {
-        title: 'A Sala do seu jeito',
+        title: 'O Dashboard do seu jeito',
         text: 'Escolha Simples, Completa ou "Do meu jeito", e esconda ou mude a ordem dos blocos em "Personalizar".',
-        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Passeio da primeira vez',
-        text: 'Um passeio guiado mostra cada parte da Sala. Dá para pular e rever quando quiser pelo "?" no topo ou em Ajustes.',
+        text: 'Um passeio guiado mostra cada parte do Dashboard. Dá para pular e rever quando quiser pelo "?" no topo ou em Ajustes.',
       },
       {
         title: 'Sino com a caixa de avisos',
@@ -1865,8 +1875,8 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: 'Meu dia',
-        text: 'Um painel na Sala com a daily pronta para colar, as horas para lançar no card, a semana em números e a passagem de bastão.',
-        go: { label: 'Abrir a Sala', to: { screen: 'control' } },
+        text: 'Um painel no Dashboard com a daily pronta para colar, as horas para lançar no card, a semana em números e a passagem de bastão.',
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
       },
       {
         title: 'Parado e prazos, e modo foco',
@@ -1879,7 +1889,7 @@ export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
       },
       {
         title: 'Erro em produção vira card',
-        text: 'Um alarme de produção aparece na Sala com os erros do log e vira card de bug com um clique.',
+        text: 'Um alarme de produção aparece no Dashboard com os erros do log e vira card de bug com um clique.',
       },
       {
         title: 'Estimativa e bibliotecas',
@@ -1922,7 +1932,7 @@ export const whatsNewTexts = {
     `${count} ${count === 1 ? 'novidade' : 'novidades'} de ${versions} versões, num resumo só e separadas pelo lugar do app onde ficam.`,
   singleIntro: (version: string) => `O que chegou na versão ${version}, separado pelo lugar do app onde fica.`,
   places: {
-    room: 'Na Sala',
+    room: 'No Dashboard',
     tasks: 'Em Tarefas',
     schedule: 'Em Gestão de release',
     delivery: 'Em Pipelines',

@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test';
  */
 
 test.describe('subidas', () => {
-  test('os indicadores de homologação e da próxima subida, na Sala, abrem o quadro com o calendário e as cinco colunas', async ({ page }) => {
+  test('os indicadores de homologação e da próxima subida, no Dashboard, abrem o quadro com o calendário e as cinco colunas', async ({ page }) => {
     await page.goto('/');
     // A faixa das Subidas virou dois indicadores no alto da Sala (0.109.0).
     const testing = page.locator('[data-kpi="testing"]');

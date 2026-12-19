@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 const SCREENS = [
-  { hash: 'sala', title: 'Sala de controle' },
+  { hash: 'sala', title: 'Dashboard' },
   { hash: 'tarefa-4521', title: 'Limite do PIX por horário' },
   { hash: 'subidas', title: 'Gestão de release' },
   { hash: 'ambientes', title: 'Gestão de release' },
@@ -77,7 +77,7 @@ test.describe('andar pelo app', () => {
   test('o menu marca o lugar atual e move o foco para o novo título', async ({ page }) => {
     await page.goto('/#sala');
     const nav = page.getByRole('navigation', { name: 'Lugares do app' });
-    await expect(nav.getByRole('link', { name: /^Sala/ })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: /^Dashboard/ })).toHaveAttribute('aria-current', 'page');
 
     // Inteligência abre na primeira aba dela (Agentes); as outras ficam nas abas do lugar.
     await nav.getByRole('link', { name: 'Inteligência' }).click();
@@ -115,13 +115,13 @@ test.describe('andar pelo app', () => {
 
   test('um endereço que não existe abre a primeira tela', async ({ page }) => {
     await page.goto('/#nao-existe');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
   });
 
   test('a busca acha uma tarefa sem acentos e a abre', async ({ page }) => {
     await page.goto('/#sala');
     // O atalho é ligado assim que a primeira tela está na página.
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await page.keyboard.press('Control+k');
     const search = page.getByRole('combobox', { name: 'Buscar' });
     await expect(search).toBeFocused();

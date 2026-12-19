@@ -102,7 +102,7 @@ describe('card bem escrito', () => {
   });
 });
 
-describe('comentar no card, da Sala de controle', () => {
+describe('comentar no card, do Dashboard', () => {
   it('o comentário vai para o card do Azure, sem segredos, e fica no histórico', async () => {
     const saveComment = vi.fn(async () => 902);
     const app = host({ saveComment });

@@ -13,7 +13,7 @@ const local = (date: Date): string => {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 };
 
-test.describe('o time na Sala de controle', () => {
+test.describe('o time no Dashboard', () => {
   test('mostra cada pessoa com as Features e os cards, e quem mexe nos mesmos arquivos que você', async ({ page }) => {
     await page.goto('/');
     await openSideTab(page, 'O time');

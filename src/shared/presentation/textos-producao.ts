@@ -32,7 +32,7 @@ export const warRoomTexts = {
   title: 'Sala de guerra',
   alarmTitle: 'O alarme',
   screenTitle: (alarm: string) => `Incidente: ${alarm}`,
-  back: 'Voltar para a Sala',
+  back: 'Voltar para o Dashboard',
   open: 'Abrir a sala de guerra',
   openNamed: (alarm: string) => `Abrir a sala de guerra de ${alarm}`,
   goTo: 'Sala de guerra',

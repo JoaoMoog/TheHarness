@@ -23,9 +23,9 @@ test.describe('a conversa com o Maestro', () => {
     await page.goto('/');
     await page.getByRole('button', { name: /Conversar com o Maestro/ }).click();
     await expect(chat(page)).toBeVisible();
-    await expect(chat(page).locator('[data-chat-context]')).toContainText('Vendo: Sala de controle');
+    await expect(chat(page).locator('[data-chat-context]')).toContainText('Vendo: Dashboard');
     // Na tela larga, a conversa fica ao lado: a Sala continua visível.
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 
     await ask(page, 'o que tem no #4521?');
     const answer = chat(page).locator('[data-chat-maestro]').last();
@@ -131,7 +131,7 @@ test.describe('a conversa com o Maestro', () => {
     await expect(chat(page).getByRole('list', { name: 'Sugestões de pergunta' })).toContainText('O que eu preciso saber sobre');
   });
 
-  test('as perguntas do começo arrumam a Sala pelo papel', async ({ page }) => {
+  test('as perguntas do começo arrumam o Dashboard pelo papel', async ({ page }) => {
     await page.goto('/');
     await page.locator('[data-tour="help"]').click();
     await page.getByRole('button', { name: 'Refazer as perguntas do começo' }).click();
@@ -145,7 +145,7 @@ test.describe('a conversa com o Maestro', () => {
     await expect(log).toContainText('A que horas seu dia termina?');
     await log.getByRole('button', { name: '18:00' }).click();
     await expect(log).toContainText('Seu dia termina às 18:00.');
-    await expect(log).toContainText('Pronto! Arrumei a Sala para o seu perfil.');
+    await expect(log).toContainText('Pronto! Arrumei o Dashboard para o seu perfil.');
   });
 
   test('na primeira vez de verdade, as perguntas do começo abrem no lugar do passeio', async ({ page }) => {

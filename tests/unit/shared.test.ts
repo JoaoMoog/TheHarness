@@ -44,7 +44,7 @@ describe('os lugares e os endereços deles', () => {
     expect(parseHash('#pipeline-')).toEqual({ screen: 'pipelines' });
   });
 
-  it('leva os endereços das telas antigas (a Hoje e as que viraram a Hoje) para a Sala', () => {
+  it('leva os endereços das telas antigas (a Hoje e as que viraram a Hoje) para o Dashboard', () => {
     for (const old of ['#hoje', '#trabalho', '#visao-geral', '#caixa-de-entrada']) expect(parseHash(old)).toEqual({ screen: 'control' });
     // #tarefas voltou a ser uma tela (0.77.0).
     expect(parseHash('#tarefas')).toEqual({ screen: 'tasks' });
@@ -52,7 +52,7 @@ describe('os lugares e os endereços deles', () => {
     expect(HOME).toEqual({ screen: 'control' });
   });
 
-  it('põe uma tarefa dentro da Sala', () => {
+  it('põe uma tarefa dentro do Dashboard', () => {
     expect(sectionOf({ screen: 'task', ref: '1' })).toBe('control');
     expect(sectionOf({ screen: 'agents' })).toBe('agents');
   });

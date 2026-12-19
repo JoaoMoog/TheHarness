@@ -13,7 +13,7 @@ const VOLUME = '/?cenario=volume';
 
 test.use({ viewport: { width: 1920, height: 1200 } });
 
-test.describe('a Sala compacta', () => {
+test.describe('o Dashboard compacto', () => {
   test('o "Agora" fica numa coluna ao lado do painel dos ambientes, com os erros em produção em cima da fila, cada um numa linha', async ({ page }) => {
     await page.goto(VOLUME);
     const now = page.getByRole('region', { name: 'Agora' });
@@ -59,7 +59,7 @@ test.describe('a Sala compacta', () => {
   });
 
   for (const theme of ['light', 'dark'] as const) {
-    test(`a Sala de um time grande passa nas regras de acessibilidade (tema ${theme === 'light' ? 'claro' : 'escuro'})`, async ({ page }) => {
+    test(`o Dashboard de um time grande passa nas regras de acessibilidade (tema ${theme === 'light' ? 'claro' : 'escuro'})`, async ({ page }) => {
       await page.addInitScript((choice) => localStorage.setItem('harness-theme', choice), theme);
       await page.goto(VOLUME);
       await expect(page.locator('[data-now-item]')).toBeVisible();

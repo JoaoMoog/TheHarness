@@ -33,7 +33,7 @@ test.describe('"novidades" e "o card mudou"', () => {
     await expect(page.getByText('A mudança no card foi vista.')).toBeVisible();
   });
 
-  test('na Sala, a tarefa cujo card mudou tem uma etiqueta', async ({ page }) => {
+  test('no Dashboard, a tarefa cujo card mudou tem uma etiqueta', async ({ page }) => {
     await page.goto('/#sala');
     await toOneThing(page);
     const card = page.getByRole('region', { name: 'Você está em: Limite do PIX por horário' });

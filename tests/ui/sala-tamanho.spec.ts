@@ -22,7 +22,7 @@ async function drag(page: Page, grip: ReturnType<Page['locator']>, dx: number, d
   await page.mouse.up();
 }
 
-test.describe('o tamanho dos blocos da Sala', () => {
+test.describe('o tamanho dos blocos do Dashboard', () => {
   test('o "Agora" diminui pelo canto, rola por dentro e fica assim depois de abrir de novo', async ({ page }) => {
     await page.goto('/?cenario=volume');
     const block = page.locator('[data-sized-block="needsMe"]');
@@ -67,7 +67,7 @@ test.describe('o tamanho dos blocos da Sala', () => {
     expect(Math.abs(back.height - before.height)).toBeLessThan(2);
   });
 
-  test('a coluna da esquerda fica mais larga e o resto da Sala acompanha', async ({ page }) => {
+  test('a coluna da esquerda fica mais larga e o resto do Dashboard acompanha', async ({ page }) => {
     await page.goto('/');
     const side = page.locator('[data-sized-block="side"]');
     // A coluna logo depois da esquerda (o "Agora", 0.110.0) é a que anda junto.

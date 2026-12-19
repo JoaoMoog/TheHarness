@@ -25,14 +25,18 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.122.2**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.123.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
+### 0.123.0
+
+- **A Sala de controle agora se chama Dashboard.** Mesmo lugar, mesmo conteúdo, nome novo: no menu, no título, na ajuda, no passeio e no glossário.
+
 ### 0.122.2
 
-- **A Sala cabe com a conversa aberta.** Com a conversa com o Maestro aberta ao lado, a Sala se arruma pelo espaço que sobra: menos colunas e indicadores em duas linhas, em vez de espremer o "Agora".
+- **O Dashboard cabe com a conversa aberta.** Com a conversa com o Maestro aberta ao lado, o Dashboard se arruma pelo espaço que sobra: menos colunas e indicadores em duas linhas, em vez de espremer o "Agora".
 
 ### 0.122.1
 
@@ -46,7 +50,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.121.0
 
-- **Compartilhe a sua configuração com o time.** Em Ajustes › Compartilhar, "Exportar configuração" salva num arquivo o seu jeito de trabalhar: projetos, boards, repositórios e branches, agentes, Sala e o resto. Quem recebe clica em "Aplicar configuração" (também nos Primeiros passos) e o Maestro fica igual. Os projetos que faltam já vêm marcados ao entrar no Azure. Logins e tokens nunca vão.
+- **Compartilhe a sua configuração com o time.** Em Ajustes › Compartilhar, "Exportar configuração" salva num arquivo o seu jeito de trabalhar: projetos, boards, repositórios e branches, agentes, Dashboard e o resto. Quem recebe clica em "Aplicar configuração" (também nos Primeiros passos) e o Maestro fica igual. Os projetos que faltam já vêm marcados ao entrar no Azure. Logins e tokens nunca vão.
 
 ### 0.120.0
 
@@ -59,8 +63,8 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.119.0
 
-- **A Sala ficou arrumada e fixa.** Cada cartão tem o seu lugar. No monitor grande são três colunas: ambientes e próximas subidas, o "Agora" e o time. No notebook o time fica embaixo das subidas. Mover os cartões à mão saiu; aumentar e diminuir pelo canto continua.
-- **Serviços no Datadog virou um número.** No alto da Sala, ao lado dos outros indicadores: quantos serviços pedem atenção e quantos estão em alerta. Um clique abre a lista inteira.
+- **O Dashboard ficou arrumado e fixo.** Cada cartão tem o seu lugar. No monitor grande são três colunas: ambientes e próximas subidas, o "Agora" e o time. No notebook o time fica embaixo das subidas. Mover os cartões à mão saiu; aumentar e diminuir pelo canto continua.
+- **Serviços no Datadog virou um número.** No alto do Dashboard, ao lado dos outros indicadores: quantos serviços pedem atenção e quantos estão em alerta. Um clique abre a lista inteira.
 
 ### 0.118.0
 
@@ -79,9 +83,9 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.115.0
 
-- **A Sala virou o painel dos ambientes.** Logo abaixo dos indicadores, os três ambientes: quantas tarefas estão em desenvolvimento, homologação e produção, o que está subindo e o que parou. Ao lado, as próximas subidas da semana num calendário. Um clique leva às Subidas.
-- **O time numa linha por pessoa.** Na Sala, cada pessoa do time numa linha só, com o que está fazendo agora. Um clique mostra tudo da pessoa; "Ver o time todo" abre as frentes e as branches num modal.
-- **Minhas tarefas mora na tela Tarefas.** A lista saiu da Sala: as tarefas ficam na tela Tarefas, agora com o botão do próximo passo em cada linha (Começar, Criar card, Subir). A tarefa de agora continua em "Voltar para uma coisa por vez".
+- **O Dashboard virou o painel dos ambientes.** Logo abaixo dos indicadores, os três ambientes: quantas tarefas estão em desenvolvimento, homologação e produção, o que está subindo e o que parou. Ao lado, as próximas subidas da semana num calendário. Um clique leva às Subidas.
+- **O time numa linha por pessoa.** No Dashboard, cada pessoa do time numa linha só, com o que está fazendo agora. Um clique mostra tudo da pessoa; "Ver o time todo" abre as frentes e as branches num modal.
+- **Minhas tarefas mora na tela Tarefas.** A lista saiu do Dashboard: as tarefas ficam na tela Tarefas, agora com o botão do próximo passo em cada linha (Começar, Criar card, Subir). A tarefa de agora continua em "Voltar para uma coisa por vez".
 
 ### 0.114.0
 
@@ -102,13 +106,13 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.110.0
 
-- **A Sala numa tela só.** Na tela larga, a Sala inteira cabe sem rolar a página: indicadores no alto e, embaixo, as tarefas, o "Agora" e o resto em colunas que rolam por dentro. As ações ficam na linha do título.
+- **O Dashboard numa tela só.** Na tela larga, o Dashboard inteiro cabe sem rolar a página: indicadores no alto e, embaixo, as tarefas, o "Agora" e o resto em colunas que rolam por dentro. As ações ficam na linha do título.
 
 ### 0.109.0
 
-- **Sala com indicadores.** No alto da Sala, seis números grandes: tarefas, o que espera você, erros em produção, pipelines, homologação e a próxima subida. Cada um abre o detalhe. Saíram a frase do dia e a faixa das Subidas.
+- **Dashboard com indicadores.** No alto do Dashboard, seis números grandes: tarefas, o que espera você, erros em produção, pipelines, homologação e a próxima subida. Cada um abre o detalhe. Saíram a frase do dia e a faixa das Subidas.
 - **Tarefas em lugares.** Board, pedidos sem card, sessões do VS Code e trabalho sem card viraram indicadores no alto de Tarefas. Um clique mostra só aquele lugar, sem o scroll gigante.
-- **Sem a Saúde por repositório.** O bloco saiu da Sala. Pipelines falhando aparecem no indicador; os serviços do Datadog continuam no bloco deles.
+- **Sem a Saúde por repositório.** O bloco saiu do Dashboard. Pipelines falhando aparecem no indicador; os serviços do Datadog continuam no bloco deles.
 
 ### 0.108.0
 
@@ -136,7 +140,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.103.0
 
-- **Cada bloco da Sala do tamanho que você quiser.** Arraste o canto de baixo, à direita, de qualquer bloco (o Agora, a Saúde, a esteira, a coluna da esquerda) para aumentar ou diminuir. O app lembra. Dois cliques no canto, ou o botão de voltar ao lado dele, devolvem o tamanho de sempre.
+- **Cada bloco do Dashboard do tamanho que você quiser.** Arraste o canto de baixo, à direita, de qualquer bloco (o Agora, a Saúde, a esteira, a coluna da esquerda) para aumentar ou diminuir. O app lembra. Dois cliques no canto, ou o botão de voltar ao lado dele, devolvem o tamanho de sempre.
 
 ### 0.102.1
 
@@ -149,7 +153,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.101.0
 
-- **Subidas numa faixa só.** Logo abaixo da esteira, na Sala: quantas estão em teste, quantas têm de acordo, a próxima Subida e os choques. Um clique abre o calendário da semana e o caminho até produção, do time todo.
+- **Subidas numa faixa só.** Logo abaixo da esteira, no Dashboard: quantas estão em teste, quantas têm de acordo, a próxima Subida e os choques. Um clique abre o calendário da semana e o caminho até produção, do time todo.
 - **Homologação sem quebrar a dos outros.** O "Subir para homologação" ensaia a junção neste computador (a homologação de agora + a sua branch, build e testes) e tem a opção "Entrar na fila": um por vez em cada repositório, e choque ou teste quebrado volta para você sem abrir nada.
 - **Os testes pegam defeitos?.** Um botão planta pequenos defeitos nas linhas que a tarefa mudou e mostra quantos os testes pegaram. Na Subida, o aviso "testada junto com" mostra o que passou no teste ao lado de algo que não vai subir.
 - **Dois modelos de IA.** Em Agentes › Modelos de IA: um para código (de fábrica, Copilot Fusion High) e um para o resto (de fábrica, Claude Haiku 5.5). Dá para trocar os dois.
@@ -174,7 +178,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 ### 0.97.0
 
 - **Os agentes ganharam cara e nome.** Cada agente agora é um mascote: Lia lê o código, Teco reproduz o bug, Zeca corrige, Olga revisa, Bia escreve o roteiro de teste, Nuvi confere a AWS... e o Maestro rege a conversa, com o Maestrinho ajudando a ler.
-- **Os agentes trabalham embaixo do card.** Depois de "Fazer agora" e "Começar com o agente", a equipe aparece embaixo do próprio card, na Sala, na tela Tarefas e no Resumo da tarefa. O da vez pula e diz num balão o que está fazendo; dá para parar ou dar o "Pode seguir" dali mesmo.
+- **Os agentes trabalham embaixo do card.** Depois de "Fazer agora" e "Começar com o agente", a equipe aparece embaixo do próprio card, no Dashboard, na tela Tarefas e no Resumo da tarefa. O da vez pula e diz num balão o que está fazendo; dá para parar ou dar o "Pode seguir" dali mesmo.
 
 ### 0.96.0
 
@@ -230,18 +234,18 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 ### 0.86.0
 
 - **Iniciativa, Épico e Feature abrem no Maestro.** Em Minhas tarefas, clicar num card de cima abre uma janela com o que ele é e faz (a descrição e o que precisa ter para terminar), com quem está, a sprint, o estado e os filhos. Um filho abre na mesma janela; nada leva mais ao Azure sem você pedir.
-- **Sala sem buraco.** Saíram os blocos Projetos e Meu dia (daily pronta, horas no card, passar o bastão e minha semana). O "Agora" foi para o lado das tarefas, em vez de ficar sozinho lá embaixo.
+- **Dashboard sem buraco.** Saíram os blocos Projetos e Meu dia (daily pronta, horas no card, passar o bastão e minha semana). O "Agora" foi para o lado das tarefas, em vez de ficar sozinho lá embaixo.
 
 ### 0.85.0
 
 - **Resolver com o agente.** Numa correção pontual, "Resolver com o agente" pergunta de qual branch partir (produção, por padrão) e se falta alguma resposta ou alguém para consultar. Sem pendência, o agente começa; com pendência, a tarefa espera e o card pode ir para um estado de pendente no Azure, só com o seu "Aprovar".
-- **"Antes de começar" na Sala.** Na Sala de uma coisa por vez, as tarefas que esperam uma resposta aparecem juntas, com quem e o quê. "Copiar pergunta" deixa a mensagem pronta; "Pode começar" põe o agente para trabalhar a partir da branch escolhida.
+- **"Antes de começar" no Dashboard.** No Dashboard de uma coisa por vez, as tarefas que esperam uma resposta aparecem juntas, com quem e o quê. "Copiar pergunta" deixa a mensagem pronta; "Pode começar" põe o agente para trabalhar a partir da branch escolhida.
 
 ### 0.84.0
 
 - **A visão do líder: quem está em quê.** "O time agora" deixou de ser uma lista de branches. Cada pessoa aparece com as Features e os cards em que está, até onde cada card chegou (PR, dev, homologação, pipeline) e quando mexeu por último. Dá para ver também por Feature: quem está em cada uma. Com o bloco aberto, o Maestro lê o time a cada minuto.
 - **Quem é e quem não é do time.** Em "Quem é do time", o líder tira quem não é do time (ou fica só com quem marcar). Quem sai some da visão do time e da daily, mas continua no aviso de "mexe nos mesmos arquivos".
-- **Dois perfis: Analista e Líder.** A Sala pronta por perfil agora tem só Analista (vê tudo) e Líder (vê o time e os custos). QA e PO saíram.
+- **Dois perfis: Analista e Líder.** O Dashboard pronto por perfil agora tem só Analista (vê tudo) e Líder (vê o time e os custos). QA e PO saíram.
 
 ### 0.83.0
 
@@ -262,10 +266,10 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.79.0
 
-- **Uma coisa por vez.** A Sala mostra a tarefa em que você está, o próximo passo pequeno (o Copilot sugere um de até 15 minutos) e as de hoje. O resto fica a um clique, em "Ver a Sala inteira". Dá para desligar em Ajustes.
+- **Uma coisa por vez.** O Dashboard mostra a tarefa em que você está, o próximo passo pequeno (o Copilot sugere um de até 15 minutos) e as de hoje. O resto fica a um clique, em "Ver o Dashboard inteiro". Dá para desligar em Ajustes.
 - **Trocar de tarefa sem perder o fio.** Antes de trocar, um modal guarda onde você parou e o próximo passo. Se a troca foi por urgência ou por um pedido, a tarefa deixada fica guardada e o Maestro oferece voltar a ela. Ao voltar depois de 20 minutos longe, ele mostra onde você estava.
 - **As de hoje, e a ordem só muda se você aceitar.** De manhã, escolha até três tarefas para o dia, com uma para um dia difícil. Quando algo urgente aparece, o Maestro pergunta antes de mudar a ordem. "Anotar para depois" guarda uma ideia sem você sair da tarefa.
-- **Menos interrupção.** Os avisos que não são urgentes chegam juntos (11:00 e 15:00, você muda em Ajustes); produção, Subidas e pedidos urgentes chegam na hora. A Sala mostra quanto falta até a próxima reunião, pergunta depois de 1 h 30 min na mesma tarefa e, 10 minutos antes de uma reunião, oferece guardar onde você parou. O "Feito hoje" se monta sozinho.
+- **Menos interrupção.** Os avisos que não são urgentes chegam juntos (11:00 e 15:00, você muda em Ajustes); produção, Subidas e pedidos urgentes chegam na hora. O Dashboard mostra quanto falta até a próxima reunião, pergunta depois de 1 h 30 min na mesma tarefa e, 10 minutos antes de uma reunião, oferece guardar onde você parou. O "Feito hoje" se monta sozinho.
 
 ### 0.78.0
 
@@ -274,7 +278,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.77.0
 
-- **Tarefas tem tela própria.** No menu lateral, "Tarefas" mostra tudo o que você está fazendo: por estado (a fazer, fazendo, homologação, prontas, concluídas), por tipo do card e as que precisam de atenção, com busca por título, número, branch ou Iniciativa, em árvore ou em lista, com páginas. Escolha uma e veja ao lado o card no Azure, onde parou, a branch, os commits e os PRs. A Sala continua com o resumo; o "Ver todas" leva para cá.
+- **Tarefas tem tela própria.** No menu lateral, "Tarefas" mostra tudo o que você está fazendo: por estado (a fazer, fazendo, homologação, prontas, concluídas), por tipo do card e as que precisam de atenção, com busca por título, número, branch ou Iniciativa, em árvore ou em lista, com páginas. Escolha uma e veja ao lado o card no Azure, onde parou, a branch, os commits e os PRs. O Dashboard continua com o resumo; o "Ver todas" leva para cá.
 
 ### 0.76.0
 
@@ -310,7 +314,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 - **Ambientes mais enxuto.** A tela de Ambientes perdeu o "Lado a lado" e a "Divergência entre ambientes". Ficaram as bibliotecas e falhas de segurança, os ambientes de teste por PR e o histórico, cada um num painel que abre e recolhe.
 - **Bibliotecas por projeto.** Cada projeto virou uma linha com o que soma (falhas e desatualizadas). Abra o projeto para ver os repositórios e o repositório para ver as bibliotecas. Dá para procurar, ver só os com problema e abrir ou recolher todos; o app lembra o que você deixou aberto.
-- **Sem "Levar para a dev" de commit solto.** O aviso de commit fora do lugar saiu da Sala, da saúde por repositório e de "Para aprovar", junto com o agente automático que levava o commit para a dev. O "Levar para a dev" do hotfix continua igual.
+- **Sem "Levar para a dev" de commit solto.** O aviso de commit fora do lugar saiu do Dashboard, da saúde por repositório e de "Para aprovar", junto com o agente automático que levava o commit para a dev. O "Levar para a dev" do hotfix continua igual.
 
 ### 0.69.0
 
@@ -334,13 +338,13 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.65.0
 
-- **Sala alinhada, com o "Agora" no fim.** Os blocos da direita ficam numa coluna só, começando na mesma linha de Minhas tarefas, sem buracos. O "Agora" foi para o fim da Sala, com os erros em produção em cima da fila.
+- **Dashboard alinhado, com o "Agora" no fim.** Os blocos da direita ficam numa coluna só, começando na mesma linha de Minhas tarefas, sem buracos. O "Agora" foi para o fim do Dashboard, com os erros em produção em cima da fila.
 - **Pools de agentes num aviso só.** Quando vários pools de agentes do Azure estão sem nenhum agente ligado, chega um aviso só com o nome de todos, em vez de um por pool.
 
 ### 0.64.0
 
-- **Saíram três coisas repetidas da Sala.** Os seis números do alto, o Fluxo ao vivo e a Linha do tempo saíram: repetiam o sino e o "Agora". "PRs para revisar" e "Agentes trabalhando" agora ficam em "Mais ações".
-- **A Sala fica no mesmo lugar o dia todo.** A Sala não troca mais blocos de lugar conforme a hora, e a linha "Para depois" saiu. De manhã, a daily continua aparecendo no "Agora".
+- **Saíram três coisas repetidas do Dashboard.** Os seis números do alto, o Fluxo ao vivo e a Linha do tempo saíram: repetiam o sino e o "Agora". "PRs para revisar" e "Agentes trabalhando" agora ficam em "Mais ações".
+- **O Dashboard fica no mesmo lugar o dia todo.** O Dashboard não troca mais blocos de lugar conforme a hora, e a linha "Para depois" saiu. De manhã, a daily continua aparecendo no "Agora".
 
 ### 0.63.0
 
@@ -348,8 +352,8 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.62.0
 
-- **Sala de controle limpa.** A Sala simples agora mostra só o "Agora" (com os erros em produção) e Minhas tarefas, com a tarefa atual à esquerda e a lista à direita. O Fluxo ao vivo, a saúde e os outros blocos continuam a um clique, em "O que eu vejo" ou na Sala completa.
-- **Menos repetição.** O número do que espera você fica só no sino. O alto da Sala mostra o título e a data, sem relógio nem selo do momento. A tarefa atual diz a Subida de hoje uma vez só, a agenda cabe numa linha, e comentar no card ficou em "Mais".
+- **Dashboard limpo.** O Dashboard simples agora mostra só o "Agora" (com os erros em produção) e Minhas tarefas, com a tarefa atual à esquerda e a lista à direita. O Fluxo ao vivo, a saúde e os outros blocos continuam a um clique, em "O que eu vejo" ou no Dashboard completo.
+- **Menos repetição.** O número do que espera você fica só no sino. O alto do Dashboard mostra o título e a data, sem relógio nem selo do momento. A tarefa atual diz a Subida de hoje uma vez só, a agenda cabe numa linha, e comentar no card ficou em "Mais".
 - **Minhas tarefas mais enxuta.** Filtrar rápidas e demoradas, recolher tudo, atualizar os cards do Azure e o aviso do limite de tarefas ficaram no "Ver maior".
 
 ### 0.61.0
@@ -361,13 +365,13 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 - **Buscar e pedir num campo só.** O campo "Buscar ou pedir ao Maestro" no alto faz as duas coisas: acha um card, um PR ou uma tela, e também entende pedidos como "sobe o #4521 hoje às 22h". O pedido aparece antes de fazer e nada acontece sem você confirmar. A caixa repetida dentro do "Agora" saiu.
 - **Um número só para o que espera você.** O sino, o número "Precisa de você" e o menu agora contam a mesma coisa: o que espera você (aprovar, revisar, prazos, avisos não lidos). Clicar em qualquer um abre a mesma caixa.
-- **Blocos juntos na Sala.** O Fluxo ao vivo e a Linha do tempo viraram um bloco só, "O que aconteceu", com a troca entre Lista e Linha do tempo no cabeçalho. Os serviços do Datadog entraram na Saúde: troque entre Repositórios e Datadog. A Sala lembra a sua escolha.
+- **Blocos juntos no Dashboard.** O Fluxo ao vivo e a Linha do tempo viraram um bloco só, "O que aconteceu", com a troca entre Lista e Linha do tempo no cabeçalho. Os serviços do Datadog entraram na Saúde: troque entre Repositórios e Datadog. O Dashboard lembra a sua escolha.
 - **"Novo pedido ou card".** O botão "Anotar pedido" agora se chama "Novo pedido ou card": escreva ou fale, e escolha se vira um pedido para lembrar ou um card no Azure.
 
 ### 0.59.0
 
-- **Sala de controle mais compacta.** O "Agora" ficou com metade da altura: no monitor grande, os erros em produção ficam ao lado do que fazer agora, e cada aviso cabe numa linha, com um selo que diz de onde veio (Pipelines, Saúde de produção...). A saúde por repositório, o Fluxo ao vivo, a linha do tempo e os números também encolheram; o texto inteiro aparece ao passar o mouse.
-- **Cada coisa no seu lugar.** "Mais ações" agora separa as ações por assunto: Subir e pipelines, Seu tempo, Para o time e Olhar e entender. Cada bloco da Sala ganhou um ícone. E anotar pedido tem um lugar só: o botão "Anotar pedido" no alto (tecla N); a caixa repetida dentro de Minhas tarefas saiu.
+- **Dashboard mais compacto.** O "Agora" ficou com metade da altura: no monitor grande, os erros em produção ficam ao lado do que fazer agora, e cada aviso cabe numa linha, com um selo que diz de onde veio (Pipelines, Saúde de produção...). A saúde por repositório, o Fluxo ao vivo, a linha do tempo e os números também encolheram; o texto inteiro aparece ao passar o mouse.
+- **Cada coisa no seu lugar.** "Mais ações" agora separa as ações por assunto: Subir e pipelines, Seu tempo, Para o time e Olhar e entender. Cada bloco do Dashboard ganhou um ícone. E anotar pedido tem um lugar só: o botão "Anotar pedido" no alto (tecla N); a caixa repetida dentro de Minhas tarefas saiu.
 - **Linha do tempo que não cresce sem fim.** Com muitos PRs ou pipelines no dia, cada raia para em três linhas e mostra "+N" ao lado do nome. Um clique abre a raia inteira.
 
 ### 0.58.0
@@ -376,7 +380,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.57.0
 
-- **Criar card falando, agora dentro do Anotar pedido.** Menos botões na Sala: o microfone fica ao lado do texto no "Anotar pedido" (a tecla M abre já ouvindo). Fale, confira o texto e escolha: guardar o pedido, virar tarefa ou "Criar card no Azure", que monta o rascunho com tipo, título e onde o card fica na árvore. Só o seu clique em "Criar" manda para o Azure.
+- **Criar card falando, agora dentro do Anotar pedido.** Menos botões no Dashboard: o microfone fica ao lado do texto no "Anotar pedido" (a tecla M abre já ouvindo). Fale, confira o texto e escolha: guardar o pedido, virar tarefa ou "Criar card no Azure", que monta o rascunho com tipo, título e onde o card fica na árvore. Só o seu clique em "Criar" manda para o Azure.
 
 ### 0.56.0
 
@@ -416,13 +420,13 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 - **Especificação antes do código.** Antes de o agente de código começar, o Copilot escreve uma folha curta pelo card: o que muda, o que não muda, pronto quando, arquivos e plano. Você muda o que quiser e aprova. O agente segue a folha e avisa se precisar sair dela; no fim aparece "Prometido × feito". O "pronto quando" vira teste na aba Qualidade e a folha vai no pull request.
 - **Pré-mortem da Subida.** Ao agendar uma Subida, o Maestro imagina que deu errado e escreve os 3 jeitos mais prováveis, com como perceber e o plano. Com "Vigiar esses sinais", ele confere na primeira hora depois de subir e avisa se algum disparar. A sala de guerra já abre com o pré-mortem da Subida suspeita.
 - **Arquivos que mais quebram e quem conhece.** Pelo Git dos últimos 60 dias, sem IA: quando a tarefa toca um arquivo com bugs recentes, aparece um aviso com quem mais mexeu nele e "Pedir revisão". O pedido só vale quando o seu pull request abrir. O mapa por sistema fica no Cérebro, em "Onde dói".
-- **Máquina do tempo da Sala.** Em Mais ações (ou Ctrl K): arraste a régua e veja a Sala como estava ontem às 15h, com os pontinhos do que aconteceu no dia. Só leitura, guardada por 90 dias neste computador.
+- **Máquina do tempo do Dashboard.** Em Mais ações (ou Ctrl K): arraste a régua e veja o Dashboard como estava ontem às 15h, com os pontinhos do que aconteceu no dia. Só leitura, guardada por 90 dias neste computador.
 - **Quando fica pronto, com chance.** No modal de uma Feature ou Épico, "Quando fica pronto?" usa o ritmo real do time nos últimos 2 meses e milhares de simulações: "85% de chance até 23/12, 50% até 19/12". "Copiar para o gestor" leva o texto pronto e "Como calculei" explica a conta.
 
 ### 0.50.0
 
 - **Receitas: o que você repete vira um clique.** Depois de 3 Subidas em que você fez as mesmas coisas (concluir os cards, postar as notas no grupo do time, avisar quem pediu, o cartão de entrega), o Maestro oferece guardar como receita. Na próxima Subida, o "Agora" mostra "Rodar": todos os passos vão para "Para aprovar" num lote só, que você aprova de uma vez ou um por um. Nada sai sem o seu ok.
-- **Fixe uma resposta da conversa na Sala.** Perguntou algo útil na conversa, como "PRs do Portal esperando revisão há mais de 2 dias"? Clique em "Fixar na Sala" e a resposta vira um bloco que se atualiza sozinho. Cabem 3; o Copilot só entra na primeira vez, se a regra não entender a pergunta. Bloco sem uso por 14 dias sai sozinho.
+- **Fixe uma resposta da conversa no Dashboard.** Perguntou algo útil na conversa, como "PRs do Portal esperando revisão há mais de 2 dias"? Clique em "Fixar no Dashboard" e a resposta vira um bloco que se atualiza sozinho. Cabem 3; o Copilot só entra na primeira vez, se a regra não entender a pergunta. Bloco sem uso por 14 dias sai sozinho.
 - **Modo daily para a tela compartilhada.** Em Mais ações › Modo daily: um modal de tela cheia, uma pessoa por vez, com o último dia, o que está fazendo agora e o que travou, tudo tirado do Azure, e um cronômetro de 2 minutos. No fim, a lista dos travados para tratar depois e o resumo para copiar ou postar no grupo do time (com a sua aprovação).
 - **Retrospectiva pronta e cartão de entrega.** A retrospectiva junta os números da sprint (o que entrou, onde esperou, o que voltou, como produção ficou) e 3 perguntas para a conversa; o combinado fica guardado e, na próxima, aparece se melhorou. Quando uma Subida vai ao ar bem, o cartão de entrega mostra o que entrou e quem pediu, como imagem para copiar ou postar no grupo do time. O grupo do time se escolhe em Conexões › Teams.
 
@@ -442,15 +446,15 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.47.0
 
-- **O dia numa frase.** Logo abaixo do título da Sala, uma frase resume o dia: o que está mal, o que espera você e o que vem. Clique em qualquer parte para ir até ela.
+- **O dia numa frase.** Logo abaixo do título do Dashboard, uma frase resume o dia: o que está mal, o que espera você e o que vem. Clique em qualquer parte para ir até ela.
 - **O caminho do trabalho, numa figura.** No "?" do alto, "Como funciona o Maestro" mostra os sete passos do pedido à produção, quanto está em cada um agora e onde fica no app.
-- **Cores que ensinam.** Cada tipo de coisa tem uma cor e um ícone, iguais nos números da Sala, no Fluxo ao vivo, no alto dos modais e no mapa. A legenda está no glossário.
-- **Limpeza sugerida.** Se uma função fica 14 dias sem uso, o pé da Sala sugere esconder (no máximo uma vez por semana). Só esconde se você clicar, e tudo volta em "O que eu vejo".
+- **Cores que ensinam.** Cada tipo de coisa tem uma cor e um ícone, iguais nos números do Dashboard, no Fluxo ao vivo, no alto dos modais e no mapa. A legenda está no glossário.
+- **Limpeza sugerida.** Se uma função fica 14 dias sem uso, o pé do Dashboard sugere esconder (no máximo uma vez por semana). Só esconde se você clicar, e tudo volta em "O que eu vejo".
 
 ### 0.46.0
 
 - **Menu na lateral.** Os lugares do app ficam num menu à esquerda, com as partes do lugar aberto logo embaixo. As conexões ficam no pé do menu. "Recolher" deixa só os ícones.
-- **Sala mais leve para começar.** Quem abre o Maestro pela primeira vez vê a Sala no modo Simples e, sem conexão, só os Primeiros passos e as tarefas. "Agendar Subida" foi para "Mais ações". Para ver tudo, use "O que eu vejo".
+- **Dashboard mais leve para começar.** Quem abre o Maestro pela primeira vez vê o Dashboard no modo Simples e, sem conexão, só os Primeiros passos e as tarefas. "Agendar Subida" foi para "Mais ações". Para ver tudo, use "O que eu vejo".
 
 ### 0.45.0
 
@@ -467,7 +471,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.42.0
 
-- **Check-in virou um chat por cima da Sala.** O botão Check-in, no alto da Sala, abre uma janela por cima da tela, sem levar você para outro lugar. O Maestro pergunta, você responde como numa conversa: digitando, nos botões Sim e Não, ou clicando no microfone e falando. O que você fala vira texto aqui mesmo e vai como mensagem. Fechar a janela não encerra: o check-in espera você voltar.
+- **Check-in virou um chat por cima do Dashboard.** O botão Check-in, no alto do Dashboard, abre uma janela por cima da tela, sem levar você para outro lugar. O Maestro pergunta, você responde como numa conversa: digitando, nos botões Sim e Não, ou clicando no microfone e falando. O que você fala vira texto aqui mesmo e vai como mensagem. Fechar a janela não encerra: o check-in espera você voltar.
 
 ### 0.41.0
 
@@ -490,14 +494,14 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 ### 0.37.0
 
 - **Peça ao Maestro entende dias da semana.** "Agenda a Subida do #4521 sexta às 22h", "amanhã", "depois de amanhã" e datas como 20/12 agora funcionam. Quando a regra fixa não entende o pedido, o botão "Pedir ao Copilot para entender" usa o modelo barato do seu Copilot e mostra o que entendeu antes de fazer.
-- **Um relógio só para o dia.** O check-in e a Sala de controle agora concordam sobre quando é manhã, meio do dia e fim do dia: o fim do dia começa 30 minutos antes do lembrete de registrar o dia.
+- **Um relógio só para o dia.** O check-in e o Dashboard agora concordam sobre quando é manhã, meio do dia e fim do dia: o fim do dia começa 30 minutos antes do lembrete de registrar o dia.
 - **Túnel SSH nos bancos de dados.** Conexões do DBeaver com túnel SSH agora entram no Maestro, e dá para digitar um túnel à mão (senha ou arquivo de chave). Na primeira vez o Maestro guarda a impressão digital do servidor SSH e recusa se ela mudar. O banco continua só leitura.
 - **Gravação mais leve e tarefas antigas no arquivo.** O Maestro grava os seus dados no máximo uma vez por segundo e não regrava quando nada mudou. Tarefas concluídas há mais de 90 dias vão para um arquivo à parte; a busca ainda as acha, e "Trazer de volta" devolve os detalhes.
 - **Guia e README em dia.** O guia do Maestro (docs/guia.html) e o README agora saem da própria ajuda do app: o "?" de cada bloco, o glossário e estas novidades.
 - **Um orçamento só para a IA.** Diga quanto a IA pode gastar por mês, em dólares. O Automático divide o que sobra pelos dias úteis que faltam e pausa quando o mês acaba; o que você pede com um clique continua. Os limites em créditos foram para o Avançado.
 - **Modelo da IA em três níveis.** Cada agente agora tem um nível: Econômico, Equilibrado ou Caprichado. O Maestro escolhe o modelo do nível na lista do seu Copilot, e o nível continua valendo quando a lista muda. Fixar um modelo exato ficou recolhido no "Editar" do agente.
 - **Cada repositório diz como se testa.** Quando a revisão não acha como testar um repositório, o próprio aviso traz o campo, com sugestões tiradas do repositório (package.json, .csproj, pom.xml). O comando vale só para ele; também dá para mudar em Conexões, na parte Sistemas.
-- **A Sala com uma escolha só.** Na primeira vez, a Sala pergunta o seu papel e se monta. Os modos Simples, Completa e Do meu jeito saíram: o botão "O que eu vejo" junta o papel, os blocos, as telas (as antigas Funções) e como a Sala se comporta.
+- **O Dashboard com uma escolha só.** Na primeira vez, o Dashboard pergunta o seu papel e se monta. Os modos Simples, Completa e Do meu jeito saíram: o botão "O que eu vejo" junta o papel, os blocos, as telas (as antigas Funções) e como o Dashboard se comporta.
 - **Passeio curto.** O passeio da primeira vez agora tem 6 paradas que levam à primeira tarefa: conexões, suas tarefas, o Agora, começar uma tarefa, o sino e o "?". O resto está no "?" de cada bloco.
 - **Trabalho de agente não se perde ao fechar o app.** A validação, a correção, o roteiro de teste, o fluxo, o CloudFormation e a análise no banco ficam guardados no computador. Da análise no banco fica só a conclusão e o SQL, nunca o que o banco devolveu.
 - **O que parou volta.** Se o app fechou com um agente no meio, o Automático retoma sozinho o que é dele (validar e corrigir um bug, o roteiro em homologação), uma vez só. O resto aparece no Agora: "2 trabalhos pararam quando o app fechou", com Retomar e Deixar assim.
@@ -526,14 +530,14 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.33.0
 
-- **Uma linha só de navegação.** Os lugares (Sala, Entregas, Inteligência, Ajustes) e as abas de dentro do lugar aberto agora ficam na mesma faixa, no alto. O conteúdo começa mais perto do topo. No celular, as abas continuam em cima da tela.
+- **Uma linha só de navegação.** Os lugares (Dashboard, Entregas, Inteligência, Ajustes) e as abas de dentro do lugar aberto agora ficam na mesma faixa, no alto. O conteúdo começa mais perto do topo. No celular, as abas continuam em cima da tela.
 - **Erros em produção dentro do "Agora".** Os alarmes de produção deixaram de ser um bloco à parte: ficam no alto do cartão "Agora", com os mesmos botões (criar card e chamar o agente, não é nada, sala de guerra). O mesmo problema não aparece mais em dois lugares.
 - **Primeiro dia direto do Cérebro.** O Cérebro não tem mais uma terceira fileira de abas: o "Primeiro dia" virou um botão no alto do Cérebro, e de lá um link volta.
 - **Um só botão principal na tarefa.** No Resumo da tarefa, só o botão do próximo passo fica escuro. As outras respostas (de onde veio o bug, tentar de novo depois de um segredo) viraram botões comuns.
 
 ### 0.32.0
 
-- **Telas mais calmas e fáceis de ler.** Os títulos dos blocos agora são escritos normalmente, e não em letras maiúsculas pequenas, igual em todas as telas. Os números da Sala ficam na cor do texto: só ficam vermelhos quando pedem ação, e o tipo de cada um aparece num ponto ao lado do nome. "Agendar Subida" virou um botão como os outros.
+- **Telas mais calmas e fáceis de ler.** Os títulos dos blocos agora são escritos normalmente, e não em letras maiúsculas pequenas, igual em todas as telas. Os números do Dashboard ficam na cor do texto: só ficam vermelhos quando pedem ação, e o tipo de cada um aparece num ponto ao lado do nome. "Agendar Subida" virou um botão como os outros.
 - **Cada botão parado diz por quê.** "Montar Subida" explica o que falta para ficar livre, e a tarefa que não é a atual diz o que "Fazer agora" muda. Uma conexão com problema aparece escrita no alto, ao lado das luzes.
 - **Melhor no celular e em janela estreita.** O sistema escolhido não some mais no alto: o botão Menu vira só o ícone, e o passeio e o tema claro/escuro foram para dentro do Menu. Abas que não cabem esmaecem na borda, para mostrar que dá para arrastar.
 - **Menos piscadas.** O "carregando" só aparece se a espera passa de um instante, a barra de rolagem acompanha o tema escuro e abrir um bloco não empurra a tela para o lado.
@@ -544,26 +548,26 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.30.0
 
-- **"Agora" no alto da Sala.** Um cartão grande com a coisa mais importante do momento e o botão que resolve. Resolveu, aparece a próxima; "Depois" tira da frente só por hoje. Embaixo ficam as próximas, e o sino continua com a caixa inteira.
-- **Blocos que só falam quando têm algo a dizer.** O que está bem (a saúde toda verde, nenhum aumento de custo, nenhum serviço em alerta) vira um nome na linha "Tudo certo", no pé da Sala. Um clique abre o bloco. Em Sala do meu jeito dá para mostrar sempre todos.
-- **A Sala acompanha o dia.** De manhã, a daily e por onde começar no alto; durante o dia, sua tarefa e os agentes; no fim do dia, registrar o dia e passar o bastão. A linha do momento diz por que a Sala mudou, deixa espiar os outros momentos e desligar.
-- **Cada tarefa com o seu caminho.** Na Sala, cada tarefa mostra em que ponto está, do código à produção, e só o próximo passo como botão. O resto (editor, onde parei, PR, concluir) fica em "Mais".
-- **Peça ao Maestro.** Escreva no alto da Sala o que quer fazer: "sobe o #4521 para homologação", "foco 30 min", "registrar o dia". O Maestro mostra o que vai fazer antes de fazer, e o que não é pedido vira busca.
+- **"Agora" no alto do Dashboard.** Um cartão grande com a coisa mais importante do momento e o botão que resolve. Resolveu, aparece a próxima; "Depois" tira da frente só por hoje. Embaixo ficam as próximas, e o sino continua com a caixa inteira.
+- **Blocos que só falam quando têm algo a dizer.** O que está bem (a saúde toda verde, nenhum aumento de custo, nenhum serviço em alerta) vira um nome na linha "Tudo certo", no pé do Dashboard. Um clique abre o bloco. Em Dashboard do meu jeito dá para mostrar sempre todos.
+- **O Dashboard acompanha o dia.** De manhã, a daily e por onde começar no alto; durante o dia, sua tarefa e os agentes; no fim do dia, registrar o dia e passar o bastão. A linha do momento diz por que o Dashboard mudou, deixa espiar os outros momentos e desligar.
+- **Cada tarefa com o seu caminho.** No Dashboard, cada tarefa mostra em que ponto está, do código à produção, e só o próximo passo como botão. O resto (editor, onde parei, PR, concluir) fica em "Mais".
+- **Peça ao Maestro.** Escreva no alto do Dashboard o que quer fazer: "sobe o #4521 para homologação", "foco 30 min", "registrar o dia". O Maestro mostra o que vai fazer antes de fazer, e o que não é pedido vira busca.
 
 ### 0.29.0
 
-- **Menu revisto.** Sala tem a Sala e o Plano da semana. Entregas tem Subidas, Ambientes e Pipelines. Inteligência tem Agentes, Cérebro (com o Primeiro dia dentro), Custos e Qualidade, que antes se chamava Aprender. Os links antigos continuam abrindo o lugar certo.
-- **Uma caixa só: "Precisa de mim".** Aprovações, PRs para revisar, prazos, novidades e avisos ficam juntos no sino, com filtros. A Sala mostra os 5 primeiros e "Ver tudo" abre a caixa.
-- **Desligar o que você não usa.** Em Ajustes › Funções, desligue o que não faz parte do seu trabalho (Cérebro, Custos, Ambientes, voz e outras). Some do menu, da Sala e do passeio; liga de novo quando quiser.
-- **Custo num lugar só.** Custos tem tudo: o uso do Copilot, a média por vez de cada trabalho da IA, em quê cada tarefa gastou e a AWS por sistema. Agentes, a tarefa e a Sala mostram só o número, com o link para Custos.
+- **Menu revisto.** O Dashboard tem o painel e o Plano da semana. Entregas tem Subidas, Ambientes e Pipelines. Inteligência tem Agentes, Cérebro (com o Primeiro dia dentro), Custos e Qualidade, que antes se chamava Aprender. Os links antigos continuam abrindo o lugar certo.
+- **Uma caixa só: "Precisa de mim".** Aprovações, PRs para revisar, prazos, novidades e avisos ficam juntos no sino, com filtros. O Dashboard mostra os 5 primeiros e "Ver tudo" abre a caixa.
+- **Desligar o que você não usa.** Em Ajustes › Funções, desligue o que não faz parte do seu trabalho (Cérebro, Custos, Ambientes, voz e outras). Some do menu, do Dashboard e do passeio; liga de novo quando quiser.
+- **Custo num lugar só.** Custos tem tudo: o uso do Copilot, a média por vez de cada trabalho da IA, em quê cada tarefa gastou e a AWS por sistema. Agentes, a tarefa e o Dashboard mostram só o número, com o link para Custos.
 - **Uma palavra para cada coisa.** O app usa as mesmas palavras do glossário em todo lugar: Subida, Subir para homologação, card, pedido. O glossário mostra também as palavras que o Maestro não usa.
 - **O que mudou desde que você abriu.** Ficou umas versões sem abrir? Esta janela junta tudo num resumo só, separado pelo lugar onde cada coisa fica, e "Mostrar onde ficam" leva você a cada lugar novo, um por vez.
 - **Pôr à prova: conferir de verdade.** Em Conexões, "Conferir de verdade" faz uma leitura inofensiva em cada serviço (Azure, Teams, agenda, AWS, Datadog, bancos, IA) e diz em verde, amarelo ou vermelho o que funciona e o que falta, como "Falta permissão: ce:GetCostAndUsage".
 - **Modo ensaio por conexão.** Ligue o ensaio no Azure, no Git, no Teams ou na agenda e use o app normalmente: o que seria escrito lá fora (post no grupo, estado do card, push) não sai, e aparece em "O que o ensaio segurou" com o que iria junto.
 - **O que já rodou de verdade.** Uma lista, guardada só neste computador, de cada função do app que já rodou com dados reais: nunca usada, funcionou ou falhou da última vez, com o motivo.
 - **Diagnóstico de todas as conexões.** "Gerar diagnóstico" agora cobre também Teams, AWS, Datadog, bancos e o atualizador, sem senhas nem tokens, para mandar a quem ajuda.
-- **Sala pronta por papel.** Escolha Dev, QA, PO ou Líder e a Sala se monta com os blocos de cada papel: o QA vê homologação e saúde, o PO vê projetos e prazos, o líder vê o time e os custos. Dá para ajustar depois, como sempre.
-- **Kit para o time.** Em Ajustes, "Kit para o time" baixa um arquivo com a Sala do papel do colega, os agentes, os fluxos e os sistemas, sem nenhum segredo. Ele importa em Levar para outro computador.
+- **Dashboard pronto por papel.** Escolha Dev, QA, PO ou Líder e o Dashboard se monta com os blocos de cada papel: o QA vê homologação e saúde, o PO vê projetos e prazos, o líder vê o time e os custos. Dá para ajustar depois, como sempre.
+- **Kit para o time.** Em Ajustes, "Kit para o time" baixa um arquivo com o Dashboard do papel do colega, os agentes, os fluxos e os sistemas, sem nenhum segredo. Ele importa em Levar para outro computador.
 - **Quanto o Maestro consulta.** Em Conexões, quantos pedidos o app faz a cada serviço por hora e quão perto do limite cada um está. Perto do limite, o Maestro avisa no sino e confere menos vezes; na bateria, confere com metade da frequência.
 - **Mais fácil de usar para todos.** Todas as telas foram conferidas nos dois temas e no celular: contraste melhor, nomes de botão que o leitor de tela lê igual ao que aparece, alvos de clique maiores e "Pular para o conteúdo" no primeiro Tab.
 
@@ -592,7 +596,7 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 ### 0.25.0
 
 - **O Maestro se atualiza sozinho.** Quando sai uma versão nova, o app baixa sem atrapalhar e mostra "Atualizar" no alto. Instala ao fechar, ou na hora com "Reiniciar e atualizar". Depois, estas Novidades aparecem.
-- **Seus ajustes em outro computador.** Em Ajustes, "Exportar ajustes" guarda num arquivo os agentes, os fluxos, a Sala do meu jeito, os congelamentos e os repositórios escolhidos. No outro computador, "Importar" e escolha o que trazer. Senhas e tokens nunca vão no arquivo.
+- **Seus ajustes em outro computador.** Em Ajustes, "Exportar ajustes" guarda num arquivo os agentes, os fluxos, o Dashboard do meu jeito, os congelamentos e os repositórios escolhidos. No outro computador, "Importar" e escolha o que trazer. Senhas e tokens nunca vão no arquivo.
 - **Aviso antes de a conexão cair.** Em Conexões, "Vencimentos e avisos" mostra quando o login da AWS vence, os tokens perto do fim (você diz a data), a cota do Copilot e os agentes da pipeline desligados. O que pede atenção também vai para o sino.
 - **Segredo barrado antes do PR.** Antes de abrir o pull request, de "Enviar" e de um agente publicar uma correção, o app procura chave da AWS, senha, connection string e tokens no que mudou. Se achar, para o envio e mostra o arquivo e a linha na tarefa.
 
@@ -610,12 +614,12 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 - **Relatório pós-incidente.** Ao encerrar o incidente, a IA escreve o que aconteceu, o impacto, a causa e as ações. Cada ação vira card no Azure com um clique.
 - **Script de banco com volta.** No "O que sobe", cada script de banco precisa do script que desfaz. A IA sugere, você confere e salva. Sem ele, a Subida espera. No rollback, os scripts de volta vêm na ordem certa.
 - **Hotfix guiado.** Num bug urgente, o botão "Começar hotfix" cria a branch a partir da produção, sobe fora da data com o motivo registrado e, no fim, leva a correção de volta para a dev.
-- **Custo da AWS por sistema.** Um bloco novo na Sala mostra quanto cada sistema custou na semana pelo Cost Explorer, e avisa quando o custo sobe muito depois de uma Subida. Precisa da tag de custo dos recursos (AWS_CUSTO_TAG).
+- **Custo da AWS por sistema.** Um bloco novo no Dashboard mostra quanto cada sistema custou na semana pelo Cost Explorer, e avisa quando o custo sobe muito depois de uma Subida. Precisa da tag de custo dos recursos (AWS_CUSTO_TAG).
 
 ### 0.22.0
 
 - **Homologação aprovada pelo grupo do Teams.** Cada funcionalidade em homologação vai para o grupo do Teams que você escolher, com o roteiro de teste em Excel e quem pediu. Quem testa responde ali: "aprovado" (ou 👍, ou a planilha toda "Passou") libera para produção; "falhou" volta a tarefa para você e vai como comentário no card.
-- **Sala equilibrada.** A coluna da esquerda virou abas: Minhas tarefas, Parado e prazos e O time. O Check-in e o Meu dia foram para a direita, e cada bloco da direita recolhe pela setinha do canto. O app lembra.
+- **Dashboard equilibrado.** A coluna da esquerda virou abas: Minhas tarefas, Parado e prazos e O time. O Check-in e o Meu dia foram para a direita, e cada bloco da direita recolhe pela setinha do canto. O app lembra.
 - **Três ações no alto e "Mais ações".** À vista ficam Anotar pedido, Check-in e Agendar Subida. Foco, pipeline, homologação e o aviso ao time estão em "Mais ações", e todas aparecem no Ctrl K com a tecla de cada uma.
 - **Tarefa e Agentes em abas.** A tarefa abre no Resumo, com o próximo passo em destaque; Agentes, Detalhes e Custo e histórico ficam nas outras abas. A tela de Agentes tem Agora, Fluxos, Agentes e modelos, O que fazem sozinhos e Gastos.
 - **Atalhos de teclado.** N anota um pedido, C abre o check-in, F liga o foco, J e K andam pelas tarefas e Enter abre. Aperte ? para ver a lista.
@@ -623,11 +627,11 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.21.0
 
-- **A Hoje saiu: tudo fica na Sala.** O menu ficou com quatro lugares: Sala, Entregas, Inteligência e Ajustes. As tarefas, os pedidos e o que precisa de você já estavam na Sala; o que só existia na Hoje veio junto.
-- **Novidades no alto da Sala.** O que mudou desde o seu último "Visto" e por onde começar, com a IA pondo em ordem. Está também no modo Simples.
+- **A Hoje saiu: tudo fica no Dashboard.** O menu ficou com quatro lugares: Dashboard, Entregas, Inteligência e Ajustes. As tarefas, os pedidos e o que precisa de você já estavam no Dashboard; o que só existia na Hoje veio junto.
+- **Novidades no alto do Dashboard.** O que mudou desde o seu último "Visto" e por onde começar, com a IA pondo em ordem. Está também no modo Simples.
 - **Avisos na linha de cada tarefa.** Build quebrado com "Ver por que quebrou", branch atrás da develop com "Atualizar", correção da IA pronta, card que mudou e pendências aparecem na própria tarefa em "Minhas tarefas".
-- **"Por onde começo?" e "Atualizar cards".** Sem tarefa atual, a Sala sugere uma com o porquê e o primeiro passo, e mostra seu tempo livre pelo calendário. "Atualizar cards" fica no alto de "Minhas tarefas".
-- **PRs para revisar com a IA.** Clique em "PRs para revisar" na Sala para ver o que a IA achou de cada PR, pedir uma revisão nova, votar e usar o "Explica pra mim".
+- **"Por onde começo?" e "Atualizar cards".** Sem tarefa atual, o Dashboard sugere uma com o porquê e o primeiro passo, e mostra seu tempo livre pelo calendário. "Atualizar cards" fica no alto de "Minhas tarefas".
+- **PRs para revisar com a IA.** Clique em "PRs para revisar" no Dashboard para ver o que a IA achou de cada PR, pedir uma revisão nova, votar e usar o "Explica pra mim".
 - **Avise quem pediu: chegou em produção.** Quando o pedido de alguém chega em produção, o Maestro prepara a mensagem com o texto das notas de versão e o jeito de usar. Você confere, copia e cola no Teams. Aparece na tarefa, em "Para aprovar" e no sino.
 - **Roteiro da demo da sprint.** Em Entregas › Subidas, "Roteiro da demo" junta o que subiu no período, quem pediu cada coisa, a ordem sugerida e o que mostrar. Copie ou baixe para a reunião.
 - **Wiki que se atualiza.** Quando uma feature chega em produção, a IA propõe como a página do sistema na wiki do Azure DevOps fica. Você vê o que muda, ajusta e publica; nada vai sem você.
@@ -635,20 +639,20 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 
 ### 0.20.0
 
-- **Datadog conectado.** Conecte o Datadog com um token em Ajustes › Conexões. O Maestro só lê: a saúde de cada serviço e os erros da última hora vão para a Sala.
+- **Datadog conectado.** Conecte o Datadog com um token em Ajustes › Conexões. O Maestro só lê: a saúde de cada serviço e os erros da última hora vão para o Dashboard.
 - **Monitor em alerta vira card de bug.** Um monitor do Datadog que entra em alerta aparece em "Erros em produção", com os erros dos logs do serviço, e vira card de bug com um clique.
 - **Os agentes consultam o Datadog.** Ao investigar um bug, os agentes leem logs, métricas e traces pelo MCP do Datadog, só com as ferramentas de leitura.
 
 ### 0.19.0
 
-- **Menu com 5 lugares.** Sala, Trabalho, Entregas, Inteligência e Ajustes. Lugares com mais de uma parte mostram abas embaixo do título; Ajustes virou perguntas, com o Avançado e uma busca.
-- **A Sala do seu jeito.** Escolha Simples, Completa ou "Do meu jeito", e esconda ou mude a ordem dos blocos em "Personalizar".
-- **Passeio da primeira vez.** Um passeio guiado mostra cada parte da Sala. Dá para pular e rever quando quiser pelo "?" no topo ou em Ajustes.
+- **Menu com 5 lugares.** Dashboard, Trabalho, Entregas, Inteligência e Ajustes. Lugares com mais de uma parte mostram abas embaixo do título; Ajustes virou perguntas, com o Avançado e uma busca.
+- **O Dashboard do seu jeito.** Escolha Simples, Completa ou "Do meu jeito", e esconda ou mude a ordem dos blocos em "Personalizar".
+- **Passeio da primeira vez.** Um passeio guiado mostra cada parte do Dashboard. Dá para pular e rever quando quiser pelo "?" no topo ou em Ajustes.
 - **Sino com a caixa de avisos.** Os avisos ficam guardados para ler depois, com silenciar por tipo. Na outra aba, o que o Maestro fez sozinho, com Desfazer.
-- **Meu dia.** Um painel na Sala com a daily pronta para colar, as horas para lançar no card, a semana em números e a passagem de bastão.
+- **Meu dia.** Um painel no Dashboard com a daily pronta para colar, as horas para lançar no card, a semana em números e a passagem de bastão.
 - **Parado e prazos, e modo foco.** Pedidos ganham prazo e cobrança pronta para copiar; uma tarefa pode esperar o card de outro time, que o Maestro vigia. "Foco por 1h" segura os avisos e marca o calendário.
 - **O que sobe na Subida.** Clique numa Subida agendada para ver tudo o que vai para produção: cards, pacotes, scripts de banco e commits, com "Copiar tudo".
-- **Erro em produção vira card.** Um alarme de produção aparece na Sala com os erros do log e vira card de bug com um clique.
+- **Erro em produção vira card.** Um alarme de produção aparece no Dashboard com os erros do log e vira card de bug com um clique.
 - **Estimativa e bibliotecas.** Cada tarefa mostra quanto as parecidas levaram, pelo seu histórico. Em Ambientes, as bibliotecas desatualizadas ou com falha, e um agente que atualiza testando.
 - **"O que é isso?" em cada bloco.** O "?" ao lado de cada título explica em uma frase o que o bloco mostra e o que fazer com ele, e leva ao glossário com as palavras do app.
 - **Telas vazias que explicam.** Quando falta uma conexão ou ainda não há nada, o bloco diz por quê e traz o botão para resolver, em vez de ficar em branco.
@@ -699,8 +703,8 @@ As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
 | Conferir CloudFormation | O especialista em CloudFormation acha os modelos (CloudFormation e SAM) nos repositórios da tarefa, confere cada um no computador (as armadilhas do API Gateway), confere em que conta a conexão da AWS entra e faz um rascunho da subida (change set) que é apagado em seguida. Ele nunca cria, muda ou apaga recurso. | Clique em Conferir antes de subir. Se souber, diga o nome da pilha e a região. Corrija o que ele apontar e confira de novo. Para o rascunho na AWS, a conexão da AWS precisa de cloudformation:ValidateTemplate, DescribeStacks, CreateChangeSet, DescribeChangeSet, DeleteChangeSet, DescribeEvents e DeleteStack (só para a pilha vazia em revisão que o rascunho cria). |
 | Agentes da tarefa | Todos os agentes que trabalham nesta tarefa, um por linha, na ordem do fluxo: o nome, em que pé está, quanto já gastou e um botão. Abra a linha para ver o resultado ou pedir de novo. O CloudFormation e o analista de dados sobem para o alto quando o card fala de AWS ou de dados. O resultado de cada um fica guardado no computador; da análise no banco fica só a conclusão e o SQL, nunca o que o banco devolveu. | Para tudo andar sozinho, use "Deixar os agentes fazerem". Se o app fechou no meio, a linha diz "Parou quando o app fechou": clique em Retomar. O que é do Automático (validar e corrigir um bug, o roteiro em homologação) volta sozinho, uma vez só. |
 | Quanto o Maestro consulta | Quantos pedidos o app faz a cada serviço (Azure DevOps, Microsoft 365, Datadog, AWS, GitHub), hora a hora. A situação vem do próprio serviço: quando ele diz que está perto do limite ou manda esperar, aparece aqui e no sino. | Nada a fazer quando está tudo "Tranquilo". Perto do limite, o Maestro já confere menos vezes sozinho até passar. Na bateria, deixe ligado "Conferir menos vezes na bateria" para economizar. |
-| O que eu vejo | Um lugar só para o que aparece no app: o seu papel (que monta a Sala), cada bloco da Sala com a ordem, as telas e funções que dá para esconder, e como a Sala se comporta. Uma tela desligada some do menu, da busca e do passeio. | Escolha o seu papel e desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. "Mostrar tudo" desfaz tudo de uma vez. |
-| Agora e Precisa de mim | No alto da Sala, "Agora" mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily. Embaixo, as próximas. O sino abre a caixa inteira. | Aperte o botão do cartão: resolveu, aparece a próxima. "Depois" tira da frente só por hoje. A meta é chegar a "Nada esperando você agora". |
+| O que eu vejo | Um lugar só para o que aparece no app: o seu papel (que monta o Dashboard), cada bloco do Dashboard com a ordem, as telas e funções que dá para esconder, e como o Dashboard se comporta. Uma tela desligada some do menu, da busca e do passeio. | Escolha o seu papel e desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. "Mostrar tudo" desfaz tudo de uma vez. |
+| Agora e Precisa de mim | No alto do Dashboard, "Agora" mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily. Embaixo, as próximas. O sino abre a caixa inteira. | Aperte o botão do cartão: resolveu, aparece a próxima. "Depois" tira da frente só por hoje. A meta é chegar a "Nada esperando você agora". |
 | Antes da homologação | As tarefas abertas e o que falta na lista de pronto de cada uma (testes, revisão, roteiro). É a aba Agentes e qualidade de cada tarefa, vista de cima. | Comece pela tarefa com mais itens faltando. Clique nela para abrir direto na aba Agentes e qualidade. |
 | Pôr à prova | Mostra o que funciona no seu ambiente de verdade. "Conferir de verdade" faz uma leitura inofensiva em cada serviço conectado. O modo ensaio segura o que seria escrito lá fora (post no Teams, card, PR, pipeline, push, o rascunho do CloudFormation na AWS) e mostra o que iria. A conferência também cobre as skills dos agentes e o Maestro no VS Code. "Já rodou de verdade" lista cada função e se ela já deu certo neste computador. | Clique em Conferir de verdade e resolva o que ficar vermelho. Ligue o ensaio dos serviços em que ainda não confia, use o app normalmente e veja em "O que o ensaio segurou". Quando estiver certo, desligue a chave daquele serviço. |
 

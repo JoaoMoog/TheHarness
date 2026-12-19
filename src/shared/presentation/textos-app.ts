@@ -84,7 +84,7 @@ export const appTexts = {
       general: { label: 'Ajustes gerais', hint: 'Automático, horários, avisos, piloto, lista de pronto, limites.' },
       agents: { label: 'Agentes', hint: 'O que cada agente deve e não deve fazer, o modelo e quantos trabalham juntos.' },
       flows: { label: 'Fluxos de agentes', hint: 'Que agentes rodam em cada tipo de card.' },
-      room: { label: 'Sala do meu jeito', hint: 'Que blocos aparecem na Sala, e em que ordem.' },
+      room: { label: 'Dashboard do meu jeito', hint: 'Que blocos aparecem no Dashboard, e em que ordem.' },
       freeze: { label: 'Congelamentos', hint: 'Dias e datas em que não se sobe para produção.' },
       repositories: { label: 'Projetos e repositórios', hint: 'Os sistemas, o board, o projeto dos cards, os repositórios e as branches de cada ambiente.' },
       variables: { label: 'Configurações avançadas', hint: 'A organização do Azure, o proxy, de onde vêm as atualizações. Sem segredos.' },

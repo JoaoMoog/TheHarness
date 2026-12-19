@@ -163,9 +163,9 @@ const markWhat: Record<TimeMark['what'], string> = {
 
 const timeMachineTexts = {
   title: 'Máquina do tempo',
-  open: 'Ver como estava a Sala',
+  open: 'Ver como estava o Dashboard',
   short: 'Máquina do tempo',
-  intro: 'Arraste a régua para ver a Sala como estava. Só leitura: nada é refeito.',
+  intro: 'Arraste a régua para ver o Dashboard como estava. Só leitura: nada é refeito.',
   loading: 'Abrindo o passado…',
   seeing: (when: string) => `Você está vendo ${when}`,
   now: 'Voltar para agora',

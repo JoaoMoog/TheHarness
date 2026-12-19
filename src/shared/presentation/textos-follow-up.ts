@@ -90,7 +90,7 @@ export const followUpTexts = {
     dueOne: (title: string, when: string) => `${title}: ${when}.`,
     due: (day: string) => `vence ${day}`,
     late: (day: string) => `passou do prazo (${day})`,
-    dueMany: (titles: string) => `${titles}. Abra a Sala para ver e avisar quem pediu.`,
+    dueMany: (titles: string) => `${titles}. Abra o Dashboard para ver e avisar quem pediu.`,
     movedTitle: 'Um card que você espera andou',
     moved: (card: number, from: string, to: string, task: string) => `#${card}: ${from} → ${to}. É o que trava "${task}".`,
     doneTitle: 'O card que você esperava ficou pronto',
@@ -187,7 +187,7 @@ export const focusModeTexts = {
   notice: {
     title: 'Fim do foco',
     nothing: 'Nada chegou enquanto você focava.',
-    body: (what: string) => `Chegou: ${what}. Abra a Sala para ver.`,
+    body: (what: string) => `Chegou: ${what}. Abra o Dashboard para ver.`,
   },
   started: (time: string) => `Foco até ${time}. Os avisos esperam.`,
   ended: 'Foco encerrado.',

@@ -39,7 +39,7 @@ test.describe('o passeio da primeira vez', () => {
     await expect(done).toBeHidden();
 
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
@@ -59,7 +59,7 @@ test.describe('o passeio da primeira vez', () => {
     await page.goto('/#ajustes');
     await showMoreOptions(page);
     await page.getByRole('button', { name: 'Ver o passeio' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await expect(page.getByRole('dialog', { name: 'Boas-vindas! Comece pelas conexões' })).toBeVisible();
   });
 
@@ -81,7 +81,7 @@ test.describe('o passeio da primeira vez', () => {
 
   test('não abre sozinho para os testes de tela', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });

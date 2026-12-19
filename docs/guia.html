@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Guia do Maestro 0.122.2</title>
+<title>Guia do Maestro 0.123.0</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
@@ -186,8 +186,8 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <tr><td>Conferir CloudFormation</td><td>O especialista em CloudFormation acha os modelos (CloudFormation e SAM) nos repositórios da tarefa, confere cada um no computador (as armadilhas do API Gateway), confere em que conta a conexão da AWS entra e faz um rascunho da subida (change set) que é apagado em seguida. Ele nunca cria, muda ou apaga recurso.</td><td>Clique em Conferir antes de subir. Se souber, diga o nome da pilha e a região. Corrija o que ele apontar e confira de novo. Para o rascunho na AWS, a conexão da AWS precisa de cloudformation:ValidateTemplate, DescribeStacks, CreateChangeSet, DescribeChangeSet, DeleteChangeSet, DescribeEvents e DeleteStack (só para a pilha vazia em revisão que o rascunho cria).</td></tr>
 <tr><td>Agentes da tarefa</td><td>Todos os agentes que trabalham nesta tarefa, um por linha, na ordem do fluxo: o nome, em que pé está, quanto já gastou e um botão. Abra a linha para ver o resultado ou pedir de novo. O CloudFormation e o analista de dados sobem para o alto quando o card fala de AWS ou de dados. O resultado de cada um fica guardado no computador; da análise no banco fica só a conclusão e o SQL, nunca o que o banco devolveu.</td><td>Para tudo andar sozinho, use &quot;Deixar os agentes fazerem&quot;. Se o app fechou no meio, a linha diz &quot;Parou quando o app fechou&quot;: clique em Retomar. O que é do Automático (validar e corrigir um bug, o roteiro em homologação) volta sozinho, uma vez só.</td></tr>
 <tr><td>Quanto o Maestro consulta</td><td>Quantos pedidos o app faz a cada serviço (Azure DevOps, Microsoft 365, Datadog, AWS, GitHub), hora a hora. A situação vem do próprio serviço: quando ele diz que está perto do limite ou manda esperar, aparece aqui e no sino.</td><td>Nada a fazer quando está tudo &quot;Tranquilo&quot;. Perto do limite, o Maestro já confere menos vezes sozinho até passar. Na bateria, deixe ligado &quot;Conferir menos vezes na bateria&quot; para economizar.</td></tr>
-<tr><td>O que eu vejo</td><td>Um lugar só para o que aparece no app: o seu papel (que monta a Sala), cada bloco da Sala com a ordem, as telas e funções que dá para esconder, e como a Sala se comporta. Uma tela desligada some do menu, da busca e do passeio.</td><td>Escolha o seu papel e desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. &quot;Mostrar tudo&quot; desfaz tudo de uma vez.</td></tr>
-<tr><td>Agora e Precisa de mim</td><td>No alto da Sala, &quot;Agora&quot; mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily. Embaixo, as próximas. O sino abre a caixa inteira.</td><td>Aperte o botão do cartão: resolveu, aparece a próxima. &quot;Depois&quot; tira da frente só por hoje. A meta é chegar a &quot;Nada esperando você agora&quot;.</td></tr>
+<tr><td>O que eu vejo</td><td>Um lugar só para o que aparece no app: o seu papel (que monta o Dashboard), cada bloco do Dashboard com a ordem, as telas e funções que dá para esconder, e como o Dashboard se comporta. Uma tela desligada some do menu, da busca e do passeio.</td><td>Escolha o seu papel e desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. &quot;Mostrar tudo&quot; desfaz tudo de uma vez.</td></tr>
+<tr><td>Agora e Precisa de mim</td><td>No alto do Dashboard, &quot;Agora&quot; mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily. Embaixo, as próximas. O sino abre a caixa inteira.</td><td>Aperte o botão do cartão: resolveu, aparece a próxima. &quot;Depois&quot; tira da frente só por hoje. A meta é chegar a &quot;Nada esperando você agora&quot;.</td></tr>
 <tr><td>Antes da homologação</td><td>As tarefas abertas e o que falta na lista de pronto de cada uma (testes, revisão, roteiro). É a aba Agentes e qualidade de cada tarefa, vista de cima.</td><td>Comece pela tarefa com mais itens faltando. Clique nela para abrir direto na aba Agentes e qualidade.</td></tr>
 <tr><td>Pôr à prova</td><td>Mostra o que funciona no seu ambiente de verdade. &quot;Conferir de verdade&quot; faz uma leitura inofensiva em cada serviço conectado. O modo ensaio segura o que seria escrito lá fora (post no Teams, card, PR, pipeline, push, o rascunho do CloudFormation na AWS) e mostra o que iria. A conferência também cobre as skills dos agentes e o Maestro no VS Code. &quot;Já rodou de verdade&quot; lista cada função e se ela já deu certo neste computador.</td><td>Clique em Conferir de verdade e resolva o que ficar vermelho. Ligue o ensaio dos serviços em que ainda não confia, use o app normalmente e veja em &quot;O que o ensaio segurou&quot;. Quando estiver certo, desligue a chave daquele serviço.</td></tr>
 </tbody></table></div>
@@ -200,9 +200,13 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
     <h2>O que mudou</h2>
 <!-- gerado:novidades -->
 <p>As últimas versões, nas palavras da janela "Novidades da versão" do app.</p>
+<h3>0.123.0</h3>
+<ul class="news">
+<li><b>A Sala de controle agora se chama Dashboard.</b> Mesmo lugar, mesmo conteúdo, nome novo: no menu, no título, na ajuda, no passeio e no glossário.</li>
+</ul>
 <h3>0.122.2</h3>
 <ul class="news">
-<li><b>A Sala cabe com a conversa aberta.</b> Com a conversa com o Maestro aberta ao lado, a Sala se arruma pelo espaço que sobra: menos colunas e indicadores em duas linhas, em vez de espremer o &quot;Agora&quot;.</li>
+<li><b>O Dashboard cabe com a conversa aberta.</b> Com a conversa com o Maestro aberta ao lado, o Dashboard se arruma pelo espaço que sobra: menos colunas e indicadores em duas linhas, em vez de espremer o &quot;Agora&quot;.</li>
 </ul>
 <h3>0.122.1</h3>
 <ul class="news">
@@ -216,12 +220,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 </ul>
 <h3>0.121.0</h3>
 <ul class="news">
-<li><b>Compartilhe a sua configuração com o time.</b> Em Ajustes › Compartilhar, &quot;Exportar configuração&quot; salva num arquivo o seu jeito de trabalhar: projetos, boards, repositórios e branches, agentes, Sala e o resto. Quem recebe clica em &quot;Aplicar configuração&quot; (também nos Primeiros passos) e o Maestro fica igual. Os projetos que faltam já vêm marcados ao entrar no Azure. Logins e tokens nunca vão.</li>
-</ul>
-<h3>0.120.0</h3>
-<ul class="news">
-<li><b>&quot;+ Subir&quot;: primeiro o repositório, depois a branch.</b> Escolha o repositório e a branch vem da lista dele, no Azure. Escolhida a branch, o Maestro acha a tarefa e o card ligados a ela e sobe com as conferências; sem card, roda só a pipeline e oferece criar o card.</li>
-<li><b>O quadro mostra as tarefas.</b> Na Gestão de release, cada coluna mostra a tarefa ou o card, não o nome da branch. Ao clicar, o lado mostra do que se trata: a descrição, o que muda e os critérios de pronto.</li>
+<li><b>Compartilhe a sua configuração com o time.</b> Em Ajustes › Compartilhar, &quot;Exportar configuração&quot; salva num arquivo o seu jeito de trabalhar: projetos, boards, repositórios e branches, agentes, Dashboard e o resto. Quem recebe clica em &quot;Aplicar configuração&quot; (também nos Primeiros passos) e o Maestro fica igual. Os projetos que faltam já vêm marcados ao entrar no Azure. Logins e tokens nunca vão.</li>
 </ul>
 <!-- /gerado:novidades -->
   </div>
@@ -337,7 +336,7 @@ footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
 <footer class="band">
   <div class="wrap">
 <!-- gerado:rodape -->
-Maestro 0.122.2. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
+Maestro 0.123.0. Este guia sai da ajuda do próprio app. Para quem desenvolve: o README do repositório explica cada versão, os comandos e como o código está organizado.
 <!-- /gerado:rodape -->
   </div>
 </footer>

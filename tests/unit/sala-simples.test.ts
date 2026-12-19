@@ -109,7 +109,7 @@ describe('pedidos escritos', () => {
   });
 });
 
-describe('como a Sala se arruma, guardado', () => {
+describe('como o Dashboard se arruma, guardado', () => {
   it('calma por padrão; guarda só o que difere; um "acompanhar o dia" antigo é ignorado (0.64.0)', () => {
     expect(isQuiet(DEFAULT_LAYOUT)).toBe(true);
     const off = setQuiet(DEFAULT_LAYOUT, false);

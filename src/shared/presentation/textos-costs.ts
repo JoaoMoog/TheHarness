@@ -178,7 +178,7 @@ export const costsTexts = {
     bySystem: 'Por sistema (tag de custo)',
     noTag: 'Recursos sem a tag',
     read: (when: string) => `Lido ${when}`,
-    inRoom: 'Ver o bloco na Sala',
+    inRoom: 'Ver o bloco no Dashboard',
   },
 
   how: {

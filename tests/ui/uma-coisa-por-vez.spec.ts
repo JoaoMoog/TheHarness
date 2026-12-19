@@ -28,18 +28,18 @@ const room = (page: Page) => page.locator('[data-one-thing]');
 
 async function openRoom(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
   await expect(room(page)).toBeVisible();
 }
 
 test.describe('uma coisa por vez', () => {
-  test('a Sala mostra só a tarefa atual; "Ver a Sala inteira" mostra o resto e volta', async ({ page }) => {
+  test('o Dashboard mostra só a tarefa atual; "Ver o Dashboard inteiro" mostra o resto e volta', async ({ page }) => {
     await openRoom(page);
     await expect(room(page).getByText('Limite do PIX por horário').first()).toBeVisible();
     await expect(room(page).getByText('Próximo passo').first()).toBeVisible();
     await expect(page.locator('[data-room-block]')).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Ver a Sala inteira' }).click();
+    await page.getByRole('button', { name: 'Ver o Dashboard inteiro' }).click();
     await expect(room(page)).toHaveCount(0);
     await page.getByRole('button', { name: 'Voltar para uma coisa por vez' }).click();
     await expect(room(page)).toBeVisible();
@@ -118,17 +118,17 @@ test.describe('uma coisa por vez', () => {
     await expect(list.getByRole('listitem').first().locator('.text-caption').first()).not.toBeEmpty();
   });
 
-  test('desligar em Ajustes traz a Sala de sempre', async ({ page }) => {
+  test('desligar em Ajustes traz o Dashboard de sempre', async ({ page }) => {
     await openRoom(page);
     await page.goto('/#ajustes');
     const toggle = page.getByRole('switch', { name: 'Uma coisa por vez' });
     await expect(toggle).toBeChecked();
     await toggle.click();
     await expect(toggle).not.toBeChecked();
-    await page.getByRole('navigation', { name: 'Lugares do app' }).first().getByRole('link', { name: /^Sala/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).first().getByRole('link', { name: /^Dashboard/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await expect(room(page)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Ver a Sala inteira' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Ver o Dashboard inteiro' })).toHaveCount(0);
   });
 
   test('no celular cabe sem rolar para o lado', async ({ page }) => {

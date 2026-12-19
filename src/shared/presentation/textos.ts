@@ -275,7 +275,7 @@ export const t = {
     intro: 'Algo nos dados desta tela fez ela falhar. O resto do app continua funcionando.',
     detail: 'O que deu errado (copie e mande para quem cuida do Maestro):',
     retry: 'Tentar de novo',
-    home: 'Ir para a Sala',
+    home: 'Ir para o Dashboard',
   },
 
   /** As páginas de uma lista longa. */
@@ -307,7 +307,7 @@ export const t = {
     advanced: 'Avançado',
     /** Os seis lugares do menu (Tarefas voltou na 0.77.0; Gestão de release juntou Entregas e Ambientes, e Pipelines ficou sozinho, na 0.114.0). */
     place: {
-      room: 'Sala',
+      room: 'Dashboard',
       tasks: 'Tarefas',
       schedule: 'Gestão de release',
       delivery: 'Pipelines',
@@ -317,7 +317,7 @@ export const t = {
     inside: (place: string) => `Partes de ${place}`,
     backToBrain: 'Cérebro',
     /** A aba da Sala dentro do lugar Sala: o nome inteiro, para não repetir "Sala" ao lado de "Sala". */
-    control: 'Sala de controle',
+    control: 'Dashboard',
     homeCount: (waiting: number, requests: number) =>
       [waiting > 0 ? plural(waiting, '1 coisa esperando você', `${waiting} coisas esperando você`) : null, requests > 0 ? plural(requests, '1 pedido novo', `${requests} pedidos novos`) : null]
         .filter(Boolean)
@@ -780,7 +780,7 @@ export const t = {
     focus: 'Fazer agora',
     focusNamed: (title: string) => `Fazer agora: ${title}`,
     isOn: 'Você está nesta tarefa agora.',
-    notOn: 'Não é a sua tarefa atual. "Fazer agora" troca para ela: o tempo passa a contar aqui e a Sala mostra o próximo passo dela.',
+    notOn: 'Não é a sua tarefa atual. "Fazer agora" troca para ela: o tempo passa a contar aqui e o Dashboard mostra o próximo passo dela.',
     open: 'Abrir tarefa',
     noNote: 'Ainda sem "onde parei".',
     whereStopped: (note: string) => `Onde parei: ${note}`,
@@ -940,7 +940,7 @@ export const t = {
       overdue: (day: string) => `O prazo era ${day}`,
     },
     detail: {
-      back: 'Sala de controle',
+      back: 'Dashboard',
       notFound: 'Esta tarefa não existe mais.',
       whereIStopped: 'Onde parei',
       stopped: {
@@ -1872,7 +1872,7 @@ export const t = {
       reconnect: 'Conectar de novo',
     },
     datadog: {
-      intro: 'O Maestro lê o Datadog, sem mudar nada lá: a saúde dos serviços e os erros vão para a Sala, um monitor em alerta vira erro em produção, e os agentes consultam logs, métricas e traces pelo MCP do Datadog.',
+      intro: 'O Maestro lê o Datadog, sem mudar nada lá: a saúde dos serviços e os erros vão para o Dashboard, um monitor em alerta vira erro em produção, e os agentes consultam logs, métricas e traces pelo MCP do Datadog.',
       url: 'Endereço do Datadog',
       urlHint: 'O que aparece no navegador quando você abre o Datadog, como https://suaempresa.datadoghq.com ou https://app.datadoghq.eu.',
       urlMissing: 'Cole o endereço do Datadog que você usa no navegador.',
@@ -1898,7 +1898,7 @@ export const t = {
       readOnly: 'O app só lê o Datadog. Os agentes só usam as ferramentas de leitura.',
       how: [
         'A cada 5 minutos, o Maestro lê os monitores e conta os erros nos logs de cada serviço.',
-        'A Sala mostra os serviços que pedem atenção primeiro, com os erros da última hora.',
+        'O Dashboard mostra os serviços que pedem atenção primeiro, com os erros da última hora.',
         'Um monitor que entra em alerta aparece em "Erros em produção" e pode virar card de bug.',
         'Os agentes de bug e de correção consultam o Datadog sozinhos enquanto investigam.',
       ],
@@ -2640,7 +2640,7 @@ export const t = {
       DATADOG_API_KEY: 'Chave de API do Datadog',
       DATADOG_APP_KEY: 'Chave de aplicativo do Datadog',
       DATADOG_AMBIENTE: 'Datadog: ambiente olhado',
-      DATADOG_SERVICOS: 'Datadog: serviços na Sala',
+      DATADOG_SERVICOS: 'Datadog: serviços no Dashboard',
       DATADOG_MONITORES: 'Datadog: filtro dos monitores',
       IA_LOCAL_MODELO: 'Modelo do jardineiro',
       IA_LOCAL_BUSCA: 'Modelo da busca por sentido',
@@ -2661,7 +2661,7 @@ export const t = {
       REVISAO_IA:
         'Antes de um pull request de subida juntar, a IA lê o que ele muda e comenta no Azure DevOps. "bloquear" segura o pull request quando ela acha um problema sério (você decide se sobe mesmo assim); "avisar" só comenta; "desligada" não revisa.',
       RESUMO_IA:
-        'Na Sala, as novidades desde a sua última visita. "ligado" (padrão): a IA resume em duas frases, diz por onde começar e explica o que mudou no texto de um card; só títulos e textos de cards vão para ela, nunca código. "desligado": a lista aparece do mesmo jeito, na ordem do app.',
+        'No Dashboard, as novidades desde a sua última visita. "ligado" (padrão): a IA resume em duas frases, diz por onde começar e explica o que mudou no texto de um card; só títulos e textos de cards vão para ela, nunca código. "desligado": a lista aparece do mesmo jeito, na ordem do app.',
       IA_ORCAMENTO_MES: 'Quanto a IA (o Copilot) pode gastar por mês, em dólares. Perto de acabar, ou no ritmo de passar, vira aviso no sino. 0: sem orçamento.',
       MODELO_BASICO:
         'O modelo do agente que lê as mensagens do Teams e decide se são pedidos. "basico" (padrão): o do nível do organizador na tela Agentes (Econômico, o mais barato da lista do Copilot, se você não trocou); sem a lista ainda, "auto". Só para fixar o ID de um modelo do Copilot.',
@@ -2689,10 +2689,10 @@ export const t = {
       DATADOG_API_KEY: 'Só se a sua conta ainda não tiver tokens pessoais: a chave de API, junto com a chave de aplicativo.',
       DATADOG_APP_KEY: 'Só se a sua conta ainda não tiver tokens pessoais: a chave de aplicativo, junto com a chave de API.',
       DATADOG_AMBIENTE: 'A etiqueta env dos serviços de produção, como prod ou production. Vazio: todos os ambientes.',
-      DATADOG_SERVICOS: 'Só estes serviços aparecem na Sala, separados por vírgula. Vazio: todos os que os monitores e os logs mostram.',
+      DATADOG_SERVICOS: 'Só estes serviços aparecem no Dashboard, separados por vírgula. Vazio: todos os que os monitores e os logs mostram.',
       DATADOG_MONITORES: 'Só os monitores que batem com este filtro, como na tela Manage Monitors do Datadog (ex.: team:pagamentos). Vazio: todos.',
       PRODUCAO_ERRO_CARD:
-        'Quando um alarme de produção (os de SAUDE_ALARMES) ou um monitor do Datadog em alerta dispara. "propor" (padrão): aparece na Sala com os erros dos logs e a provável causa, e vira card de bug com um clique. "fazer": o Maestro cria a tarefa, o card de bug e chama o agente de bug sozinho. "desligado": não olha.',
+        'Quando um alarme de produção (os de SAUDE_ALARMES) ou um monitor do Datadog em alerta dispara. "propor" (padrão): aparece no Dashboard com os erros dos logs e a provável causa, e vira card de bug com um clique. "fazer": o Maestro cria a tarefa, o card de bug e chama o agente de bug sozinho. "desligado": não olha.',
       INCIDENTE_STATUS_MIN: 'Na sala de guerra de um incidente, de quantos em quantos minutos o Maestro lembra de mandar a mensagem de status para o time. Padrão: 30.',
       BANCO_VOLTA: 'Quando uma Subida leva script de banco. "exigir" (padrão): o pull request para produção só entra quando cada script tiver o script que o desfaz (no repositório, pela ferramenta ou escrito no "O que sobe"). "avisar": só mostra o que falta.',
       AWS_CUSTO_TAG: 'A tag de custo da AWS que diz o sistema de cada recurso (ex.: sistema). Ela precisa estar ativada como tag de alocação de custo no Billing. Vazia: o custo por sistema fica desligado.',
@@ -3523,7 +3523,7 @@ export const t = {
     title: 'Ajustes',
     appearance: 'Aparência',
     theme: { system: 'Do computador', light: 'Claro', dark: 'Escuro' },
-    themeHint: 'O escuro é o da Sala de controle e o padrão do app. Do computador segue o tema claro ou escuro do Windows.',
+    themeHint: 'O escuro é o do Dashboard e o padrão do app. Do computador segue o tema claro ou escuro do Windows.',
     capture: 'Atalho para anotar pedido',
     captureHint: 'Com o app instalado, funciona de qualquer janela.',
     startup: 'Iniciar com o Windows',

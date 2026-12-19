@@ -18,8 +18,8 @@ import { VARIABLES, variablesOf } from '../../src/shared/domain/connections/vari
 import { t } from '../../src/shared/presentation/textos';
 
 describe('o menu com 5 lugares', () => {
-  it('tem cinco lugares: Sala, Tarefas (0.77.0), Entregas, Inteligência e Ajustes (a Hoje saiu)', () => {
-    expect(PLACES.map((place) => t.nav.place[place.id])).toEqual(['Sala', 'Tarefas', 'Gestão de release', 'Pipelines', 'Inteligência', 'Ajustes']);
+  it('tem cinco lugares: Dashboard, Tarefas (0.77.0), Entregas, Inteligência e Ajustes (a Hoje saiu)', () => {
+    expect(PLACES.map((place) => t.nav.place[place.id])).toEqual(['Dashboard', 'Tarefas', 'Gestão de release', 'Pipelines', 'Inteligência', 'Ajustes']);
   });
 
   it('cada tela fica num lugar: a tarefa em Tarefas, as Conexões em Ajustes', () => {
@@ -140,7 +140,7 @@ describe('Ajustes em perguntas', () => {
   });
 });
 
-describe('Sala do meu jeito', () => {
+describe('Dashboard do meu jeito', () => {
   it('a Completa mostra tudo; a Simples, só o que precisa de mim, as tarefas e os erros em produção (0.61.0)', () => {
     const all = ['top', 'side', 'main'].flatMap((column) => visibleBlocks(COMPLETE_LAYOUT, column as 'top'));
     expect(new Set(all)).toEqual(new Set(ROOM_BLOCKS));
@@ -179,7 +179,7 @@ describe('Sala do meu jeito', () => {
     expect(visibleBlocks(back, 'main')).toEqual(['awsCost']);
   });
 
-  it('Sala como painel (0.115.0): a esquerda é dos ambientes e do time, sem Minhas tarefas, e só os fixos não recolhem', () => {
+  it('Dashboard como painel (0.115.0): a esquerda é dos ambientes e do time, sem Minhas tarefas, e só os fixos não recolhem', () => {
     expect(visibleBlocks(COMPLETE_LAYOUT, 'side')).toEqual(['team']);
     // A Saúde por repositório saiu na 0.109.0.
     // Os serviços no Datadog viraram um indicador no alto na 0.119.0.

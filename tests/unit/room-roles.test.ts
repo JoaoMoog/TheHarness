@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BLOCK_COLUMN, ROOM_BLOCKS, normalizeLayout, toggleBlock, visibleBlocks } from '../../src/shared/domain/control/layout';
 import { ROOM_ROLES, layoutForRole, matchesRole, roleBlocks } from '../../src/shared/domain/control/roles';
 
-describe('Sala por papel', () => {
-  it('o dev fica com a Sala Completa', () => {
+describe('Dashboard por papel', () => {
+  it('o dev fica com o Dashboard Completa', () => {
     const layout = layoutForRole('dev');
     expect(layout.mode).toBe('complete');
     expect(matchesRole(layout)).toBe(true);

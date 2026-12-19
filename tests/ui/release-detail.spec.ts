@@ -34,7 +34,7 @@ test.describe('o que sobe na Subida agendada', () => {
     await expect(back.getByText('Volta sugerida pela IA, conferida por você')).toBeVisible();
   });
 
-  test('pela Sala: cards, repositórios, pacotes, scripts de banco, commits, risco e notas', async ({ page }) => {
+  test('pelo Dashboard: cards, repositórios, pacotes, scripts de banco, commits, risco e notas', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(String(error)));
     await scheduleRelease(page);

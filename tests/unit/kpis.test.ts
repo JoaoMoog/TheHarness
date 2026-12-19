@@ -4,7 +4,7 @@ import { daySentence } from '@shared/domain/control/day-sentence';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
 
 /** Os indicadores do alto da Sala (0.109.0): os mesmos números que a frase do dia contava, agora um por coisa. */
-describe('indicadores da Sala', () => {
+describe('indicadores do Dashboard', () => {
   const now = new Date('2026-12-18T14:00:00-03:00');
   const sample = buildSampleSnapshot(now);
 

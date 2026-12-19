@@ -14,10 +14,10 @@ test.describe('a primeira vez', () => {
   test('sem conexão: menu na lateral, os Primeiros passos e a tarefa de agora, e nenhum bloco vazio', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1200 });
     await page.goto('/?dados=locais');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 
     // O menu fica à esquerda, com a Sala marcada; a faixa de abas do alto não existe mais.
-    const sala = places(page).getByRole('link', { name: /^Sala/ });
+    const sala = places(page).getByRole('link', { name: /^Dashboard/ });
     await expect(sala).toHaveAttribute('aria-current', 'page');
     const box = await places(page).boundingBox();
     expect(box!.x).toBeLessThan(40);
@@ -42,7 +42,7 @@ test.describe('a primeira vez', () => {
 
   test('com tudo conectado, começa no Simples: sem os números e sem o Fluxo ao vivo', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await expect(page.getByTestId('setup-banner')).toHaveCount(0);
     await expect(page.locator('[data-tour="stats"]')).toHaveCount(0);
   });

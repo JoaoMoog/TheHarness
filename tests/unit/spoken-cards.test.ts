@@ -126,7 +126,7 @@ describe('os pais possíveis', () => {
   });
 });
 
-describe('pedir um card pela Sala ou pela conversa', () => {
+describe('pedir um card pelo Dashboard ou pela conversa', () => {
   const snapshot = buildSampleSnapshot(NOW);
   it('"registra uma atividade..." e "cria um card de..." pedem o rascunho; com número de card, não', () => {
     expect(parseCommand('registra uma atividade para mim de criação de aprovação', snapshot, NOW)).toEqual({

@@ -127,7 +127,7 @@ describe('os avisos de homologação', () => {
     expect(noticeForTask(snapshot, task, new Date(new Date(sample!.start).getTime() + 60_000))).toBe(sample);
   });
 
-  it('aparece na linha do tempo da Sala, na raia de homologação', () => {
+  it('aparece na linha do tempo do Dashboard, na raia de homologação', () => {
     const snapshot = buildSampleSnapshot(NOW);
     const tomorrow = buildTimeline(snapshot, NOW, null, 'day', 1);
     expect(tomorrow.marks.filter((mark) => mark.lane === 'notices')).toHaveLength(1);

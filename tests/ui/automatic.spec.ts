@@ -29,7 +29,7 @@ test('ligado em Ajustes, um pedido escrito é entendido sozinho, vira card com u
   await automatic.click();
   await expect(automatic).toBeChecked();
 
-  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Dashboard/ }).click();
   const box = await openNote(page);
   await box.fill('O extrato em PDF precisa mostrar o CNPJ no cabeçalho.');
   await box.press('Enter');
@@ -60,8 +60,8 @@ test('ligado em Ajustes, um pedido escrito é entendido sozinho, vira card com u
 test('com o Azure ligado, o aviso de um pedido entendido oferece o card, não uma tarefa só daqui; fechar o rascunho não cria nada', async ({ page }) => {
   await page.goto('/#ajustes');
   await page.getByRole('switch', { name: 'Automático' }).click();
-  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Dashboard/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
   const box = await openNote(page);
   await box.fill('No extrato em PDF, o total precisa vir em negrito.');
   await box.press('Enter');
@@ -84,7 +84,7 @@ test('com o Azure ligado, o aviso de um pedido entendido oferece o card, não um
 test('um pedido escrito com o Automático ligado recebe o mesmo aviso, não só "guardado"', async ({ page }) => {
   await page.goto('/#ajustes');
   await page.getByRole('switch', { name: 'Automático' }).click();
-  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+  await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Dashboard/ }).click();
   const box = await openNote(page);
   await box.fill('Obrigado!');
   await box.press('Enter');

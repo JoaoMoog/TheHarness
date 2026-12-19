@@ -15,7 +15,7 @@ async function clockAt(page: Page, iso: string): Promise<void> {
 
 const agora = (page: Page) => page.getByRole('region', { name: 'Agora' });
 
-test.describe('a Sala mais simples', () => {
+test.describe('o Dashboard mais simples', () => {
   test('"Agora" mostra uma coisa grande, com o botão que resolve; "Depois" passa para a próxima e dá para trazer de volta', async ({ page }) => {
     await page.goto('/');
     const card = agora(page);
@@ -29,7 +29,7 @@ test.describe('a Sala mais simples', () => {
     await expect(page.locator('[data-tour="stats"]')).toHaveCount(0);
   });
 
-  test('de manhã a daily não entra mais no "Agora" (0.86.0); a Sala não troca blocos de lugar pela hora (0.64.0)', async ({ page }) => {
+  test('de manhã a daily não entra mais no "Agora" (0.86.0); o Dashboard não troca blocos de lugar pela hora (0.64.0)', async ({ page }) => {
     await clockAt(page, '2026-11-25T12:30:00Z'); // 9:30 em Brasília
     await page.goto('/');
     await expect(agora(page)).toBeVisible();
@@ -42,7 +42,7 @@ test.describe('a Sala mais simples', () => {
     await expect(page.getByText('Para depois', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
     const seeing = page.getByRole('dialog', { name: 'O que eu vejo' });
-    await seeing.getByRole('button', { name: 'Como a Sala se comporta' }).click();
+    await seeing.getByRole('button', { name: 'Como o Dashboard se comporta' }).click();
     await expect(seeing.getByRole('switch', { name: 'Acompanhar o momento do dia' })).toHaveCount(0);
   });
 
@@ -57,7 +57,7 @@ test.describe('a Sala mais simples', () => {
     // Em "O que eu vejo" (Como a Sala se comporta), dá para mostrar sempre todos os blocos.
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
     const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
-    await dialog.getByRole('button', { name: 'Como a Sala se comporta' }).click();
+    await dialog.getByRole('button', { name: 'Como o Dashboard se comporta' }).click();
     await dialog.getByRole('switch', { name: 'Esconder o que não tem nada a dizer' }).click();
     await dialog.getByRole('button', { name: 'Pronto' }).click();
     await page.reload();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK_MIN_HEIGHT, BLOCK_MIN_WIDTH, BLOCK_STEP, clampBlockSize, isCustomSize, parseBlockSize, serializeBlockSize, stepBlockSize } from '@shared/domain/control/block-size';
 
-describe('tamanho dos blocos da Sala', () => {
+describe('tamanho dos blocos do Dashboard', () => {
   it('lê o guardado e descarta o que não é número', () => {
     expect(parseBlockSize(null)).toEqual({});
     expect(parseBlockSize('isso não é json')).toEqual({});

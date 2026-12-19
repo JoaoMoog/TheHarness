@@ -9,13 +9,13 @@ import type { AppFunctionId } from '../domain/settings/functions';
 export const functionsTexts = {
   title: 'Funções',
   intro:
-    'Esconda o que você não usa. A função some do menu, da Sala e do passeio; nada é apagado, e ao ligar de novo tudo volta como estava. Vale só para este computador.',
+    'Esconda o que você não usa. A função some do menu, do Dashboard e do passeio; nada é apagado, e ao ligar de novo tudo volta como estava. Vale só para este computador.',
   shown: (count: number, total: number) => `${count} de ${total} ligadas`,
   showAll: 'Ligar todas',
-  groups: { screens: 'Telas', room: 'Blocos da Sala', other: 'Outras' },
+  groups: { screens: 'Telas', room: 'Blocos do Dashboard', other: 'Outras' },
   toggle: (name: string) => `Mostrar ${name}`,
   hiddenNow: 'Escondida',
-  where: { screens: 'Some do menu e da busca.', room: 'Some da Sala e do passeio.' },
+  where: { screens: 'Some do menu e da busca.', room: 'Some do Dashboard e do passeio.' },
   done: (name: string, shown: boolean) => (shown ? `${name} voltou.` : `${name} foi escondida. Dá para ligar de novo em "O que eu vejo".`),
   names: {
     plan: 'Plano da semana',
@@ -30,15 +30,15 @@ export const functionsTexts = {
     voice: 'Voz (falar em vez de digitar)',
   } satisfies Record<AppFunctionId, string>,
   does: {
-    plan: 'Quem faz o quê na semana, na Sala.',
+    plan: 'Quem faz o quê na semana, no Dashboard.',
     brain: 'O que a IA sabe dos sistemas, em Inteligência. Esconde também o Primeiro dia.',
     firstDay: 'O guia de quem chega no time, dentro do Cérebro.',
-    costs: 'Quanto a IA e a AWS custam, em Inteligência, e o custo da AWS na Sala.',
+    costs: 'Quanto a IA e a AWS custam, em Inteligência, e o custo da AWS no Dashboard.',
     quality: 'O que falta antes da homologação, gargalos e bugs que voltaram, em Inteligência.',
     environments: 'O que está em cada ambiente, em Entregas.',
-    incidents: 'O aviso de erro em produção no alto da Sala.',
-    datadog: 'O indicador dos serviços no Datadog, no alto da Sala.',
-    team: 'As branches dos colegas, na coluna da Sala.',
+    incidents: 'O aviso de erro em produção no alto do Dashboard.',
+    datadog: 'O indicador dos serviços no Datadog, no alto do Dashboard.',
+    team: 'As branches dos colegas, na coluna do Dashboard.',
     voice: 'O botão de microfone nas caixas de texto.',
   } satisfies Record<AppFunctionId, string>,
   group: {

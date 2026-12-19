@@ -198,7 +198,7 @@ export async function goToRoom(window: Page): Promise<void> {
   await window.evaluate(() => {
     location.hash = 'sala';
   });
-  await expect(window.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+  await expect(window.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 }
 
 /** A lista de "Minhas tarefas" na Sala: as tarefas em árvore e os pedidos soltos no fim. */

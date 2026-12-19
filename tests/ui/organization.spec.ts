@@ -9,9 +9,9 @@ import { showMoreOptions, showQuietBlocks } from './tabs';
 const nav = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Lugares do app' });
 
 test.describe('o menu com seis lugares', () => {
-  test('mostra Sala, Tarefas, Gestão de release, Pipelines, Inteligência e Ajustes, e cada um tem as abas dele', async ({ page }) => {
+  test('mostra Dashboard, Tarefas, Gestão de release, Pipelines, Inteligência e Ajustes, e cada um tem as abas dele', async ({ page }) => {
     await page.goto('/#sala');
-    await expect(nav(page).getByRole('link')).toHaveText([/^Sala/, 'Tarefas', 'Gestão de release', 'Pipelines', 'Inteligência', 'Ajustes']);
+    await expect(nav(page).getByRole('link')).toHaveText([/^Dashboard/, 'Tarefas', 'Gestão de release', 'Pipelines', 'Inteligência', 'Ajustes']);
 
     await nav(page).getByRole('link', { name: 'Inteligência' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
@@ -31,9 +31,9 @@ test.describe('o menu com seis lugares', () => {
     await expect(settings.getByRole('link', { name: 'Geral' })).toHaveAttribute('aria-current', 'page');
 
     // A Sala é uma tela só: o Plano da semana abre num modal, por "Mais ações".
-    await nav(page).getByRole('link', { name: /^Sala/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Partes de Sala' })).toHaveCount(0);
+    await nav(page).getByRole('link', { name: /^Dashboard/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Partes de Dashboard' })).toHaveCount(0);
     await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Mais ações' }).click();
     await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: 'Plano da semana' }).click();
     await expect(page.getByRole('dialog', { name: 'Plano da semana' })).toBeVisible();
@@ -51,9 +51,9 @@ test.describe('o menu com seis lugares', () => {
       ['#inteligencia', 'Agentes', 'Inteligência'],
       ['#conexoes', 'Conexões', 'Ajustes'],
       // A Hoje e o lugar "Trabalho" saíram: os endereços deles levam à Sala. Uma tarefa fica em Tarefas (0.77.0).
-      ['#hoje', 'Sala de controle', /^Sala/],
-      ['#trabalho', 'Sala de controle', /^Sala/],
-      ['#visao-geral', 'Sala de controle', /^Sala/],
+      ['#hoje', 'Dashboard', /^Dashboard/],
+      ['#trabalho', 'Dashboard', /^Dashboard/],
+      ['#visao-geral', 'Dashboard', /^Dashboard/],
       ['#tarefas', 'Tarefas', 'Tarefas'],
       ['#tarefa-4521', 'Limite do PIX por horário', 'Tarefas'],
     ] as const) {
@@ -108,9 +108,9 @@ test.describe('Ajustes em perguntas', () => {
 });
 
 test.describe('O que eu vejo (0.36.0)', () => {
-  test('a Sala não tem mais modos: um botão abre "O que eu vejo", e o que se desliga fica guardado', async ({ page }) => {
+  test('o Dashboard não tem mais modos: um botão abre "O que eu vejo", e o que se desliga fica guardado', async ({ page }) => {
     await page.goto('/#sala');
-    await expect(page.getByRole('group', { name: 'Jeito da Sala' })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Jeito do Dashboard' })).toHaveCount(0);
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
     const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
     // Os serviços no Datadog viraram indicador (0.119.0): o bloco para desligar aqui é o custo da AWS.
@@ -174,15 +174,15 @@ test.describe('O que eu vejo (0.36.0)', () => {
     await expect(page.locator('[data-room-left]').getByRole('heading', { name: 'O time', exact: true })).toBeVisible();
   });
 
-  test('na primeira vez, "Qual é o seu perfil?" monta a Sala; "Agora não" deixa tudo', async ({ page }) => {
+  test('na primeira vez, "Qual é o seu perfil?" monta o Dashboard; "Agora não" deixa tudo', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('maestro-lembrar:perguntar-papel', '1'));
     await page.goto('/#sala');
     const ask = page.getByRole('region', { name: 'Qual é o seu perfil: Analista ou Líder?' });
     await expect(ask).toBeVisible();
     await ask.getByRole('button', { name: /^Líder/ }).click();
-    await expect(page.getByRole('status').first()).toContainText('a Sala agora é a do líder');
+    await expect(page.getByRole('status').first()).toContainText('o Dashboard agora é o do líder');
     await expect(ask).toHaveCount(0);
-    await expect(page.getByText('Sala do líder')).toBeVisible();
+    await expect(page.getByText('Dashboard do líder')).toBeVisible();
     await page.reload();
     await expect(page.getByRole('region', { name: 'Qual é o seu perfil: Analista ou Líder?' })).toHaveCount(0);
   });

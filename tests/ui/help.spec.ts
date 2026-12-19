@@ -4,7 +4,7 @@ import { openSideTab, showQuietBlocks } from './tabs';
 /** "O que é isso?" em cada bloco, o glossário, as telas vazias que ensinam e as novidades da versão. */
 
 test.describe('a ajuda de cada bloco', () => {
-  test('o "?" de um bloco da Sala explica o bloco e leva à palavra no glossário', async ({ page }) => {
+  test('o "?" de um bloco do Dashboard explica o bloco e leva à palavra no glossário', async ({ page }) => {
     await page.goto('/');
     await showQuietBlocks(page);
     for (const block of ['Agora e Precisa de mim']) {
@@ -49,7 +49,7 @@ test.describe('a ajuda de cada bloco', () => {
 });
 
 test.describe('telas vazias que ensinam', () => {
-  test('sem nada conectado, a Sala diz uma vez o que falta e cada bloco diz o que apareceria ali', async ({ page }) => {
+  test('sem nada conectado, o Dashboard diz uma vez o que falta e cada bloco diz o que apareceria ali', async ({ page }) => {
     await page.goto('/?dados=locais');
     const banner = page.getByTestId('setup-banner');
     // Os primeiros passos, no lugar de cada bloco vazio dizer "conecte" (0.46.0).
@@ -78,7 +78,7 @@ test.describe('telas vazias que ensinam', () => {
 
   test('com tudo conectado, não há aviso de conexão', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await expect(page.getByTestId('setup-banner')).toHaveCount(0);
     await expect(page.locator('[data-empty="connect"]')).toHaveCount(0);
   });
@@ -108,7 +108,7 @@ test.describe('novidades desta versão', () => {
     await expect(news).toBeHidden();
 
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await page.waitForTimeout(2_000);
     await expect(news).toBeHidden();
   });
@@ -145,7 +145,7 @@ test.describe('novidades desta versão', () => {
 
   test('não abre sozinha para os testes de tela', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await page.waitForTimeout(2_000);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });

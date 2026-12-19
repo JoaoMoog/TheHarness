@@ -33,7 +33,7 @@ test.describe('resolver com o agente', () => {
     await expect(page.getByText(/começou a partir da branch escolhida/)).toBeVisible();
   });
 
-  test('com pendência: espera alguém, o card vai para "Para aprovar" e a Sala mostra "Antes de começar"', async ({ page }) => {
+  test('com pendência: espera alguém, o card vai para "Para aprovar" e o Dashboard mostra "Antes de começar"', async ({ page }) => {
     const ask = await openOnTasks(page, '4498');
     await ask.getByText('Outra', { exact: true }).click();
     await ask.getByRole('combobox', { name: 'De qual branch o agente parte?' }).fill('release/2.3');
@@ -68,7 +68,7 @@ test.describe('resolver com o agente', () => {
     await expect(page.getByRole('main').getByText('O desconto não vale para boleto vencido, só para boleto em dia.').first()).toBeVisible();
   });
 
-  test('"Tirar pendência" tira da Sala sem começar', async ({ page }) => {
+  test('"Tirar pendência" tira do Dashboard sem começar', async ({ page }) => {
     const ask = await openOnTasks(page, '4498');
     await ask.getByText('Sim, esperar antes', { exact: true }).click();
     await ask.getByRole('button', { name: 'Deixar pendente' }).click();
@@ -77,7 +77,7 @@ test.describe('resolver com o agente', () => {
     await ask.getByLabel('O que falta').fill('Falta o layout da tela');
     await ask.getByRole('checkbox', { name: /Pôr o card em/ }).uncheck();
     await ask.getByRole('button', { name: 'Deixar pendente' }).click();
-    await expect(page.getByText('Pendência guardada. Ela aparece na Sala, em "Antes de começar".')).toBeVisible();
+    await expect(page.getByText('Pendência guardada. Ela aparece no Dashboard, em "Antes de começar".')).toBeVisible();
 
     await page.evaluate(() => localStorage.setItem('maestro-lembrar:sala-inteira', '0'));
     await page.goto('/#sala');

@@ -58,10 +58,10 @@ test.describe('IA que pensa antes e ver o tempo', () => {
     await expect(dialog).toHaveCount(0);
   });
 
-  test('a máquina do tempo mostra a Sala de ontem, só leitura, e volta para agora', async ({ page }) => {
+  test('a máquina do tempo mostra o Dashboard de ontem, só leitura, e volta para agora', async ({ page }) => {
     await page.goto('/');
     await openMoreActions(page);
-    await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: 'Ver como estava a Sala' }).click();
+    await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: 'Ver como estava o Dashboard' }).click();
     const dialog = page.getByRole('dialog', { name: 'Máquina do tempo' });
     await expect(dialog.locator('[data-time-banner]')).toContainText('Você está vendo hoje');
     await dialog.getByRole('button', { name: 'Dia anterior' }).click();

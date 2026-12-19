@@ -397,7 +397,7 @@ function host(datadog: DatadogService, values: Record<string, string> = {}, conn
 }
 
 describe('o Datadog no motor', () => {
-  it('a leitura põe na Sala a saúde de cada serviço, com os erros desta hora e da anterior', async () => {
+  it('a leitura põe no Dashboard a saúde de cada serviço, com os erros desta hora e da anterior', async () => {
     const datadog = fakeService();
     const h = host(datadog);
     await datadogActions(h).refreshDatadog();

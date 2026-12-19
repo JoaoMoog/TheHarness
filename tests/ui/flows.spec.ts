@@ -86,7 +86,7 @@ test.describe('pedidos', () => {
 
   test('colar sem nenhum campo com foco abre a janela já preenchida', async ({ page }) => {
     await page.goto('/#sala');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await paste(page.locator('body'), FROM_TEAMS);
 
     const dialog = page.getByRole('dialog', { name: 'Novo pedido ou card' });
@@ -101,7 +101,7 @@ test.describe('pedidos', () => {
 
   test('o atalho abre a janela, e o texto é tudo o que ela pede', async ({ page }) => {
     await page.goto('/#sala');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await page.keyboard.press('Control+Alt+a');
 
     const dialog = page.getByRole('dialog', { name: 'Novo pedido ou card' });
@@ -209,7 +209,7 @@ test.describe('pedidos', () => {
     await expect(dialog).toContainText('Lixeira do projeto');
     await dialog.getByRole('button', { name: 'Excluir a tarefa e o card #4498' }).click();
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await expect(page.getByRole('status')).toContainText('O card #4498 foi para a Lixeira do Azure DevOps.');
     await expect((await gotoTasks(page)).getByRole('link', { name: /^Abrir a tarefa: #4498 / })).toHaveCount(0);
   });
@@ -302,7 +302,7 @@ test.describe('começar uma tarefa', () => {
     await expect(page.getByText('bugfix/5133-filtro')).toBeVisible();
 
     // Começada, ela vira a tarefa atual na Sala de uma coisa por vez.
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Dashboard/ }).click();
     await page.getByRole('button', { name: 'Voltar para uma coisa por vez' }).click();
     await expect(page.getByRole('region', { name: /^Você está em: .*Filtro por centro de custo/ })).toBeVisible();
   });
@@ -361,7 +361,7 @@ test.describe('começar uma tarefa', () => {
     await expect(page.getByText('“Subi para homologação. Falta avisar a Marina.”')).toBeVisible();
     await expect(page.getByText('rascunho', { exact: true })).toHaveCount(0);
 
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Dashboard/ }).click();
     await page.getByRole('button', { name: 'Voltar para uma coisa por vez' }).click();
     await expect(page.getByRole('region', { name: /^Você está em/ })).toContainText('Subi para homologação. Falta avisar a Marina.');
 
@@ -741,7 +741,7 @@ test.describe('configuração', () => {
     await expect(page.getByText('Ctrl + Alt + J', { exact: true })).toBeVisible();
 
     // O atalho novo abre o "Novo pedido ou card".
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Dashboard/ }).click();
     await page.keyboard.press('Control+Alt+j');
     await expect(page.getByRole('dialog', { name: 'Novo pedido ou card' })).toBeVisible();
   });
@@ -754,7 +754,7 @@ test.describe('configuração', () => {
     await page.getByRole('button', { name: 'Aumentar' }).click();
     await expect(page.locator('output')).toHaveText('4');
 
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Dashboard/ }).click();
     await expect((await openMyTasks(page)).locator('[data-kpi="board"]')).not.toContainText('acima do limite');
   });
 });

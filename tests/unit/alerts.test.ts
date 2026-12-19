@@ -76,8 +76,8 @@ describe('a caixa de avisos', () => {
   });
 });
 
-describe('os alertas da Sala na caixa', () => {
-  it('cada alerta da Sala vira um aviso com o mesmo texto e para onde levar', () => {
+describe('os alertas do Dashboard na caixa', () => {
+  it('cada alerta do Dashboard vira um aviso com o mesmo texto e para onde levar', () => {
     const drafts = roomAlerts(buildSampleSnapshot(NOW), NOW);
     expect(drafts.length).toBeGreaterThan(3);
     expect(new Set(drafts.map((draft) => draft.key)).size).toBe(drafts.length);
@@ -86,7 +86,7 @@ describe('os alertas da Sala na caixa', () => {
     expect(drafts.some((draft) => draft.group === 'reviews' && draft.target?.kind === 'review')).toBe(true);
   });
 
-  it('começa com o que a Sala já mostra, visto; só o que aparece depois é novo', () => {
+  it('começa com o que o Dashboard já mostra, visto; só o que aparece depois é novo', () => {
     const start = seedAlerts({ ...buildSampleSnapshot(NOW), alerts: undefined }, context());
     expect(start.alerts!.length).toBeGreaterThan(0);
     expect(unreadAlerts(start)).toHaveLength(0);

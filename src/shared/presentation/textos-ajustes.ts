@@ -92,9 +92,9 @@ export const questionTexts = {
 
 export const roomLayoutTexts = {
   open: 'Personalizar',
-  title: 'Sala do meu jeito',
-  intro: 'Escolha o que aparece na Sala e em que ordem. Fica guardado neste computador.',
-  mode: 'Jeito da Sala',
+  title: 'Dashboard do meu jeito',
+  intro: 'Escolha o que aparece no Dashboard e em que ordem. Fica guardado neste computador.',
+  mode: 'Jeito do Dashboard',
   modes: {
     simple: 'Simples',
     complete: 'Completa',
@@ -102,7 +102,7 @@ export const roomLayoutTexts = {
   } satisfies Record<RoomMode, string>,
   modeHint: {
     simple: 'Só suas tarefas, os pedidos e as próximas Subidas.',
-    complete: 'Tudo o que a Sala sabe mostrar.',
+    complete: 'Tudo o que o Dashboard sabe mostrar.',
     custom: 'Os blocos que você escolheu, na ordem que você deixou.',
   } satisfies Record<RoomMode, string>,
   column: { top: 'No topo', side: 'Na coluna da esquerda', main: 'Na área principal' },

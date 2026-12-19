@@ -3,13 +3,13 @@ import { gotoTasks, openMoreActions, openOneThing, openSchedule, showQuietBlocks
 
 /** A Sala de controle: a tela inicial, com tudo numa tela só. */
 
-test.describe('a Sala de controle', () => {
+test.describe('o Dashboard', () => {
   test('é a tela inicial e mostra as ações e cada parte da tela', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(String(error)));
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Dashboard/ })).toHaveAttribute('aria-current', 'page');
 
     const actions = page.getByRole('group', { name: 'Ações rápidas' });
     // Duas ações à vista e a busca; o resto (Agendar Subida inclusive) em "Mais ações".
@@ -41,7 +41,7 @@ test.describe('a Sala de controle', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a Sala inteira cabe numa tela, sem rolar a página: cada coluna rola por dentro (0.110.0)', async ({ page }) => {
+  test('o Dashboard inteiro cabe numa tela, sem rolar a página: cada coluna rola por dentro (0.110.0)', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('[data-kpi-row]')).toBeVisible();
     const main = page.getByRole('main');
@@ -104,7 +104,7 @@ test.describe('a Sala de controle', () => {
   test('a busca recebe ordens: "sobe o #4467 amanhã 10h" abre o agendamento', async ({ page }) => {
     await page.goto('/');
     // O atalho só vale com a Sala na tela: antes disso, a tecla se perde.
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await (await openAsk(page)).fill('sobe o #4467 amanhã 10h');
     await expect(page.getByRole('option', { name: /Agendar Subida de #4467, amanhã 10:00/ })).toBeVisible();
     await page.keyboard.press('Enter');

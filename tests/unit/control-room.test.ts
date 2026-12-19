@@ -20,7 +20,7 @@ function withRelease(snapshot: Snapshot, release: Partial<Release> & Pick<Releas
   return { ...snapshot, releases: [full, ...(snapshot.releases ?? [])] };
 }
 
-describe('a Sala de controle: os números do alto', () => {
+describe('o Dashboard: os números do alto', () => {
   it('conta o que precisa da pessoa, as tarefas abertas, as pipelines e os PRs', () => {
     const stats = roomStats(sample(), NOW, null);
     expect(stats.attention.count).toBeGreaterThan(0);

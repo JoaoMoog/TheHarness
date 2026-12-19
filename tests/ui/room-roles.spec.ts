@@ -3,13 +3,13 @@ import { expect, test } from '@playwright/test';
 
 /** Sala por perfil (Analista ou Líder) e o kit para o time. */
 
-test('só há os perfis Analista e Líder; escolher Líder monta a Sala do líder, com o time', async ({ page }) => {
+test('só há os perfis Analista e Líder; escolher Líder monta o Dashboard do líder, com o time', async ({ page }) => {
   await page.goto('/#ajustes-funcoes');
-  const panel = page.getByRole('group', { name: 'Sala pronta por perfil' });
+  const panel = page.getByRole('group', { name: 'Dashboard pronto por perfil' });
   await expect(panel.getByRole('radio')).toHaveCount(2);
   await expect(panel.getByRole('radio', { name: 'Analista' })).toBeVisible();
   await panel.getByRole('radio', { name: 'Líder' }).check();
-  await expect(page.getByText('Sala do líder').first()).toBeVisible();
+  await expect(page.getByText('Dashboard do líder').first()).toBeVisible();
 
   // Mexer num bloco deixa a Sala "ajustada", sem perder o perfil.
   await page.goto('/#sala');
@@ -17,10 +17,10 @@ test('só há os perfis Analista e Líder; escolher Líder monta a Sala do líde
   const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
   await expect(dialog.getByRole('radio', { name: 'Líder' })).toBeChecked();
   await dialog.getByRole('switch', { name: 'Custo da AWS' }).click();
-  await expect(dialog.getByText('Sala do líder, ajustada por você')).toBeVisible();
+  await expect(dialog.getByText('Dashboard do líder, ajustada por você')).toBeVisible();
 });
 
-test('o kit para o time baixa um arquivo com a Sala do papel escolhido e sem segredos', async ({ page }) => {
+test('o kit para o time baixa um arquivo com o Dashboard do papel escolhido e sem segredos', async ({ page }) => {
   await page.goto('/#ajustes');
   const panel = page.getByRole('region', { name: 'Kit para o time' });
   await panel.getByText('Líder', { exact: true }).click();

@@ -33,7 +33,7 @@ export const resolverTexts = {
   start: 'Começar com o agente',
   wait: 'Deixar pendente',
   started: (name: string) => `${name} começou a partir da branch escolhida. Acompanhe na tarefa.`,
-  waiting: 'Pendência guardada. Ela aparece na Sala, em "Antes de começar".',
+  waiting: 'Pendência guardada. Ela aparece no Dashboard, em "Antes de começar".',
   waitingWithCard: 'Pendência guardada. A mudança do card espera você em "Para aprovar".',
 
   /** O motivo do pedido "Para aprovar" do card. */

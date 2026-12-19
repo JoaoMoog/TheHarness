@@ -8,11 +8,11 @@ const plural = (count: number, one: string, many: string): string => (count === 
 export const whatISeeTexts = {
   title: 'O que eu vejo',
   open: 'O que eu vejo',
-  intro: 'Seu papel monta a Sala. Depois, ligue e desligue cada bloco e cada tela, e mude a ordem. Nada é apagado, e fica guardado neste computador.',
-  blocksTitle: 'Blocos da Sala',
+  intro: 'Seu papel monta o Dashboard. Depois, ligue e desligue cada bloco e cada tela, e mude a ordem. Nada é apagado, e fica guardado neste computador.',
+  blocksTitle: 'Blocos do Dashboard',
   screensTitle: 'Telas e outras funções',
   screensIntro: 'Uma tela desligada some do menu, da busca e do passeio.',
-  behaviour: 'Como a Sala se comporta',
+  behaviour: 'Como o Dashboard se comporta',
   showAll: 'Mostrar tudo',
   allShown: 'Tudo voltou a aparecer.',
   summary: (blocks: number, screens: number) =>
@@ -22,17 +22,17 @@ export const whatISeeTexts = {
           .filter(Boolean)
           .join(' e ') + '.',
   lockedBy: (screen: string) => `Vem junto com ${screen}: ligue ${screen} em Telas, logo abaixo.`,
-  resetRole: 'Voltar à Sala do meu perfil',
+  resetRole: 'Voltar ao Dashboard do meu perfil',
   reset: 'Voltar ao padrão',
   done: 'Pronto',
   /** O botão no alto da Sala, com o que está valendo. */
-  barRole: (role: string) => `Sala ${role}`,
+  barRole: (role: string) => `Dashboard ${role}`,
   barHidden: (count: number) => plural(count, '1 bloco desligado', `${count} blocos desligados`),
   /** A pergunta da primeira vez, no alto da Sala. */
   ask: {
     title: 'Qual é o seu perfil: Analista ou Líder?',
-    body: 'A Sala se monta para você: calma, mostrando só o que tem algo a dizer, e mudando com a hora do dia. Dá para mudar depois em "O que eu vejo".',
+    body: 'O Dashboard se monta para você: calmo, mostrando só o que tem algo a dizer, e mudando com a hora do dia. Dá para mudar depois em "O que eu vejo".',
     later: 'Agora não',
-    laterHint: 'A Sala fica com tudo. A pergunta volta a qualquer hora em "O que eu vejo".',
+    laterHint: 'O Dashboard fica com tudo. A pergunta volta a qualquer hora em "O que eu vejo".',
   },
 };

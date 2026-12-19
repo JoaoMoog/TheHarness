@@ -36,7 +36,7 @@ test.describe('o app sem nada conectado', () => {
   test('abre vazio, como o app da própria pessoa, e só oferece o que funciona neste computador', async ({ page }) => {
     await page.goto(LOCAL);
     // A primeira tela é a Sala de controle, também sem nada conectado.
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 
     // Nenhum dado inventado, e nenhum aviso dizendo que há.
     await expect(page.getByText('Dados de exemplo')).toHaveCount(0);
@@ -46,9 +46,9 @@ test.describe('o app sem nada conectado', () => {
     // Lugares que precisam de conexão não estão no menu, e os endereços deles levam ao início.
     const menu = page.getByRole('navigation', { name: 'Lugares do app' });
     // Aprender (em Inteligência) funciona só com as tarefas deste computador.
-    await expect(menu.getByRole('link')).toHaveText(['Sala', 'Tarefas', 'Inteligência', 'Ajustes']);
+    await expect(menu.getByRole('link')).toHaveText(['Dashboard', 'Tarefas', 'Inteligência', 'Ajustes']);
     await page.goto(`${LOCAL}#subidas`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await expect(page).toHaveURL(/#sala$/);
 
     // Nada pergunta sobre sistemas enquanto não houver nenhum.
@@ -81,7 +81,7 @@ test.describe('o app sem nada conectado', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('status').getByText('Tarefa iniciada.')).toBeVisible();
     // Sem conexão, a Sala é a tarefa atual e as de hoje.
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Dashboard/ }).click();
 
     // Ela vira a tarefa atual, que diz o que está pendente e pode ser concluída à mão.
     await expect(current(page)).toContainText('No extrato em PDF, o total precisa vir em negrito');
@@ -146,7 +146,7 @@ test.describe('o app sem nada conectado', () => {
 
     // Nada foi feito com ela ainda: ela pode voltar a ser um pedido.
     await page.getByRole('button', { name: 'Não era tarefa' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await expect(page.getByRole('status')).toContainText('O pedido voltou para os Pedidos.');
     // Volta com o que a tarefa dizia (o título corrigido).
     await gotoTasks(page, 'requests');
@@ -166,7 +166,7 @@ test.describe('o app sem nada conectado', () => {
     const dialog = page.getByRole('dialog', { name: 'Excluir esta tarefa?' });
     await expect(dialog.getByRole('radio')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Excluir', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await gotoTasks(page);
     await expect(row(page, 'margem do recibo')).toHaveCount(0);
   });
@@ -178,7 +178,7 @@ test.describe('o app sem nada conectado', () => {
     await expect(page.getByRole('region', { name: 'Pedido que você acabou de anotar' })).toContainText('Tarefa criada');
 
     await (await gotoTasks(page)).getByRole('button', { name: 'Começar: Trocar o texto do botão de pagar' }).click();
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Dashboard/ }).click();
     await expect(current(page)).toContainText('Trocar o texto do botão de pagar');
 
     await current(page).getByRole('button', { name: 'Concluir: Trocar o texto do botão de pagar' }).click();

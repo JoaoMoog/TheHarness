@@ -238,7 +238,7 @@ export const chatTexts = {
     explainQuestion: 'Pode me explicar melhor e dizer o que eu faço agora?',
   },
   screen: {
-    control: 'Sala de controle',
+    control: 'Dashboard',
     task: 'Tarefa aberta',
     promotions: 'Gestão de release',
     environments: 'Gestão de release',
@@ -371,11 +371,11 @@ export const chatTexts = {
       next: 'Seguir',
     },
     endOfDay: {
-      ask: 'A que horas seu dia termina? A Sala muda para o fim do dia uma hora antes.',
+      ask: 'A que horas seu dia termina? O Dashboard muda para o fim do dia uma hora antes.',
       options: ['17:00', '18:00', '19:00'],
       keep: 'Deixar como está',
     },
-    done: 'Pronto! Arrumei a Sala para o seu perfil.',
+    done: 'Pronto! Arrumei o Dashboard para o seu perfil.',
     missing: (names: readonly string[]) => `Falta conectar: ${names.join(', ')}. É só abrir Conexões.`,
     nothingMissing: 'Tudo o que você usa já está conectado.',
     endOfDaySet: (end: string) => `Seu dia termina às ${end}.`,

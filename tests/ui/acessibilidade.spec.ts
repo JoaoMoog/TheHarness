@@ -83,7 +83,7 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('dá para usar a Sala só pelo teclado: o foco anda, aparece e volta ao fechar uma janela', async ({ page }) => {
+test('dá para usar o Dashboard só pelo teclado: o foco anda, aparece e volta ao fechar uma janela', async ({ page }) => {
   await page.goto('/#sala');
   await expect(page.getByRole('main')).toBeVisible();
   // O primeiro Tab mostra "Pular para o conteúdo", que leva o foco direto para a tela.

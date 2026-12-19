@@ -38,7 +38,7 @@ export const organizeTexts = {
     collapsed: 'Recolhido',
     show: 'Mostrar',
     more: 'Mais ações',
-    moreHint: 'As outras ações da Sala. Todas também estão no Ctrl K.',
+    moreHint: 'As outras ações do Dashboard. Todas também estão no Ctrl K.',
     /** Os grupos de "Mais ações", para achar pelo assunto. */
     moreGroups: { release: 'Subir e pipelines', time: 'Seu tempo', look: 'Olhar e entender' },
     /** O tamanho de cada bloco, pelo canto de baixo (0.103.0). */
@@ -64,7 +64,7 @@ export const organizeTexts = {
     help: 'Mostrar esta lista',
     close: 'Fechar a janela aberta',
     schedule: 'Agendar Subida',
-    room: 'Ir para a Sala',
+    room: 'Ir para o Dashboard',
     noTasks: 'Nenhuma tarefa na tela para escolher.',
   },
   commands: {
@@ -90,9 +90,9 @@ export const organizeTexts = {
   },
   restore: {
     title: 'Ao abrir o app',
-    hint: 'Voltar para a mesma tela, aba e rolagem de quando você fechou, ou começar sempre pela Sala.',
+    hint: 'Voltar para a mesma tela, aba e rolagem de quando você fechou, ou começar sempre pelo Dashboard.',
     label: 'Ao abrir o app',
     last: 'Voltar onde eu estava',
-    room: 'Abrir na Sala',
+    room: 'Abrir no Dashboard',
   },
 } as const;

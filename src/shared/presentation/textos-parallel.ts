@@ -117,7 +117,7 @@ export const parallelTexts = {
     assignedToast: (card: number, name: string) => `#${card} agora está com ${name} no Azure.`,
     already: (name: string) => `Já com ${name}`,
     notes: {
-      'no-team': 'O time não foi lido ainda (Sala › O time agora): as sugestões de pessoa ficam mais fracas.',
+      'no-team': 'O time não foi lido ainda (Dashboard › O time agora): as sugestões de pessoa ficam mais fracas.',
       'no-brain': 'O Cérebro ainda não sabe onde mexer para estes cards: os esbarrões vêm só dos nomes das pastas.',
       cut: 'Há mais cards do que o plano lê de uma vez: ficaram os mais urgentes.',
     } as Record<string, string>,

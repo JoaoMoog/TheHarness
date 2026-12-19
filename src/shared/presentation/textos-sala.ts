@@ -55,16 +55,16 @@ export const salaTexts = {
       day: 'No alto: sua tarefa e o que os agentes estão fazendo.',
       evening: 'No alto: as horas do dia e passar o bastão.',
     } satisfies Record<DayMoment, string>,
-    seeing: (name: string) => `Vendo como a Sala fica: ${name}.`,
+    seeing: (name: string) => `Vendo como o Dashboard fica: ${name}.`,
     backToNow: 'Voltar para agora',
-    off: 'Deixar a Sala sempre igual',
-    offDone: 'A Sala não muda mais com a hora. Dá para ligar de novo em Sala do meu jeito.',
+    off: 'Deixar o Dashboard sempre igual',
+    offDone: 'O Dashboard não muda mais com a hora. Dá para ligar de novo em Dashboard do meu jeito.',
   },
 
   settings: {
-    title: 'Como a Sala se arruma',
+    title: 'Como o Dashboard se arruma',
     quiet: 'Esconder o que não tem nada a dizer',
-    quietHint: 'Um bloco sem novidade vira um nome na linha "Tudo certo", no pé da Sala. Um clique abre.',
+    quietHint: 'Um bloco sem novidade vira um nome na linha "Tudo certo", no pé do Dashboard. Um clique abre.',
   },
 
   trail: {

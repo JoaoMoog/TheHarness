@@ -88,15 +88,15 @@ test.describe('para o time', () => {
   });
 });
 
-test.describe('fixar na Sala', () => {
+test.describe('fixar no Dashboard', () => {
   test('a resposta da conversa vira um bloco que se atualiza sozinho', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: /Conversar com o Maestro/ }).click();
     const box = page.locator('[data-chat-panel]').getByRole('textbox', { name: 'Mensagem para o Maestro' });
     await box.fill('quais PRs esperam revisão há mais de 2 dias?');
     await box.press('Enter');
-    await page.locator('[data-chat-panel]').getByRole('button', { name: 'Fixar na Sala' }).click();
-    await expect(page.locator('[data-chat-panel]').getByText('Fixado na Sala')).toBeVisible();
+    await page.locator('[data-chat-panel]').getByRole('button', { name: 'Fixar no Dashboard' }).click();
+    await expect(page.locator('[data-chat-panel]').getByText('Fixado no Dashboard')).toBeVisible();
     await page.locator('[data-chat-panel]').getByRole('button', { name: 'Fechar a conversa' }).click();
     const block = page.locator('[data-pinned-blocks]');
     await expect(block).toContainText('PRs esperam revisão há mais de 2 dias');

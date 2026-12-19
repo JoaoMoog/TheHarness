@@ -12,7 +12,7 @@ async function openHelp(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Ajuda', exact: true }).click();
 }
 
-test.describe('a Sala mais clara', () => {
+test.describe('o Dashboard mais clara', () => {
   test('os indicadores no alto resumem o dia, e cada um leva para onde aquilo se resolve', async ({ page }) => {
     await page.goto('/');
     // A frase do dia virou indicadores (0.109.0): um número por coisa, sem frase para ler.
@@ -107,7 +107,7 @@ test.describe('a Sala mais clara', () => {
     expect(await step.evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
   });
 
-  test('limpeza sugerida: o que não é usado há 14 dias aparece no pé da Sala; esconder é um clique, com Desfazer', async ({ page }) => {
+  test('limpeza sugerida: o que não é usado há 14 dias aparece no pé do Dashboard; esconder é um clique, com Desfazer', async ({ page }) => {
     const longAgo = new Date(Date.now() - 30 * 86_400_000);
     const day = `${longAgo.getFullYear()}-${String(longAgo.getMonth() + 1).padStart(2, '0')}-${String(longAgo.getDate()).padStart(2, '0')}`;
     await page.addInitScript((since) => {

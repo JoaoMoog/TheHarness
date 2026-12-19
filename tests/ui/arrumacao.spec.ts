@@ -7,7 +7,7 @@ import { openAsk, openMoreActions, openTab, showMoreOptions, showQuietBlocks } f
  * onde estava".
  */
 
-test.describe('Sala equilibrada', () => {
+test.describe('Dashboard equilibrado', () => {
   test('a coluna da esquerda é o painel dos ambientes e o time, sem Minhas tarefas; os serviços do Datadog são um número no alto', async ({ page }) => {
     await page.goto('/#sala');
     // Desde a 0.115.0, sem abas: os ambientes, as próximas subidas e o time numa linha por pessoa.
@@ -42,7 +42,7 @@ test.describe('Sala equilibrada', () => {
     await expect(page.getByRole('button', { name: /^Recolher Agora/ })).toHaveCount(0);
   });
 
-  test('o alto da Sala tem três ações e o resto em "Mais ações"', async ({ page }) => {
+  test('o alto do Dashboard tem três ações e o resto em "Mais ações"', async ({ page }) => {
     await page.goto('/#sala');
     await openMoreActions(page);
     const more = page.getByRole('dialog', { name: 'Mais ações' });
@@ -54,7 +54,7 @@ test.describe('Sala equilibrada', () => {
 test.describe('atalhos de teclado', () => {
   test('N anota um pedido, ? mostra a lista, e nada acontece enquanto se digita', async ({ page }) => {
     await page.goto('/#sala');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await page.keyboard.press('n');
     await expect(page.getByRole('dialog', { name: 'Novo pedido ou card' })).toBeVisible();
     await page.keyboard.press('Escape');
@@ -127,8 +127,8 @@ test.describe('o jeito da tela', () => {
     // Quem preferir começa sempre pela Sala.
     await page.goto('/#ajustes');
     await showMoreOptions(page);
-    await page.getByRole('group', { name: 'Ao abrir o app' }).getByText('Abrir na Sala', { exact: true }).click();
+    await page.getByRole('group', { name: 'Ao abrir o app' }).getByText('Abrir no Dashboard', { exact: true }).click();
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
   });
 });

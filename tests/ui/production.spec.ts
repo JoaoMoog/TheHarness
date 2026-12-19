@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { openTab } from './tabs';
 
 test.describe('Erro em produção, estimativa e bibliotecas', () => {
-  test('o alarme de produção aparece na Sala e vira card de bug com o agente', async ({ page }) => {
+  test('o alarme de produção aparece no Dashboard e vira card de bug com o agente', async ({ page }) => {
     await page.goto('/#sala');
     const panel = page.getByRole('region', { name: 'Erros em produção' });
     await expect(panel).toBeVisible();

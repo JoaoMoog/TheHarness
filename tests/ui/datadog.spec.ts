@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { openConnection } from './tabs';
 
 test.describe('Datadog', () => {
-  test('a Sala mostra os serviços que pedem atenção primeiro, com os erros da última hora', async ({ page }) => {
+  test('o Dashboard mostra os serviços que pedem atenção primeiro, com os erros da última hora', async ({ page }) => {
     await page.goto('/#sala');
     // Os serviços do Datadog são um número no alto da Sala (0.119.0): quantos pedem atenção; o clique abre a lista.
     const tile = page.locator('[data-kpi="datadog"]');

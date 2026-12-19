@@ -149,12 +149,12 @@ export const helpTexts = {
     },
     functions: {
       title: 'O que eu vejo',
-      what: 'Um lugar só para o que aparece no app: o seu papel (que monta a Sala), cada bloco da Sala com a ordem, as telas e funções que dá para esconder, e como a Sala se comporta. Uma tela desligada some do menu, da busca e do passeio.',
+      what: 'Um lugar só para o que aparece no app: o seu papel (que monta o Dashboard), cada bloco do Dashboard com a ordem, as telas e funções que dá para esconder, e como o Dashboard se comporta. Uma tela desligada some do menu, da busca e do passeio.',
       todo: 'Escolha o seu papel e desligue o que você não usa. Nada é apagado: ao ligar de novo, volta como estava. "Mostrar tudo" desfaz tudo de uma vez.',
     },
     needsMe: {
       title: 'Agora e Precisa de mim',
-      what: 'No alto da Sala, "Agora" mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily. Embaixo, as próximas. O sino abre a caixa inteira.',
+      what: 'No alto do Dashboard, "Agora" mostra a coisa mais importante do momento, com o botão que resolve: o que espera você na caixa (aprovar, revisar PR, prazos, novidades, avisos), o próximo passo da sua tarefa e, conforme a hora, a daily. Embaixo, as próximas. O sino abre a caixa inteira.',
       todo: 'Aperte o botão do cartão: resolveu, aparece a próxima. "Depois" tira da frente só por hoje. A meta é chegar a "Nada esperando você agora".',
     },
     ready: {
@@ -290,7 +290,7 @@ export const helpTexts = {
     title: (names: string[]) => `Falta conectar ${names.join(' e ')}`,
     names: { azure: 'o Azure DevOps', ai: 'uma IA' } as Record<'azure' | 'ai', string>,
     why: {
-      azure: 'Azure DevOps: traz seus cards, repositórios, pipelines e Subidas para a Sala.',
+      azure: 'Azure DevOps: traz seus cards, repositórios, pipelines e Subidas para o Dashboard.',
       ai: 'IA (o seu GitHub Copilot): deixa os agentes organizarem pedidos, revisarem e corrigirem para você aprovar.',
     } as Record<'azure' | 'ai', string>,
   },

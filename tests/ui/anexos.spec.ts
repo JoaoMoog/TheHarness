@@ -15,7 +15,7 @@ const EXE = { name: 'setup.exe', mimeType: 'application/octet-stream', buffer: B
 
 async function openCapture(page: Page): Promise<import('@playwright/test').Locator> {
   await page.goto('/#sala');
-  await expect(page.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
   await page.keyboard.press('n');
   const dialog = page.getByRole('dialog', { name: 'Novo pedido ou card' });
   await expect(dialog).toBeVisible();

@@ -24,7 +24,7 @@ async function startFlow(page: Page): Promise<void> {
 }
 
 test.describe('mascotes dos agentes', () => {
-  test('depois de "Fazer agora", a equipe aparece embaixo do card na Sala, e o da vez fala', async ({ page }) => {
+  test('depois de "Fazer agora", a equipe aparece embaixo do card no Dashboard, e o da vez fala', async ({ page }) => {
     await startFlow(page);
     await page.goto('/#sala');
     // A tarefa atual mora na Sala de uma coisa por vez (0.115.0).

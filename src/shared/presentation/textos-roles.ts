@@ -6,22 +6,22 @@
 import type { RoomRole } from '../domain/control/layout';
 
 export const rolesTexts = {
-  title: 'Sala pronta por perfil',
-  panelTitle: 'Sala por perfil',
-  nav: 'Sala por perfil',
-  intro: 'Comece de uma Sala pensada para o seu perfil: Analista ou Líder. Depois dá para ligar, desligar e mudar a ordem dos blocos como sempre.',
+  title: 'Dashboard pronto por perfil',
+  panelTitle: 'Dashboard por perfil',
+  nav: 'Dashboard por perfil',
+  intro: 'Comece de um Dashboard pensado para o seu perfil: Analista ou Líder. Depois dá para ligar, desligar e mudar a ordem dos blocos como sempre.',
   name: { dev: 'Analista', lead: 'Líder' } satisfies Record<RoomRole, string>,
   hint: {
     dev: 'Tudo: tarefas, Subidas, pipelines, saúde e custos.',
     lead: 'Quem do time está em cada Feature, a saúde e os custos.',
   } satisfies Record<RoomRole, string>,
-  current: (role: RoomRole, adjusted: boolean) => `Sala ${role === 'lead' ? 'do líder' : `do ${rolesTexts.name[role].toLowerCase()}`}${adjusted ? ', ajustada por você' : ''}`,
-  applied: (role: RoomRole) => `Pronto: a Sala agora é a ${role === 'lead' ? 'do líder' : `do ${rolesTexts.name[role].toLowerCase()}`}.`,
+  current: (role: RoomRole, adjusted: boolean) => `Dashboard ${role === 'lead' ? 'do líder' : `do ${rolesTexts.name[role].toLowerCase()}`}${adjusted ? ', ajustada por você' : ''}`,
+  applied: (role: RoomRole) => `Pronto: o Dashboard agora é o ${role === 'lead' ? 'do líder' : `do ${rolesTexts.name[role].toLowerCase()}`}.`,
   use: 'Usar esta',
   inUse: 'Em uso',
   kit: {
     title: 'Kit para o time',
-    intro: 'Um arquivo para instalar o Maestro de um colega já do seu jeito: a Sala do papel dele, os agentes, os fluxos, o congelamento e os sistemas com os repositórios. Nenhum segredo vai junto.',
+    intro: 'Um arquivo para instalar o Maestro de um colega já do seu jeito: o Dashboard do papel dele, os agentes, os fluxos, o congelamento e os sistemas com os repositórios. Nenhum segredo vai junto.',
     role: 'Papel de quem vai usar',
     download: 'Baixar o kit',
     how: 'Mande o arquivo para a pessoa. No Maestro dela: Ajustes › Compartilhar › Aplicar configuração, e marque as partes.',

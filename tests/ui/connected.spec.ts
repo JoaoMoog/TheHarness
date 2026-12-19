@@ -413,7 +413,7 @@ test.describe('seus cards no Azure', () => {
     await expect(asked.getByRole('button', { name: 'Corrigir' })).toHaveCount(0);
 
     // Pedir de novo não traz nada novo.
-    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Sala/ }).click();
+    await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Dashboard/ }).click();
     await (await openMyTasks(page)).locator('[data-tasks-more]').click();
     await page.getByRole('button', { name: 'Atualizar cards' }).click();
     await expect(page.getByRole('status')).toContainText('Cards atualizados.');

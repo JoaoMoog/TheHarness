@@ -28,7 +28,7 @@ export async function openSideTab(page: Page, name: 'Minhas tarefas' | 'O time')
  * qualquer hora: assim o bloco aparece seja qual for o momento do dia.
  */
 export async function showQuietBlocks(page: Page): Promise<void> {
-  await page.getByRole('heading', { level: 1, name: 'Sala de controle' }).waitFor();
+  await page.getByRole('heading', { level: 1, name: 'Dashboard' }).waitFor();
   const lines = page.getByRole('region', { name: 'Blocos guardados' });
   if (await lines.count()) await lines.getByRole('button', { name: 'Mostrar todos' }).click();
 }

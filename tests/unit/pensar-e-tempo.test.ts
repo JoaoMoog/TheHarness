@@ -212,10 +212,10 @@ describe('arquivos quentes e quem conhece (ideia 6)', () => {
   });
 });
 
-describe('máquina do tempo da Sala (ideia 7)', () => {
+describe('máquina do tempo do Dashboard (ideia 7)', () => {
   const frame = (at: string, extra: Partial<RoomFrame> = {}): RoomFrame => ({ at, pipelines: [], releases: [], errors: [], incidents: [], doing: [], waiting: 0, agents: 0, ...extra });
 
-  it('o retrato da Sala de agora tem a forma que volta do arquivo', () => {
+  it('o retrato do Dashboard de agora tem a forma que volta do arquivo', () => {
     const now = frameOf(buildSampleSnapshot(NOW), NOW);
     expect(readFrame(JSON.parse(JSON.stringify(now)))).toEqual(now);
     expect(readFrame({ at: 'ontem' })).toBeNull();

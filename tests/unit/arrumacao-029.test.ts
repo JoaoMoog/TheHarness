@@ -9,7 +9,7 @@ const tabsOf = (id: string): string[] =>
   (PLACES.find((place) => place.id === id)?.tabs ?? []).map((tab) => (tab.screen === 'settings' && tab.part ? `settings:${tab.part}` : tab.screen));
 
 describe('o menu revisto (0.29.0)', () => {
-  it('Sala é uma tela só (o Plano da semana virou modal, 0.43.0); Entregas só o que sobe; Inteligência com 4 abas; Ajustes com Funções', () => {
+  it('Dashboard é uma tela só (o Plano da semana virou modal, 0.43.0); Entregas só o que sobe; Inteligência com 4 abas; Ajustes com Funções', () => {
     expect(tabsOf('room')).toEqual(['control']);
     expect(tabsOf('delivery')).toEqual(['pipelines']);
     expect(tabsOf('schedule')).toEqual(['schedule']);
@@ -51,7 +51,7 @@ describe('o menu revisto (0.29.0)', () => {
 });
 
 describe('Funções: esconder o que não usa', () => {
-  it('cada função tem nome, explicação e grupo, e os blocos dela existem na Sala', () => {
+  it('cada função tem nome, explicação e grupo, e os blocos dela existem no Dashboard', () => {
     for (const fn of APP_FUNCTIONS) {
       expect(t.functions.names[fn.id]).toBeTruthy();
       expect(t.functions.does[fn.id].length).toBeGreaterThan(10);

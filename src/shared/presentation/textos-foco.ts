@@ -26,7 +26,7 @@ export const focoTexts = {
   settings: {
     oneThing: 'Uma coisa por vez',
     oneThingHint:
-      'A Sala mostra a tarefa em que você está, o próximo passo e as de hoje. O resto fica a um clique. Os avisos que não são urgentes chegam juntos nos horários abaixo.',
+      'O Dashboard mostra a tarefa em que você está, o próximo passo e as de hoje. O resto fica a um clique. Os avisos que não são urgentes chegam juntos nos horários abaixo.',
     noticeTimes: 'Avisos juntos',
     noticeTimesHint: 'Erros em produção, Subidas e pedidos urgentes chegam na hora. O resto espera estes horários ou o fim do bloco de foco.',
     addTime: 'Mais um horário',
@@ -49,8 +49,8 @@ export const focoTexts = {
     startThis: 'Começar esta',
     production: (count: number) => plural(count, '1 erro em produção agora', `${count} erros em produção agora`),
     productionSee: 'Ver',
-    whole: 'Ver a Sala inteira',
-    wholeHint: 'Mostra todos os blocos da Sala. "Uma coisa por vez" continua ligado.',
+    whole: 'Ver o Dashboard inteiro',
+    wholeHint: 'Mostra todos os blocos do Dashboard. "Uma coisa por vez" continua ligado.',
     back: 'Voltar para uma coisa por vez',
   },
 
@@ -146,7 +146,7 @@ export const focoTexts = {
     showLess: 'Mostrar menos',
     confirm: 'Começar o dia com estas',
     skip: 'Hoje não',
-    saved: 'Pronto. A Sala mostra as de hoje.',
+    saved: 'Pronto. O Dashboard mostra as de hoje.',
     reason: {
       current: 'você está nela',
       urgent: 'urgente',

@@ -12,7 +12,7 @@ import type { Page } from '@playwright/test';
 const nowCard = (page: Page) => page.getByRole('region', { name: /^Você está em: / });
 
 test.describe('a tarefa em que a pessoa está', () => {
-  test('aparece na Sala e na barra de cima, com onde a pessoa parou', async ({ page }) => {
+  test('aparece no Dashboard e na barra de cima, com onde a pessoa parou', async ({ page }) => {
     await page.goto('/#sala');
     await toOneThing(page);
     const card = nowCard(page);

@@ -232,7 +232,7 @@ describe('o erro em produção, com a AWS', () => {
   });
 });
 
-describe('a lista de erros na Sala (incidentGroups)', () => {
+describe('a lista de erros no Dashboard (incidentGroups)', () => {
   const base = (extra: Partial<ProductionIncident>): ProductionIncident => ({ id: 'x', alarm: 'a', since: ago(10), detectedAt: ago(10), logs: [], status: 'new', ...extra });
 
   it('junta o mesmo monitor que disparou de novo numa linha, e os que pedem atenção vêm primeiro', () => {

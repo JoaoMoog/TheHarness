@@ -25,7 +25,7 @@ test('o que foi anotado continua lá depois de fechar e abrir o app de novo', as
   let window = launched.window;
 
   // O app da própria pessoa abre na Sala de controle: vazio, e nada inventado.
-  await expect(window.getByRole('heading', { level: 1, name: 'Sala de controle' })).toBeVisible();
+  await expect(window.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
   await expect(window.getByText('Dados de exemplo')).toHaveCount(0);
   // O que precisa da pessoa fica em cada tarefa: não há lista à parte.
   await expect(window.getByRole('heading', { level: 2, name: 'Precisa de você' })).toHaveCount(0);

@@ -8,8 +8,8 @@ import type { ForecastStatus, LaneId } from '../domain/control/room';
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 
 export const controlTexts = {
-  title: 'Sala de controle',
-  nav: 'Sala de controle',
+  title: 'Dashboard',
+  nav: 'Dashboard',
   live: 'Ao vivo',
   liveHint: 'Tudo aqui se atualiza sozinho, enquanto o app está aberto.',
   clock: 'Agora',
