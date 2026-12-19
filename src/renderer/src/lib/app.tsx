@@ -50,6 +50,8 @@ export type Overlay =
   /** O time inteiro (as frentes, os cards e as branches de cada um), aberto pela lista curta da Sala. */
   | { kind: 'team' }
   | { kind: 'datadog' }
+  /** O "Agora" inteiro, com os botões (0.127.0: no Dashboard fica só o resumo). */
+  | { kind: 'now' }
   /** O detalhe de algo da Sala de controle, por cima da tela. */
   | { kind: 'peek'; target: RoomTarget }
   /** A lista por trás de um número da Sala de controle. */

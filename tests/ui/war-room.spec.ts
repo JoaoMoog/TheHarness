@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { openTab } from './tabs';
+import { openTab, openNow } from './tabs';
 
 test.describe('Produção: sala de guerra, hotfix e custo da AWS', () => {
   test('aceitar o erro abre a sala de guerra; anotar, mandar o status e fechar escreve o relatório', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(String(error)));
     await page.goto('/#sala');
+    await openNow(page);
     const panel = page.getByRole('region', { name: 'Erros em produção' });
     await panel.getByRole('button', { name: 'Criar card e chamar o agente: prod-portal-api-5xx' }).click();
     await panel.getByRole('button', { name: 'Abrir a sala de guerra de prod-portal-api-5xx' }).first().click();
@@ -37,6 +38,7 @@ test.describe('Produção: sala de guerra, hotfix e custo da AWS', () => {
 
   test('o hotfix começa pela sala de guerra e mostra os passos na tarefa', async ({ page }) => {
     await page.goto('/#sala');
+    await openNow(page);
     const panel = page.getByRole('region', { name: 'Erros em produção' });
     await panel.getByRole('button', { name: 'Criar card e chamar o agente: prod-portal-api-5xx' }).click();
     await panel.getByRole('button', { name: 'Abrir a sala de guerra de prod-portal-api-5xx' }).first().click();

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openConnection } from './tabs';
+import { openConnection, openNow } from './tabs';
 
 test.describe('Datadog', () => {
   test('o Dashboard mostra os serviços que pedem atenção primeiro, com os erros da última hora', async ({ page }) => {
@@ -31,6 +31,7 @@ test.describe('Datadog', () => {
 
   test('o monitor em alerta aparece em "Erros em produção", com o link para o Datadog', async ({ page }) => {
     await page.goto('/#sala');
+    await openNow(page);
     const panel = page.getByRole('region', { name: 'Erros em produção' });
     const item = panel.getByRole('listitem').filter({ hasText: 'visible message em DLQ retorno-bancario-dlq (processar-retorno)' });
     await expect(item.getByText(/^Datadog · há/)).toBeVisible();

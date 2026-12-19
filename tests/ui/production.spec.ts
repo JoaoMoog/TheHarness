@@ -1,9 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { openTab } from './tabs';
+import { openTab, openNow } from './tabs';
 
 test.describe('Erro em produção, estimativa e bibliotecas', () => {
   test('o alarme de produção aparece no Dashboard e vira card de bug com o agente', async ({ page }) => {
     await page.goto('/#sala');
+    // No Dashboard, os erros são uma linha do "Agora" (0.127.0); o modal "Agora" tem cada um, com os botões.
+    await expect(page.locator('[data-now-summary="incidents"]')).toContainText('2 erros em produção');
+    await openNow(page);
     const panel = page.getByRole('region', { name: 'Erros em produção' });
     await expect(panel).toBeVisible();
     // Um alarme do CloudWatch e um monitor do Datadog esperando a pessoa.
@@ -18,6 +21,7 @@ test.describe('Erro em produção, estimativa e bibliotecas', () => {
     await dialog.getByRole('button', { name: 'Fechar' }).first().click();
     await expect(dialog).toHaveCount(0);
 
+    await openNow(page);
     await panel.getByRole('button', { name: 'Criar card e chamar o agente: prod-portal-api-5xx' }).click();
     await expect(panel.getByText('1 erro em produção esperando você')).toBeVisible();
     await expect(panel.getByRole('link', { name: 'Ver a tarefa' })).toBeVisible();
@@ -27,6 +31,7 @@ test.describe('Erro em produção, estimativa e bibliotecas', () => {
 
   test('muitos erros: o "Agora" mostra poucos, uma linha cada, e o resto fica em "Ver todos"', async ({ page }) => {
     await page.goto('/#sala');
+    await openNow(page);
     const panel = page.getByRole('region', { name: 'Erros em produção' });
     // O que foi deixado de lado não ocupa a Sala: só os que pedem atenção.
     await expect(panel.getByRole('listitem')).toHaveCount(2);

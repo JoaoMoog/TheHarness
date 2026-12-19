@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.126.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.127.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.127.0
+
+- **O "Agora" ficou curto.** No Dashboard, uma linha por coisa: os erros em produção numa só, a mais importante maior e as próximas embaixo, sem botões espalhados. Um clique em qualquer linha, ou em "Ver detalhes", abre o modal com tudo e os botões que resolvem.
 
 ### 0.126.0
 

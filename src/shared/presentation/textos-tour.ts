@@ -32,7 +32,7 @@ export const tourTexts = {
     },
     needsMe: {
       title: 'Agora',
-      body: ['A coisa mais importante do momento, com o botão que resolve. Resolveu, aparece a próxima; "Depois" tira da frente só por hoje.'],
+      body: ['O que pede você agora, uma linha cada: os erros em produção, a coisa mais importante e as próximas. Um clique abre o detalhe, com os botões que resolvem e o "Depois".'],
     },
     team: {
       title: 'O time',

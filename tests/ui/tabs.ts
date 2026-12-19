@@ -196,3 +196,14 @@ export async function showMoreOptions(page: Page): Promise<void> {
   await expect(page.locator('[data-more-options]').first()).toBeVisible();
   while ((await closed.count()) > 0) await closed.first().click();
 }
+
+/**
+ * Abre o modal "Agora" (0.127.0): no Dashboard o "Agora" é um resumo de linhas curtas; os botões que resolvem,
+ * os erros em produção inteiros e todas as próximas ficam no modal.
+ */
+export async function openNow(page: Page): Promise<Locator> {
+  await page.locator('[data-now-card]').getByRole('button', { name: 'Ver detalhes' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Agora' });
+  await dialog.waitFor();
+  return dialog;
+}

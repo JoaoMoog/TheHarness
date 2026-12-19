@@ -29,10 +29,11 @@ test.describe('o tamanho dos blocos do Dashboard', () => {
     await expect(block).toBeVisible();
     const before = (await block.boundingBox())!;
     const grip = block.getByRole('button', { name: 'Mudar o tamanho: Agora' });
-    await drag(page, grip, -300, -(before.height - 260));
+    // O "Agora" é um resumo baixo desde a 0.127.0: diminui até 110 para rolar por dentro.
+    await drag(page, grip, -300, -(before.height - 110));
     const after = (await block.boundingBox())!;
     expect(after.width).toBeLessThan(before.width - 250);
-    expect(Math.abs(after.height - 260)).toBeLessThan(12);
+    expect(Math.abs(after.height - 110)).toBeLessThan(12);
     // O que não cabe rola dentro do bloco.
     const inner = block.locator('[data-sized-inner]');
     expect(await inner.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);

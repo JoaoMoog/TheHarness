@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.127.0',
+    items: [
+      {
+        title: 'O "Agora" ficou curto',
+        text: 'No Dashboard, uma linha por coisa: os erros em produção numa só, a mais importante maior e as próximas embaixo, sem botões espalhados. Um clique em qualquer linha, ou em "Ver detalhes", abre o modal com tudo e os botões que resolvem.',
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.126.0',
     items: [
       {

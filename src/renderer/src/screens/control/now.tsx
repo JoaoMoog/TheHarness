@@ -1,5 +1,5 @@
-import { Bell, ChevronRight, CircleCheck, Clock3, Compass, ListChecks, MessageSquareText, PartyPopper, RotateCcw, Sparkles, Sun, Sunrise, Undo2 } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { Bell, ChevronRight, CircleCheck, Clock3, Compass, ListChecks, MessageSquareText, PartyPopper, RotateCcw, Siren, Sparkles, Sun, Sunrise, Undo2 } from 'lucide-react';
+import { createContext, useContext, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { nowQueue, withoutSkipped } from '@shared/domain/control/now-queue';
 import type { NowItem } from '@shared/domain/control/now-queue';
@@ -10,8 +10,9 @@ import { suggestNext } from '@shared/domain/tasks/next';
 import { tasksCheckedOut } from '@shared/domain/delivery/branches';
 import { freeMinutes } from '@shared/domain/calendar/calendar';
 import { taskRoute } from '@shared/contracts/routes';
+import { incidentGroups } from '@shared/domain/delivery/incident';
 import { whyText } from '@shared/presentation/format/next';
-import { Button, Panel, ToneIcon } from '@/components/kit';
+import { Button, Modal, Panel, ToneIcon, cx } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { HelpTip } from '@/components/help';
 import { NextStep } from '@/components/next-step';
@@ -374,7 +375,37 @@ function KindChip({ children }: { children: ReactNode }): ReactNode {
   return <span className="inline-flex h-5 shrink-0 items-center rounded-sm bg-muted px-1.5 text-caption font-medium whitespace-nowrap text-muted-foreground">{children}</span>;
 }
 
+/**
+ * O jeito do "Agora" (0.127.0, pedido do João: "a parte do agora está muito poluída... se ele quiser ver detalhe, ele abre o modal"):
+ * no Dashboard cada coisa é uma linha curta, sem botões; o modal "Agora" mostra tudo, com os botões que resolvem.
+ */
+const SummaryLook = createContext(false);
+
 function ItemLayout({ item, big, view, onLater }: { item: NowItem; big: boolean; view: ItemView; onLater?: (() => void) | undefined }): ReactNode {
+  const summary = useContext(SummaryLook);
+  const { open } = useApp();
+  if (summary) {
+    return (
+      <li data-now-summary={item.kind} data-front={big || undefined} className="min-w-0">
+        <button
+          type="button"
+          onClick={() => open({ kind: 'now' })}
+          title={view.plainTitle}
+          className={cx(
+            'flex w-full min-w-0 cursor-pointer items-center gap-2.5 px-4 text-left hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+            big ? 'py-2.5' : 'py-1.5',
+          )}
+        >
+          <span className={cx(!big && '[&_svg]:size-4')}>
+            <ItemIcon item={item} />
+          </span>
+          <KindChip>{view.kind}</KindChip>
+          <span className={cx('min-w-0 flex-1 truncate', big ? 'font-heading text-base font-semibold' : 'text-sm font-medium')}>{view.plainTitle}</span>
+          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </button>
+      </li>
+    );
+  }
   if (big) {
     // O item da frente: o tipo, o que é e por quê à esquerda; os botões que resolvem à direita (embaixo, na tela estreita).
     return (
@@ -423,42 +454,20 @@ function ItemLayout({ item, big, view, onLater }: { item: NowItem; big: boolean;
   );
 }
 
-/**
- * "Agora": a coisa mais importante do momento, grande, com o botão que resolve;
- * embaixo, as próximas da fila e o caminho para a caixa inteira. Ocupa o lugar
- * do bloco "Precisa de mim" (o mesmo nome na Sala do meu jeito e nas Funções).
- */
-export function NowCard(): ReactNode {
-  const { open } = useApp();
+/** Tudo o que o "Agora" sabe, com os botões que resolvem: o conteúdo do modal "Agora". */
+function NowBody(): ReactNode {
   const queue = useNowQueue();
-  const needs = useNeedsMe();
   const { skipped, skip, restore } = useSkippedNow();
   const { on: focusing } = useFocusMode();
   const toggleFocus = useToggleFocus();
-  const id = useId();
   const ahead = withoutSkipped(queue, skipped);
   const front = ahead[0];
-  const next = ahead.slice(1, 1 + NEXT_SHOWN);
+  const next = ahead.slice(1);
   const putAside = queue.length - ahead.length;
   const [said, setSaid] = useState('');
   const incidentsShown = !isBlockHidden('incidents', useHiddenFunctions());
-
   return (
-    <Panel aria-labelledby={id} data-tour="needsMe" className="gap-0 overflow-hidden border-primary/50 py-0 shadow-sm">
-      <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-1.5">
-        <span className="flex items-center gap-1">
-          <h2 id={id} className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-            <Sparkles aria-hidden className="size-3.5" />
-            {s.now.title}
-          </h2>
-          <HelpTip topic="needsMe" />
-        </span>
-        <Button size="sm" variant="ghost" className="ml-auto" icon={<Bell aria-hidden className="size-4" />} onClick={() => open({ kind: 'alerts', tab: 'needs' })}>
-          {/* O número já está no sino, ao lado: aqui só o caminho (0.61.0). */}
-          {needs.length > 0 ? s.now.seeAll : s.now.openBox}
-          <ChevronRight aria-hidden className="size-3.5" />
-        </Button>
-      </header>
+    <>
       {/* Os erros em produção moram aqui: são o que há de mais urgente, e assim o mesmo problema não aparece em dois blocos.
           Em cima da fila, com a largura toda (0.65.0): lado a lado, as duas metades tinham alturas diferentes e sobrava espaço. */}
       <div className="flex flex-col border-t border-border">
@@ -512,7 +521,112 @@ export function NowCard(): ReactNode {
           ) : null}
         </div>
       </div>
+    </>
+  );
+}
+
+/** Uma linha só para os erros em produção, no resumo: quantos e o primeiro. */
+function IncidentsLine(): ReactNode {
+  const { snapshot, open } = useApp();
+  const active = useMemo(() => incidentGroups(snapshot.incidents ?? []).filter((group) => group.active), [snapshot.incidents]);
+  if (active.length === 0) return null;
+  const first = active[0]!;
+  return (
+    <li data-now-summary="incidents" className="min-w-0">
+      <button
+        type="button"
+        onClick={() => open({ kind: 'now' })}
+        className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 bg-destructive-soft/50 px-4 py-1.5 text-left hover:bg-destructive-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      >
+        <Siren aria-hidden className="size-4 shrink-0 text-destructive" />
+        <span className="shrink-0 text-sm font-semibold text-destructive">{s.now.incidents(active.length)}</span>
+        <span className="min-w-0 flex-1 truncate text-caption text-muted-foreground">{first.latest.alarm}</span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      </button>
+    </li>
+  );
+}
+
+/**
+ * "Agora" no Dashboard: um resumo de poucas linhas (os erros em produção numa, a coisa mais importante maior, as
+ * próximas embaixo). Um clique em qualquer linha, ou em "Ver tudo", abre o modal com o detalhe e os botões.
+ */
+export function NowCard(): ReactNode {
+  const { open } = useApp();
+  const queue = useNowQueue();
+  const { skipped } = useSkippedNow();
+  const id = useId();
+  const ahead = withoutSkipped(queue, skipped);
+  const shown = ahead.slice(0, 1 + NEXT_SHOWN);
+  const rest = ahead.length - shown.length;
+  const incidentsShown = !isBlockHidden('incidents', useHiddenFunctions());
+
+  return (
+    <Panel aria-labelledby={id} data-tour="needsMe" data-now-card className="gap-0 overflow-hidden border-primary/50 py-0 shadow-sm">
+      <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-1.5">
+        <span className="flex items-center gap-1">
+          <h2 id={id} className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+            <Sparkles aria-hidden className="size-3.5" />
+            {s.now.title}
+          </h2>
+          <HelpTip topic="needsMe" />
+        </span>
+        <Button size="sm" variant="ghost" className="ml-auto" onClick={() => open({ kind: 'now' })}>
+          {s.now.details}
+          <ChevronRight aria-hidden className="size-3.5" />
+        </Button>
+      </header>
+      <ul className="flex flex-col divide-y divide-border border-t border-border">
+        {incidentsShown ? <IncidentsLine /> : null}
+        {shown.length === 0 ? (
+          <li className="flex items-center gap-2.5 px-4 py-2.5">
+            <CircleCheck aria-hidden className="size-5 shrink-0 text-success" />
+            <span className="font-heading text-base font-semibold">{s.now.empty}</span>
+          </li>
+        ) : (
+          <SummaryLook.Provider value>
+            {shown.map((item, index) => (
+              <NowItemView key={item.id} item={item} big={index === 0} />
+            ))}
+          </SummaryLook.Provider>
+        )}
+      </ul>
+      {rest > 0 ? (
+        <button type="button" onClick={() => open({ kind: 'now' })} className="cursor-pointer border-t border-border px-4 py-1.5 text-left text-caption text-muted-foreground hover:bg-muted/60 hover:text-foreground">
+          {s.now.more(rest)}
+        </button>
+      ) : null}
     </Panel>
+  );
+}
+
+/** O modal "Agora": a coisa mais importante com os botões, os erros em produção e todas as próximas. */
+export function NowDialog(): ReactNode {
+  const { close, open } = useApp();
+  const needs = useNeedsMe();
+  return (
+    <Modal
+      title={s.now.title}
+      width="lg"
+      onClose={close}
+      footer={
+        <Button variant="ghost" icon={<Bell aria-hidden className="size-4" />} onClick={() => open({ kind: 'alerts', tab: 'needs' })}>
+          {needs.length > 0 ? s.now.seeAll : s.now.openBox}
+        </Button>
+      }
+    >
+      {/* Um link para outra tela do app fecha o modal: a pessoa vai para lá. */}
+      <div
+        data-now-dialog
+        className="-mx-4 flex flex-col overflow-hidden rounded-lg border border-border"
+        onClickCapture={(event) => {
+          const link = (event.target as HTMLElement).closest('a[href^="#"]');
+          if (link) close();
+        }}
+      >
+        <NowBody />
+      </div>
+    </Modal>
   );
 }
 

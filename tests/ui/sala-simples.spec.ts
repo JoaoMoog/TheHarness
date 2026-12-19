@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAsk, taskDetail, toOneThing } from './tabs';
+import { openAsk, taskDetail, toOneThing, openNow } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -18,7 +18,9 @@ const agora = (page: Page) => page.getByRole('region', { name: 'Agora' });
 test.describe('o Dashboard mais simples', () => {
   test('"Agora" mostra uma coisa grande, com o botão que resolve; "Depois" passa para a próxima e dá para trazer de volta', async ({ page }) => {
     await page.goto('/');
-    const card = agora(page);
+    // O botão que resolve e o "Depois" ficam no modal "Agora" (0.127.0); no Dashboard, só o resumo.
+    await expect(agora(page).locator('[data-now-summary][data-front]')).toHaveCount(1);
+    const card = await openNow(page);
     await expect(card.locator('[data-now-item]')).toHaveCount(1);
     const first = await card.locator('[data-now-item] p').first().innerText();
     await card.getByRole('button', { name: new RegExp(`^Depois: `) }).click();

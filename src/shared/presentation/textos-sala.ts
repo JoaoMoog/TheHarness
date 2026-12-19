@@ -22,6 +22,9 @@ export const salaTexts = {
     emptyHint: 'Bom momento para o modo foco na sua tarefa.',
     openBox: 'Abrir a caixa',
     seeAll: 'Ver tudo na caixa',
+    details: 'Ver detalhes',
+    incidents: (count: number) => (count === 1 ? '1 erro em produção' : `${count} erros em produção`),
+    more: (count: number) => (count === 1 ? 'mais 1 coisa' : `mais ${count} coisas`),
     kind: {
       task: 'Sua tarefa: próximo passo',
       suggest: 'Por onde começar',

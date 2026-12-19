@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openNow } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -131,10 +132,11 @@ test('numa tela estreita, a caixa cabe e nada transborda', async ({ page }) => {
 
 test('"Precisa de mim": tudo num lugar só, com um filtro para cada tipo', async ({ page }) => {
   await page.goto('/');
-  // A Sala mostra o mais importante no "Agora", as próximas embaixo, e "Ver tudo na caixa" abre a caixa.
-  const block = page.getByRole('region', { name: 'Agora' });
+  // O Dashboard mostra o "Agora" em poucas linhas (0.127.0); o modal tem o mais importante, as próximas e "Ver tudo na caixa".
+  expect(await page.locator('[data-now-card] [data-now-summary]').count()).toBeLessThanOrEqual(5);
+  const block = await openNow(page);
   await expect(block.locator('[data-now-item]')).toHaveCount(1);
-  await expect(block.locator('[data-now-next]')).toHaveCount(3);
+  expect(await block.locator('[data-now-next]').count()).toBeGreaterThanOrEqual(3);
   await block.getByRole('button', { name: /Ver tudo na caixa/ }).click();
   await expect(box(page).getByRole('tab', { name: /Precisa de mim/ })).toHaveAttribute('aria-selected', 'true');
   await expect(box(page).getByText(/^1–8 de \d+$/)).toBeVisible();
