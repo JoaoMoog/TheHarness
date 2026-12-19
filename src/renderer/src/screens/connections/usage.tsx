@@ -53,6 +53,18 @@ function Status({ row }: { row: UsageRow }): ReactNode {
  * limite cada serviço disse que está. Embaixo, a chave de conferir menos na
  * bateria. Em tela estreita, cada serviço vira um cartão.
  */
+/** A linha que fica na tela (0.128.0): o nome, o selo de quão perto do limite e os totais; o painel abre no modal. */
+export function UsageSummary(): ReactNode {
+  const { fullSnapshot: snapshot, now } = useApp();
+  const report = useMemo(() => usageReport(snapshot.requestUsage, now, startOfDay(now)), [snapshot.requestUsage, now]);
+  return (
+    <>
+      {report.level !== 'ok' ? <Pill tone={TONE[report.level]}>{u.level[report.level]}</Pill> : null}
+      {report.rows.length > 0 ? <span className="tabular-nums">{u.totals(report.totalLastHour, report.totalToday)}</span> : null}
+    </>
+  );
+}
+
 export function UsagePanel(): ReactNode {
   const { api, fullSnapshot: snapshot, now, notify } = useApp();
   const titleId = useId();

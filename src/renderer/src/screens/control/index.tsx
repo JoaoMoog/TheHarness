@@ -1,11 +1,11 @@
 import { BeforeStartLine } from '@/components/agent-solve';
 import { EsteiraBoard } from '@/components/esteira';
-import { ChevronDown, ChevronUp, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, RotateCcw, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Task } from '@shared/domain/model';
-import { canCollapse, hiddenCount, ownBlocks, visibleBlocks } from '@shared/domain/control/layout';
+import { canCollapse, ownBlocks, visibleBlocks } from '@shared/domain/control/layout';
 import type { RoomBlockId } from '@shared/domain/control/layout';
-import { ROOM_ROLES, layoutForRole, matchesRole, shouldAskRole } from '@shared/domain/control/roles';
+import { ROOM_ROLES, layoutForRole, shouldAskRole } from '@shared/domain/control/roles';
 import { WhatISee, roleLayout } from '@/components/what-i-see';
 import { SizedBlock, resetBlockSizes } from '@/components/sized-block';
 import { Button, Modal, cx, useDismiss } from '@/components/kit';
@@ -23,7 +23,7 @@ import { readRemembered, useRememberedFlag } from '@/lib/remembered';
 import { c } from './shared';
 import { ActionBar, LiveClock } from './actions';
 import { CurrentTask } from './my-tasks';
-import { FailingPipelinesPanel, HomologPanel, ReleasePanel, StalledPanel, TeamLines } from './dashboard';
+import { HomologPanel, ReleasePanel, StalledPanel, TeamLines } from './dashboard';
 import { RoomKpis } from './kpis';
 import { CleanupSuggestion } from './cleanup';
 import { markBlockUsed } from '@/lib/usage';
@@ -66,23 +66,6 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, (props: { shown: readonly RoomBlockId
   // Mora dentro do "Agora" (NowCard): veja INSIDE_NOW.
   incidents: () => null,
 };
-
-/** O botão "O que eu vejo", ao lado das ações, com o que está valendo: a Sala do papel e quantos blocos estão desligados. */
-function WhatISeeBar(): ReactNode {
-  const { open } = useApp();
-  const [layout] = useRoomLayout();
-  const hidden = hiddenCount(layout);
-  const role = layout.role ? t.roles.current(layout.role, !matchesRole(layout)) : undefined;
-  return (
-    <div data-tour="roomMode" className="flex flex-wrap items-center gap-2">
-      {role ? <span className="text-caption text-muted-foreground">{role}</span> : null}
-      {hidden > 0 && layout.mode === 'custom' ? <span className="text-caption text-muted-foreground">· {t.whatISee.barHidden(hidden)}</span> : null}
-      <Button size="sm" variant="ghost" icon={<SlidersHorizontal aria-hidden className="size-3.5" />} onClick={() => open({ kind: 'room-layout' })}>
-        {t.whatISee.open}
-      </Button>
-    </div>
-  );
-}
 
 /**
  * "Qual é o seu papel?": na primeira vez, no alto da Sala. A resposta monta a
@@ -352,8 +335,8 @@ export function ControlRoomScreen(): ReactNode {
           </div>
           {/* As ações na mesma linha do título: uma linha a menos antes do que importa. */}
           <span className="flex flex-wrap items-center gap-2">
-            {oneThing && !starting ? <WholeRoomToggle /> : null}
-            {single ? null : <WhatISeeBar />}
+            {/* 0.128.0: "Voltar para uma coisa por vez" e "O que eu vejo" moram no "Mais ações"; à vista só o que leva ao Dashboard inteiro. */}
+            {oneThing && !starting && single ? <WholeRoomToggle /> : null}
             <ActionBar />
           </span>
         </div>
@@ -406,7 +389,6 @@ export function ControlRoomScreen(): ReactNode {
               ) : null}
               <div data-room-right className="flex min-w-0 flex-col gap-4 xl:@min-[94rem]/sala:min-h-0 xl:@min-[94rem]/sala:overflow-y-auto xl:@min-[94rem]/sala:pr-1">
                 {wide ? team : null}
-                <FailingPipelinesPanel />
                 <StalledPanel />
                 {main.map((block) => (
                   <div key={block} className="min-w-0">

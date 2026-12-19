@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openTab } from './tabs';
+import { openTab, openModalRow } from './tabs';
 
 /**
  * Custo num lugar só (0.29.0): a tela Custos tem tudo (o uso do Copilot, cada
@@ -18,11 +18,14 @@ test.describe('custo num lugar só', () => {
 
   test('Custos tem cada trabalho com a média por vez, e em quê cada tarefa gastou', async ({ page }) => {
     await page.goto('/#custos');
+    await openModalRow(page, 'cost-by-work');
     const work = page.getByRole('region', { name: 'Média por vez de cada trabalho' });
     await expect(work.getByText('Correção')).toBeVisible();
     await expect(work.getByText(/média de US\$/).first()).toBeVisible();
     await work.getByText('Como é medido').click();
     await expect(work.getByText(/não dá para separar por tarefa/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.locator('[data-costs-where]').getByText('Tarefas', { exact: true }).click();
     const tasks = page.getByRole('region', { name: 'Tarefas que mais gastaram' });
     await tasks.getByText('Em quê (desde o começo da tarefa)').first().click();
     await expect(tasks.getByText(/\d+ vez/).first()).toBeVisible();

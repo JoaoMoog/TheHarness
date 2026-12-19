@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openTab } from './tabs';
+import { openTab, deskPart } from './tabs';
 
 /**
  * Em paralelo: vários agentes ao mesmo tempo, ambiente de teste por PR,
@@ -12,9 +12,13 @@ test.describe('vários agentes ao mesmo tempo', () => {
     await openTab(page, 'Agora');
     const panel = page.getByRole('region', { name: 'Agentes ao mesmo tempo' });
     await expect(panel).toContainText('0 de 3 vagas em uso');
-    await expect(panel).toContainText('cada um trabalha na sua cópia do repositório', { ignoreCase: true });
-    await panel.getByLabel('Quantos ao mesmo tempo').selectOption('5');
+    // 0.128.0: o selo das vagas abre o modal com a explicação e o limite.
+    await page.locator('[data-agent-limit]').click();
+    const limit = page.locator('[data-modal-row-body="agent-limit"]');
+    await expect(limit).toContainText('cada um trabalha na sua cópia do repositório', { ignoreCase: true });
+    await limit.getByLabel('Quantos ao mesmo tempo').selectOption('5');
     await expect(page.getByText('Agora até 5 agentes trabalham ao mesmo tempo.')).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(panel).toContainText('0 de 5 vagas em uso');
   });
 });
@@ -58,7 +62,7 @@ test.describe('primeiro dia', () => {
 test.describe('ambiente de teste por PR', () => {
   test('mostra o custo do mês, liga um ambiente e desliga', async ({ page }) => {
     await page.goto('/#ambientes');
-    await page.locator('[data-desk-part="prEnvironments"]').click();
+    await deskPart(page, 'prEnvironments');
     const panel = page.getByTestId('pr-environments');
     await expect(panel.getByTestId('pr-env-month')).toContainText('de US$ 50,00');
     await expect(panel).toContainText('Extrato em PDF');
@@ -74,7 +78,7 @@ test.describe('ambiente de teste por PR', () => {
 
   test('configura a pipeline, o custo por hora e o teto, com o modelo de YAML', async ({ page }) => {
     await page.goto('/#ambientes');
-    await page.locator('[data-desk-part="prEnvironments"]').click();
+    await deskPart(page, 'prEnvironments');
     await page.getByTestId('pr-environments').getByRole('button', { name: 'Configurar' }).click();
     const dialog = page.getByRole('dialog', { name: 'Ambiente de teste por PR' });
     await expect(dialog.getByLabel('Ambiente por PR no portal-web')).toBeChecked();

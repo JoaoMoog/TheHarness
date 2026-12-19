@@ -7,7 +7,10 @@ test.describe('painel de custos', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Custos' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Custos' })).toHaveAttribute('aria-current', 'page');
     // O exemplo gasta no ritmo de passar do orçamento de US$ 75.
-    await expect(page.getByRole('status').filter({ hasText: 'acima do orçamento de US$ 75,00' })).toBeVisible();
+    // 0.128.0: o aviso do orçamento abre pelo número do orçamento.
+    await page.locator('[data-budget-open]').click();
+    await expect(page.getByRole('dialog').getByRole('status').filter({ hasText: 'acima do orçamento de US$ 75,00' })).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('heading', { name: 'Gasto com IA' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Previsão para o mês' })).toBeVisible();
     await expect(page.getByRole('meter', { name: /usado/ })).toBeVisible();
@@ -17,6 +20,8 @@ test.describe('painel de custos', () => {
     await expect(page.getByRole('img', { name: 'Gasto por dia' })).toBeVisible();
     await expect(page.getByRole('img', { name: 'Acumulado no mês' })).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Por trabalho da IA' })).toBeVisible();
+    // "Para onde vai": uma aba por jeito de ver.
+    await page.locator('[data-costs-where]').getByText('Sistema', { exact: true }).click();
     await expect(page.getByRole('list', { name: 'Por sistema', exact: true }).getByText('Portal de Pagamentos MM')).toBeVisible();
     // A AWS inteira, pela tag de custo, ligada ao mesmo sistema: recolhida, com o total na linha.
     const fold = page.getByRole('region', { name: 'AWS', exact: true });
@@ -31,6 +36,7 @@ test.describe('painel de custos', () => {
     await daily.getByRole('button', { name: 'Ver em tabela' }).click();
     await expect(daily.getByRole('columnheader', { name: 'GitHub Copilot' })).toBeVisible();
     // A lista de tarefas leva à tarefa.
+    await page.locator('[data-costs-where]').getByText('Tarefas', { exact: true }).click();
     const tasks = page.getByRole('region', { name: 'Tarefas que mais gastaram' });
     await expect(tasks.getByRole('link').first()).toHaveAttribute('href', /#tarefa-/);
   });

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openConnection } from './tabs';
+import { openConnection, openSystem } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -17,6 +17,7 @@ test('em Sistemas, o projeto dos cards vale para todos e fica fora do código', 
   await expect(cards.getByLabel('Projeto que guarda os cards')).toHaveValue('Gestão de Demandas');
   await expect(cards).toContainText('Os cards de todos os sistemas ficam em Gestão de Demandas.');
 
+  await openSystem(page, 'Portal de Pagamentos MM');
   const portal = system(page, 'Portal de Pagamentos MM');
   await expect(portal).toContainText('Cards: Gestão de Demandas › Pagamentos');
   await portal.getByRole('button', { name: 'Mudar onde fica cada coisa' }).click();
@@ -25,15 +26,19 @@ test('em Sistemas, o projeto dos cards vale para todos e fica fora do código', 
   await expect(portal.getByLabel('Time (quadro)')).toHaveValue('Pagamentos');
   // Todos os projetos da organização aparecem para os cards, mesmo os sem time seu nem código.
   await expect(portal.locator('#cards-project-portal option', { hasText: 'Arquitetura de Referência' })).toHaveCount(1);
-  await expect(cards.locator('option', { hasText: 'Arquitetura de Referência' })).toHaveCount(1);
-  await expect(cards.locator('option', { hasText: 'Pagamentos MM' })).toHaveCount(1);
   // E ele não aparece como lugar do código nem das pipelines.
   await expect(portal.locator('#code-project-portal option', { hasText: 'Gestão de Demandas' })).toHaveCount(0);
+
+  // Com o modal fechado, o resto da tela volta a valer (o modal esconde o fundo dos leitores de tela).
+  await page.keyboard.press('Escape');
+  await expect(cards.locator('option', { hasText: 'Arquitetura de Referência' })).toHaveCount(1);
+  await expect(cards.locator('option', { hasText: 'Pagamentos MM' })).toHaveCount(1);
 
   // Sem projeto de cards: cada sistema volta a guardar os seus.
   await cards.getByLabel('Projeto que guarda os cards').selectOption('');
   await cards.getByRole('button', { name: 'Usar este projeto' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Cada projeto volta a guardar os próprios cards.' })).toBeVisible();
+  await openSystem(page, 'Portal de Pagamentos MM');
   await expect(system(page, 'Portal de Pagamentos MM')).toContainText('Cards: Pagamentos MM › Pagamentos MM');
 
   // Um projeto sem time conhecido fica com o time padrão dele.
@@ -44,11 +49,15 @@ test('em Sistemas, o projeto dos cards vale para todos e fica fora do código', 
   await expect(again.locator('#cards-board-portal option')).toHaveText(['Time padrão do projeto']);
   await again.getByRole('button', { name: 'Salvar' }).first().click();
   await expect(system(page, 'Portal de Pagamentos MM')).toContainText('Cards: Arquitetura de Referência');
+  await page.keyboard.press('Escape');
 
   // E de volta.
   await panel(page).getByLabel('Projeto que guarda os cards').selectOption('Gestão de Demandas');
   await panel(page).getByRole('button', { name: 'Usar este projeto' }).click();
+  await openSystem(page, 'Portal de Pagamentos MM');
   await expect(system(page, 'Portal de Pagamentos MM')).toContainText('Cards: Gestão de Demandas › Pagamentos');
+  await page.keyboard.press('Escape');
+  await openSystem(page, 'Approver');
   await expect(system(page, 'Approver')).toContainText('Cards: Gestão de Demandas › Approver');
 });
 

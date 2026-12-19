@@ -31,6 +31,20 @@ const USE_TONE: Record<UseStatus, Tone> = { ok: 'ok', failed: 'danger', never: '
 const HELD_PAGE = 5;
 const USE_PAGE = 10;
 
+/** A linha que fica na tela (0.128.0): quantas conferências falharam e se há ensaio ligado. */
+export function ProofSummary(): ReactNode {
+  const { snapshot } = useApp();
+  const p = t.proof;
+  const rehearsing = rehearsingTargets(snapshot.proof);
+  const failed = snapshot.proof?.check?.items.filter((item) => item.status === 'fail').length ?? 0;
+  return (
+    <>
+      {rehearsing.length > 0 ? <Pill tone="info">{p.rehearsal.banner(rehearsing.length)}</Pill> : null}
+      {failed > 0 ? <Pill tone="danger">{p.failedShort(failed)}</Pill> : null}
+    </>
+  );
+}
+
 export function ProofPanel(): ReactNode {
   const { snapshot } = useApp();
   const p = t.proof;
@@ -190,7 +204,7 @@ function DiagnosticsRow(): ReactNode {
   return (
     <div className="mx-5 mt-1 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-border px-4 py-3">
       <p className="min-w-0 flex-1 basis-72 text-caption text-muted-foreground">{d.explain}</p>
-      <Button size="sm" icon={<FileSearch aria-hidden className="size-4" />} busy={busy} onClick={() => void save()}>
+      <Button size="sm" className="h-auto min-h-8 max-w-full py-1.5 whitespace-normal" icon={<FileSearch aria-hidden className="size-4" />} busy={busy} onClick={() => void save()}>
         {d.button}
       </Button>
     </div>

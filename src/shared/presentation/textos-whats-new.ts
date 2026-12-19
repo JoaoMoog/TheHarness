@@ -18,6 +18,36 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.128.0',
+    items: [
+      {
+        title: 'Telas mais limpas, nada a menos',
+        text: 'O mesmo jeito do "Agora" no resto do app: na tela fica uma linha com o que importa, e o detalhe abre num modal com os botões. A frase de baixo de cada título foi para o "?", o pé do menu diz só "Tudo conectado" quando está tudo bem, e o alto do Dashboard guarda só "Mais ações" (O que eu vejo e "Voltar para uma coisa por vez" moram lá).',
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
+      },
+      {
+        title: 'Dashboard: a semana à vista, o mês no modal',
+        text: '"O que sobe" mostra a semana; "Ver o mês" abre o calendário inteiro. As pipelines que quebraram não têm mais bloco: o indicador abre a lista.',
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
+      },
+      {
+        title: 'Tarefas e a tarefa aberta mais curtas',
+        text: 'Uma linha por tarefa, com o próximo passo no fim. No painel da tarefa, os commits abrem num modal e Editor, Comentar e Excluir ficam em "Mais". Na tarefa aberta, os avisos (senha no código, de onde veio o bug, arquivo que quebra muito) viram linhas de "Avisos da tarefa".',
+        go: { label: 'Abrir Tarefas', to: { screen: 'tasks' } },
+      },
+      {
+        title: 'Gestão de release, Agentes, Cérebro, Custos e Qualidade',
+        text: 'O quadro das subidas usa a largura toda e o caminho do card abre no modal; as partes que quase não se usa estão em "Mais". Os agentes parados viram uma fileira, cada fluxo é uma linha e o limite de vagas abre pelo selo. No Cérebro, uma linha por nota. Em Custos, "Para onde vai" tem abas e o aviso do orçamento abre pelo número. Em Qualidade, o painel vazio virou uma linha.',
+        go: { label: 'Abrir a Gestão de release', to: { screen: 'schedule' } },
+      },
+      {
+        title: 'Conexões e Ajustes mostram a resposta',
+        text: 'Em Conexões, os bancos são ladrilhos (o usuário que pode escrever continua avisado no ladrilho), cada sistema é uma linha, e "Quanto o Maestro consulta" e "Pôr à prova" abrem em modal. Em Ajustes, "O que é pronto", "Subidas para produção", "Receitas" e "IA local" mostram a resposta atual numa linha; mudar abre o modal.',
+        go: { label: 'Abrir Conexões', to: { screen: 'connections' } },
+      },
+    ],
+  },
+  {
     version: '0.127.0',
     items: [
       {

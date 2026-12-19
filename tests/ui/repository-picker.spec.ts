@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openConnection } from './tabs';
+import { openConnection, openSystem } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -34,11 +34,14 @@ test('ao conectar, um projeto novo com muitos repositórios pergunta quais usar'
   await azure.getByRole('button', { name: 'Continuar' }).click();
 
   await expect(azure.getByText('Conectado', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await openSystem(page, 'Plataforma Legada');
   await expect(system(page, 'Plataforma Legada')).toContainText(/usando 2 de 12 repositórios/i);
 });
 
 test('em Sistemas, desmarcar um repositório tira ele do sistema; marcar põe de volta', async ({ page }) => {
   await page.goto('/#conexoes');
+  await openSystem(page, 'Portal de Pagamentos MM');
   const portal = system(page, 'Portal de Pagamentos MM');
   await expect(portal).toContainText(/usando 3 de 7 repositórios/i);
   // As branches e os testes de cada repositório ficam escondidos, no avançado.

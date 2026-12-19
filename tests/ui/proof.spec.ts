@@ -1,9 +1,10 @@
+import { openModalRow } from './tabs';
 import { expect, test } from '@playwright/test';
 
 test.describe('Pôr à prova', () => {
   test('Conferir de verdade lê cada serviço e diz o que funciona, o que foi pulado e por quê', async ({ page }) => {
     await page.goto('/#conexoes');
-    const panel = page.getByRole('region', { name: /Pôr à prova/ });
+    const panel = await openModalRow(page, 'proof');
     await expect(panel.getByText('Ainda não conferido neste computador.')).toBeVisible();
     await panel.getByRole('button', { name: 'Conferir de verdade' }).click();
     await expect(panel.getByRole('button', { name: 'Conferir de novo' })).toBeVisible({ timeout: 15_000 });
@@ -27,7 +28,7 @@ test.describe('Pôr à prova', () => {
 
   test('o modo ensaio liga por serviço e mostra o que foi segurado, com o que iria junto', async ({ page }) => {
     await page.goto('/#conexoes');
-    const panel = page.getByRole('region', { name: /Pôr à prova/ });
+    const panel = await openModalRow(page, 'proof');
     await panel.getByText('Modo ensaio').click();
     const teams = panel.locator('[data-rehearsal="teams"]');
     await expect(teams.getByText('Valendo')).toBeVisible();
@@ -48,7 +49,7 @@ test.describe('Pôr à prova', () => {
 
   test('com o ensaio do Azure ligado, mudar o estado de um card fica só na lista', async ({ page }) => {
     await page.goto('/#conexoes');
-    const panel = page.getByRole('region', { name: /Pôr à prova/ });
+    const panel = await openModalRow(page, 'proof');
     await panel.getByText('Modo ensaio').click();
     await panel.locator('[data-rehearsal="azure"]').getByRole('switch').click();
     await expect(panel.locator('[data-rehearsal="azure"]').getByText('Ensaiando')).toBeVisible();
@@ -63,6 +64,7 @@ test.describe('Pôr à prova', () => {
     await expect(page.getByText('Card #4498 agora está em “Resolved”.')).toHaveCount(0);
 
     await page.goto('/#conexoes');
+    await openModalRow(page, 'proof');
     await panel.getByText('Modo ensaio').click();
     const held = panel.locator('[data-rehearsed="azure-change-card"]');
     await expect(held).toContainText('Mudar o card #4498');
@@ -71,7 +73,7 @@ test.describe('Pôr à prova', () => {
 
   test('a lista do que já rodou filtra o que nunca foi usado e o que falhou', async ({ page }) => {
     await page.goto('/#conexoes');
-    const panel = page.getByRole('region', { name: /Pôr à prova/ });
+    const panel = await openModalRow(page, 'proof');
     await panel.getByText('Já rodou de verdade').click();
     await expect(panel.locator('[data-feature="azure-read-cards"]')).toContainText('Funcionou');
     await panel.getByText('Falharam', { exact: true }).click();
@@ -88,8 +90,7 @@ test.describe('Pôr à prova', () => {
   test('numa tela estreita, o painel cabe sem rolar para o lado', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/#conexoes');
-    const panel = page.getByRole('region', { name: /Pôr à prova/ });
-    await panel.scrollIntoViewIfNeeded();
+    const panel = await openModalRow(page, 'proof');
     const box = await panel.boundingBox();
     expect(box!.width).toBeLessThanOrEqual(390);
     const wide = await panel.evaluate((element) => element.scrollWidth - element.clientWidth);

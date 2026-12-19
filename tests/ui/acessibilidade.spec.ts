@@ -1,3 +1,4 @@
+import { openWhatISee } from './tabs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -51,7 +52,7 @@ for (const theme of ['light', 'dark'] as const) {
     test('as janelas por cima: O que eu vejo, avisos e a busca', async ({ page }) => {
       const found: string[] = [];
       await page.goto('/#sala');
-      await page.getByRole('button', { name: 'O que eu vejo' }).click();
+      await openWhatISee(page);
       await expect(page.getByRole('dialog')).toBeVisible();
       found.push(...(await problems(page)).map((each) => `O que eu vejo ${each}`));
       await page.keyboard.press('Escape');
@@ -93,7 +94,8 @@ test('dá para usar o Dashboard só pelo teclado: o foco anda, aparece e volta a
   await expect(skip).toBeInViewport();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
-  const personalize = page.getByRole('button', { name: 'O que eu vejo' });
+  // 0.128.0: o alto do Dashboard guarda só "Mais ações"; o foco volta para ele ao fechar.
+  const personalize = page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Mais ações' });
   await personalize.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();

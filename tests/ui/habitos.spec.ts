@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { editSettings } from './tabs';
 
 /**
  * "O Maestro aprende com você" e "Para o time" (0.50.0): receitas que viram um
@@ -19,7 +20,7 @@ async function moreActions(page: Page, action: string): Promise<void> {
 test.describe('receitas', () => {
   test('o que se repetiu vira receita, e rodar põe um lote em "Para aprovar"', async ({ page }) => {
     await page.goto(`${ENTREGAS}#ajustes`);
-    const panel = page.locator('section, div').filter({ has: page.locator('#recipes-title') }).last();
+    const panel = await editSettings(page, 'recipes-title');
     await expect(panel).toContainText('Você fez isso 4 vezes depois das Subidas');
     await panel.getByRole('button', { name: 'Guardar receita' }).click();
     await expect(dialog(page).getByRole('checkbox', { name: /Concluir os cards da Subida/ })).toBeChecked();

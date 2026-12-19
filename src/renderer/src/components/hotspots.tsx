@@ -188,16 +188,25 @@ export function HotspotsDialog({ systemId }: { systemId?: string }): ReactNode {
  * Marina 62%". "Pedir revisão" só guarda a escolha: a pessoa entra como
  * revisora quando o pull request da própria pessoa abrir.
  */
-export function HotFilesNotice({ task }: { task: Task }): ReactNode {
-  const { api, snapshot, open, notify, features } = useApp();
-  const touches = hotTouches(task, snapshot.hotspots ?? []);
-  const [busy, setBusy] = useState<string | null>(null);
+/**
+ * Ao abrir a tarefa, lê o Git dos repositórios do sistema dela (só os que estão
+ * velhos: no máximo a cada 12 horas). Fica fora do aviso: desde a 0.128.0 o
+ * aviso mora num modal, e a linha que o abre precisa dos arquivos lidos.
+ */
+export function useReadHotspots(task: Task): void {
+  const { api, snapshot, features } = useApp();
   const repositoryIds = snapshot.systems.find((system) => system.id === task.systemId)?.repositoryIds.join(',') ?? '';
-  // Ao abrir a tarefa, lê o Git dos repositórios do sistema dela (só os que estão velhos: no máximo a cada 12 horas).
   useEffect(() => {
     if (!features.repos || !repositoryIds || task.stage === 'done') return;
     void api.readHotspots({ repositoryIds: repositoryIds.split(',') }).catch(() => undefined);
   }, [api, features.repos, repositoryIds, task.stage]);
+}
+
+export function HotFilesNotice({ task }: { task: Task }): ReactNode {
+  const { api, snapshot, open, notify } = useApp();
+  const touches = hotTouches(task, snapshot.hotspots ?? []);
+  const [busy, setBusy] = useState<string | null>(null);
+  useReadHotspots(task);
   if (touches.length === 0) return null;
   const top = touches[0]!;
   const people = othersWhoKnow(top.file, myName(snapshot)).slice(0, 2);

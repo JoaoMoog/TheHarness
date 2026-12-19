@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openModalRow } from './tabs';
 
 /** Quanto o Maestro consulta: os pedidos por serviço, o nível de cada um e a chave da bateria. */
 
@@ -9,8 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 test('Conexões mostra quanto o app consulta cada serviço, com o Azure DevOps perto do limite primeiro', async ({ page }) => {
   await page.goto('/#conexoes');
-  const panel = page.getByRole('region', { name: /Quanto o Maestro consulta/ });
-  await expect(panel).toBeVisible();
+  const panel = await openModalRow(page, 'usage');
   const table = panel.getByRole('table');
   await expect(table.getByRole('rowheader').first()).toHaveText('Azure DevOps');
   await expect(table.getByRole('row', { name: /Azure DevOps/ }).getByText('Perto do limite')).toBeVisible();
@@ -27,7 +27,7 @@ test('Conexões mostra quanto o app consulta cada serviço, com o Azure DevOps p
 test('em tela estreita, cada serviço vira um cartão', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/#conexoes');
-  const panel = page.getByRole('region', { name: /Quanto o Maestro consulta/ });
+  const panel = await openModalRow(page, 'usage');
   await expect(panel.getByRole('table')).toBeHidden();
   await expect(panel.getByRole('listitem').filter({ hasText: 'Azure DevOps' })).toBeVisible();
 });

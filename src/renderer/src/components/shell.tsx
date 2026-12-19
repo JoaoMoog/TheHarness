@@ -446,34 +446,55 @@ function ConnectionLights(): ReactNode {
     );
   }
 
+  const dot = (status: string): string =>
+    cx(
+      'size-2 shrink-0 rounded-full',
+      status === 'connected' ? 'bg-success' : status === 'attention' ? 'bg-destructive' : status === 'connecting' ? 'bg-warning' : 'border border-border-strong',
+    );
+  // 0.128.0: tudo ligado é uma linha só ("Tudo conectado"); os nomes ficam na dica e no leitor de tela.
+  // Só o que não está ligado aparece pelo nome, para a pessoa ver o que caiu.
+  const off = lights.filter((connection) => connection.status !== 'connected');
+  const on = lights.length - off.length;
+  const label = lights.map((connection) => `${t.connections.name[connection.id]}: ${t.connections.status[connection.status].toLowerCase()}`).join(' · ');
+  // O nome lido começa pelo que está escrito (a regra do axe: o texto visível faz parte do nome), e depois vem cada conexão.
+  const shown =
+    off.length === 0
+      ? t.topbar.allConnected
+      : [...off.map((connection) => `${t.connections.name[connection.id]}: ${t.connections.status[connection.status].toLowerCase()}`), ...(on > 0 ? [t.topbar.connectedCount(on)] : [])].join(' ');
   return (
-    <a
-      href={hrefFor({ screen: 'connections' })}
-      data-tour="connections"
-      className="flex flex-col gap-1.5 rounded-md border border-sidebar-border bg-background px-3 py-2.5 text-caption text-muted-foreground hover:border-border-strong hover:text-foreground"
-    >
-      {lights.map((connection) => (
-        <span key={connection.id} className="flex items-center gap-2">
-          {/* Vermelho só para o que deu errado: uma conexão que nunca foi feita não é um problema. */}
-          <span
-            aria-hidden
-            className={cx(
-              'size-2 rounded-full',
-              connection.status === 'connected'
-                ? 'bg-success'
-                : connection.status === 'attention'
-                  ? 'bg-destructive'
-                  : connection.status === 'connecting'
-                    ? 'bg-warning'
-                    : 'border border-border-strong',
-            )}
-          />
-          <span className="truncate">
-            {t.connections.name[connection.id]}: {t.connections.status[connection.status].toLowerCase()}
+    <Tooltip label={label}>
+      <a
+        href={hrefFor({ screen: 'connections' })}
+        aria-label={`${shown}. ${label}`}
+        data-tour="connections"
+        data-connection-footer={off.length === 0 ? 'ok' : 'attention'}
+        className="flex flex-col gap-1.5 rounded-md border border-sidebar-border bg-background px-3 py-2 text-caption text-muted-foreground hover:border-border-strong hover:text-foreground"
+      >
+        {off.length === 0 ? (
+          <span className="flex items-center gap-2">
+            <span aria-hidden className={dot('connected')} />
+            <span className="truncate">{t.topbar.allConnected}</span>
           </span>
-        </span>
-      ))}
-    </a>
+        ) : (
+          <>
+            {off.map((connection) => (
+              <span key={connection.id} className="flex items-center gap-2">
+                <span aria-hidden className={dot(connection.status)} />
+                <span className="truncate">
+                  {t.connections.name[connection.id]}: {t.connections.status[connection.status].toLowerCase()}
+                </span>
+              </span>
+            ))}
+            {on > 0 ? (
+              <span className="flex items-center gap-2">
+                <span aria-hidden className={dot('connected')} />
+                <span className="truncate">{t.topbar.connectedCount(on)}</span>
+              </span>
+            ) : null}
+          </>
+        )}
+      </a>
+    </Tooltip>
   );
 }
 
@@ -575,7 +596,6 @@ function TourButton(): ReactNode {
 
 function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode {
   const ownTitleBar = hasOwnTitleBar();
-  const room = route.screen === 'control';
   const { open } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
   /** Definido quando um lugar foi escolhido: a tela nova põe o foco no título dela, e não no botão Menu. */
@@ -680,7 +700,7 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         {/* O modo foco vale em qualquer tela: o selo diz até quando. */}
         <FocusModeBadge />
         {isWide ? <NowBar compact={false} /> : null}
-        {room ? null : isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
+        {isWide ? capture : <Tooltip label={t.topbar.capture}>{capture}</Tooltip>}
         {/* A caixa de avisos: em toda tela, a Sala inclusive. */}
         <UpdateReadyButton />
         <AlertsButton />

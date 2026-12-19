@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAgent, openMoreActions, openSchedule } from './tabs';
+import { openAgent, openMoreActions, openSchedule, openModalRow } from './tabs';
 
 /**
  * IA que pensa antes e ver o tempo (0.50.0): a especificação antes do código,
@@ -23,6 +23,7 @@ test.describe('IA que pensa antes e ver o tempo', () => {
     // A folha promete mexer num arquivo que quebrou muito: o resumo da tarefa mostra quem conhece.
     await page.getByRole('tab', { name: /^Resumo/ }).first().click();
     await expect(page.locator('[data-spec-line="approved"]').first()).toBeVisible();
+    await openModalRow(page, 'hot-files');
     const notice = page.locator('[data-hot-notice]');
     await expect(notice).toContainText('bugs em 60 dias');
     await notice.getByRole('button', { name: /^Pedir revisão de / }).first().click();

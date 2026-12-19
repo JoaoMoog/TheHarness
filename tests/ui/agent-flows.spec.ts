@@ -131,7 +131,8 @@ test.describe('fluxos de agentes', () => {
     await page.getByRole('tab', { name: /^Agora/ }).click();
     const flows = page.getByRole('region', { name: 'Fluxos de agentes' });
     await flows.getByRole('button', { name: 'Editar: Fluxo de bug' }).click();
-    const form = flows.getByRole('form', { name: 'Editar: Fluxo de bug' });
+    // 0.128.0: uma linha por fluxo; editar abre o modal.
+    const form = page.getByRole('form', { name: 'Editar: Fluxo de bug' });
     await form.getByRole('button', { name: 'Tirar Especialista em teste' }).click();
     await form.locator('li', { hasText: 'Corretor' }).getByRole('checkbox', { name: 'Esperar meu ok antes' }).check();
     await form.getByRole('button', { name: 'Salvar fluxo' }).click();

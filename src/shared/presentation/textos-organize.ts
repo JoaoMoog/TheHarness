@@ -9,6 +9,12 @@ const plural = (count: number, one: string, many: string): string => (count === 
 
 export const organizeTexts = {
   task: {
+    /** 0.128.0: os avisos da tarefa numa lista curta, como o "Agora" do Dashboard; cada um abre num modal. */
+    now: 'Avisos da tarefa',
+    nowSecret: (count: number, where: string) => `${count === 1 ? '1 coisa que parece senha' : `${count} coisas que parecem senha`} ${where}`,
+    nowOrigin: (title: string) => `Pode ter vindo de ${title}`,
+    nowOriginConfirmed: (title: string) => `Veio de ${title}`,
+    nowHot: (file: string) => `Mexe em ${file}, que quebra com frequência`,
     label: 'Partes da tarefa',
     summary: 'Resumo',
     agents: 'Agentes e qualidade',

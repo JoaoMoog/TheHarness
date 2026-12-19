@@ -1,3 +1,4 @@
+import { deskPart } from './tabs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
@@ -23,7 +24,7 @@ test.describe('onde está e branches mortas', () => {
 
   test('procurar branches mortas e pedir para apagar manda para "Para aprovar"', async ({ page }) => {
     await page.goto('/#subidas');
-    await page.locator('[data-desk-part="dead"]').click();
+    await deskPart(page, 'dead');
     await page.getByTestId('find-dead-branches').click();
     const panel = page.locator('[data-dead-branches]');
     const first = panel.locator('[data-dead-branch]').first();

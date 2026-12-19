@@ -1,3 +1,4 @@
+import { openWhatISee } from './tabs';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
@@ -13,7 +14,7 @@ test('só há os perfis Analista e Líder; escolher Líder monta o Dashboard do 
 
   // Mexer num bloco deixa a Sala "ajustada", sem perder o perfil.
   await page.goto('/#sala');
-  await page.getByRole('button', { name: 'O que eu vejo' }).click();
+  await openWhatISee(page);
   const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
   await expect(dialog.getByRole('radio', { name: 'Líder' })).toBeChecked();
   await dialog.getByRole('switch', { name: 'O time agora' }).click();

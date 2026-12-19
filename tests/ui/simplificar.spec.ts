@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openSystem } from './tabs';
 
 
 /**
@@ -24,6 +25,7 @@ test.describe('comando de testes por repositório', () => {
     // O mesmo comando aparece na linha do repositório, em Conexões › Sistemas.
     await page.getByRole('navigation', { name: 'Lugares do app' }).waitFor();
     await page.goto('/#conexoes');
+    await openSystem(page, 'Portal de Pagamentos MM');
     await page.getByRole('button', { name: 'Branches e testes por repositório (avançado)' }).first().click();
     await expect(page.getByRole('textbox', { name: 'Como testar: portal-web' }).first()).toHaveValue('npm run test:unit');
   });

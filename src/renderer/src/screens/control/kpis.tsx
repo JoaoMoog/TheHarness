@@ -1,5 +1,5 @@
 import { Activity, CalendarClock, FlaskConical, Flame, GitBranch, Hourglass, Inbox, Siren, Workflow } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { datadogKpi, datadogTone, kpiTone, roomKpis } from '@shared/domain/control/kpis';
 import { blocksRelease, homologLines, nextRelease, stalledTasks, worseAfterRelease } from '@shared/domain/control/dashboard';
@@ -13,7 +13,7 @@ import { useHiddenFunctions } from '@/lib/functions';
 import { writeRemembered } from '@/lib/remembered';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
-import { useFailingPipelines } from './dashboard';
+import { FailingPipelinesDialog, useFailingPipelines } from './dashboard';
 
 const k = t.clareza.kpis;
 
@@ -29,6 +29,8 @@ export function RoomKpis({ compact = false }: { compact?: boolean }): ReactNode 
   // Os serviços no Datadog são um número só (0.119.0); some sem o Datadog ou com a função escondida em Ajustes.
   const off = useHiddenFunctions();
   const datadog = useMemo(() => (off.includes('datadog') ? undefined : datadogKpi(snapshot)), [off, snapshot]);
+  // As pipelines falhando abrem num modal (0.128.0): o bloco delas saiu do Dashboard porque repetia este número.
+  const [showFailing, setShowFailing] = useState(false);
 
   // 1. O que espera você: a caixa (aprovações, PRs, prazos) e os pedidos que ainda não viraram card.
   const needs = useMemo(() => needsMe(snapshot, now, systemId), [snapshot, now, systemId]);
@@ -120,7 +122,7 @@ export function RoomKpis({ compact = false }: { compact?: boolean }): ReactNode 
         detail={failing.length === 0 ? k.allGood : failing[0]!.pipeline.name}
         tone={failing.length > 0 ? 'bad' : 'ok'}
         hint={k.open.failed}
-        onClick={() => navigate({ screen: 'pipelines' })}
+        onClick={() => setShowFailing(true)}
       />
       <KpiTile
         id="stalled"
@@ -146,6 +148,7 @@ export function RoomKpis({ compact = false }: { compact?: boolean }): ReactNode 
           navigate({ screen: 'schedule' });
         }}
       />
+      {showFailing ? <FailingPipelinesDialog onClose={() => setShowFailing(false)} /> : null}
     </KpiRow>
   );
 }

@@ -44,7 +44,7 @@ test.describe('o Dashboard compacto', () => {
     await page.goto(VOLUME);
     await expect(page.locator('[data-room-dashboard]')).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Anotar um pedido' })).toHaveCount(0);
-    await page.getByRole('main').getByRole('button', { name: 'Novo pedido ou card' }).click();
+    await page.locator('[data-guide="capture"]').click();
     await expect(page.getByRole('dialog', { name: 'Novo pedido ou card' })).toBeVisible();
   });
 

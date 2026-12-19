@@ -73,6 +73,7 @@ export const learningTexts = {
     missing: (missing: number, total: number) => `Falta ${missing} de ${total}`,
     andMore: (count: number) => `e mais ${count}`,
     stats: { open: 'Tarefas abertas', ready: 'Com a lista completa', missing: 'Itens faltando' },
+    statsLine: (open: number, ready: number) => `${open === 1 ? '1 aberta' : `${open} abertas`} · ${ready === 1 ? '1 completa' : `${ready} completas`}`,
     open: (title: string) => `Abrir a Qualidade de ${title}`,
     modeBlock: 'Segura a subida para homologação',
     modeWarn: 'Só avisa',

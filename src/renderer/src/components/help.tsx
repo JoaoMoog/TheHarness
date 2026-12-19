@@ -26,7 +26,7 @@ import { ApplySettingsButton } from '@/components/settings-transfer';
 const h = t.help;
 
 /** O "?" ao lado do título de um bloco ou de uma tela. */
-export function HelpTip({ topic, className }: { topic: HelpTopicId; className?: string }): ReactNode {
+export function HelpTip({ topic, className, note }: { topic: HelpTopicId; className?: string; note?: string }): ReactNode {
   const { open } = useApp();
   const text = h.topics[topic];
   const terms = TOPIC_TERMS[topic];
@@ -56,6 +56,12 @@ export function HelpTip({ topic, className }: { topic: HelpTopicId; className?: 
             <X aria-hidden className="size-3.5" />
           </PopoverClose>
         </div>
+        {/* A frase que ficava debaixo do título da tela (0.128.0: a tela mostra só o título). */}
+        {note ? (
+          <p data-help-note className="font-normal text-foreground">
+            {note}
+          </p>
+        ) : null}
         <p className="font-normal text-foreground">{text.what}</p>
         <p className="font-normal text-muted-foreground">{text.todo}</p>
         <div className="mt-1 flex flex-col gap-1.5 border-t border-border pt-2.5">

@@ -189,8 +189,12 @@ export const databasesTexts = {
     shownToAi: 'O que aparece aqui não vai para a IA. Só o que os agentes consultam vai.',
     limits: (rows: number, seconds: number) => `Só leitura · até ${number(rows)} linhas · ${seconds} s · Ctrl+Enter roda`,
   },
+  /** No ladrilho (0.128.0): quando os agentes podem consultar o banco. */
+  agentsShort: 'agentes consultam',
+  canWriteShort: 'o usuário pode escrever',
   log: {
     title: 'Consultas feitas',
+    summary: (count: number) => (count === 0 ? 'nenhuma ainda' : count === 1 ? '1 consulta' : `${count} consultas`),
     lead: 'O que os agentes e você consultaram: o SQL e quantas linhas. Os dados que voltaram não ficam guardados.',
     empty: 'Nenhuma consulta ainda.',
     by: { you: 'Você', agent: 'Agente' },

@@ -1,9 +1,9 @@
-import { ArrowDown, ArrowUp, Hand, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, Hand, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { AgentFlow, FlowAgentId, FlowStep, WorkKind } from '@shared/domain/model';
 import { FLOW_AGENTS, MAX_FLOW_STEPS, WORK_KINDS, cleanFlow, flowsOf } from '@shared/domain/ai/flows';
-import { Button, Field, Panel, PanelHeader, Pill, Select, Switch, TextInput, cx } from '@/components/kit';
+import { Button, Field, Modal, Panel, PanelHeader, Pill, Select, Switch, TextInput } from '@/components/kit';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FlowTrack, stepName, stepsOfFlow } from '@/components/agent-flow';
 import { useApp } from '@/lib/app';
@@ -169,38 +169,44 @@ export function FlowsPanel(): ReactNode {
         }
       />
       <p className="px-5 pb-3 text-sm text-muted-foreground">{e.intro}</p>
-      <ul className="flex flex-col gap-3 px-5 pb-4">
-        {flows.map((flow) =>
-          editing === flow.id ? (
-            <li key={flow.id}>
-              <FlowForm flow={flow} onCancel={() => setEditing(null)} onSave={save} />
-            </li>
-          ) : (
-            <li key={flow.id} className={cx('flex flex-col gap-3 rounded-lg border border-border p-4')} data-flow={flow.id}>
-              <span className="flex flex-wrap items-center justify-between gap-2">
-                <span className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="font-semibold">{flow.name}</span>
-                  <Pill tone={flow.kind === 'bug' ? 'danger' : flow.kind === 'feature' ? 'info' : 'neutral'}>{t.flows.kind[flow.kind]}</Pill>
-                  {flow.steps.some((step) => step.waitForMe) ? (
-                    <Pill tone="warn" icon={<Hand aria-hidden className="size-3" />}>
-                      {e.waitForMe}
-                    </Pill>
-                  ) : null}
-                </span>
-                <Button size="sm" icon={<Pencil aria-hidden className="size-4" />} aria-label={`${e.edit}: ${flow.name}`} onClick={() => setEditing(flow.id)}>
-                  {e.edit}
-                </Button>
-              </span>
-              <span className="text-caption text-muted-foreground">{t.flows.kindLong[flow.kind]}</span>
-              {/* No celular a trilha rola para o lado: dá para chegar nela pelo teclado. */}
-              <div className="overflow-x-auto pb-1" tabIndex={0} role="region" aria-label={flow.name}>
-                <div className="min-w-[30rem]">
-                  <FlowTrack steps={stepsOfFlow(flow)} kind={flow.kind} describe />
+      <ul className="flex flex-col gap-2 px-5 pb-4">
+        {/* Uma linha por fluxo (0.128.0): os mascotes em ordem; o desenho e a edição abrem no modal. */}
+        {flows.map((flow) => (
+          <li key={flow.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border px-4 py-2.5" data-flow={flow.id}>
+            <span className="font-semibold">{flow.name}</span>
+            <Pill tone={flow.kind === 'bug' ? 'danger' : flow.kind === 'feature' ? 'info' : 'neutral'}>{t.flows.kind[flow.kind]}</Pill>
+            {flow.steps.some((step) => step.waitForMe) ? (
+              <Pill tone="warn" icon={<Hand aria-hidden className="size-3" />}>
+                {e.waitForMe}
+              </Pill>
+            ) : null}
+            <ol aria-label={flow.name} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-1 text-caption text-muted-foreground">
+              {flow.steps.map((step, index) => (
+                <li key={`${step.agent}-${index}`} data-agent={step.agent} className="flex items-center gap-1">
+                  {index > 0 ? <ChevronRight aria-hidden className="size-3" /> : null}
+                  <Mascot id={step.agent} mood="idle" size="xs" />
+                  <span className="font-medium text-foreground">{t.mascots.names[step.agent]}</span>
+                </li>
+              ))}
+            </ol>
+            <Button size="sm" variant="ghost" icon={<Pencil aria-hidden className="size-4" />} aria-label={`${e.edit}: ${flow.name}`} onClick={() => setEditing(flow.id)}>
+              {e.edit}
+            </Button>
+            {editing === flow.id ? (
+              <Modal title={flow.name} width="xl" onClose={() => setEditing(null)}>
+                <div className="flex flex-col gap-4">
+                  <span className="text-caption text-muted-foreground">{t.flows.kindLong[flow.kind]}</span>
+                  <div className="overflow-x-auto pb-1" tabIndex={0} role="region" aria-label={flow.name}>
+                    <div className="min-w-[30rem]">
+                      <FlowTrack steps={stepsOfFlow(flow)} kind={flow.kind} describe />
+                    </div>
+                  </div>
+                  <FlowForm flow={flow} onCancel={() => setEditing(null)} onSave={save} />
                 </div>
-              </div>
-            </li>
-          ),
-        )}
+              </Modal>
+            ) : null}
+          </li>
+        ))}
       </ul>
       <div className="flex items-center gap-3 border-t border-border px-5 py-3">
         <Switch labelledBy={askId} checked={snapshot.settings.askFlowOnFocus !== false} onChange={(checked) => void api.saveSettings({ askFlowOnFocus: checked })} />

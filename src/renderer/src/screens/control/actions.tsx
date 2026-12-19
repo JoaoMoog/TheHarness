@@ -1,11 +1,15 @@
-import { ArrowUpFromLine, Bot, CalendarClock, Code2, CalendarRange, Flame, GitPullRequest, History, ListChecks, Lock, NotebookPen, PartyPopper, Play, Presentation, Rewind, Rocket, Ellipsis, Keyboard, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowUpFromLine, Bot, SlidersHorizontal, CalendarClock, Code2, CalendarRange, Flame, GitPullRequest, History, ListChecks, Lock, PartyPopper, Play, Presentation, Rewind, Rocket, Ellipsis, Keyboard, ShieldCheck } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { dayAndTime, longDate } from '@shared/presentation/format/dates';
 import { roomStats } from '@shared/domain/control/room';
+import { hiddenCount } from '@shared/domain/control/layout';
+import { matchesRole } from '@shared/domain/control/roles';
+import { useRoomLayout } from '@/lib/room-layout';
 import { Button } from '@/components/kit';
 import { Kbd } from '@/components/ui/kbd';
 import { useNow } from '@/components/now';
+import { useOneThing, useWholeRoom } from '@/components/thread';
 import { useApp } from '@/lib/app';
 import { FocusModeButton, useFocusMode } from '@/components/focus-mode';
 import { navigate } from '@/lib/router';
@@ -20,12 +24,9 @@ import { c } from './shared';
  * ações". Todas estão no Ctrl K, com a tecla de cada uma.
  */
 export function ActionBar(): ReactNode {
-  const { open } = useApp();
+  // "Novo pedido ou card" mora no alto da janela, em toda tela (0.128.0): aqui ficava repetido.
   return (
     <div role="group" aria-label={c.actions.label} data-tour="actions" className="flex flex-wrap items-center gap-2">
-      <Button data-guide="capture" icon={<NotebookPen aria-hidden className="size-4" />} aria-keyshortcuts="N" onClick={() => open({ kind: 'capture' })}>
-        {c.actions.capture}
-      </Button>
       <MoreActions />
     </div>
   );
@@ -45,6 +46,17 @@ function MoreActions(): ReactNode {
   const { on: focusing } = useFocusMode();
   const [shown, setShown] = useState(false);
   const planShown = useModalShown('week-plan');
+  const oneThing = useOneThing();
+  const [whole, setWhole] = useWholeRoom();
+  // O que a faixa "O que eu vejo" dizia no alto do Dashboard (até a 0.127.0): o perfil e quantos blocos estão desligados.
+  const [layout] = useRoomLayout();
+  const hidden = hiddenCount(layout);
+  const lookNote = [
+    layout.role ? t.roles.current(layout.role, !matchesRole(layout)) : '',
+    hidden > 0 && layout.mode === 'custom' ? t.whatISee.barHidden(hidden) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const r = t.organize.room;
   const item = 'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted disabled:cursor-not-allowed disabled:opacity-50';
   const pick = (action: () => void) => () => {
@@ -163,6 +175,24 @@ function MoreActions(): ReactNode {
               </li>
             </MoreGroup>
             <MoreGroup title={r.moreGroups.look}>
+              {/* Saíram do alto do Dashboard (0.128.0): o jeito de ver a tela. */}
+              <li>
+                <button type="button" className={item} data-tour="roomMode" onClick={pick(() => open({ kind: 'room-layout' }))}>
+                  <SlidersHorizontal aria-hidden className="size-4 text-muted-foreground" />
+                  <span className="flex min-w-0 flex-col">
+                    {t.whatISee.open}
+                    {lookNote ? <span className="text-caption text-muted-foreground">{lookNote}</span> : null}
+                  </span>
+                </button>
+              </li>
+              {oneThing && whole ? (
+                <li>
+                  <button type="button" className={item} onClick={pick(() => setWhole(false))}>
+                    <ArrowLeft aria-hidden className="size-4 text-muted-foreground" />
+                    {t.foco.room.back}
+                  </button>
+                </li>
+              ) : null}
               {/* Os números da Sala saíram (0.64.0); as duas listas que só eles abriam moram aqui. */}
               {features.repos ? (
                 <li>

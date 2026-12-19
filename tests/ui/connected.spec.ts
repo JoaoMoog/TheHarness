@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { gotoTasks, openAgent, openConnection, openTab, openMyTasks } from './tabs';
+import { gotoTasks, openAgent, openConnection, openTab, openMyTasks, toOneThing, editSettings, openSystem, openModalRow } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -31,7 +31,8 @@ test.describe('conectar com um botão', () => {
     await azure.getByRole('button', { name: 'Continuar' }).click();
 
     await expect(azure.getByText('Conectado', { exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 3, name: 'Testes Internos' })).toBeVisible();
+    await expect(page.locator('[data-modal-row^="system-"]').filter({ hasText: 'Testes Internos' })).toBeVisible();
+    await page.keyboard.press('Escape');
     const repositories = await card(page, 'Pastas do computador');
     await expect(repositories).toContainText('repositórios no computador');
 
@@ -135,6 +136,7 @@ test.describe('conectar com um botão', () => {
 
   test('cada sistema diz se a IA pode ler o código dele', async ({ page }) => {
     await page.goto('/#conexoes');
+    await openSystem(page, 'Approver');
     const system = page.getByRole('region', { name: 'Approver' });
     const allowed = system.getByRole('switch', { name: 'A IA pode ler o código deste sistema' });
     await expect(allowed).toHaveAttribute('aria-checked', 'true');
@@ -229,7 +231,10 @@ test.describe('a pré-validação e o Cérebro', () => {
 
     await controller.getByRole('link', { name: 'Guardado no cérebro.' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Cérebro' })).toBeVisible();
-    await expect(page.getByRole('listitem').filter({ hasText: 'PedidosQuery.cs' })).toContainText('A IA tinha dito: “A consulta da lista precisa aceitar o centro de custo.”');
+    // 0.128.0: uma linha por nota; a nota inteira abre no modal.
+    await page.getByRole('listitem').filter({ hasText: 'PedidosQuery.cs' }).getByRole('button').first().click();
+    await expect(page.getByRole('dialog', { name: 'Nota do Cérebro' })).toContainText('A IA tinha dito: “A consulta da lista precisa aceitar o centro de custo.”');
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('listitem').filter({ hasText: 'Sim, pode escolher vários.' })).toBeVisible();
   });
 
@@ -278,13 +283,14 @@ test.describe('a pré-validação e o Cérebro', () => {
     const note = page.getByRole('listitem').filter({ hasText: 'O boleto de segunda via' });
     await expect(note).toContainText('onde fica · você ensinou');
 
-    await note.getByRole('button', { name: /^Apagar:/ }).click();
+    await note.getByRole('button').first().click();
+    await page.getByRole('dialog', { name: 'Nota do Cérebro' }).getByRole('button', { name: /^Apagar:/ }).click();
     await expect(page.getByText('9 notas')).toBeVisible();
   });
 
   test('o Cérebro se monta sozinho a partir dos projetos escolhidos, e diz o que já leu de cada repositório', async ({ page }) => {
     await page.goto('/#cerebro');
-    const study = page.getByRole('region', { name: 'O que já li dos seus projetos' });
+    const study = await openModalRow(page, 'brain-study');
     await expect(study).toContainText('Você não precisa ensinar nada.');
     const portal = study.getByRole('region', { name: 'Portal de Pagamentos MM' });
     await expect(portal.getByRole('listitem')).toHaveCount(3);
@@ -295,9 +301,11 @@ test.describe('a pré-validação e o Cérebro', () => {
     await api.getByRole('button', { name: 'Ler de novo: portal-api' }).click();
     await expect(page.getByRole('status')).toContainText('Lendo os projetos de novo.');
     await expect(api).toContainText(/Lido agora · \d+ notas/, { timeout: 15_000 });
+    // Com o modal fechado, a lista de notas volta a valer.
+    await page.keyboard.press('Escape');
     const note = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Para rodar os testes do portal-api, use dotnet test.' }).filter({ hasText: 'lido do projeto' });
     await expect(note).toContainText('como fazer · lido do projeto');
-    await expect(page.getByRole('region', { name: 'Aprendi esta semana' })).toContainText('Aprendi com a leitura do projeto.');
+    await expect(await openModalRow(page, 'brain-learned')).toContainText('Aprendi com a leitura do projeto.');
   });
 
   test('o Cérebro mostra o que aprendeu na semana, só pergunta o que não consegue decidir e guarda o que arquivou', async ({ page }) => {
@@ -311,7 +319,7 @@ test.describe('a pré-validação e o Cérebro', () => {
     await expect(page.getByRole('region', { name: 'Para conferir' })).toHaveCount(0);
 
     // O que os agentes fizeram sozinhos, cada um com Desfazer; o que deixaram de fora, recolhido.
-    const learned = page.getByRole('region', { name: 'Aprendi esta semana' });
+    const learned = await openModalRow(page, 'brain-learned');
     await expect(learned).toContainText('Aprendi com a mensagem de Marina Duarte.');
     await learned.getByRole('button', { name: /^Desfazer: O total do relatório/ }).click();
     await expect(page.getByRole('status')).toContainText('Desfeito.');
@@ -322,10 +330,14 @@ test.describe('a pré-validação e o Cérebro', () => {
     await expect(learned).toContainText('Hoje a homologação está mais lenta que o normal.');
 
     // Arquivada, não perdida: ela pode voltar.
+    await page.keyboard.press('Escape');
     await page.locator('label', { has: page.getByRole('radio', { name: 'Arquivadas' }) }).click();
+    await page.getByRole('main').getByRole('listitem').filter({ hasText: 'O Approver usava uma fila do RabbitMQ' }).getByRole('button').first().click();
     await page.getByRole('button', { name: /^Trazer de volta: O Approver usava uma fila do RabbitMQ/ }).click();
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('status')).toContainText('A nota voltou a ser usada.');
     await page.locator('label', { has: page.getByRole('radio', { name: 'Em uso' }) }).click();
+    await page.getByRole('main').getByRole('listitem').filter({ hasText: 'O Approver usava uma fila do RabbitMQ' }).getByRole('button').first().click();
     await expect(page.getByRole('button', { name: /^Editar: O Approver usava uma fila do RabbitMQ/ })).toBeVisible();
   });
 
@@ -374,7 +386,7 @@ test.describe('os agentes da tarefa', () => {
 
     // Na Sala de uma coisa por vez, a tarefa diz que a correção espera revisão, com o link do pull request.
     await page.goto('/#sala');
-    await page.getByRole('button', { name: 'Voltar para uma coisa por vez' }).click();
+    await toOneThing(page);
     const card = page.getByRole('region', { name: 'Você está em: Limite do PIX por horário' });
     await expect(card).toContainText('Correção da IA pronta: falta você revisar');
     await expect(card.getByRole('link', { name: 'Abrir o pull request da correção' })).toBeVisible();
@@ -423,7 +435,7 @@ test.describe('seus cards no Azure', () => {
 test.describe('a IA local', () => {
   test('os arquivos dela são escolhidos, conferidos e guardados; "Testar" diz a velocidade de cada modelo; um modelo pode ser apagado', async ({ page }) => {
     await page.goto('/#ajustes');
-    const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'IA local', exact: true }) });
+    const panel = await editSettings(page, 'local-ai-title');
     await expect(panel.getByText('Pronta: Qwen3-Embedding 0.6B, 639 MB.')).toBeVisible();
     await expect(panel.getByText('Ainda não está neste computador.')).toBeVisible();
     await expect(panel.getByRole('switch', { name: 'IA do jardineiro' })).toBeDisabled();
@@ -457,7 +469,7 @@ test.describe('a IA local', () => {
 
   test('"Baixar" traz o modelo sozinho, com o andamento na tela', async ({ page }) => {
     await page.goto('/#ajustes');
-    const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'IA local', exact: true }) });
+    const panel = await editSettings(page, 'local-ai-title');
     await panel.getByRole('button', { name: 'Baixar (2,7 GB)' }).click();
     await expect(panel.getByRole('status').filter({ hasText: /^Baixando: \d+%$/ })).toBeVisible();
     await expect(panel.getByText('Pronta: Qwen3.5 4B, 2,7 GB.')).toBeVisible();
@@ -466,20 +478,21 @@ test.describe('a IA local', () => {
 
   test('o que uma rodada da IA local fez aparece no Cérebro, avisado, com o motivo e Desfazer', async ({ page }) => {
     await page.goto('/#ajustes');
-    const panel = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'IA local', exact: true }) });
+    const panel = await editSettings(page, 'local-ai-title');
     await panel.getByRole('button', { name: 'Baixar (2,7 GB)' }).click();
     await expect(panel.getByText('Pronta: Qwen3.5 4B, 2,7 GB.')).toBeVisible();
     await panel.getByRole('button', { name: 'Simular uma rodada da IA local' }).click();
     await expect(panel.getByText(/^Última vez agora/)).toBeVisible();
+    await page.keyboard.press('Escape');
 
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Inteligência' }).click();
     await page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link', { name: 'Cérebro' }).click();
-    const learned = page.getByRole('region', { name: 'Aprendi esta semana' });
+    // Um conflito à espera da pessoa ganha o que a IA local viu.
+    await expect(page.getByRole('region', { name: 'Para conferir' })).toContainText('A IA local diz: Uma diz onde era; a outra diz onde ficou agora.');
+    const learned = await openModalRow(page, 'brain-learned');
     const same = learned.getByRole('listitem').filter({ hasText: 'A IA local viu que esta nota dizia o mesmo que outra' });
     await expect(same.getByText('IA local', { exact: true })).toBeVisible();
     await expect(same).toContainText('Motivo: As duas dizem o mesmo, com outras palavras.');
-    // Um conflito à espera da pessoa ganha o que a IA local viu.
-    await expect(page.getByRole('region', { name: 'Para conferir' })).toContainText('A IA local diz: Uma diz onde era; a outra diz onde ficou agora.');
 
     await same.getByRole('button', { name: /^Desfazer/ }).click();
     await expect(page.getByRole('status')).toContainText('Desfeito.');

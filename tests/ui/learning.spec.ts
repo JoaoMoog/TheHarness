@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openTab } from './tabs';
+import { openTab, openModalRow } from './tabs';
 
 /**
  * Aprender (Inteligência › Aprender): onde o trabalho espera, os bugs que
@@ -63,6 +63,7 @@ test.describe('bugs que voltaram', () => {
     await expect(rework.getByRole('region', { name: 'Casos' })).toContainText('Filtro por período na lista de pedidos');
 
     await page.goto('/#tarefa-4498');
+    await openModalRow(page, 'bug-origin');
     const origin = page.getByRole('region', { name: 'De onde veio este bug' });
     await expect(origin).toContainText('Veio de: #4412Ajuste no cálculo de juros');
     await origin.getByRole('button', { name: 'Desfazer' }).click();

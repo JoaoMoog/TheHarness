@@ -71,7 +71,7 @@ test.describe('o Dashboard mais clara', () => {
 
   test('cores que ensinam: o mesmo ícone colorido no alto do modal', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('group', { name: 'Ações rápidas' }).getByRole('button', { name: 'Novo pedido ou card' }).click();
+    await page.locator('[data-guide="capture"]').click();
     const capture = page.locator('[data-slot="dialog-content"][data-kind="request"]');
     await expect(capture).toBeVisible();
     await expect(capture.locator('h2 svg[data-kind="request"]')).toBeVisible();

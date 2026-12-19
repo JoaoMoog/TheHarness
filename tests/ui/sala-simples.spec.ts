@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAsk, taskDetail, toOneThing, openNow } from './tabs';
+import { openAsk, taskDetail, toOneThing, openNow, openWhatISee } from './tabs';
 import type { Page } from '@playwright/test';
 
 /**
@@ -42,7 +42,7 @@ test.describe('o Dashboard mais simples', () => {
     await page.reload();
     await expect(agora(page)).toBeVisible();
     await expect(page.getByText('Para depois', { exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: 'O que eu vejo' }).click();
+    await openWhatISee(page);
     const seeing = page.getByRole('dialog', { name: 'O que eu vejo' });
     await expect(seeing.getByRole('switch', { name: 'Acompanhar o momento do dia' })).toHaveCount(0);
   });
@@ -53,7 +53,7 @@ test.describe('o Dashboard mais simples', () => {
     // O custo da AWS saiu do Dashboard: a linha "Tudo certo" e a chave de "Como o Dashboard se comporta" saíram junto.
     await expect(page.getByRole('region', { name: 'Blocos guardados' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Custo da AWS' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'O que eu vejo' }).click();
+    await openWhatISee(page);
     await expect(page.getByRole('dialog', { name: 'O que eu vejo' }).getByRole('button', { name: 'Como o Dashboard se comporta' })).toHaveCount(0);
   });
 

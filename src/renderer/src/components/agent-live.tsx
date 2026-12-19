@@ -32,6 +32,21 @@ function busyWith(tasks: readonly Task[], agent: FlowAgentId): Task[] {
 function Badge({ agent, tasks }: { agent: FlowAgentId; tasks: readonly Task[] }): ReactNode {
   const on = busyWith(tasks, agent);
   const busy = on.length > 0;
+  // Parado, o mascote é pequeno e cinza, numa fileira (0.128.0): o cartão grande fica para quem trabalha.
+  if (!busy)
+    return (
+      <li
+        className="flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-card py-0.5 pr-2.5 pl-0.5 opacity-75 grayscale"
+        data-agent={agent}
+        title={`${t.mascots.names[agent]} · ${t.agents.names[agent]} · ${t.flows.live.idle}`}
+      >
+        <Mascot id={agent} mood="idle" size="sm" />
+        <span className="truncate text-caption font-medium">{t.mascots.names[agent]}</span>
+        <span className="sr-only">
+          {t.agents.names[agent]} · {t.flows.live.idle}
+        </span>
+      </li>
+    );
   return (
     <li
       className={cx('flex min-w-0 items-center gap-3 rounded-lg border p-3 transition-colors', busy ? 'border-kind-agent/50 bg-kind-agent/10' : 'border-border bg-card')}
@@ -184,16 +199,26 @@ export function LiveAgentsPanel(): ReactNode {
   const tasks = snapshot.tasks;
   const flowing = tasks.filter((task) => flowActive(task.flowRun));
   const alone = tasks.filter((task) => !flowActive(task.flowRun)).flatMap((task) => FLOW_AGENTS.filter((agent) => workRunning(task, agent)).map((agent) => ({ task, agent })));
+  const busyAgents = FLOW_AGENTS.filter((agent) => busyWith(tasks, agent).length > 0);
+  const idleAgents = FLOW_AGENTS.filter((agent) => busyWith(tasks, agent).length === 0);
   return (
     <Panel aria-labelledby="agents-live-title">
       <PanelHeader id="agents-live-title" title={t.flows.live.title} action={flowing.length > 0 ? <Pill tone="info">{t.flows.live.flows(flowing.length)}</Pill> : null} />
-      <p className="px-5 pb-3 text-sm text-muted-foreground">{t.flows.live.intro}</p>
       <div className="flex flex-col gap-4 px-5 pb-5">
-        <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5" aria-label={t.flows.live.team}>
-          {FLOW_AGENTS.map((agent) => (
-            <Badge key={agent} agent={agent} tasks={tasks} />
-          ))}
-        </ul>
+        {busyAgents.length > 0 ? (
+          <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4" aria-label={t.flows.live.team}>
+            {busyAgents.map((agent) => (
+              <Badge key={agent} agent={agent} tasks={tasks} />
+            ))}
+          </ul>
+        ) : null}
+        {idleAgents.length > 0 ? (
+          <ul className="flex flex-wrap gap-1.5" aria-label={`${t.flows.live.team} · ${t.flows.live.idle}`}>
+            {idleAgents.map((agent) => (
+              <Badge key={agent} agent={agent} tasks={tasks} />
+            ))}
+          </ul>
+        ) : null}
         {flowing.length > 0 ? (
           <ul className="flex flex-col gap-3">
             {flowing.map((task) => (
@@ -212,7 +237,7 @@ export function LiveAgentsPanel(): ReactNode {
           </div>
         ) : null}
         <VsCodeAgents />
-        {flowing.length === 0 && alone.length === 0 && liveSessions(snapshot.vscodeAgents).length === 0 ? <p className="rounded-md border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">{t.flows.live.nobody}</p> : null}
+        {flowing.length === 0 && alone.length === 0 && liveSessions(snapshot.vscodeAgents).length === 0 ? <p className="text-sm text-muted-foreground">{t.flows.live.nobody}</p> : null}
       </div>
     </Panel>
   );

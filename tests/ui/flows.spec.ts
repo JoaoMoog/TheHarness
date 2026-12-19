@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { gotoTasks, openMyTasks, openNote, openTab, openTaskMore, passSwitch, showMoreOptions, taskDetail } from './tabs';
+import { gotoTasks, openMyTasks, openNote, openTab, openTaskMore, passSwitch, showMoreOptions, taskDetail, toOneThing, editSettings, openSystem } from './tabs';
 import type { Locator, Page } from '@playwright/test';
 
 /** Um dia daqui a `days` dias (ou o primeiro com aquele dia da semana, 0 = domingo), em Brasília: "2026-12-12" e "12/12". */
@@ -303,7 +303,7 @@ test.describe('começar uma tarefa', () => {
 
     // Começada, ela vira a tarefa atual na Sala de uma coisa por vez.
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Dashboard/ }).click();
-    await page.getByRole('button', { name: 'Voltar para uma coisa por vez' }).click();
+    await toOneThing(page);
     await expect(page.getByRole('region', { name: /^Você está em: .*Filtro por centro de custo/ })).toBeVisible();
   });
 
@@ -362,7 +362,7 @@ test.describe('começar uma tarefa', () => {
     await expect(page.getByText('rascunho', { exact: true })).toHaveCount(0);
 
     await page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: /^Dashboard/ }).click();
-    await page.getByRole('button', { name: 'Voltar para uma coisa por vez' }).click();
+    await toOneThing(page);
     await expect(page.getByRole('region', { name: /^Você está em/ })).toContainText('Subi para homologação. Falta avisar a Marina.');
 
     // Uma tarefa começada sem ele: nada para escrever aqui.
@@ -540,7 +540,8 @@ test.describe('subidas', () => {
 
   test('num dia congelado, a Subida pede um motivo para subir mesmo assim', async ({ page }) => {
     await page.goto('/#ajustes');
-    const rules = page.locator('[aria-labelledby="release-rules-title"]');
+    // 0.128.0: o cartão mostra a regra; mudar é no modal.
+    const rules = await editSettings(page, 'release-rules-title');
     await rules.getByLabel('sexta').check();
     await rules.getByRole('button', { name: /Feriados nacionais de \d{4}/ }).first().click();
     await expect(rules.getByRole('list', { name: 'Datas congeladas' })).toBeVisible();
@@ -563,6 +564,7 @@ test.describe('subidas', () => {
 
     // A exceção fica registrada em Ajustes, com a regra que valia.
     await page.goto('/#ajustes');
+    await editSettings(page, 'release-rules-title');
     const exceptions = page.getByRole('list', { name: 'Exceções registradas' });
     await expect(exceptions).toContainText(`release/${friday.day}-2000`);
     await expect(exceptions).toContainText('sexta é dia de congelamento');
@@ -570,7 +572,8 @@ test.describe('subidas', () => {
 
   test('numa janela da semana, a Subida oferece agendar para quando produção abrir', async ({ page }) => {
     await page.goto('/#ajustes');
-    const rules = page.locator('[aria-labelledby="release-rules-title"]');
+    // 0.128.0: o cartão mostra a regra; mudar é no modal.
+    const rules = await editSettings(page, 'release-rules-title');
     await rules.getByRole('button', { name: 'Sexta à noite (sexta 18:00 até segunda 08:00)' }).click();
     await expect(rules.getByRole('list', { name: 'Janelas da semana' })).toContainText('sexta 18:00 até segunda 08:00');
 
@@ -669,6 +672,7 @@ test.describe('pipelines', () => {
 test.describe('configuração', () => {
   test('as branches de um repositório ficam no avançado, e mudam lá quando o time usa outros nomes', async ({ page }) => {
     await page.goto('/#conexoes');
+    await openSystem(page, 'Portal de Pagamentos MM');
     const portal = page.getByRole('region', { name: 'Portal de Pagamentos MM', exact: true });
     await expect(page.getByLabel('Branch de origem: portal-api')).toHaveCount(0);
     await portal.getByRole('button', { name: 'Branches e testes por repositório (avançado)' }).click();
@@ -685,6 +689,7 @@ test.describe('configuração', () => {
 
   test('cards, código e pipelines podem apontar cada um para um projeto diferente', async ({ page }) => {
     await page.goto('/#conexoes');
+    await openSystem(page, 'Approver');
     // A seção mais interna com esse título é o card do próprio sistema.
     const system = page.locator('section').filter({ has: page.getByRole('heading', { level: 3, name: 'Approver' }) }).last();
     // Descoberto ao conectar: aparece em linhas, e mudar fica num clique.

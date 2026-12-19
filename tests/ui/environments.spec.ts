@@ -1,3 +1,4 @@
+import { deskPart } from './tabs';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
@@ -38,7 +39,7 @@ test.describe('Ambientes', () => {
 
   test('as bibliotecas vêm por projeto, recolhidas, e o que fica aberto é lembrado', async ({ page }) => {
     await page.goto('/#subidas');
-    await page.locator('[data-desk-part="libraries"]').click();
+    await deskPart(page, 'libraries');
     const panel = page.getByRole('region', { name: 'Bibliotecas e falhas de segurança' });
     const projects = panel.getByTestId('dependency-project');
     await expect(projects).toHaveCount(2);
@@ -81,7 +82,9 @@ test.describe('Ambientes', () => {
     await dialog.locator('label', { hasText: /^Agora$/ }).click();
     await dialog.getByRole('button', { name: 'Abrir Pull Request' }).click();
     await expect(dialog).toBeHidden();
-    await page.locator('[data-desk-part="history"]').click();
+    // 0.128.0: o caminho do card abre num modal; fechado, as partes da Gestão de release voltam.
+    await page.keyboard.press('Escape');
+    await deskPart(page, 'history');
     const history = page.locator('section', { has: page.getByRole('heading', { name: 'Histórico e auditoria' }) });
     await history.getByRole('button', { name: 'Histórico e auditoria' }).click();
     const first = history.locator('li').first();

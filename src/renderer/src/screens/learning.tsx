@@ -82,7 +82,13 @@ function ReadyPanel(): ReactNode {
         id={headingId}
         title={r.title}
         fold={{ open, onToggle: setOpen }}
-        summary={rows && missingItems > 0 ? <Pill tone="warn">{t.learning.folds.missing(missingItems)}</Pill> : rows && rows.length > 0 ? <Pill tone="ok">{t.learning.folds.allReady}</Pill> : null}
+        summary={
+          <>
+            {/* Os três números no título (0.128.0), no lugar dos três quadros grandes. */}
+            {rows && rows.length > 0 ? <span className="text-sm text-muted-foreground tabular-nums">{r.statsLine(rows.length, rows.length - missingRows.length)}</span> : null}
+            {rows && missingItems > 0 ? <Pill tone="warn">{t.learning.folds.missing(missingItems)}</Pill> : rows && rows.length > 0 ? <Pill tone="ok">{t.learning.folds.allReady}</Pill> : null}
+          </>
+        }
         action={open && missingRows.length > READY_PAGE ? <Pager label={r.title} page={shown} onPage={setPage} /> : undefined}
       />
       {open ? (
@@ -94,11 +100,6 @@ function ReadyPanel(): ReactNode {
           <p className="rounded-md border border-dashed border-border-strong px-4 py-3 text-sm text-muted-foreground">{r.empty}</p>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <StatTile label={r.stats.open} value={String(rows.length)} />
-              <StatTile label={r.stats.ready} value={String(rows.length - missingRows.length)} />
-              <StatTile label={r.stats.missing} value={String(missingItems)} tone={missingItems > 0 ? 'warn' : undefined} />
-            </div>
             {missingRows.length === 0 ? (
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <ShieldCheck aria-hidden className="size-4 text-success" />

@@ -74,7 +74,8 @@ export async function openSchedule(page: Page): Promise<void> {
  * Sala tem um lugar só para anotar: a caixa repetida dentro de "Minhas tarefas" saiu.
  */
 export async function openNote(page: Page): Promise<Locator> {
-  await page.getByRole('main').getByRole('button', { name: 'Novo pedido ou card' }).first().click();
+  // 0.128.0: o botão mora só na barra de cima, em todas as telas (o do Dashboard repetia).
+  await page.locator('[data-guide="capture"]').first().click();
   const dialog = page.getByRole('dialog', { name: 'Novo pedido ou card' });
   await expect(dialog).toBeVisible();
   return dialog.getByRole('textbox', { name: 'O que pediram' });
@@ -116,7 +117,9 @@ export async function taskDetail(page: Page, title: string): Promise<Locator> {
 
 /** Na Sala aberta no painel, volta para "uma coisa por vez": a tarefa atual ("Você está em"), o próximo passo e as de hoje. */
 export async function toOneThing(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Voltar para uma coisa por vez' }).click();
+  // 0.128.0: o cabeçalho do Dashboard guarda só "Mais ações"; a volta mora lá.
+  await openMoreActions(page);
+  await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: 'Voltar para uma coisa por vez' }).click();
   await page.locator('[data-one-thing]').waitFor();
 }
 
@@ -205,5 +208,46 @@ export async function openNow(page: Page): Promise<Locator> {
   await page.locator('[data-now-card]').getByRole('button', { name: 'Ver detalhes' }).click();
   const dialog = page.getByRole('dialog', { name: 'Agora' });
   await dialog.waitFor();
+  return dialog;
+}
+
+/** "O que eu vejo": desde a 0.128.0 fica em "Mais ações", não mais numa faixa do Dashboard. */
+export async function openWhatISee(page: Page): Promise<void> {
+  await openMoreActions(page);
+  await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: 'O que eu vejo' }).click();
+}
+
+/** Uma parte da Gestão de release: Subidas e Calendário ficam à vista, o resto no "Mais" (0.128.0). */
+export async function deskPart(page: Page, part: string): Promise<void> {
+  const pill = page.locator(`[data-desk-parts] [data-desk-part="${part}"]`);
+  if (await pill.isVisible()) {
+    await pill.click();
+    return;
+  }
+  await page.locator('[data-desk-parts-more]').click();
+  await page.locator(`[data-desk-part="${part}"]`).click();
+}
+
+/** Abre a linha que leva ao modal (0.128.0: resumo na tela, detalhe no modal) e devolve o corpo do modal. */
+export async function openModalRow(page: Page, id: string): Promise<Locator> {
+  await page.locator(`[data-modal-row="${id}"]`).first().click();
+  const body = page.locator(`[data-modal-row-body="${id}"]`);
+  await expect(body).toBeVisible();
+  return body;
+}
+
+/** Um cartão de Ajustes que mostra a resposta e edita num modal (0.128.0). Devolve o corpo do modal. */
+export async function editSettings(page: Page, titleId: string): Promise<Locator> {
+  await page.locator(`[data-settings-edit="${titleId}"]`).click();
+  const body = page.locator(`[data-modal-row-body="settings-${titleId}"]`);
+  await expect(body).toBeVisible();
+  return body;
+}
+
+/** Um sistema em Conexões: uma linha por sistema, o cartão inteiro no modal (0.128.0). */
+export async function openSystem(page: Page, name: string): Promise<Locator> {
+  await page.locator('[data-modal-row^="system-"]').filter({ hasText: name }).first().click();
+  const dialog = page.getByRole('dialog', { name });
+  await expect(dialog).toBeVisible();
   return dialog;
 }

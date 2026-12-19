@@ -85,6 +85,9 @@ export const clarezaTexts = {
     monthPrevious: 'Mês anterior',
     monthNext: 'Próximo mês',
     monthToday: 'Hoje',
+    /** 0.128.0: no Dashboard fica a semana; o mês inteiro abre num modal. */
+    monthOpen: 'Ver o mês',
+    pipelinesOpenAll: 'Abrir Pipelines',
     monthReleases: (count: number) => (count === 0 ? 'nenhuma subida' : count === 1 ? '1 subida' : `${count} subidas`),
     legend: { release: 'Subida', hotfix: 'Emergencial', homolog: 'Homologação', notice: 'Aviso', frozen: 'Produção fechada' },
     team: 'O time',

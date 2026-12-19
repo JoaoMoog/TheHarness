@@ -75,6 +75,7 @@ import {
   Segmented,
   cx,
 } from "@/components/kit";
+import { ModalRow, MoreItem, MoreMenu } from "@/components/modal-row";
 import {
   Popover,
   PopoverContent,
@@ -242,10 +243,19 @@ function BoardRow({
   const reasons = attentionOf(task, now, cardFirst.required);
   const blocked = Math.max(task.card?.openChildren ?? 0, inside);
   const label = `${task.cardId === undefined ? "" : `#${task.cardId} `}${task.title}`;
+  // Uma linha por tarefa (0.128.0): número, título e os sinais que pedem olhar; sistema, prazo e branch
+  // ficam na dica do título e no detalhe ao lado, que abre com o clique.
+  const extra = [
+    system?.name,
+    task.dueOn ? t.control.tasks.detail.due(dueInfo(task.dueOn, now).day) : null,
+    branch ?? null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <li
       className={cx(
-        "relative flex items-start gap-2 py-2.5 pr-3 transition-colors",
+        "relative flex flex-wrap items-center gap-2 py-2 pr-3 transition-colors sm:flex-nowrap",
         selected ? "bg-accent/60" : cx(levelRow(type), "hover:bg-muted/50"),
       )}
       data-level-row={type}
@@ -261,7 +271,7 @@ function BoardRow({
         />
       ) : null}
       <TreeGuides depth={depth} toggles={collapsed !== undefined} />
-      <span className="mt-0.5 flex shrink-0 items-center">
+      <span className="flex shrink-0 items-center">
         <TreeToggle
           rowKey={rowKey ?? task.id}
           title={task.title}
@@ -271,7 +281,7 @@ function BoardRow({
       </span>
       {pick ? (
         <span
-          className="mt-0.5 flex shrink-0 items-center"
+          className="flex shrink-0 items-center"
           title={canJoinLane(task) ? undefined : t.esteira.pick.already}
         >
           {canJoinLane(task) ? (
@@ -289,18 +299,19 @@ function BoardRow({
           )}
         </span>
       ) : null}
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
-        <button
-          type="button"
-          onClick={() => onSelect(task.id)}
-          title={s.detail.select(label)}
-          aria-pressed={selected}
-          className="w-full min-w-0 cursor-pointer rounded-sm text-left"
-        >
-          <Skipped skipped={skipped} />
+      <button
+        type="button"
+        onClick={() => onSelect(task.id)}
+        title={extra ? `${s.detail.select(label)} · ${extra}` : s.detail.select(label)}
+        aria-pressed={selected}
+        className="flex min-w-0 flex-1 basis-48 cursor-pointer flex-col items-start gap-0.5 rounded-sm text-left"
+      >
+        <Skipped skipped={skipped} />
+        <span className="flex w-full min-w-0 items-center gap-1.5 overflow-hidden text-caption text-muted-foreground">
           <span
             className={cx(
-              "line-clamp-2 text-sm",
+              // O título nunca some: os selos é que ficam de fora quando falta espaço.
+              "min-w-32 max-w-full shrink basis-auto truncate text-sm text-foreground",
               inside > 0 ? "font-semibold" : "font-medium",
             )}
           >
@@ -311,63 +322,49 @@ function BoardRow({
             )}
             {task.title}
           </span>
-          <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption text-muted-foreground">
-            {current ? (
-              <span className="rounded-sm bg-kind-card px-1.5 text-[0.6875rem] font-bold tracking-[0.04em] text-background uppercase">
-                {t.control.tasks.youAreIn}
-              </span>
-            ) : null}
-            {noCard ? (
-              <span
-                title={t.cardRequired.badgeHint}
-                className="inline-flex shrink-0 items-center gap-1 rounded bg-warning-soft px-1.5 text-[0.6875rem] font-medium text-warning"
-                data-testid="no-card-badge"
-              >
-                <TriangleAlert aria-hidden className="size-3" />
-                {t.cardRequired.badge}
-              </span>
-            ) : null}
-            {type ? <CardTypeBadge type={type} /> : null}
-            <CardState task={task} />
-            <TaskKind effort={task.effort} />
-            {system ? (
-              <span className="font-medium text-foreground/80">
-                {system.name}
-              </span>
-            ) : null}
-            {task.dueOn ? (
-              <span>
-                {t.control.tasks.detail.due(dueInfo(task.dueOn, now).day)}
-              </span>
-            ) : null}
-            {branch ? (
-              <span className="inline-flex min-w-0 items-center gap-1">
-                <GitBranch aria-hidden className="size-3 shrink-0" />
-                <Code className="max-w-[16rem] truncate">{branch}</Code>
-              </span>
-            ) : null}
-            <ReasonChips reasons={reasons} />
-            <WaitingChip task={task} />
-            {blocked > 0 ? (
-              <span
-                title={t.control.tasks.tree.blockedHint}
-                className="inline-flex shrink-0 items-center gap-1 rounded bg-warning-soft px-1.5 text-[0.6875rem] font-medium text-warning"
-              >
-                <Lock aria-hidden className="size-3" />
-                {t.control.tasks.tree.blocked(blocked)}
-              </span>
-            ) : null}
-            {task.priority === 1 ? <UrgentMark /> : null}
-            {task.card?.arrivedAt ? (
-              <Pill tone="info">{t.cards.arrived}</Pill>
-            ) : null}
-            <CardChangedPill task={task} />
+          {/* Os selos ficam numa faixa que some em degradê quando falta espaço: o título vem primeiro. */}
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden [mask-image:linear-gradient(to_right,black_85%,transparent)]">
+          {current ? (
+            <span className="shrink-0 rounded-sm bg-kind-card px-1.5 text-[0.6875rem] font-bold tracking-[0.04em] text-background uppercase">
+              {t.control.tasks.youAreIn}
+            </span>
+          ) : null}
+          {noCard ? (
+            <span
+              title={t.cardRequired.badgeHint}
+              className="inline-flex shrink-0 items-center gap-1 rounded bg-warning-soft px-1.5 text-[0.6875rem] font-medium text-warning"
+              data-testid="no-card-badge"
+            >
+              <TriangleAlert aria-hidden className="size-3" />
+              {t.cardRequired.badge}
+            </span>
+          ) : null}
+          {type ? <CardTypeBadge type={type} /> : null}
+          <CardState task={task} />
+          <TaskKind effort={task.effort} />
+          {system ? <span className="sr-only">{system.name}</span> : null}
+          <ReasonChips reasons={reasons} />
+          <WaitingChip task={task} />
+          {blocked > 0 ? (
+            <span
+              title={t.control.tasks.tree.blockedHint}
+              className="inline-flex shrink-0 items-center gap-1 rounded bg-warning-soft px-1.5 text-[0.6875rem] font-medium text-warning"
+            >
+              <Lock aria-hidden className="size-3" />
+              {t.control.tasks.tree.blocked(blocked)}
+            </span>
+          ) : null}
+          {task.priority === 1 ? <UrgentMark /> : null}
+          {task.card?.arrivedAt ? (
+            <Pill tone="info">{t.cards.arrived}</Pill>
+          ) : null}
+          <CardChangedPill task={task} />
           </span>
-        </button>
-        {/* O próximo passo, como era em Minhas tarefas na Sala (que saiu na 0.115.0): começar, ir para ela, criar o card. */}
+        </span>
+      </button>
+      {/* O próximo passo, pequeno no fim da linha (0.128.0: antes era um botão grande embaixo do título). */}
+      <span className="ml-auto flex shrink-0 items-center gap-1 [&_button]:h-7">
         <TaskRowAction task={task} inside={inside} />
-      </div>
-      <span className="mt-0.5 flex shrink-0 items-center gap-1">
         <PendingChip task={task} />
         <a
           href={hrefFor(taskRoute(task))}
@@ -525,6 +522,8 @@ function TaskDetail({
   const repoName = (id: string): string =>
     snapshot.repositories.find((each) => each.id === id)?.name ?? id;
   const commits = useTaskCommits(task);
+  const system = snapshot.systems.find((each) => each.id === task.systemId);
+  const commitCount = commits.found ? commits.found.repositories.reduce((sum, repo) => sum + repo.commits.length, 0) : null;
   const d = s.detail;
   return (
     <div className="flex flex-col gap-3" data-testid="task-detail">
@@ -534,6 +533,9 @@ function TaskDetail({
             {type ? <CardTypeBadge type={type} /> : null}
             <CardState task={task} />
             {task.priority === 1 ? <UrgentMark /> : null}
+            {/* O sistema e o prazo saíram da linha da árvore (0.128.0) e ficam aqui. */}
+            {system ? <span className="font-medium text-foreground/80">{system.name}</span> : null}
+            {task.dueOn ? <span>{t.control.tasks.detail.due(dueInfo(task.dueOn, now).day)}</span> : null}
           </p>
           <h2 className="mt-1 font-heading text-base font-semibold">
             {task.cardId === undefined ? "" : `#${task.cardId} · `}
@@ -679,29 +681,42 @@ function TaskDetail({
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
-                {commits.failed ? (
-                  <p className="text-caption text-muted-foreground">
-                    {d.commitsFailed}
-                  </p>
-                ) : !commits.found ? (
-                  <p
-                    className="text-caption text-muted-foreground"
-                    aria-live="polite"
-                  >
-                    {d.commitsLoading}
-                  </p>
-                ) : (
-                  (() => {
-                    const repo = commits.found.repositories.find(
-                      (each) => each.repositoryId === entry.repositoryId,
-                    );
-                    return repo ? <RepoCommits repo={repo} /> : null;
-                  })()
-                )}
               </li>
             ))}
           </ul>
         )}
+        {task.repositories.length > 0 ? (
+          <ModalRow
+            id="task-commits"
+            className="-mx-2 rounded-md px-2 py-1.5"
+            icon={<GitCommitHorizontal aria-hidden className="size-4" />}
+            title={d.commits}
+            modalTitle={`${d.commits} · ${task.title}`}
+            summary={d.commitsRow(task.repositories.length, commitCount)}
+          >
+            {task.repositories.map((entry) => (
+              <section key={entry.repositoryId} className="flex flex-col gap-1">
+                <h3 className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm">
+                  <GitBranch aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="font-medium">{repoName(entry.repositoryId)}</span>
+                  <Code className="min-w-0 text-muted-foreground">{entry.branch}</Code>
+                </h3>
+                {commits.failed ? (
+                  <p className="text-caption text-muted-foreground">{d.commitsFailed}</p>
+                ) : !commits.found ? (
+                  <p className="text-caption text-muted-foreground" aria-live="polite">
+                    {d.commitsLoading}
+                  </p>
+                ) : (
+                  (() => {
+                    const repo = commits.found.repositories.find((each) => each.repositoryId === entry.repositoryId);
+                    return repo ? <RepoCommits repo={repo} /> : null;
+                  })()
+                )}
+              </section>
+            ))}
+          </ModalRow>
+        ) : null}
       </Section>
 
       {prs.length > 0 ? (
@@ -750,37 +765,23 @@ function TaskDetail({
             )
           ) : null}
           <SolveButton task={task} />
-          {features.branches && task.repositories.length > 0 ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={<Code2 aria-hidden className="size-3.5" />}
-              onClick={() =>
-                void api
-                  .openTaskInEditor(task.id)
-                  .then(() => notify(t.control.tasks.openedEditor))
-              }
-            >
-              {d.openEditor}
-            </Button>
-          ) : null}
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-expanded={commenting}
-            onClick={() => setCommenting(!commenting)}
-          >
-            {t.control.tasks.commentOnCard}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-destructive"
-            icon={<Trash2 aria-hidden className="size-3.5" />}
-            onClick={() => open({ kind: "delete-task", taskId: task.id })}
-          >
-            {d.delete}
-          </Button>
+          {/* Abrir no editor, comentar e excluir no "Mais" (0.128.0): quase não se usa daqui. */}
+          <MoreMenu id="task-detail">
+            {features.branches && task.repositories.length > 0 ? (
+              <MoreItem
+                icon={<Code2 aria-hidden className="size-4" />}
+                onClick={() => void api.openTaskInEditor(task.id).then(() => notify(t.control.tasks.openedEditor))}
+              >
+                {d.openEditor}
+              </MoreItem>
+            ) : null}
+            <MoreItem pressed={commenting} onClick={() => setCommenting(!commenting)}>
+              {t.control.tasks.commentOnCard}
+            </MoreItem>
+            <MoreItem icon={<Trash2 aria-hidden className="size-4 text-destructive" />} onClick={() => open({ kind: "delete-task", taskId: task.id })}>
+              <span className="text-destructive">{d.delete}</span>
+            </MoreItem>
+          </MoreMenu>
         </div>
         {commenting ? <CommentBox task={task} /> : null}
       </Section>
@@ -1152,7 +1153,7 @@ export function TasksScreen(): ReactNode {
             label={s.search}
             value={filter.query}
             onChange={(query) => change({ query })}
-            className="max-w-sm min-w-52 flex-1"
+            className="max-w-sm min-w-40 flex-1"
           />
           {onRequests ? null : (
             <UppersPick
@@ -1454,7 +1455,8 @@ function FiltersButton({
           aria-label={on > 0 ? s.filtersOn(on) : s.filters}
           data-tasks-filters
         >
-          {s.filters}
+          {/* Só o ícone no notebook (0.128.0): os estados, a busca e os filtros cabem numa linha. */}
+          <span className="2xl:not-sr-only max-2xl:sr-only">{s.filters}</span>
           {on > 0 ? (
             <span
               aria-hidden

@@ -9,6 +9,7 @@ import type { CheckId, CheckStatus, ProofConnection, RealFeatureId, RehearsalTar
 const plural = (count: number, one: string, many: string): string => `${count.toLocaleString('pt-BR')} ${count === 1 ? one : many}`;
 
 export const proofTexts = {
+  failedShort: (n: number) => (n === 1 ? '1 falhou' : `${n} falharam`),
   title: 'Pôr à prova',
   intro: 'Saiba o que funciona no seu ambiente de verdade, ensaie antes de escrever lá fora e veja o que já rodou.',
   tabs: { check: 'Conferir', rehearsal: 'Modo ensaio', use: 'Já rodou de verdade' },

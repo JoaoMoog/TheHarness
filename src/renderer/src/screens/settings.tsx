@@ -1,5 +1,5 @@
 import { RecipesPanel } from '@/components/habits';
-import { Bot, CircleHelp, CircleOff, Copy, FolderOpen, Minus, Monitor, Moon, Plus, Sun, TreePine } from 'lucide-react';
+import { Bot, CalendarOff, ChefHat, CircleHelp, Cpu, ListChecks, CircleOff, Copy, FolderOpen, Minus, Monitor, Moon, Plus, Sun, TreePine } from 'lucide-react';
 import { magnifierKeys } from '@shared/domain/settings/outside';
 import { localHostAddress } from '@shared/domain/vscode/agents';
 import { useEffect, useId, useState } from 'react';
@@ -34,6 +34,9 @@ import { VariablesPanel } from './variables';
 import { variableValue } from '@shared/domain/connections/variables';
 import { ReleaseRulesPanel } from './release-rules';
 import { DoneListsPanel } from '@/components/done-lists';
+import { SettingsCard } from '@/components/modal-row';
+import { WORK_KINDS } from '@shared/domain/ai/flows';
+import { doneListsOf } from '@shared/domain/quality/done';
 import type { ThemeChoice } from '@/lib/theme';
 import { t } from '@/textos';
 
@@ -891,6 +894,30 @@ function LocalAiPanel(): ReactNode {
   );
 }
 
+/** "Bug 9 · Feature 9 · Ajuste 5": quantos itens cada lista de pronto tem. */
+function DoneSummary(): ReactNode {
+  const { snapshot } = useApp();
+  const lists = doneListsOf(snapshot.settings);
+  const kinds = t.quality.settings.kinds;
+  const custom = Object.keys(snapshot.settings.doneLists ?? {}).length > 0;
+  return t.settings.summary.done(
+    WORK_KINDS.map((kind) => t.settings.summary.doneKind(kinds[kind], lists[kind].length)),
+    custom,
+  );
+}
+
+/** "Congela sáb, dom · últimos 2 dias do mês · 3 datas · agendador no Azure ligado". */
+function releaseRulesSummary(settings: Settings): string {
+  const freeze = settings.releaseFreeze;
+  const days = freeze.weekdays.map((day) => t.release.weekdaysShort[day] ?? '').filter(Boolean);
+  return `${t.settings.summary.freeze(days, freeze.monthEndDays, freeze.dates.length, freeze.windows?.length ?? 0)} · ${t.settings.summary.scheduler(settings.releaseScheduler.enabled)}`;
+}
+
+function localAiSummary(localAi: NonNullable<ReturnType<typeof useApp>['fullSnapshot']['localAi']>): string {
+  const purposes: LocalAiPurpose[] = ['voice', 'search', 'gardener'];
+  return t.settings.summary.localAi(purposes.filter((purpose) => Boolean(localAi[purpose].model)).length, purposes.length);
+}
+
 function GeneralSettings(): ReactNode {
   const { api, fullSnapshot: snapshot, features } = useApp();
   const [theme, setTheme] = useThemeChoice();
@@ -914,13 +941,25 @@ function GeneralSettings(): ReactNode {
       */}
       <div className="gap-5 *:mb-5 *:max-w-none *:break-inside-avoid @[62rem]:columns-2">
       <CurrentTaskPanel />
-      <DoneListsPanel />
+      <SettingsCard titleId="done-lists-title" title={t.quality.settings.title} icon={<ListChecks aria-hidden className="size-4" />} summary={<DoneSummary />}>
+        <DoneListsPanel />
+      </SettingsCard>
       <BrainPanel />
       <AgentSupportPanel />
-      <LocalAiPanel />
+      {snapshot.localAi ? (
+        <SettingsCard titleId="local-ai-title" title={t.settings.localAi} icon={<Cpu aria-hidden className="size-4" />} summary={localAiSummary(snapshot.localAi)}>
+          <LocalAiPanel />
+        </SettingsCard>
+      ) : null}
       <VoiceTestCard />
-      <RecipesPanel />
-      {features.release ? <ReleaseRulesPanel /> : null}
+      <SettingsCard titleId="recipes-title" title={t.habits.recipes.title} icon={<ChefHat aria-hidden className="size-4" />} summary={t.settings.summary.recipes(settings.recipes?.length ?? 0)}>
+        <RecipesPanel />
+      </SettingsCard>
+      {features.release ? (
+        <SettingsCard titleId="release-rules-title" title={t.release.rules.title} icon={<CalendarOff aria-hidden className="size-4" />} summary={releaseRulesSummary(settings)}>
+          <ReleaseRulesPanel />
+        </SettingsCard>
+      ) : null}
       <Panel aria-labelledby="app-settings-title" className="max-w-3xl divide-y divide-border">
         <h2 id="app-settings-title" className="px-5 pt-4 pb-3 font-heading text-base font-semibold">
           {t.settings.onThisPage.app}

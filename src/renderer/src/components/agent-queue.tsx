@@ -7,6 +7,7 @@ import type { AgentJob, AgentJobKind } from '@shared/domain/ai/parallel';
 import { timeAgo } from '@shared/presentation/format/dates';
 import { taskRoute } from '@shared/contracts/routes';
 import { Panel, PanelHeader, Pill, Select, cx } from '@/components/kit';
+import { ModalButton } from '@/components/modal-row';
 import { useApp } from '@/lib/app';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
@@ -55,34 +56,43 @@ export function AgentQueuePanel(): ReactNode {
   };
   return (
     <Panel aria-labelledby="agent-queue-title">
+      {/* 0.128.0: o painel é uma linha (as vagas num selo); quantos ao mesmo tempo e a explicação abrem no modal. */}
       <PanelHeader
         id="agent-queue-title"
         title={q.title}
         action={
           <span className="flex flex-wrap items-center justify-end gap-1.5">
-            <Pill tone={running.length > 0 ? 'info' : 'neutral'}>{q.slots(running.length, limit)}</Pill>
+            <ModalButton
+              id="agent-limit"
+              title={q.title}
+              trigger={(show) => (
+                <button type="button" onClick={show} data-agent-limit aria-label={`${q.limitLabel}: ${q.slots(running.length, limit)}`} className="cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-ring">
+                  <Pill tone={running.length > 0 ? 'info' : 'neutral'}>{q.slots(running.length, limit)}</Pill>
+                </button>
+              )}
+            >
+              <p className="text-sm text-muted-foreground">{q.intro}</p>
+              <div className="flex flex-col gap-1">
+                <label htmlFor={limitId} className="text-sm font-medium">
+                  {q.limitLabel}
+                </label>
+                <Select id={limitId} value={String(limit)} onChange={(event) => choose(Number(event.target.value))} aria-describedby={`${limitId}-hint`}>
+                  {Array.from({ length: PARALLEL_MAX }, (_, index) => index + 1).map((count) => (
+                    <option key={count} value={count}>
+                      {q.options(count)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <p id={`${limitId}-hint`} className="text-caption text-muted-foreground">
+                {q.limitHint}
+              </p>
+              {running.length === 0 && waiting.length === 0 ? <p className="text-sm text-muted-foreground">{q.empty}</p> : null}
+            </ModalButton>
             {waiting.length > 0 ? <Pill tone="warn">{q.waitingCount(waiting.length)}</Pill> : null}
           </span>
         }
       />
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3 px-5 pb-4">
-        <p className="min-w-0 flex-1 basis-80 text-sm text-muted-foreground">{q.intro}</p>
-        <div className="flex min-w-48 flex-col gap-1">
-          <label htmlFor={limitId} className="text-sm font-medium">
-            {q.limitLabel}
-          </label>
-          <Select id={limitId} value={String(limit)} onChange={(event) => choose(Number(event.target.value))} aria-describedby={`${limitId}-hint`}>
-            {Array.from({ length: PARALLEL_MAX }, (_, index) => index + 1).map((count) => (
-              <option key={count} value={count}>
-                {q.options(count)}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <p id={`${limitId}-hint`} className="basis-full text-caption text-muted-foreground">
-          {q.limitHint}
-        </p>
-      </div>
       {/* As vagas, desenhadas: cheia é um agente trabalhando. */}
       {/* Sem ninguém trabalhando nem esperando, as vagas vazias não dizem nada: fica só a frase. */}
       {running.length === 0 && waiting.length === 0 ? null : (
@@ -92,9 +102,7 @@ export function AgentQueuePanel(): ReactNode {
         ))}
       </div>
       )}
-      {running.length === 0 && waiting.length === 0 ? (
-        <p className="mx-5 mb-5 rounded-md border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">{q.empty}</p>
-      ) : (
+      {running.length === 0 && waiting.length === 0 ? null : (
         <div className="grid border-t border-border md:grid-cols-2 md:divide-x md:divide-border">
           <section aria-label={q.running} className="min-w-0">
             <h3 className="px-5 pt-3 text-caption text-muted-foreground">{q.running}</h3>

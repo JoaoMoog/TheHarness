@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowUpRight, ChevronLeft, ChevronRight, Flame, FlaskConical, Hourglass, Megaphone, Rocket, ShieldCheck, Snowflake, Users, Workflow, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Flame, FlaskConical, Hourglass, Megaphone, Rocket, ShieldCheck, Snowflake, Users, XCircle } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { blocksRelease, failingPipelines, homologLines, isStuck, nextRelease, stalledTasks, teamOrder } from '@shared/domain/control/dashboard';
@@ -10,7 +10,8 @@ import { dayInZone } from '@shared/domain/delivery/freeze';
 import type { TeamMember } from '@shared/domain/delivery/team-view';
 import type { BoardRow } from '@shared/domain/delivery/pipeline-board';
 import { clock, dayLabel } from '@shared/presentation/format/dates';
-import { Avatar, Button, Panel, cx } from '@/components/kit';
+import { Avatar, Button, Modal, Panel, cx } from '@/components/kit';
+import { ModalButton } from '@/components/modal-row';
 import { useReleaseBoard } from '@/components/release-board';
 import { TeamPanel, useTeamMembers } from '@/components/team';
 import { useApp, useSystemFilter } from '@/lib/app';
@@ -139,11 +140,28 @@ function MonthCell({ day }: { day: MonthDay }): ReactNode {
 }
 
 /** O calendário do mês, com as setas para o mês de antes e o de depois. */
-function MonthCalendar(): ReactNode {
+function MonthCalendar({ week = false }: { week?: boolean }): ReactNode {
   const { snapshot, now, systemId } = useApp();
   const current = useMemo(() => dayInZone(now).slice(0, 7), [now]);
   const [month, setMonth] = useState(current);
   const view = useMemo(() => releaseMonth(snapshot, { now, systemId, month }), [snapshot, now, systemId, month]);
+  // No Dashboard (0.128.0), só a semana de hoje; o mês inteiro, com as setas e a legenda, abre no modal "Ver o mês".
+  const thisWeek = view.weeks.find((each) => each.some((day) => day.today)) ?? view.weeks[0] ?? [];
+  if (week)
+    return (
+      <section aria-label={d.calendar} data-month={view.month} data-week-strip className="@container/cal flex min-w-0 flex-col gap-1.5">
+        <div aria-hidden className="grid grid-cols-7 gap-1 text-center text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase">
+          {MONTH_WEEKDAYS.map((weekday) => (
+            <span key={weekday}>{WEEKDAYS[weekday]}</span>
+          ))}
+        </div>
+        <ol className="grid grid-cols-7 gap-1">
+          {thisWeek.map((day) => (
+            <MonthCell key={day.day} day={day} />
+          ))}
+        </ol>
+      </section>
+    );
   return (
     <section aria-label={d.calendar} data-month={view.month} className="@container/cal flex min-w-0 flex-col gap-1.5">
       <div className="flex items-center gap-1">
@@ -254,8 +272,20 @@ export function ReleasePanel(): ReactNode {
           </span>
         </button>
       ) : null}
-      {/* Sem subida marcada, o calendário já diz ("nenhuma subida"): uma linha a menos. */}
-      <MonthCalendar />
+      {/* A semana de hoje (0.128.0); o mês inteiro abre no modal. */}
+      <MonthCalendar week />
+      <ModalButton
+        id="month"
+        title={d.calendar}
+        width="xl"
+        trigger={(show) => (
+          <Button size="sm" variant="ghost" className="self-start" icon={<CalendarDays aria-hidden className="size-3.5" />} onClick={show} data-month-open>
+            {d.monthOpen}
+          </Button>
+        )}
+      >
+        <MonthCalendar />
+      </ModalButton>
     </Panel>
   );
 }
@@ -324,7 +354,6 @@ function MoreLink({ text, onClick }: { text: string; onClick: () => void }): Rea
 
 /* ------------------------------------------------------------ pipelines */
 
-const PIPELINES = 4;
 
 /** As pipelines falhando (item 5): só as que quebraram, com a etapa onde pararam. Some quando não há nenhuma. */
 /** As pipelines que quebraram, no sistema escolhido: o mesmo número no indicador e no painel. */
@@ -334,37 +363,47 @@ export function useFailingPipelines(): BoardRow[] {
   return useMemo(() => failingPipelines(snapshot.pipelines.filter((pipeline) => inSystem(pipeline.systemId)), ownedRuns(snapshot)), [snapshot, inSystem]);
 }
 
-export function FailingPipelinesPanel(): ReactNode {
-  const id = useId();
+/**
+ * As pipelines falhando, inteiras, num modal (0.128.0): o bloco "Pipelines falhando" saiu do Dashboard porque
+ * repetia o indicador do mesmo nome; o clique no indicador abre isto.
+ */
+export function FailingPipelinesDialog({ onClose }: { onClose: () => void }): ReactNode {
   const rows = useFailingPipelines();
-  if (rows.length === 0) return null;
   return (
-    <Panel aria-labelledby={id} data-pipelines-panel className="gap-1.5 border-destructive/40 px-3 py-3">
-      <header className="flex items-center justify-between gap-2">
-        <h2 id={id} className="flex items-center gap-1.5 text-sm font-semibold">
-          <Workflow aria-hidden className="size-3.5 text-destructive" />
-          {d.pipelines}
-          <span className="font-normal text-muted-foreground tabular-nums">{rows.length}</span>
-        </h2>
-      </header>
-      <ul className="flex flex-col">
-        {rows.slice(0, PIPELINES).map((row) => (
+    <Modal
+      title={d.pipelines}
+      width="lg"
+      onClose={onClose}
+      footer={
+        <Button variant="ghost" icon={<ArrowUpRight aria-hidden className="size-4" />} onClick={() => closeAnd(onClose, () => navigate({ screen: 'pipelines' }))}>
+          {d.pipelinesOpenAll}
+        </Button>
+      }
+    >
+      <ul data-pipelines-panel className="-mx-1 flex flex-col">
+        {rows.length === 0 ? <li className="px-1.5 text-sm text-muted-foreground">{t.clareza.kpis.allGood}</li> : null}
+        {rows.map((row) => (
           <li key={row.pipeline.id} data-failing-pipeline={row.pipeline.name} className="min-w-0">
             <button
               type="button"
-              onClick={() => navigate({ screen: 'pipelines', pipelineId: row.pipeline.id })}
-              className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+              onClick={() => closeAnd(onClose, () => navigate({ screen: 'pipelines', pipelineId: row.pipeline.id }))}
+              className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <XCircle aria-hidden className="size-3.5 shrink-0 text-destructive" />
-              <span className="min-w-0 flex-1 truncate text-caption font-medium">{row.pipeline.name}</span>
+              <XCircle aria-hidden className="size-4 shrink-0 text-destructive" />
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">{row.pipeline.name}</span>
               {row.stoppedAt ? <span className="shrink-0 truncate text-caption text-muted-foreground">{d.pipelinesAt(row.stoppedAt.label || row.stoppedAt.technicalName)}</span> : null}
             </button>
           </li>
         ))}
       </ul>
-      {rows.length > PIPELINES ? <MoreLink text={d.pipelinesMore(rows.length - PIPELINES)} onClick={() => navigate({ screen: 'pipelines' })} /> : null}
-    </Panel>
+    </Modal>
   );
+}
+
+/** Fecha o modal e só então vai para a outra tela. */
+function closeAnd(close: () => void, then: () => void): void {
+  close();
+  window.setTimeout(then, 0);
 }
 
 /* ------------------------------------------------------- tarefas paradas */

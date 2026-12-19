@@ -19,6 +19,7 @@ import { AwsWeekPanel } from '@/components/aws-cost';
 import { CostByWorkPanel, TaskCostLines } from '@/components/task-cost';
 import { hrefFor } from '@/lib/router';
 import { t } from '@/textos';
+import { ModalButton, ModalRow } from '@/components/modal-row';
 
 /**
  * Inteligência › Custos: o painel para quem decide, e o lugar único do custo
@@ -50,7 +51,7 @@ function Tiles({ board }: { board: CostDashboard }): ReactNode {
   const tone = budgetTone(board.budget?.state);
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" data-tour="costs-tiles">
-      <StatTile label={c.tiles.total} value={usd(board.total)} delta={deltaOf(board)} hint={board.previous === undefined ? c.noPrevious : undefined} />
+      <StatTile label={c.tiles.total} value={usd(board.total)} delta={deltaOf(board)} hint={<CopilotUsage fallback={board.previous === undefined ? c.noPrevious : undefined} />} />
       {board.forecast !== undefined ? (
         <StatTile
           label={c.tiles.forecast}
@@ -65,6 +66,20 @@ function Tiles({ board }: { board: CostDashboard }): ReactNode {
         <StatTile label={c.tiles.budget} value={c.budgetState[board.budget.state]} tone={tone}>
           <Meter value={board.budget.used} label={c.budgetUsed(board.budget.used)} tone={tone} />
           <p className="text-caption text-muted-foreground tabular-nums">{c.budgetOf(board.budget.spent, board.budget.limit)}</p>
+          {/* O aviso que era uma faixa em cima dos números (0.128.0): abre daqui. */}
+          {board.budget.state !== 'ok' && board.period === 'month' ? (
+            <ModalButton
+              id="budget"
+              title={c.tiles.budget}
+              trigger={(show) => (
+                <button type="button" onClick={show} data-budget-open className="cursor-pointer self-start text-caption font-medium text-foreground underline underline-offset-2">
+                  {c.where.budgetOpen}
+                </button>
+              )}
+            >
+              <BudgetBanner board={board} />
+            </ModalButton>
+          ) : null}
         </StatTile>
       ) : (
         <StatTile
@@ -229,9 +244,8 @@ function Breakdown({ id, title, hint, rows }: { id: string; title: string; hint:
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, BREAKDOWN_ROWS);
   return (
-    <Panel aria-labelledby={id}>
-      <PanelHeader title={title} id={id} />
-      <div className="flex flex-col gap-3 px-5 pb-5">
+    <section aria-label={title} data-breakdown={id}>
+      <div className="flex flex-col gap-3">
         <p className="text-caption text-muted-foreground">{hint}</p>
         {rows.length === 0 ? <p className="text-sm text-muted-foreground">{c.daily.empty}</p> : <BarList rows={shown} label={title} />}
         {rows.length > BREAKDOWN_ROWS ? (
@@ -240,20 +254,48 @@ function Breakdown({ id, title, hint, rows }: { id: string; title: string; hint:
           </button>
         ) : null}
       </div>
+    </section>
+  );
+}
+
+type GoesTab = 'area' | 'system' | 'type' | 'tasks';
+const GOES_TABS: readonly GoesTab[] = ['area', 'system', 'type', 'tasks'];
+
+/**
+ * "Para onde vai" (0.128.0): as três divisões, a média por vez e as tarefas que mais gastaram num bloco só, com
+ * abas. Antes eram cinco blocos um embaixo do outro.
+ */
+function WhereItGoes({ board }: { board: CostDashboard }): ReactNode {
+  const [tab, setTab] = useRemembered('custos-para-onde', GOES_TABS);
+  return (
+    <Panel aria-labelledby="costs-where-title" data-costs-where>
+      <PanelHeader
+        title={c.where.title}
+        id="costs-where-title"
+        action={<Segmented label={c.where.title} value={tab} onChange={setTab} options={GOES_TABS.map((value) => ({ value, label: c.where.tabs[value] }))} />}
+      />
+      <div className="flex flex-col gap-3 px-5 pb-5">
+        {tab === 'tasks' ? <Tasks board={board} /> : <Breakdowns board={board} only={tab} />}
+        {tab === 'area' ? (
+          <ModalRow id="cost-by-work" className="-mx-5 border-t border-border" title={t.cost.byWork} width="xl">
+            <CostByWorkPanel />
+          </ModalRow>
+        ) : null}
+      </div>
     </Panel>
   );
 }
 
-function Breakdowns({ board }: { board: CostDashboard }): ReactNode {
+function Breakdowns({ board, only }: { board: CostDashboard; only: 'area' | 'system' | 'type' }): ReactNode {
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <Breakdown
+    <div className="flex flex-col">
+      {only !== 'area' ? null : <Breakdown
         id="costs-by-area"
         title={c.breakdown.byArea}
         hint={c.breakdown.byAreaHint}
         rows={board.byArea.map((slice) => ({ key: slice.key, label: c.area[slice.key], value: slice.dollars, share: slice.share }))}
-      />
-      <Breakdown
+      />}
+      {only !== 'system' ? null : <Breakdown
         id="costs-by-system"
         title={c.breakdown.bySystem}
         hint={c.breakdown.bySystemHint}
@@ -263,13 +305,13 @@ function Breakdowns({ board }: { board: CostDashboard }): ReactNode {
           value: slice.dollars,
           share: slice.share,
         }))}
-      />
-      <Breakdown
+      />}
+      {only !== 'type' ? null : <Breakdown
         id="costs-by-type"
         title={c.breakdown.byType}
         hint={c.breakdown.byTypeHint}
         rows={board.byType.map((slice) => ({ key: slice.key || '-', label: slice.key || c.breakdown.noType, value: slice.dollars, share: slice.share }))}
-      />
+      />}
     </div>
   );
 }
@@ -278,10 +320,15 @@ function Tasks({ board }: { board: CostDashboard }): ReactNode {
   const [page, setPage] = useState(0);
   const shown = pageOf(board.tasks, page, TASKS_PER_PAGE);
   return (
-    <Panel aria-labelledby="costs-tasks-title">
-      <PanelHeader title={c.tasks.title} id="costs-tasks-title" action={<Pager label={c.tasks.title} page={shown} onPage={setPage} />} />
-      <div className="flex flex-col gap-3 px-5 pb-5">
-        <p className="text-caption text-muted-foreground">{c.tasks.hint}</p>
+    <section aria-labelledby="costs-tasks-title">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p id="costs-tasks-title" className="text-caption text-muted-foreground">
+            <span className="sr-only">{c.tasks.title}: </span>
+            {c.tasks.hint}
+          </p>
+          <Pager label={c.tasks.title} page={shown} onPage={setPage} />
+        </div>
         {board.tasks.length === 0 ? (
           <p className="text-sm text-muted-foreground">{c.tasks.empty}</p>
         ) : (
@@ -316,7 +363,7 @@ function Tasks({ board }: { board: CostDashboard }): ReactNode {
         )}
         {board.outsideTasks > 0 ? <p className="text-caption text-muted-foreground">{c.outside(usd(board.outsideTasks))}</p> : null}
       </div>
-    </Panel>
+    </section>
   );
 }
 
@@ -372,25 +419,15 @@ function Aws({ board }: { board: CostDashboard }): ReactNode {
 }
 
 /** O uso do Copilot no mês contra o que o plano dá (estava na tela de Agentes até a 0.29.0). */
-function CopilotUsage(): ReactNode {
+/** O uso do Copilot no mês (0.128.0): uma linha no número "Gasto com IA", no lugar de um bloco. */
+function CopilotUsage({ fallback }: { fallback?: string }): ReactNode {
   const { snapshot } = useApp();
   const { used, allowance } = snapshot.aiUsage;
-  if (allowance <= 0) return null;
-  const share = Math.min(1, used / allowance);
-  const tone = share >= 1 ? 'danger' : share >= 0.8 ? 'warn' : undefined;
+  if (allowance <= 0) return fallback ?? null;
   return (
-    <Panel aria-labelledby="costs-usage-title" className="flex flex-wrap items-center gap-x-10 gap-y-3 p-5">
-      <div className="flex min-w-0 flex-col gap-1">
-        <h2 id="costs-usage-title" className="text-sm text-muted-foreground">
-          {t.agents.usage}
-        </h2>
-        <p className="text-[1.5rem] leading-none font-semibold tabular-nums">{t.agents.usageValue(used, allowance)}</p>
-      </div>
-      <div className="flex min-w-0 flex-1 basis-64 flex-col gap-2">
-        <Meter value={share} label={t.agents.usageValue(used, allowance)} tone={tone} />
-        <p className="text-caption text-muted-foreground">{t.agents.usageNote}</p>
-      </div>
-    </Panel>
+    <span data-copilot-usage title={t.agents.usageNote}>
+      {t.agents.usage}: {t.agents.usageValue(used, allowance)}
+    </span>
   );
 }
 
@@ -520,14 +557,12 @@ export function CostsScreen(): ReactNode {
             {c.periodRange(board.from, board.to)}
             {board.since ? ` · ${c.since(board.since)}` : ''}
           </p>
-          <BudgetBanner board={board} />
+          {/* 0.128.0: o aviso do orçamento abre pelo número do orçamento; o uso do Copilot fica no "Gasto com IA";
+              as divisões, a média e as tarefas num bloco com abas. */}
           <Tiles board={board} />
           <SpendChart board={board} />
-          <CopilotUsage />
+          <WhereItGoes board={board} />
           <AwsFold board={board} />
-          <Breakdowns board={board} />
-          <CostByWorkPanel />
-          <Tasks board={board} />
           <How board={board} />
         </>
       )}

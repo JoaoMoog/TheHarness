@@ -9,7 +9,7 @@ test('no alto, "Só este" mostra só aquele sistema, e "Todos" volta', async ({ 
   await page.goto('/#tarefas');
   const button = page.getByTestId('systems-filter');
   await expect(button).toContainText('Todos os sistemas');
-  await expect(page.getByText('Aprovação em lote', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('Aprovação em lote', { exact: false }).filter({ visible: true }).first()).toBeVisible();
 
   await button.click();
   const panel = page.getByTestId('systems-filter-panel');
@@ -27,7 +27,7 @@ test('no alto, "Só este" mostra só aquele sistema, e "Todos" volta', async ({ 
 
   // Conexões continua vendo todos os sistemas.
   await page.goto('/#conexoes');
-  await expect(page.getByRole('region', { name: 'Approver', exact: true })).toBeVisible();
+  await expect(page.locator('[data-modal-row="system-approver"], [data-modal-row^="system-"]').filter({ hasText: 'Approver' }).first()).toBeVisible();
 
   await page.getByTestId('systems-filter').click();
   await expect(page.getByTestId('systems-filter-hidden')).toBeVisible();

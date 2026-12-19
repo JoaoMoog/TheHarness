@@ -251,6 +251,8 @@ export const t = {
 
   common: {
     moreOptions: 'Mais opções',
+    more: 'Mais',
+    seeDetails: 'Ver detalhes',
     cancel: 'Cancelar',
     close: 'Fechar',
     save: 'Salvar',
@@ -326,6 +328,9 @@ export const t = {
 
   topbar: {
     /** O resumo escrito ao lado das luzes das conexões, para a cor não falar sozinha. */
+    /** O pé do menu com tudo ligado (0.128.0): uma linha só, os nomes ficam na dica. */
+    allConnected: 'Tudo conectado',
+    connectedCount: (count: number) => (count === 1 ? '1 conectada' : `${count} conectadas`),
     lights: (problems: number, connecting: boolean) =>
       problems > 0 ? (problems === 1 ? '1 conexão com problema' : `${problems} conexões com problema`) : connecting ? 'Conectando…' : 'Conectado',
     system: 'Sistema',
@@ -2194,6 +2199,8 @@ export const t = {
       defaultTeam: 'Time padrão do projeto',
       team: 'Time (quadro)',
     },
+    systemLine: (project: string, repos: number, pipelines: number) =>
+      `Cards: ${project} · ${repos} ${repos === 1 ? 'repositório' : 'repositórios'} · ${pipelines} ${pipelines === 1 ? 'pipeline' : 'pipelines'}`,
     systemsIntro: 'O Maestro descobre tudo sozinho pelo Azure. A branch você escolhe na hora: ao começar a tarefa e ao agendar a Subida.',
     /** O cartão do sistema enxuto: o que foi descoberto em linhas, e o resto num clique. */
     simple: {
@@ -3124,6 +3131,8 @@ export const t = {
 
   /** O segundo cérebro: o que a pessoa ensinou à IA. */
   brain: {
+    /** O título do modal de uma nota (0.128.0: na lista, uma linha por nota). */
+    noteTitle: 'Nota do Cérebro',
     title: 'Cérebro',
     intro:
       'O que a IA sabe sobre o seu trabalho. Ele se monta sozinho a partir dos projetos que você escolheu, continua aprendendo com as suas correções e mensagens, e só vai para a IA o que combina com o pedido.',
@@ -3169,6 +3178,7 @@ export const t = {
       ai: (why: string) => `A IA local diz: ${why}`,
     },
     learned: {
+      count: (count: number) => (count === 0 ? 'nada novo' : count === 1 ? '1 coisa' : `${count} coisas`),
       title: 'Aprendi esta semana',
       intro: 'O que o Cérebro guardou, juntou ou arquivou sozinho. Se algo estiver errado, desfaça.',
       undo: 'Desfazer',
@@ -3220,6 +3230,8 @@ export const t = {
       withAi: 'A IA também leu o código',
       withoutAi: 'Só a estrutura: a IA não pode ler o código deste sistema',
       readAgain: 'Ler de novo',
+      /** 0.128.0: a linha que fica na tela; a lista abre no modal. */
+      summary: (count: number, last?: string) => `${count === 1 ? '1 repositório lido' : `${count} repositórios lidos`}${last ? `, o último ${last}` : ''}`,
       readAgainNamed: (repository: string) => `Ler de novo: ${repository}`,
       started: 'Lendo os projetos de novo.',
       noProjects: 'Nenhum projeto escolhido ainda. Conecte o Azure DevOps e escolha os projetos: o Cérebro se monta sozinho a partir deles.',
@@ -3529,6 +3541,24 @@ export const t = {
 
   settings: {
     title: 'Ajustes',
+    edit: 'Editar',
+    summary: {
+      done: (parts: string[], custom: boolean) => `${parts.join(' · ')}${custom ? ' · do seu jeito' : ''}`,
+      doneKind: (kind: string, items: number) => `${kind} ${items}`,
+      freeze: (days: string[], monthEnd: number, dates: number, windows: number) =>
+        [
+          days.length > 0 ? `Congela ${days.join(', ')}` : 'Nenhum dia da semana congelado',
+          monthEnd > 0 ? `últimos ${monthEnd} ${monthEnd === 1 ? 'dia' : 'dias'} do mês` : '',
+          dates > 0 ? `${dates} ${dates === 1 ? 'data' : 'datas'}` : '',
+          windows > 0 ? `${windows} ${windows === 1 ? 'janela' : 'janelas'}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      scheduler: (on: boolean) => (on ? 'agendador no Azure ligado' : 'sobe pelo app'),
+      recipes: (count: number) => (count === 0 ? 'Nenhuma receita ainda' : count === 1 ? '1 receita' : `${count} receitas`),
+      recipeSuggested: 'uma sugestão para guardar',
+      localAi: (ready: number, total: number) => (ready === 0 ? 'Nenhum modelo baixado' : `${ready} de ${total} prontas`),
+    },
     appearance: 'Aparência',
     theme: { system: 'Do computador', light: 'Claro', dark: 'Escuro' },
     themeHint: 'O escuro é o do Dashboard e o padrão do app. Do computador segue o tema claro ou escuro do Windows.',

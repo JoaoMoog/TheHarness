@@ -1,4 +1,4 @@
-import { Bot, Copy, Database, DatabaseZap, Download, Pencil, Play, Plus, ShieldCheck, Table2, Trash2, TriangleAlert, User } from 'lucide-react';
+import { Bot, Copy, ScrollText, Database, DatabaseZap, Download, Pencil, Play, Plus, ShieldCheck, Table2, Trash2, TriangleAlert, User } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { DatabaseColumn, DatabaseConnection, DatabaseDraft, DatabaseEnvironment, DatabaseQueryLog, DatabaseTable, DbeaverScan, QueryResult } from '@shared/domain/model';
@@ -20,9 +20,10 @@ import { alreadyHere, canBring } from '@shared/domain/databases/dbeaver';
 import { activeAi } from '@shared/domain/ai/ai-provider';
 import { pageOf } from '@shared/kernel/page';
 import { timeAgo } from '@shared/presentation/format/dates';
-import { Button, Code, Field, Modal, Pill, Select, Switch, TextArea, TextInput, cx, intentOf, submitWith } from '@/components/kit';
+import { Button, Code, Field, Modal, Panel, Pill, Select, Switch, TextArea, TextInput, cx, intentOf, submitWith } from '@/components/kit';
 import type { Tone } from '@/components/kit';
 import { HelpTip } from '@/components/help';
+import { ModalRow } from '@/components/modal-row';
 import { Pager } from '@/components/pager';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useApp } from '@/lib/app';
@@ -697,6 +698,41 @@ function RemoveDialog({ database, onClose }: { database: DatabaseConnection; onC
 
 type Opened = { kind: 'edit'; database?: DatabaseConnection; agentsOn?: boolean } | { kind: 'dbeaver' } | { kind: 'console'; database: DatabaseConnection } | { kind: 'remove'; database: DatabaseConnection };
 
+/** Um banco num ladrilho (0.128.0): o nome, o tipo, o ambiente e se a conexão foi conferida. */
+function DatabaseTile({ database, onOpen }: { database: DatabaseConnection; onOpen: () => void }): ReactNode {
+  const ok = database.checked?.ok === true;
+  return (
+    <li data-testid={`database-tile-${database.id}`} data-database-tile>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={onOpen}
+        className="flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-left hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <span className="relative grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
+          <Database aria-hidden className="size-4" />
+          <span aria-hidden className={cx('absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-card', ok ? 'bg-success' : database.checked ? 'bg-destructive' : 'bg-muted-foreground/50')} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-semibold">{database.name}</span>
+          <span className="truncate text-caption text-muted-foreground">
+            {d.flavor[database.flavor]}
+            {agentsCanRead(database) ? ` · ${d.agentsShort}` : ''}
+          </span>
+          {/* Um usuário que escreve no banco é um aviso que não pode ficar só no modal. */}
+          {database.checked?.canWrite ? (
+            <span className="flex items-center gap-1 text-caption font-medium text-warning" data-database-can-write>
+              <TriangleAlert aria-hidden className="size-3.5" />
+              {d.canWriteShort}
+            </span>
+          ) : null}
+        </span>
+        <EnvironmentPill environment={database.environment} />
+      </button>
+    </li>
+  );
+}
+
 function DatabaseCard({ database, open }: { database: DatabaseConnection; open: (what: Opened) => void }): ReactNode {
   const { api, now, notify } = useApp();
   const [testing, setTesting] = useState(false);
@@ -897,7 +933,9 @@ function QueryLog(): ReactNode {
 export function DatabasesSection(): ReactNode {
   const { snapshot, api } = useApp();
   const [opened, setOpened] = useState<Opened | null>(null);
+  const [tile, setTile] = useState<string | null>(null);
   const databases = snapshot.databases ?? [];
+  const tileDb = databases.find((each) => each.id === tile);
   const forAgents = databases.filter(agentsCanRead).length;
   const provider = activeAi(snapshot);
   const close = (): void => setOpened(null);
@@ -942,14 +980,31 @@ export function DatabasesSection(): ReactNode {
           <p className="text-sm text-muted-foreground">{d.empty.body}</p>
         </div>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        // Ladrilhos, como as conexões do alto (0.128.0): nome, ambiente e a bolinha; o cartão inteiro abre num modal.
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" aria-label={d.title}>
           {databases.map((database) => (
-            <DatabaseCard key={database.id} database={database} open={setOpened} />
+            <DatabaseTile key={database.id} database={database} onOpen={() => setTile(database.id)} />
           ))}
         </ul>
       )}
+      {tileDb ? (
+        <Modal title={tileDb.name} width="lg" onClose={() => setTile(null)}>
+          <ul className="flex flex-col">
+            <DatabaseCard database={tileDb} open={(what) => {
+              setTile(null);
+              setOpened(what);
+            }} />
+          </ul>
+        </Modal>
+      ) : null}
 
-      {databases.length > 0 || (snapshot.databaseLog?.length ?? 0) > 0 ? <QueryLog /> : null}
+      {databases.length > 0 || (snapshot.databaseLog?.length ?? 0) > 0 ? (
+        <Panel className="gap-0 py-0">
+          <ModalRow id="query-log" title={d.log.title} icon={<ScrollText aria-hidden className="size-4" />} summary={d.log.summary((snapshot.databaseLog ?? []).length)} width="xl">
+            <QueryLog />
+          </ModalRow>
+        </Panel>
+      ) : null}
 
       {opened?.kind === 'edit' ? <DatabaseForm database={opened.database} agentsOn={opened.agentsOn} onClose={close} /> : null}
       {opened?.kind === 'dbeaver' ? <DbeaverDialog onClose={close} /> : null}

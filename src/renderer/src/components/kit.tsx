@@ -1,6 +1,6 @@
 import { ChevronRight, CircleAlert, CircleCheck, Clock, Info, TriangleAlert } from 'lucide-react';
-import { createContext, forwardRef, useCallback, useContext, useId, useRef, useState } from 'react';
-import type { FormEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import { cloneElement, createContext, forwardRef, isValidElement, useCallback, useContext, useId, useRef, useState } from 'react';
+import type { FormEvent, ReactElement, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 import { initials } from '@shared/domain/tasks/naming';
 import { cn } from '@/lib/utils';
 import { t } from '@/textos';
@@ -243,6 +243,8 @@ export function ScreenHeader({
   /** O "?" ao lado do título: o que a tela mostra e o que fazer nela. Veja `components/help`. */
   help?: ReactNode;
 }): ReactNode {
+  // Uma frase que explica a tela vai para o balão do "?" (0.128.0): quem usa todo dia já sabe, e a tela ganha uma linha.
+  const folded = typeof intro === 'string' && isValidElement(help);
   return (
     <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
@@ -252,9 +254,9 @@ export function ScreenHeader({
           <h1 data-screen-title tabIndex={-1} className="font-heading text-title outline-none">
             {title}
           </h1>
-          {help}
+          {folded ? cloneElement(help as ReactElement<{ note?: string }>, { note: intro as string }) : help}
         </div>
-        {intro ? <p className="mt-1 text-muted-foreground">{intro}</p> : null}
+        {intro && !folded ? <p className="mt-1 text-muted-foreground">{intro}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>

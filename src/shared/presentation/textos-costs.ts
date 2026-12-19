@@ -101,6 +101,12 @@ export const costsTexts = {
 
   providers: { copilot: 'GitHub Copilot', bedrock: 'AWS Bedrock (até a 0.33)' } satisfies Record<SpendProviderId, string>,
 
+  /** "Para onde vai" (0.128.0): as divisões, a média e as tarefas num bloco com abas. */
+  where: {
+    title: 'Para onde vai',
+    tabs: { area: 'Trabalho', system: 'Sistema', type: 'Tipo de card', tasks: 'Tarefas' },
+    budgetOpen: 'O que fazer',
+  },
   breakdown: {
     byArea: 'Por trabalho da IA',
     byAreaHint: 'Qual trabalho mais gasta: é aqui que vale trocar de modelo ou desligar uma automação.',

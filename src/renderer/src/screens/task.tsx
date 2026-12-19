@@ -5,8 +5,8 @@ import { PilotStrip } from '@/components/pilot';
 import { BugOriginPanel, TaskJourneyPanel } from '@/components/learning';
 import { SecretScanPanel } from '@/components/secret-scan';
 import { DossierPanel } from '@/components/dossier';
-import { Bot, Check, Database, Ellipsis, ExternalLink, FileText, LayoutList, Lock, Loader2, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Trash2, Undo2 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Bot, Bug, Check, Flame, KeyRound, Database, Ellipsis, ExternalLink, FileText, LayoutList, Lock, Loader2, FolderOpen, GitBranch, MessageSquareText, PencilLine, Sparkles, Trash2, Undo2 } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import type { DocumentKind, Task, TaskStage } from '@shared/domain/model';
 import { timeAgo } from '@shared/presentation/format/dates';
@@ -56,7 +56,10 @@ import { HomologGroupPanel } from '@/components/homolog-group';
 import { TaskAgentList } from '@/components/task-agent-list';
 import { TaskQualityPanels, useDoneMissing } from '@/components/task-quality';
 import { TestCommandFix } from '@/components/test-command';
-import { HotFilesNotice } from '@/components/hotspots';
+import { HotFilesNotice, useReadHotspots } from '@/components/hotspots';
+import { ModalRow } from '@/components/modal-row';
+import { confirmedOrigin, isBug, originGuesses } from '@shared/domain/tasks/bug-origin';
+import { hotTouches } from '@shared/domain/delivery/hotspots';
 import { SpecLine } from '@/components/spec';
 import { t } from '@/textos';
 import { TaskCodeSessions, TaskRealTime } from '@/components/task-sessions';
@@ -762,6 +765,53 @@ const TASK_TABS: readonly TaskTab[] = ['summary', 'agents', 'details'];
  * repositórios, a estimativa, o custo e o histórico). A equipe de agentes fica
  * à vista ao lado das abas. A aba aberta de cada tarefa fica lembrada.
  */
+/**
+ * "Agora nesta tarefa" (0.128.0): o mesmo jeito do "Agora" do Dashboard. Os avisos da tarefa (segredo no
+ * código, de onde veio o bug, arquivos que quebram muito) numa linha cada; o painel inteiro, com os botões,
+ * abre no modal. Sem aviso, a lista não aparece.
+ */
+function TaskNowList({ task }: { task: Task }): ReactNode {
+  const { snapshot } = useApp();
+  const o = t.organize.task;
+  const scan = task.secretScan && task.secretScan.findings.length > 0 ? task.secretScan : undefined;
+  const confirmed = confirmedOrigin(task);
+  const guesses = useMemo(() => (isBug(task) && !confirmed ? originGuesses(task, snapshot) : []), [task, confirmed, snapshot]);
+  const origin = confirmed ? (snapshot.tasks.find((each) => each.id === confirmed.taskId)?.title ?? confirmed.title) : guesses[0]?.task.title;
+  useReadHotspots(task);
+  const hot = hotTouches(task, snapshot.hotspots ?? [])[0];
+  if (!scan && !origin && !hot) return null;
+  return (
+    <Panel aria-labelledby="task-now-title" data-task-now>
+      <h2 id="task-now-title" className="px-5 pt-4 pb-1 font-heading text-base font-semibold">
+        {o.now}
+      </h2>
+      <div className="flex flex-col divide-y divide-border pb-1">
+        {scan ? (
+          <ModalRow
+            id="secret"
+            title={t.app.secrets.title}
+            icon={<KeyRound aria-hidden className={cx('size-4', scan.blocked ? 'text-destructive' : 'text-warning')} />}
+            summary={o.nowSecret(scan.findings.length, t.app.secrets.where[scan.where])}
+            width="xl"
+          >
+            <SecretScanPanel task={task} />
+          </ModalRow>
+        ) : null}
+        {origin ? (
+          <ModalRow id="bug-origin" title={t.learning.task.originTitle} icon={<Bug aria-hidden className="size-4 text-destructive" />} summary={confirmed ? o.nowOriginConfirmed(origin) : o.nowOrigin(origin)}>
+            <BugOriginPanel task={task} />
+          </ModalRow>
+        ) : null}
+        {hot ? (
+          <ModalRow id="hot-files" title={t.hotspots.title} icon={<Flame aria-hidden className="size-4 text-warning" />} summary={o.nowHot(hot.file.path.split('/').pop() ?? hot.file.path)}>
+            <HotFilesNotice task={task} />
+          </ModalRow>
+        ) : null}
+      </div>
+    </Panel>
+  );
+}
+
 function TaskTabs({ task }: { task: Task }): ReactNode {
   const { snapshot, features } = useApp();
   const o = t.organize.task;
@@ -817,20 +867,19 @@ function TaskTabs({ task }: { task: Task }): ReactNode {
           <PilotStrip task={task} />
           {/* Sem espera, o "Esperando alguém" fica no "Mais", no alto. */}
           {task.waitingOn ? <WaitingPanel task={task} /> : null}
-          {/* Num bug: de que entrega ele pode ter vindo. Numa entrega: os bugs ligados a ela. */}
-          <BugOriginPanel task={task} />
+          {/* Os avisos da tarefa numa lista curta (0.128.0): segredo no código, de onde veio o bug, arquivos que quebram.
+              Cada linha abre o modal com os botões. */}
+          <TaskNowList task={task} />
           <DeliveredPanels task={task} />
-          <SecretScanPanel task={task} />
           <FocusStrip task={task} />
           <WhereIStopped task={task} />
-          {/* Os arquivos que a tarefa toca e que mais quebraram, com quem conhece. */}
-          <HotFilesNotice task={task} />
           <SpecLine task={task} />
           {/* O hotfix guiado: branch de produção, correção, Subida fora da data e a volta para a dev. */}
           {/* Ainda não é hotfix: o convite fica no "Mais", no alto. */}
           {features.branches && task.hotfix ? <HotfixPanel task={task} /> : null}
           {/* Um card grande pode virar partes que andam em paralelo. */}
           <SlicingPanel task={task} />
+          {/* Um próximo passo só (0.128.0): com o piloto no alto dizendo o mesmo, o painel grande não aparece. */}
           {pipelinesRoute ? <NextStepPanel task={task} /> : null}
           {/* Um card vai para o quadro de um sistema: o sistema vem primeiro. */}
           {features.cardsCreate && task.cardId === undefined && task.stage !== 'done' && task.systemId ? <CardBlock task={task} /> : null}

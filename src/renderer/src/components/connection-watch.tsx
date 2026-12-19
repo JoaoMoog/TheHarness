@@ -79,7 +79,9 @@ export function ConnectionWatchPanel(): ReactNode {
   );
   const warnings = watchWarnings(items);
   const down = warnings.filter((item) => item.level === "down").length;
-  const shown = all ? items : items.slice(0, SHOWN);
+  // 0.128.0: à vista só o que pede atenção; os em dia ficam atrás de "e N em dia".
+  const calm = items.length - warnings.length;
+  const shown = all ? items : warnings.length > 0 ? warnings : items.slice(0, SHOWN);
   const checkedAt = snapshot.connectionWatch?.checkedAt;
 
   async function checkNow(): Promise<void> {
@@ -160,15 +162,16 @@ export function ConnectionWatchPanel(): ReactNode {
           })}
         </ul>
       )}
-      {items.length > SHOWN ? (
+      {items.length > shown.length || all ? (
         <div className="border-t border-border px-5 py-2">
           <Button
             size="sm"
             variant="ghost"
             onClick={() => setAll((value) => !value)}
             aria-expanded={all}
+            data-watch-more
           >
-            {all ? w.less : w.more(items.length - SHOWN)}
+            {all ? w.less : warnings.length > 0 ? w.calm(calm) : w.more(items.length - shown.length)}
           </Button>
         </div>
       ) : null}

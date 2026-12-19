@@ -177,6 +177,9 @@ export const tasksScreenTexts = {
     behind: (n: number, base: string) => `${plural(n, 'commit', 'commits')} atrás de ${base}`,
     conflicts: (n: number) => plural(n, 'arquivo daria conflito', 'arquivos dariam conflito'),
     commits: 'Commits',
+    /** 0.128.0: os commits saíram do painel; uma linha abre o modal com todos. */
+    commitsRow: (repos: number, commits: number | null) =>
+      `${repos === 1 ? '1 repositório' : `${repos} repositórios`}${commits === null ? '' : ` · ${commits === 1 ? '1 commit' : `${commits} commits`}`}`,
     commitsLoading: 'Lendo os commits no Git deste computador…',
     commitsNone: 'Nenhum commit novo nesta branch ainda.',
     commitsMore: 'Há mais commits antes destes.',

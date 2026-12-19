@@ -190,7 +190,10 @@ test.describe('o app sem nada conectado', () => {
 
   test('diz o que cada conexão vai trazer, sem oferecer testar o que não está lá', async ({ page }) => {
     await page.goto(`${LOCAL}#conexoes`);
-    await expect(page.getByText('Por enquanto o app funciona sozinho')).toBeVisible();
+    // 0.128.0: a frase de baixo do título mora no "?" do título.
+    await page.getByRole('main').locator('[data-help="connections"]').first().click();
+    await expect(page.locator('[data-help-note]')).toContainText('Por enquanto o app funciona sozinho');
+    await page.keyboard.press('Escape');
     // Azure DevOps, GitHub Copilot, AWS, Microsoft 365, as pastas do computador e o Datadog.
     await expect(page.locator('[data-connection-tile][data-status="unavailable"]')).toHaveCount(6);
     const calendar = await openConnection(page, 'Microsoft 365');

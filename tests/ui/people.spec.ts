@@ -59,6 +59,8 @@ test.describe('roteiro da demo', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await clockAt(page);
     await page.goto('/#subidas');
+    // 0.128.0: o roteiro mora no "Mais" do alto da Gestão de release.
+    await page.locator('[data-more-menu="release-desk"]').click();
     await page.getByRole('button', { name: 'Roteiro da demo' }).click();
     const dialog = page.getByRole('dialog', { name: 'Roteiro da demo da sprint' });
     await expect(dialog).toContainText('1 item subiu neste período.');

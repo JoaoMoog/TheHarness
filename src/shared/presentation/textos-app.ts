@@ -147,6 +147,7 @@ export const appTexts = {
     nothingYet: 'Conecte o Azure, a IA ou o Datadog para ver aqui quando cada login vence.',
     checked: (when: string) => `Conferido ${when}`,
     checkNow: 'Conferir agora',
+    calm: (count: number) => (count === 1 ? 'e 1 em dia' : `e ${count} em dia`),
     more: (count: number) => `Mostrar mais ${count}`,
     less: 'Mostrar menos',
     tokensTitle: (count: number) => `Quando vencem os tokens (${count})`,

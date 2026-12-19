@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { showMoreOptions } from './tabs';
+import { showMoreOptions, openWhatISee, openMoreActions } from './tabs';
 
 /**
  * A organização do app: o menu com quatro lugares (e as abas de dentro de cada
@@ -111,14 +111,17 @@ test.describe('O que eu vejo (0.36.0)', () => {
   test('o Dashboard não tem mais modos: um botão abre "O que eu vejo", e o que se desliga fica guardado', async ({ page }) => {
     await page.goto('/#sala');
     await expect(page.getByRole('group', { name: 'Jeito do Dashboard' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'O que eu vejo' }).click();
+    await openWhatISee(page);
     const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
     // O custo da AWS saiu do Dashboard na 0.124.0 (mora em Custos): o bloco para desligar aqui é o time.
     await dialog.getByRole('switch', { name: 'O time agora' }).click();
     await expect(dialog.getByRole('status')).toHaveText('1 bloco desligado.');
     await dialog.getByRole('button', { name: 'Pronto' }).click();
     await expect(page.getByRole('heading', { name: 'O time', exact: true })).toHaveCount(0);
-    await expect(page.getByText('1 bloco desligado')).toBeVisible();
+    // 0.128.0: o que está desligado aparece em "Mais ações", junto de "O que eu vejo".
+    await openMoreActions(page);
+    await expect(page.getByRole('dialog', { name: 'Mais ações' }).getByText('1 bloco desligado')).toBeVisible();
+    await page.keyboard.press('Escape');
 
     await page.reload();
     await expect(page.getByRole('heading', { name: 'O que sobe', exact: true })).toBeVisible();
@@ -127,7 +130,7 @@ test.describe('O que eu vejo (0.36.0)', () => {
 
   test('esconde e reordena blocos pela janela "O que eu vejo"', async ({ page }) => {
     await page.goto('/#sala');
-    await page.getByRole('button', { name: 'O que eu vejo' }).click();
+    await openWhatISee(page);
     const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
     await dialog.getByRole('switch', { name: 'O time agora' }).click();
     // O time é o único bloco do lugar dele: não há para onde subir nem descer.
@@ -139,12 +142,12 @@ test.describe('O que eu vejo (0.36.0)', () => {
     await expect(page.getByRole('heading', { name: 'O time', exact: true })).toHaveCount(0);
 
     // "Voltar ao padrão" mostra tudo de novo.
-    await page.getByRole('button', { name: 'O que eu vejo' }).click();
+    await openWhatISee(page);
     await dialog.getByRole('button', { name: 'Voltar ao padrão' }).click();
     await dialog.getByRole('button', { name: 'Mostrar tudo' }).click();
     await dialog.getByRole('button', { name: 'Pronto' }).click();
     await expect(dialog).toBeHidden();
-    await page.getByRole('button', { name: 'O que eu vejo' }).click();
+    await openWhatISee(page);
     await expect(dialog.getByRole('switch', { name: 'O time agora' })).toBeChecked();
   });
 
@@ -180,7 +183,9 @@ test.describe('O que eu vejo (0.36.0)', () => {
     await ask.getByRole('button', { name: /^Líder/ }).click();
     await expect(page.getByRole('status').first()).toContainText('o Dashboard agora é o do líder');
     await expect(ask).toHaveCount(0);
-    await expect(page.getByText('Dashboard do líder')).toBeVisible();
+    await openMoreActions(page);
+    await expect(page.getByRole('dialog', { name: 'Mais ações' }).getByText('Dashboard do líder')).toBeVisible();
+    await page.keyboard.press('Escape');
     await page.reload();
     await expect(page.getByRole('region', { name: 'Qual é o seu perfil: Analista ou Líder?' })).toHaveCount(0);
   });

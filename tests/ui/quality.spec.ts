@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openTab } from './tabs';
+import { openTab, editSettings } from './tabs';
 
 test.describe('qualidade antes da homologação', () => {
   test('a aba Qualidade mede a mudança, acha quem é afetado e escreve os testes dos critérios', async ({ page }) => {
@@ -29,7 +29,7 @@ test.describe('qualidade antes da homologação', () => {
 
   test('Ajustes: a lista do que é pronto muda por tipo de card e aparece na tarefa', async ({ page }) => {
     await page.goto('/#ajustes');
-    const panel = page.getByRole('region', { name: 'O que é pronto' });
+    const panel = await editSettings(page, 'done-lists-title');
     await panel.getByText('Bug', { exact: true }).click();
     await panel.getByRole('button', { name: 'Acrescentar item' }).click();
     const label = panel.getByRole('textbox').last();

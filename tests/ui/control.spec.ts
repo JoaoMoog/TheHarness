@@ -14,7 +14,9 @@ test.describe('o Dashboard', () => {
     const actions = page.getByRole('group', { name: 'Ações rápidas' });
     // Duas ações à vista e a busca; o resto (Agendar Subida inclusive) em "Mais ações".
     await expect(actions.getByRole('button', { name: 'Agendar Subida' })).toHaveCount(0);
-    for (const name of ['Novo pedido ou card', 'Mais ações']) await expect(actions.getByRole('button', { name })).toBeVisible();
+    // 0.128.0: "Novo pedido ou card" mora só na barra de cima; o cabeçalho guarda "Mais ações".
+    await expect(actions.getByRole('button', { name: 'Mais ações' })).toBeVisible();
+    await expect(page.locator('[data-guide="capture"]')).toBeVisible();
     await expect(actions.getByRole('button', { name: 'Rodar pipeline' })).toHaveCount(0);
     await openMoreActions(page);
     const more = page.getByRole('dialog', { name: 'Mais ações' });
@@ -38,11 +40,17 @@ test.describe('o Dashboard', () => {
     }
     await expect(page.getByRole('heading', { name: /^Homologação/ })).toBeVisible();
     await expect(page.locator('[data-homolog-line]').first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: /^Pipelines falhando/ })).toBeVisible();
-    await expect(page.locator('[data-failing-pipeline]').first()).toBeVisible();
+    // 0.128.0: as pipelines que quebraram não têm mais bloco (repetia o indicador); o indicador abre o modal com a lista.
+    await expect(page.locator('[data-pipelines-panel]')).toHaveCount(0);
+    await page.locator('[data-kpi="failed"]').click();
+    await expect(page.getByRole('dialog').locator('[data-failing-pipeline]').first()).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('heading', { name: /^Tarefas paradas/ })).toBeVisible();
     // O que sobe é um calendário do mês (0.126.0): semanas inteiras, de segunda a domingo, com setas para o mês ao lado.
-    const calendar = page.getByRole('region', { name: 'Calendário das subidas' });
+    // 0.128.0: no Dashboard fica a semana; o mês inteiro abre no modal, por "Ver o mês".
+    await expect(page.locator('[data-week-strip]')).toBeVisible();
+    await page.locator('[data-month-open]').click();
+    const calendar = page.getByRole('dialog').getByRole('region', { name: 'Calendário das subidas' });
     const days = await calendar.locator('[data-month-day]').count();
     expect(days % 7).toBe(0);
     expect(days).toBeGreaterThanOrEqual(28);
@@ -52,6 +60,7 @@ test.describe('o Dashboard', () => {
     await expect(calendar).not.toHaveAttribute('data-month', month!);
     await calendar.getByRole('button', { name: 'Hoje' }).click();
     await expect(calendar).toHaveAttribute('data-month', month!);
+    await page.keyboard.press('Escape');
     // O time: quem está travado vem primeiro, marcado.
     await expect(page.locator('[data-team-line]').first()).toHaveAttribute('data-stuck', 'true');
     // O custo da AWS saiu (mora em Custos).

@@ -1,5 +1,5 @@
 import { AgentsMdButton } from '@/components/agents-md';
-import { Brain, Flame, FolderGit2, FolderOpen, Plus, RefreshCw, Search, Sparkles, Undo2 } from 'lucide-react';
+import { Brain, ChevronRight, Flame, FolderGit2, FolderOpen, Plus, RefreshCw, Search, Sparkles, Undo2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { BrainEvent, BrainNote, NoteKind, RepositoryDef, SystemDef } from '@shared/domain/model';
@@ -8,7 +8,7 @@ import { meaningfulWords } from '@shared/domain/brain/brain';
 import { noteLabel } from '@shared/domain/brain/brain-search';
 import { canUndo } from '@shared/domain/brain/brain-state';
 import { studyNotes } from '@shared/domain/brain/study';
-import { Button, CancelButton, Disclosure, EmptyNote, Field, Modal, Panel, ScreenHeader, Segmented, Select, Tag, TextArea, TextInput, closeDialogThen } from '@/components/kit';
+import { Button, CancelButton, Disclosure, EmptyNote, Field, Modal, Panel, Pill, ScreenHeader, Segmented, Select, Tag, TextArea, TextInput, closeDialogThen } from '@/components/kit';
 import { useApp } from '@/lib/app';
 import { FirstDayLink } from '@/components/sub-nav';
 import { hrefFor } from '@/lib/router';
@@ -16,6 +16,7 @@ import { EmptyState, HelpTip } from '@/components/help';
 import { t } from '@/textos';
 import { NoteBody, shortOf, studyLine } from '@/components/brain-notes';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ModalRow } from '@/components/modal-row';
 import { ListSearch, Pager } from '@/components/pager';
 import { matches, pageOf } from '@shared/kernel/page';
 
@@ -43,10 +44,37 @@ function Heading({ id, title, intro }: { id: string; title: string; intro: strin
 
 /* -------------------------------------------------------------- uma nota */
 
+/**
+ * Uma nota numa linha (0.128.0): a frase e o sistema, com um sinal quando espera conferir ou não foi confirmada.
+ * O clique abre o modal com as etiquetas, de onde veio, Editar e Apagar.
+ */
 function NoteItem({ note }: { note: BrainNote }): ReactNode {
+  const { snapshot } = useApp();
+  const [open, setOpen] = useState(false);
+  const system = snapshot.systems.find((candidate) => candidate.id === note.systemId);
   return (
-    <li className="flex flex-col gap-2 px-5 py-4">
-      <NoteBody note={note} />
+    <li data-note={note.id}>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        className="flex w-full min-w-0 cursor-pointer items-center gap-3 px-5 py-2.5 text-left text-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      >
+        <span className="min-w-0 flex-1 truncate">{note.text}</span>
+        {note.status === 'review' ? <Pill tone="warn">{t.brain.waiting}</Pill> : null}
+        {note.trust === 'low' ? <Pill tone="warn">{t.brain.trust.low}</Pill> : null}
+        <span className="hidden shrink-0 text-caption text-muted-foreground sm:inline">
+          {noteLabel(note)} · {system?.name ?? t.brain.everySystem}
+        </span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      </button>
+      {open ? (
+        <Modal title={t.brain.noteTitle} width="lg" onClose={() => setOpen(false)}>
+          <div className="flex flex-col gap-3">
+            <NoteBody note={note} onRemoved={() => setOpen(false)} />
+          </div>
+        </Modal>
+      ) : null}
     </li>
   );
 }
@@ -132,9 +160,23 @@ function StudyPanel(): ReactNode {
     );
   };
 
+  const read = (snapshot.brainStudy ?? []).filter((each) => each.state === 'done');
+  const last = read.map((each) => each.at).filter((at): at is string => typeof at === 'string').sort().at(-1);
+  // 0.128.0: na tela, uma linha ("5 repositórios lidos, o último há 2 h"); a lista com "Ler de novo" abre no modal.
   return (
-    <Panel aria-labelledby={titleId}>
-      <Heading id={titleId} title={t.brain.study.title} intro={t.brain.study.intro} />
+    <Panel aria-labelledby={titleId} className="gap-0 py-0">
+      <h2 id={titleId} className="sr-only">
+        {t.brain.study.title}
+      </h2>
+      <ModalRow
+        id="brain-study"
+        title={t.brain.study.title}
+        icon={<FolderGit2 aria-hidden className="size-4" />}
+        summary={systems.length === 0 ? t.brain.study.noProjects : t.brain.study.summary(lines.filter((line) => line.repository).length, last ? timeAgo(last, now) : undefined)}
+        width="xl"
+      >
+        <p className="text-sm text-muted-foreground">{t.brain.study.intro}</p>
+        <div className="-mx-5">
       {systems.length === 0 ? (
         <div className="flex flex-wrap items-center gap-3 px-5 py-4">
           <p className="min-w-0 flex-1 basis-72 text-sm text-muted-foreground">{t.brain.study.noProjects}</p>
@@ -173,6 +215,8 @@ function StudyPanel(): ReactNode {
           <Pager label={t.brain.study.title} page={shown} onPage={setPage} className="border-t border-border px-5 pt-2" />
         </div>
       )}
+        </div>
+      </ModalRow>
     </Panel>
   );
 }
@@ -263,7 +307,7 @@ function ReviewPanel(): ReactNode {
 const wordsOf = (event: BrainEvent): string | undefined => event.after?.text ?? event.before?.text ?? event.text;
 
 /** O que os agentes fizeram sozinhos nesta semana, cada coisa com Desfazer; o que deixaram de fora, recolhido. */
-function LearnedPanel({ first = 5 }: { first?: number }): ReactNode {
+function LearnedPanel({ first = 20 }: { first?: number }): ReactNode {
   const { api, snapshot, now, notify } = useApp();
   const titleId = useId();
   const [all, setAll] = useState(false);
@@ -278,9 +322,15 @@ function LearnedPanel({ first = 5 }: { first?: number }): ReactNode {
     notify(t.brain.learned.undone);
   }
 
+  // 0.128.0: na tela, uma linha ("Aprendi esta semana · 5 coisas"); a lista com Desfazer abre no modal.
   return (
-    <Panel aria-labelledby={titleId}>
-      <Heading id={titleId} title={t.brain.learned.title} intro={t.brain.learned.intro} />
+    <Panel aria-labelledby={titleId} className="gap-0 py-0">
+      <h2 id={titleId} className="sr-only">
+        {t.brain.learned.title}
+      </h2>
+      <ModalRow id="brain-learned" title={t.brain.learned.title} icon={<Sparkles aria-hidden className="size-4" />} summary={t.brain.learned.count(byAgents.length)} width="xl">
+        <p className="text-sm text-muted-foreground">{t.brain.learned.intro}</p>
+        <div className="-mx-5 flex flex-col">
       {shown.length > 0 ? (
         <ul className="divide-y divide-border">
           {shown.map((event) => {
@@ -331,6 +381,8 @@ function LearnedPanel({ first = 5 }: { first?: number }): ReactNode {
           </ul>
         </Disclosure>
       ) : null}
+        </div>
+      </ModalRow>
     </Panel>
   );
 }

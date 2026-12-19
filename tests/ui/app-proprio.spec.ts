@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { openConnection } from "./tabs";
+import { openConnection, openModalRow, openSystem } from './tabs';
 
 /**
  * O próprio app: segredo barrado antes de enviar, compartilhar a configuração
@@ -16,6 +16,8 @@ test('a tarefa mostra o segredo achado no que ia sair, sem o valor, e "Tentar de
   page,
 }) => {
   await page.goto("/#tarefa-4498");
+  // 0.128.0: o aviso é uma linha de "Avisos da tarefa" que abre o modal.
+  await openModalRow(page, "secret");
   const panel = page.getByRole("region", { name: /Segredo no código/ });
   await expect(panel).toBeVisible();
   await expect(panel.getByText("AKIA…(20)")).toBeVisible();
@@ -143,6 +145,8 @@ test("ao entrar no Azure, o projeto da configuração recebida já vem marcado c
   await expect(picker).toContainText("2 de 12 marcados");
   await azure.getByRole("button", { name: "Continuar" }).click();
   await expect(azure.getByText("Conectado", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await openSystem(page, "Plataforma Legada");
   await expect(page.getByRole("region", { name: "Plataforma Legada", exact: true })).toContainText(/usando 2 de 12 repositórios/i);
 });
 

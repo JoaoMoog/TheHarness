@@ -1,20 +1,22 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ConnectableId, Connection, ConnectionId, ConnectionStatus } from '@shared/domain/model';
-import { Modal, ScreenHeader, cx } from '@/components/kit';
+import { Boxes, Gauge, ShieldCheck } from 'lucide-react';
+import { Modal, Panel, ScreenHeader, cx } from '@/components/kit';
+import { ModalRow } from '@/components/modal-row';
 import { ConnectionWatchPanel } from '@/components/connection-watch';
 import { connectionsAsShown } from '@shared/domain/connections/microsoft365';
 import { useApp } from '@/lib/app';
 import { HelpTip } from '@/components/help';
 import { t } from '@/textos';
 import { DatabasesSection } from '@/components/databases';
-import { ProofPanel } from '@/components/proof';
+import { ProofPanel, ProofSummary } from '@/components/proof';
 import { ConnectableCard } from './connectable';
 import { RepositoriesCard } from './repositories';
 import { TeamsCard } from './teams';
 import { DatadogCard } from './datadog';
 import { CardsProjectPanel, SystemCard } from './systems';
-import { UsagePanel } from './usage';
+import { UsagePanel, UsageSummary } from './usage';
 import { CONNECTION_ICON } from './shared';
 
 const isConnectable = (connection: Connection): connection is Connection & { id: ConnectableId } =>
@@ -126,10 +128,17 @@ export function ConnectionsScreen(): ReactNode {
       {/* Os bancos de dados que os agentes consultam, só lendo. */}
       <DatabasesSection />
 
-      {/* Quantos pedidos o app faz a cada serviço, e quão perto do limite. */}
-      {nothingYet ? null : <UsagePanel />}
-      {/* Pôr à prova: conferir de verdade, o modo ensaio e o que já rodou. Só com alguma conexão. */}
-      {nothingYet ? null : <ProofPanel />}
+      {/* Quanto o Maestro consulta e Pôr à prova (0.128.0): uma linha cada; o painel inteiro abre no modal. */}
+      {nothingYet ? null : (
+        <Panel className="gap-0 divide-y divide-border py-0">
+          <ModalRow id="usage" title={t.usage.title} icon={<Gauge aria-hidden className="size-4" />} summary={<UsageSummary />} width="xl">
+            <UsagePanel />
+          </ModalRow>
+          <ModalRow id="proof" title={t.proof.title} icon={<ShieldCheck aria-hidden className="size-4" />} summary={<ProofSummary />} width="xl">
+            <ProofPanel />
+          </ModalRow>
+        </Panel>
+      )}
 
       {/* Dizer onde cada sistema fica só faz sentido quando já existe um Azure para olhar. */}
       {features.azure && (snapshot.systems.length > 0 || snapshot.azureProjects.length > 0) ? (
@@ -140,10 +149,24 @@ export function ConnectionsScreen(): ReactNode {
           </div>
           {/* Antes dos sistemas: dizer qual projeto só guarda cards muda onde os cards de cada um moram. */}
           {snapshot.azureProjects.length > 0 ? <CardsProjectPanel key={snapshot.settings.cardsProject ?? ''} /> : null}
-          {snapshot.systems.map((system) => (
-            // Quando o projeto dos cards muda, o rascunho de cada sistema recomeça do que ficou valendo.
-            <SystemCard key={`${system.id}:${system.cards.azureProject}:${system.cards.board}`} system={system} />
-          ))}
+          {/* Uma linha por sistema (0.128.0): onde ficam os cards e o código; o cartão inteiro abre no modal. */}
+          {snapshot.systems.length > 0 ? (
+            <Panel className="gap-0 divide-y divide-border py-0" aria-label={t.connections.systems}>
+              {snapshot.systems.map((system) => (
+                <ModalRow
+                  key={system.id}
+                  id={`system-${system.id}`}
+                  title={system.name}
+                  icon={<Boxes aria-hidden className="size-4" />}
+                  summary={t.connections.systemLine(system.cards.azureProject, system.repositoryIds.length, system.pipelineIds.length)}
+                  width="xl"
+                >
+                  {/* Quando o projeto dos cards muda, o rascunho de cada sistema recomeça do que ficou valendo. */}
+                  <SystemCard key={`${system.id}:${system.cards.azureProject}:${system.cards.board}`} system={system} />
+                </ModalRow>
+              ))}
+            </Panel>
+          ) : null}
         </section>
       ) : null}
     </>

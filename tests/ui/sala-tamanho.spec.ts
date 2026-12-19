@@ -1,3 +1,4 @@
+import { openWhatISee } from './tabs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -82,7 +83,7 @@ test.describe('o tamanho dos blocos do Dashboard', () => {
     expect(rightAfter.x).toBeGreaterThan(rightBefore.x + 150);
 
     // "Voltar ao de sempre" em "O que eu vejo" devolve todos os tamanhos.
-    await page.getByRole('button', { name: 'O que eu vejo' }).click();
+    await openWhatISee(page);
     await page.getByRole('dialog').getByRole('button', { name: /^Voltar/ }).first().click();
     await page.keyboard.press('Escape');
     expect(Math.abs((await side.boundingBox())!.width - before.width)).toBeLessThan(2);

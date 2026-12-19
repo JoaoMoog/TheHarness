@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { openModalRow } from './tabs';
 
 /** A tela "Tarefas" (0.77.0): a lista inteira para manejar, com filtros, busca, páginas e o detalhe da escolhida. */
 
@@ -17,7 +18,9 @@ test.describe('a tela Tarefas', () => {
     await expect(detail.getByRole('heading', { level: 2 })).toContainText('Limite do PIX por horário');
     await expect(detail).toContainText('Card no Azure');
     await expect(detail).toContainText('feature/4521-limite-pix-horario');
-    await expect(detail.getByRole('list', { name: /^Commits: / }).first()).toBeVisible();
+    // 0.128.0: os commits abrem num modal, pela linha "Commits".
+    await openModalRow(page, 'task-commits');
+    await expect(page.getByRole('dialog').getByRole('list', { name: /^Commits: / }).first()).toBeVisible();
   });
 
   test('filtra por estado, procura por número e escolhe outra tarefa', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { passSwitch } from './tabs';
+import { passSwitch, toOneThing } from './tabs';
 
 /**
  * "Uma coisa por vez" (0.79.0, o 12º levantamento): a Sala mostra a tarefa em
@@ -41,7 +41,7 @@ test.describe('uma coisa por vez', () => {
 
     await page.getByRole('button', { name: 'Ver o Dashboard inteiro' }).click();
     await expect(room(page)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Voltar para uma coisa por vez' }).click();
+    await toOneThing(page);
     await expect(room(page)).toBeVisible();
   });
 

@@ -79,6 +79,14 @@ export function DeliveryNumbersPanel(): ReactNode {
     },
   ];
 
+  // Sem subida ainda (0.128.0): uma linha fina no lugar da caixa com parágrafo; a explicação fica no "?".
+  if (report.empty)
+    return (
+      <p data-tour="delivery-numbers" data-delivery-empty className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
+        <span className="font-medium text-foreground">{d.title}</span>
+        <span>· {d.empty}</span>
+      </p>
+    );
   return (
     <Panel aria-labelledby={headingId} data-tour="delivery-numbers">
       <PanelHeader id={headingId} title={d.title} />

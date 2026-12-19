@@ -42,8 +42,9 @@ export function DeskGuard(): ReactNode {
     <p
       data-desk-guard={out > 0 ? 'out' : 'ok'}
       className={cx(
-        'flex items-start gap-2 rounded-md border px-3 py-2 text-sm',
-        out > 0 ? 'border-destructive/40 bg-destructive-soft text-foreground' : 'border-success/30 bg-success/10 text-foreground',
+        // Uma linha fina (0.128.0), não mais uma caixa vermelha: o ícone já diz se é aviso.
+        'flex items-start gap-2 px-1 text-sm',
+        out > 0 ? 'text-foreground' : 'text-muted-foreground',
       )}
     >
       {out > 0 ? <OctagonAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" /> : <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />}
@@ -302,17 +303,20 @@ function TeamTrail({ item }: { item: BoardItem }): ReactNode {
 }
 
 /** O caminho do que foi clicado no quadro, com o próximo passo. */
-export function DeskTrail({ item }: { item: BoardItem | null }): ReactNode {
+export function DeskTrail({ item, bare = false }: { item: BoardItem | null; bare?: boolean }): ReactNode {
   const { snapshot } = useApp();
   if (!item) return <p className="text-sm text-muted-foreground">{d.pick}</p>;
   const task = item.taskId ? snapshot.tasks.find((each) => each.id === item.taskId) : undefined;
   const release = item.releaseId ? (snapshot.releases ?? []).find((each) => each.id === item.releaseId) : undefined;
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="font-heading text-base font-semibold">
-        {item.cardId !== undefined ? <span className="text-muted-foreground">#{item.cardId} · </span> : null}
-        {item.title}
-      </h3>
+      {/* No modal (0.128.0) o título já é o do card. */}
+      {bare ? null : (
+        <h3 className="font-heading text-base font-semibold">
+          {item.cardId !== undefined ? <span className="text-muted-foreground">#{item.cardId} · </span> : null}
+          {item.title}
+        </h3>
+      )}
       {task ? (
         <>
           <TaskSpecBlock task={task} />
