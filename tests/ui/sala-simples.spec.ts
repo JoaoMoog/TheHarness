@@ -42,26 +42,17 @@ test.describe('o Dashboard mais simples', () => {
     await expect(page.getByText('Para depois', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
     const seeing = page.getByRole('dialog', { name: 'O que eu vejo' });
-    await seeing.getByRole('button', { name: 'Como o Dashboard se comporta' }).click();
     await expect(seeing.getByRole('switch', { name: 'Acompanhar o momento do dia' })).toHaveCount(0);
   });
 
-  test('o que não tem nada a dizer vira um nome em "Tudo certo", e um clique abre o bloco', async ({ page }) => {
+  test('o painel que não tem nada a dizer some: sem pipeline quebrada, o painel delas não aparece (0.124.0)', async ({ page }) => {
     await page.goto('/');
-    const lines = page.getByRole('region', { name: 'Blocos guardados' });
-    await expect(lines.getByText('Tudo certo')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'O que sobe', exact: true })).toBeVisible();
+    // O custo da AWS saiu do Dashboard: a linha "Tudo certo" e a chave de "Como o Dashboard se comporta" saíram junto.
+    await expect(page.getByRole('region', { name: 'Blocos guardados' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Custo da AWS' })).toHaveCount(0);
-    await lines.getByRole('button', { name: 'Mostrar Custo da AWS' }).click();
-    await expect(page.getByRole('region', { name: 'Custo da AWS' })).toBeVisible();
-
-    // Em "O que eu vejo" (Como a Sala se comporta), dá para mostrar sempre todos os blocos.
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
-    const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
-    await dialog.getByRole('button', { name: 'Como o Dashboard se comporta' }).click();
-    await dialog.getByRole('switch', { name: 'Esconder o que não tem nada a dizer' }).click();
-    await dialog.getByRole('button', { name: 'Pronto' }).click();
-    await page.reload();
-    await expect(page.getByRole('region', { name: 'Custo da AWS' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'O que eu vejo' }).getByRole('button', { name: 'Como o Dashboard se comporta' })).toHaveCount(0);
   });
 
   test('cada tarefa mostra o caminho até a produção e só o próximo passo; o resto fica em "Mais"', async ({ page }) => {

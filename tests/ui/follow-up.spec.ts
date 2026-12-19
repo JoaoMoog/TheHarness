@@ -106,7 +106,7 @@ test.describe('modo foco', () => {
     await room.getByRole('button', { name: 'Terminar foco' }).click();
     const summary = page.getByRole('region', { name: 'Enquanto você estava em foco' });
     await expect(summary).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Ambientes', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'O que sobe', exact: true })).toBeVisible();
     await summary.getByRole('button', { name: 'Visto' }).click();
     await expect(summary).toHaveCount(0);
   });

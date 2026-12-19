@@ -1,5 +1,4 @@
 import type { Snapshot } from '../snapshot';
-import { costConfig, costJumps } from '../delivery/aws-cost';
 import { BLOCK_COLUMN, ROOM_BLOCKS } from './layout';
 import type { RoomBlockId } from './layout';
 
@@ -22,7 +21,6 @@ import type { RoomBlockId } from './layout';
 export type BlockVoice = { kind: 'speaks' } | { kind: 'calm' };
 
 const SPEAKS: BlockVoice = { kind: 'speaks' };
-const CALM: BlockVoice = { kind: 'calm' };
 
 export interface VoiceContext {
   now: Date;
@@ -30,15 +28,8 @@ export interface VoiceContext {
 }
 
 
-function awsCostVoice(snapshot: Snapshot, { now }: VoiceContext): BlockVoice {
-  const reading = snapshot.awsCost;
-  if (!reading) return SPEAKS;
-  return costJumps(reading, snapshot, costConfig(snapshot.variables).alertPercent, now).length > 0 ? SPEAKS : CALM;
-}
-
-const RULES: Partial<Record<RoomBlockId, (snapshot: Snapshot, context: VoiceContext) => BlockVoice>> = {
-  awsCost: awsCostVoice,
-};
+// Desde a 0.124.0 nenhum bloco da área principal tem regra: o Custo da AWS (o último) saiu do Dashboard.
+const RULES: Partial<Record<RoomBlockId, (snapshot: Snapshot, context: VoiceContext) => BlockVoice>> = {};
 
 /** Se o bloco tem algo a dizer agora. */
 export function blockVoice(block: RoomBlockId, snapshot: Snapshot, context: VoiceContext): BlockVoice {

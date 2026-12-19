@@ -67,11 +67,12 @@ export function canCollapse(block: RoomBlockId): boolean {
 // Na 0.109.0 saiu a Saúde por repositório ('health'): os indicadores no alto da Sala dizem o que importa dela.
 // Na 0.115.0 saiu Minhas tarefas ('tasks'): a Sala virou um painel dos ambientes, e as tarefas têm a tela delas.
 // Na 0.119.0 saíram os Serviços no Datadog ('services'): viraram um indicador com número no alto (pedido do João).
-export type RoomBlockId = 'needsMe' | 'team' | 'incidents' | 'awsCost';
+// Na 0.124.0 saiu o Custo da AWS ('awsCost'): o custo mora em Custos, o Dashboard mostra o que pede ação (pedido do João).
+export type RoomBlockId = 'needsMe' | 'team' | 'incidents';
 export type RoomColumn = 'top' | 'side' | 'main';
 export type RoomMode = 'simple' | 'complete' | 'custom';
 
-export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'needsMe', 'team', 'awsCost'];
+export const ROOM_BLOCKS: readonly RoomBlockId[] = ['incidents', 'needsMe', 'team'];
 export const ROOM_COLUMNS: readonly RoomColumn[] = ['top', 'side', 'main'];
 
 export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
@@ -79,7 +80,6 @@ export const BLOCK_COLUMN: Readonly<Record<RoomBlockId, RoomColumn>> = {
   // Na 0.115.0 o time ficou na coluna da esquerda, embaixo do painel dos ambientes: uma linha por pessoa.
   team: 'side',
   incidents: 'top',
-  awsCost: 'main',
 };
 
 /**

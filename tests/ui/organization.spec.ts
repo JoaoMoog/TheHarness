@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { showMoreOptions, showQuietBlocks } from './tabs';
+import { showMoreOptions } from './tabs';
 
 /**
  * A organização do app: o menu com quatro lugares (e as abas de dentro de cada
@@ -113,51 +113,49 @@ test.describe('O que eu vejo (0.36.0)', () => {
     await expect(page.getByRole('group', { name: 'Jeito do Dashboard' })).toHaveCount(0);
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
     const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
-    // Os serviços no Datadog viraram indicador (0.119.0): o bloco para desligar aqui é o custo da AWS.
-    await dialog.getByRole('switch', { name: 'Custo da AWS' }).click();
+    // O custo da AWS saiu do Dashboard na 0.124.0 (mora em Custos): o bloco para desligar aqui é o time.
+    await dialog.getByRole('switch', { name: 'O time agora' }).click();
     await expect(dialog.getByRole('status')).toHaveText('1 bloco desligado.');
     await dialog.getByRole('button', { name: 'Pronto' }).click();
-    await showQuietBlocks(page);
-    await expect(page.getByRole('heading', { name: 'Custo da AWS', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'O time', exact: true })).toHaveCount(0);
     await expect(page.getByText('1 bloco desligado')).toBeVisible();
 
     await page.reload();
-    await showQuietBlocks(page);
-    await expect(page.getByRole('heading', { name: 'Custo da AWS', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'O que sobe', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'O time', exact: true })).toHaveCount(0);
   });
 
   test('esconde e reordena blocos pela janela "O que eu vejo"', async ({ page }) => {
     await page.goto('/#sala');
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
     const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
-    await dialog.getByRole('switch', { name: 'Custo da AWS' }).click();
-    // Desde a 0.119.0 cada lugar tem um bloco só (o Datadog virou indicador): não há para onde subir nem descer.
-    await expect(dialog.getByRole('button', { name: 'Subir: Custo da AWS' })).toBeDisabled();
-    await expect(dialog.getByRole('button', { name: 'Descer: Custo da AWS' })).toBeDisabled();
+    await dialog.getByRole('switch', { name: 'O time agora' }).click();
+    // O time é o único bloco do lugar dele: não há para onde subir nem descer.
+    await expect(dialog.getByRole('button', { name: 'Subir: O time agora' })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: 'Descer: O time agora' })).toBeDisabled();
     await dialog.getByRole('button', { name: 'Pronto' }).click();
     await expect(dialog).toBeHidden();
 
-    await showQuietBlocks(page);
-    await expect(page.getByRole('heading', { name: 'Custo da AWS', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'O time', exact: true })).toHaveCount(0);
 
     // "Voltar ao padrão" mostra tudo de novo.
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
     await dialog.getByRole('button', { name: 'Voltar ao padrão' }).click();
     await dialog.getByRole('button', { name: 'Mostrar tudo' }).click();
     await dialog.getByRole('button', { name: 'Pronto' }).click();
-    await expect(dialog.getByRole('switch', { name: 'Custo da AWS' })).toHaveCount(0);
+    await expect(dialog).toBeHidden();
     await page.getByRole('button', { name: 'O que eu vejo' }).click();
-    await expect(dialog.getByRole('switch', { name: 'Custo da AWS' })).toBeChecked();
+    await expect(dialog.getByRole('switch', { name: 'O time agora' })).toBeChecked();
   });
 
   test('em Ajustes, a mesma lista: esconder uma tela tira ela do menu; "Mostrar tudo" devolve', async ({ page }) => {
     await page.goto('/#ajustes-funcoes');
     await expect(page.getByRole('heading', { level: 1, name: 'O que eu vejo' })).toBeVisible();
     await page.getByRole('switch', { name: 'Custos' }).click();
-    // O custo da AWS vem com Custos: a chave dele espera Custos voltar.
-    await expect(page.getByRole('switch', { name: 'Custo da AWS' })).toBeDisabled();
+    // O custo da AWS saiu do Dashboard na 0.124.0: esconder Custos não leva bloco junto.
+    await expect(page.getByRole('switch', { name: 'Custo da AWS' })).toHaveCount(0);
     await page.getByRole('switch', { name: 'O time agora' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'desligad' })).toHaveText('2 blocos desligados e 1 tela ou função desligada.');
+    await expect(page.getByRole('status').filter({ hasText: 'desligad' })).toHaveText('1 bloco desligado e 1 tela ou função desligada.');
 
     await page.goto('/#agentes');
     await expect(page.getByRole('navigation', { name: 'Partes de Inteligência' }).getByRole('link')).toHaveText(['Agentes', 'Cérebro', 'Qualidade']);

@@ -49,15 +49,15 @@ describe('blocos que só falam quando têm algo a dizer', () => {
 
   it('um bloco vazio continua falando: a tela vazia ensina o que conectar', () => {
     const empty: Snapshot = { ...sample, systems: [], repositories: [] } as Snapshot;
-    expect(blockVoice('awsCost', empty, { now, systemId: null })).toEqual({ kind: 'speaks' });
+    expect(blockVoice('team', empty, { now, systemId: null })).toEqual({ kind: 'speaks' });
   });
 
   it('arruma a área principal: os calmos no pé, os abertos voltam (0.64.0: sem momento do dia)', () => {
-    const blocks: RoomBlockId[] = ['team', 'awsCost'];
+    const blocks: RoomBlockId[] = ['team', 'needsMe'];
     const voices = Object.fromEntries(blocks.map((block) => [block, { kind: 'speaks' }])) as Record<RoomBlockId, BlockVoice>;
-    voices.awsCost = { kind: 'calm' };
-    expect(arrangeMain(blocks, voices)).toEqual({ shown: ['team'], calm: ['awsCost'] });
-    expect(arrangeMain(blocks, voices, { opened: ['awsCost'] }).shown).toContain('awsCost');
+    voices.needsMe = { kind: 'calm' };
+    expect(arrangeMain(blocks, voices)).toEqual({ shown: ['team'], calm: ['needsMe'] });
+    expect(arrangeMain(blocks, voices, { opened: ['needsMe'] }).shown).toContain('needsMe');
     expect(roomVoices(sample, { now, systemId: null }).needsMe).toEqual({ kind: 'speaks' });
   });
 });

@@ -42,7 +42,7 @@ export const APP_FUNCTIONS: readonly AppFunction[] = [
   { id: 'plan', screens: [], blocks: [], window: true },
   { id: 'brain', screens: ['brain'], blocks: [] },
   { id: 'firstDay', screens: [], blocks: [], window: true },
-  { id: 'costs', screens: ['costs'], blocks: ['awsCost'] },
+  { id: 'costs', screens: ['costs'], blocks: [] },
   { id: 'quality', screens: ['learning'], blocks: [] },
   { id: 'environments', screens: ['environments'], blocks: [] },
   { id: 'incidents', screens: [], blocks: ['incidents'] },

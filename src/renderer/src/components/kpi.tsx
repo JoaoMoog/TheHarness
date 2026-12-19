@@ -75,13 +75,15 @@ export function KpiTile({ id, icon, label, value, detail, tone = 'neutral', hint
  * largura que a faixa tem (container), não a da janela: com a conversa aberta ao lado, ela quebra em duas linhas
  * em vez de espremer os nomes.
  */
-export function KpiRow({ label, children, className, columns = 6 }: { label: string; children: ReactNode; className?: string; columns?: 4 | 5 | 6 | 7 }): ReactNode {
+export function KpiRow({ label, children, className, columns = 6 }: { label: string; children: ReactNode; className?: string; columns?: 4 | 5 | 6 | 7 | 8 }): ReactNode {
   return (
     <section aria-label={label} data-kpi-row className="@container/kpis min-w-0">
       <div
         className={cx(
           'grid grid-cols-2 gap-2 @min-[36rem]/kpis:grid-cols-3 @min-[36rem]/kpis:gap-3',
-          columns === 7
+          columns === 8
+            ? '@min-[40rem]/kpis:grid-cols-4 @min-[72rem]/kpis:grid-cols-8'
+            : columns === 7
             ? '@min-[40rem]/kpis:grid-cols-4 @min-[66rem]/kpis:grid-cols-7'
             : columns === 6
               ? '@min-[60rem]/kpis:grid-cols-6'

@@ -27,8 +27,8 @@ export const tourTexts = {
       ],
     },
     environments: {
-      title: 'Os ambientes',
-      body: ['O que está em desenvolvimento, homologação e produção, o que está subindo e o que parou. Embaixo, as próximas subidas da semana. Suas tarefas ficam na tela Tarefas, no menu.'],
+      title: 'O que sobe e a homologação',
+      body: ['A próxima subida, se está pronta e o que falta, e a semana embaixo. Depois, o que está em homologação e há quanto tempo. Os números no alto dizem o resto de uma olhada; clique em qualquer um.'],
     },
     needsMe: {
       title: 'Agora',

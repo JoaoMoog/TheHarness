@@ -22,11 +22,11 @@ test.describe('o passeio da primeira vez', () => {
     await expect(tour.getByText('1 de 6')).toBeVisible();
     await tour.getByRole('button', { name: 'Começar o passeio' }).click();
 
-    await expect(page.getByRole('dialog', { name: 'Os ambientes' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'O que sobe e a homologação' })).toBeVisible();
     await page.keyboard.press('ArrowRight');
     await expect(page.getByRole('dialog', { name: 'Agora' })).toBeVisible();
     await page.getByRole('button', { name: 'Voltar', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Os ambientes' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'O que sobe e a homologação' })).toBeVisible();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await expect(page.getByRole('dialog', { name: 'O time' })).toBeVisible();

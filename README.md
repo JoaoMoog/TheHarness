@@ -25,10 +25,15 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.123.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.124.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.124.0
+
+- **Dashboard com o que importa, de uma olhada.** Oito números no alto, na ordem de importância: o que espera você, erros em produção (e se a última subida piorou), o que sobe e o que falta, homologação, pipelines falhando, tarefas paradas e branches sem uso. Embaixo, a próxima subida, a homologação, o time com quem está travado primeiro, as pipelines que quebraram e as suas tarefas paradas.
+- **O custo da AWS saiu do Dashboard.** Fica em Inteligência › Custos, por sistema. O Dashboard mostra só o que pede ação.
 
 ### 0.123.0
 

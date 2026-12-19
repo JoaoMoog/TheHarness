@@ -16,7 +16,6 @@ import { NoticeBanner } from '@/components/team';
 import { FocusRoom, FocusSummary, useFocusMode } from '@/components/focus-mode';
 import { SetupBanner } from '@/components/help';
 import { PinnedBlocks } from '@/components/habits';
-import { AwsCostPanel } from '@/components/aws-cost';
 import { shownBlocks } from '@shared/domain/settings/functions';
 import { useHiddenFunctions } from '@/lib/functions';
 import { t } from '@/textos';
@@ -24,7 +23,7 @@ import { readRemembered, useRememberedFlag } from '@/lib/remembered';
 import { c } from './shared';
 import { ActionBar, LiveClock } from './actions';
 import { CurrentTask } from './my-tasks';
-import { EnvironmentsPanel, TeamLines, WeekPanel } from './dashboard';
+import { FailingPipelinesPanel, HomologPanel, ReleasePanel, StalledPanel, TeamLines } from './dashboard';
 import { RoomKpis } from './kpis';
 import { CleanupSuggestion } from './cleanup';
 import { markBlockUsed } from '@/lib/usage';
@@ -66,7 +65,6 @@ const ROOM_BLOCK_VIEW: Record<RoomBlockId, (props: { shown: readonly RoomBlockId
   team: TeamLines,
   // Mora dentro do "Agora" (NowCard): veja INSIDE_NOW.
   incidents: () => null,
-  awsCost: AwsCostPanel,
 };
 
 /** O botão "O que eu vejo", ao lado das ações, com o que está valendo: a Sala do papel e quantos blocos estão desligados. */
@@ -332,7 +330,7 @@ export function ControlRoomScreen(): ReactNode {
   // na tela larga, as colunas ocupam o resto da altura e cada uma rola por dentro.
   const fit = !single && !focusing;
   // O lugar de cada cartão é fixo (0.119.0: mover à mão saiu, pedido do João). No monitor grande (2xl) são três colunas:
-  // ambientes e semana | "Agora" | o time e o resto; no notebook (xl), duas: o time desce para baixo da semana.
+  // a próxima subida e a homologação | "Agora" | o time, pipelines falhando, tarefas paradas e o resto; no notebook (xl), duas: o time desce para baixo da semana.
   // Pela largura que a Sala tem de verdade, não pela da janela: com a conversa aberta ao lado, a Sala fica mais estreita.
   const [roomBox, setRoomBox] = useState<HTMLDivElement | null>(null);
   const roomWidth = useElementWidth(roomBox);
@@ -390,8 +388,8 @@ export function ControlRoomScreen(): ReactNode {
             <div data-room-left className="flex min-w-0 flex-col gap-4 xl:@min-[60rem]/sala:min-h-0 xl:@min-[60rem]/sala:overflow-y-auto xl:@min-[60rem]/sala:pr-3">
               <SizedBlock id="side" name={sizeNames.side!} column>
                 <div data-room-dashboard className="flex min-w-0 flex-col gap-4">
-                  <EnvironmentsPanel />
-                  <WeekPanel />
+                  <ReleasePanel />
+                  <HomologPanel />
                   {wide ? null : team}
                 </div>
               </SizedBlock>
@@ -408,6 +406,8 @@ export function ControlRoomScreen(): ReactNode {
               ) : null}
               <div data-room-right className="flex min-w-0 flex-col gap-4 xl:@min-[94rem]/sala:min-h-0 xl:@min-[94rem]/sala:overflow-y-auto xl:@min-[94rem]/sala:pr-1">
                 {wide ? team : null}
+                <FailingPipelinesPanel />
+                <StalledPanel />
                 {main.map((block) => (
                   <div key={block} className="min-w-0">
                     <RoomBlock block={block} shown={allShown} />

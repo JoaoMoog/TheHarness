@@ -1,13 +1,13 @@
 import { ChevronDown, ChevronUp, Eye } from 'lucide-react';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import { BLOCK_COLUMN, ROOM_COLUMNS, blocksIn, isQuiet, moveBlock, withoutNowParts, setQuiet, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
+import { BLOCK_COLUMN, ROOM_COLUMNS, blocksIn, moveBlock, withoutNowParts, toggleBlock, visibleBlocks } from '@shared/domain/control/layout';
 import type { RoomBlockId, RoomLayout } from '@shared/domain/control/layout';
 import { DEFAULT_LAYOUT } from '@shared/domain/control/layout';
 import { layoutForRole } from '@shared/domain/control/roles';
 import { LISTED_FUNCTIONS, blockOnlyFunction, isBlockHidden, screenFunctionOfBlock, toggleFunction } from '@shared/domain/settings/functions';
 import type { AppFunctionId } from '@shared/domain/settings/functions';
-import { Button, Disclosure, Pill, Switch, cx } from '@/components/kit';
+import { Button, Pill, Switch, cx } from '@/components/kit';
 import { RolePicker } from '@/components/room-role';
 import { useApp } from '@/lib/app';
 import { useHiddenFunctionsState } from '@/lib/functions';
@@ -173,19 +173,7 @@ export function WhatISee(): ReactNode {
         />
       </section>
 
-      <Disclosure summary={w.behaviour}>
-        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-          <li className="flex items-start gap-3 px-3 py-2.5">
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span id={`${headingId}-quiet`} className="text-sm">
-                {t.sala.settings.quiet}
-              </span>
-              <span className="text-caption text-muted-foreground">{t.sala.settings.quietHint}</span>
-            </span>
-            <Switch checked={isQuiet(layout)} onChange={(on) => changeLayout((current) => setQuiet(current, on))} labelledBy={`${headingId}-quiet`} />
-          </li>
-        </ul>
-      </Disclosure>
+      {/* "Como o Dashboard se comporta" saiu na 0.124.0: com o custo da AWS fora, nenhum bloco ficava calmo, e a chave não mudava nada. */}
     </div>
   );
 }

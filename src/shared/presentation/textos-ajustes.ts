@@ -110,7 +110,6 @@ export const roomLayoutTexts = {
     needsMe: 'Agora · a coisa mais importante e as próximas',
     team: 'O time agora',
     incidents: 'Erros em produção',
-    awsCost: 'Custo da AWS',
   } satisfies Record<RoomBlockId, string>,
   show: (name: string) => `Mostrar: ${name}`,
   up: (name: string) => `Subir: ${name}`,

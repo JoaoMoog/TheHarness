@@ -62,9 +62,11 @@ describe('Funções: esconder o que não usa', () => {
   it('esconder some com a tela e os blocos; ligar de novo devolve', () => {
     const hidden = toggleFunction([], 'costs', false);
     expect(isScreenHidden('costs', hidden)).toBe(true);
-    expect(isBlockHidden('awsCost', hidden)).toBe(true);
     expect(isScreenHidden('agents', hidden)).toBe(false);
-    expect(shownBlocks(['awsCost', 'team'], hidden)).toEqual(['team']);
+    // O Custo da AWS saiu do Dashboard na 0.124.0: esconder Custos não mexe nos blocos; o time leva o bloco dele.
+    expect(shownBlocks(['team', 'needsMe'], hidden)).toEqual(['team', 'needsMe']);
+    expect(isBlockHidden('team', toggleFunction([], 'team', false))).toBe(true);
+    expect(shownBlocks(['team', 'needsMe'], toggleFunction([], 'team', false))).toEqual(['needsMe']);
     expect(toggleFunction(hidden, 'costs', true)).toEqual([]);
   });
 

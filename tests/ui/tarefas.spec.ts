@@ -4,9 +4,10 @@ import AxeBuilder from '@axe-core/playwright';
 /** A tela "Tarefas" (0.77.0): a lista inteira para manejar, com filtros, busca, páginas e o detalhe da escolhida. */
 
 test.describe('a tela Tarefas', () => {
-  test('fica no menu lateral, abre pelo indicador "Tarefas agora" do Dashboard e mostra o detalhe da tarefa de agora', async ({ page }) => {
+  test('fica no menu lateral, abre pelo indicador "Tarefas paradas" do Dashboard e mostra o detalhe da tarefa de agora', async ({ page }) => {
     await page.goto('/#sala');
-    await page.locator('[data-kpi="tasks"]').click();
+    // O "Tarefas agora" saiu do Dashboard na 0.124.0; as paradas levam à tela Tarefas.
+    await page.locator('[data-kpi="stalled"]').click();
     await expect(page).toHaveURL(/#tarefas$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Lugares do app' }).getByRole('link', { name: 'Tarefas' })).toHaveAttribute('aria-current', 'page');

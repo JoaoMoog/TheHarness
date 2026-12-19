@@ -68,14 +68,13 @@ test.describe('Produção: sala de guerra, hotfix e custo da AWS', () => {
     await expect(hotfix.getByText(/Motivo: Segunda via fora do ar/)).toBeVisible();
   });
 
-  test('o Dashboard mostra o total da AWS na semana e leva ao custo por sistema, em Custos', async ({ page }) => {
+  test('o custo da AWS mora em Custos, por sistema; o Dashboard não mostra mais (0.124.0)', async ({ page }) => {
     await page.goto('/#sala');
-    // Sem aumento depois de uma Subida, o custo está "Tudo certo": um clique na linha do pé abre o bloco.
-    await page.getByRole('region', { name: 'Blocos guardados' }).getByRole('button', { name: 'Mostrar Custo da AWS' }).click();
-    const cost = page.getByRole('region', { name: 'Custo da AWS' });
-    await expect(cost).toBeVisible();
-    await expect(cost.getByText(/Últimos 7 dias/)).toBeVisible();
-    await cost.getByRole('link', { name: 'Por sistema, em Custos' }).click();
+    await expect(page.getByRole('heading', { name: 'O que sobe', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Custo da AWS' })).toHaveCount(0);
+    await page.goto('/#custos');
+    // Em Custos a AWS fica recolhida: um clique abre.
+    await page.locator('[data-aws-fold="closed"] > button').click();
     const bySystem = page.getByRole('region', { name: 'Custo da AWS por sistema, na última semana' });
     await expect(bySystem.getByText(/na semana/).first()).toBeVisible();
     await expect(bySystem.getByRole('img', { name: /Custo por dia de/ }).first()).toBeVisible();

@@ -18,6 +18,21 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.124.0',
+    items: [
+      {
+        title: 'Dashboard com o que importa, de uma olhada',
+        text: 'Oito números no alto, na ordem de importância: o que espera você, erros em produção (e se a última subida piorou), o que sobe e o que falta, homologação, pipelines falhando, tarefas paradas e branches sem uso. Embaixo, a próxima subida, a homologação, o time com quem está travado primeiro, as pipelines que quebraram e as suas tarefas paradas.',
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
+      },
+      {
+        title: 'O custo da AWS saiu do Dashboard',
+        text: 'Fica em Inteligência › Custos, por sistema. O Dashboard mostra só o que pede ação.',
+        go: { label: 'Abrir Custos', to: { screen: 'costs' } },
+      },
+    ],
+  },
+  {
     version: '0.123.0',
     items: [
       {

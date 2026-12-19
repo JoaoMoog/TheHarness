@@ -13,8 +13,8 @@ describe('"O que eu vejo" e a pergunta do papel (ideia 10)', () => {
 
   it('um bloco que é a função inteira tem uma chave só; a lista de funções fica com as telas e a voz', () => {
     expect(blockOnlyFunction('team')).toBe('team');
-    expect(blockOnlyFunction('awsCost')).toBeUndefined();
-    expect(screenFunctionOfBlock('awsCost')).toBe('costs');
+    // Desde a 0.124.0 nenhuma função com tela leva bloco junto (o Custo da AWS saiu do Dashboard).
+    expect(screenFunctionOfBlock('team')).toBeUndefined();
     expect(LISTED_FUNCTIONS.map((fn) => fn.id)).toEqual(['plan', 'brain', 'firstDay', 'costs', 'quality', 'environments', 'datadog', 'voice']);
     // O Datadog virou indicador no alto (0.119.0): a chave dele mora na lista de funções.
   });

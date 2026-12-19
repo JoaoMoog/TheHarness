@@ -1,21 +1,21 @@
-import { AlertTriangle, ArrowUpRight, CalendarClock, CircleDashed, Code2, Flame, FlaskConical, Loader2, Megaphone, Rocket, Server, ShieldCheck, Snowflake, Users } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, CircleDashed, Flame, FlaskConical, Hourglass, Megaphone, Rocket, ShieldCheck, Snowflake, Users, Workflow, XCircle } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import type { ReactNode } from 'react';
-import type { EnvironmentId } from '@shared/domain/model';
-import { PROD_DAYS, environmentsBoard } from '@shared/domain/control/environments-board';
-import type { EnvironmentSummary, EnvironmentTone } from '@shared/domain/control/environments-board';
+import { blocksRelease, failingPipelines, homologLines, isStuck, nextRelease, stalledTasks, teamOrder } from '@shared/domain/control/dashboard';
+import type { ReleaseIssue } from '@shared/domain/control/dashboard';
+import { ownedRuns } from '@shared/domain/tasks/trail';
 import type { BoardDay, BoardEvent } from '@shared/domain/delivery/release-board';
 import type { TeamMember } from '@shared/domain/delivery/team-view';
-import { clock } from '@shared/presentation/format/dates';
+import type { BoardRow } from '@shared/domain/delivery/pipeline-board';
+import { clock, dayLabel } from '@shared/presentation/format/dates';
 import { Avatar, Button, Panel, cx } from '@/components/kit';
 import { useReleaseBoard } from '@/components/release-board';
 import { TeamPanel, useTeamMembers } from '@/components/team';
-import { useApp } from '@/lib/app';
+import { useApp, useSystemFilter } from '@/lib/app';
 import { navigate } from '@/lib/router';
 import { t } from '@/textos';
 
 const d = t.clareza.dashboard;
-const ENV_NAME = t.environment;
 const WEEKDAYS = t.subidas.board.weekdays;
 const EVENT_NAME = t.subidas.board.events;
 
@@ -26,108 +26,6 @@ const EVENT_NAME = t.subidas.board.events;
  * das subidas e o time numa linha por pessoa. O quadro inteiro das subidas
  * continua na tela delas: daqui, um clique leva até lá.
  */
-
-const ENV_ICON: Record<EnvironmentId, typeof Server> = { dev: Code2, hml: FlaskConical, prod: Rocket };
-
-const TONE_BORDER: Record<EnvironmentTone, string> = {
-  bad: 'border-destructive/50',
-  moving: 'border-kind-release/50',
-  ok: 'border-success/40',
-  empty: 'border-border',
-};
-
-const TONE_DOT: Record<EnvironmentTone, string> = {
-  bad: 'bg-destructive',
-  moving: 'bg-kind-release motion-safe:animate-pulse',
-  ok: 'bg-success',
-  empty: 'bg-border-strong',
-};
-
-/** Quantos títulos cada ambiente mostra: o painel cabe na tela. */
-const TITLES = 3;
-
-function EnvironmentCard({ summary }: { summary: EnvironmentSummary }): ReactNode {
-  const { open } = useApp();
-  const Icon = ENV_ICON[summary.environment];
-  const name = ENV_NAME[summary.environment];
-  const count = summary.here.length;
-  // O que pede alguém vem primeiro; depois o que está subindo; depois o que está lá.
-  const titles = [...summary.stuck, ...summary.moving, ...summary.here].filter((task, at, all) => all.findIndex((each) => each.id === task.id) === at).slice(0, TITLES);
-  return (
-    <li data-environment={summary.environment} data-tone={summary.tone} className={cx('flex min-w-0 flex-col gap-1.5 rounded-lg border bg-card p-2.5', TONE_BORDER[summary.tone])}>
-      <button
-        type="button"
-        onClick={() => navigate({ screen: 'promotions' })}
-        title={d.openEnvironment(name)}
-        className="group flex min-w-0 cursor-pointer flex-col gap-1 rounded text-left focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        <span className="flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
-          <Icon aria-hidden className="size-3.5 shrink-0" />
-          <span className="truncate">{name}</span>
-          <span aria-hidden className={cx('ml-auto size-2 shrink-0 rounded-full', TONE_DOT[summary.tone])} />
-        </span>
-        <span className="flex items-baseline gap-1.5">
-          <span className="font-heading text-2xl font-semibold tabular-nums leading-none group-hover:underline">{count}</span>
-          <span className="truncate text-caption text-muted-foreground">
-            {count === 0 ? d.empty : summary.environment === 'prod' ? d.hereProd(count, PROD_DAYS) : d.here(count)}
-          </span>
-        </span>
-        <span className="sr-only">. {d.openEnvironment(name)}</span>
-      </button>
-      {summary.moving.length > 0 || summary.stuck.length > 0 ? (
-        <p className="flex flex-wrap gap-1 text-caption">
-          {summary.stuck.length > 0 ? (
-            <span data-env-stuck className="inline-flex items-center gap-1 rounded-full bg-destructive-soft px-1.5 font-medium text-destructive">
-              <AlertTriangle aria-hidden className="size-3" />
-              {d.stuck(summary.stuck.length)}
-            </span>
-          ) : null}
-          {summary.moving.length > 0 ? (
-            <span data-env-moving className="inline-flex items-center gap-1 rounded-full bg-kind-release/10 px-1.5 font-medium text-kind-release">
-              <Loader2 aria-hidden className="size-3 motion-safe:animate-spin" />
-              {d.moving(summary.moving.length)}
-            </span>
-          ) : null}
-        </p>
-      ) : null}
-      {titles.length > 0 ? (
-        <ul className="flex min-w-0 flex-col">
-          {titles.map((task) => (
-            <li key={task.id} className="min-w-0">
-              <button
-                type="button"
-                onClick={() => open({ kind: 'peek', target: { kind: 'task', taskId: task.id } })}
-                title={d.openTask(task.title)}
-                className="block min-h-6 w-full cursor-pointer truncate rounded text-left text-caption text-foreground/80 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                {task.title}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </li>
-  );
-}
-
-export function EnvironmentsPanel(): ReactNode {
-  const { snapshot, now, systemId } = useApp();
-  const id = useId();
-  const board = useMemo(() => environmentsBoard(snapshot, now, systemId), [snapshot, now, systemId]);
-  return (
-    <Panel aria-labelledby={id} data-tour="environments" className="gap-2 px-3 py-3">
-      <h2 id={id} title={d.environmentsHint} className="flex items-center gap-1.5 text-sm font-semibold">
-        <Server aria-hidden className="size-3.5" />
-        {d.environments}
-      </h2>
-      <ol data-environments className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {board.map((summary) => (
-          <EnvironmentCard key={summary.environment} summary={summary} />
-        ))}
-      </ol>
-    </Panel>
-  );
-}
 
 /* ------------------------------------------------------------- a semana */
 
@@ -182,30 +80,228 @@ function WeekDay({ day }: { day: BoardDay }): ReactNode {
   );
 }
 
-export function WeekPanel(): ReactNode {
+/** Os nomes do que falta para a Subida. */
+function issueText(issue: ReleaseIssue, noConsent: number): string {
+  return issue === 'consent' ? d.issue.consent(noConsent) : d.issue[issue];
+}
+
+/**
+ * O que sobe (0.124.0, item 3 da lista do João): a próxima Subida, se está pronta e o que falta (de acordo, conflito,
+ * emergencial), com os próximos dias úteis embaixo. Um clique abre a Gestão de release.
+ */
+export function ReleasePanel(): ReactNode {
+  const { snapshot, now, open } = useApp();
   const board = useReleaseBoard();
   const id = useId();
+  const next = useMemo(() => nextRelease(board, snapshot.releases, snapshot.tasks), [board, snapshot.releases, snapshot.tasks]);
+  const at = board.next ? new Date(board.next.at) : undefined;
+  const blocking = next ? next.issues.filter(blocksRelease) : [];
   return (
-    <Panel aria-labelledby={id} data-tour="week" className="gap-2 px-3 py-3">
+    <Panel aria-labelledby={id} data-tour="environments" data-release-panel className="gap-2 px-3 py-3">
       <header className="flex items-center justify-between gap-2">
-        <h2 id={id} title={d.weekHint} className="flex items-center gap-1.5 text-sm font-semibold">
-          <CalendarClock aria-hidden className="size-3.5" />
-          {d.week}
+        <h2 id={id} title={d.releaseHint} className="flex items-center gap-1.5 text-sm font-semibold">
+          <Rocket aria-hidden className="size-3.5" />
+          {d.release}
         </h2>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={<ArrowUpRight aria-hidden className="size-3.5" />}
-          onClick={() => navigate({ screen: 'promotions' })}
-        >
+        <Button size="sm" variant="ghost" icon={<ArrowUpRight aria-hidden className="size-3.5" />} onClick={() => navigate({ screen: 'promotions' })}>
           {d.openWeek}
         </Button>
       </header>
+      {next && at ? (
+        <button
+          type="button"
+          data-next-release
+          data-ready={blocking.length === 0 || undefined}
+          onClick={() => open({ kind: 'release-board' })}
+          className={cx(
+            'flex min-w-0 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-2.5 py-2 text-left hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring',
+            blocking.length > 0 ? 'border-warning/60 bg-warning-soft/40' : 'border-success/40',
+          )}
+        >
+          <span className="flex items-baseline gap-1.5">
+            <span className="font-heading text-xl leading-none font-semibold tabular-nums">{clock(at)}</span>
+            <span className="text-caption text-muted-foreground">
+              {dayLabel(at, now)} · {d.releaseTasks(next.release.taskIds.length)}
+            </span>
+          </span>
+          <span className="flex min-w-0 flex-wrap gap-1">
+            {blocking.length === 0 ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-1.5 text-caption font-medium text-success">
+                <ShieldCheck aria-hidden className="size-3" />
+                {d.releaseReady}
+              </span>
+            ) : null}
+            {next.issues.map((issue) => (
+              <span
+                key={issue}
+                data-release-issue={issue}
+                className={cx(
+                  'inline-flex items-center gap-1 rounded-full px-1.5 text-caption font-medium',
+                  issue === 'emergency' ? 'bg-destructive-soft text-destructive' : 'bg-warning-soft text-warning',
+                )}
+              >
+                {issue === 'emergency' ? <Flame aria-hidden className="size-3" /> : <AlertTriangle aria-hidden className="size-3" />}
+                {issueText(issue, next.noConsent)}
+              </span>
+            ))}
+          </span>
+        </button>
+      ) : (
+        <p className="text-sm text-muted-foreground">{d.releaseNone}</p>
+      )}
       <ol data-week className="grid grid-cols-1 gap-1.5 sm:grid-cols-5">
         {board.days.map((day) => (
           <WeekDay key={day.day} day={day} />
         ))}
       </ol>
+    </Panel>
+  );
+}
+
+/* ---------------------------------------------------------- homologação */
+
+/** Quantas linhas a homologação mostra antes do "+N". */
+const HOMOLOG = 5;
+
+/** A homologação (item 4): o que está lá, há quanto tempo, e o que está sem de acordo, esquecido ou com choque. */
+export function HomologPanel(): ReactNode {
+  const { snapshot, now, open } = useApp();
+  const board = useReleaseBoard();
+  const id = useId();
+  const lines = useMemo(() => homologLines(board, snapshot.tasks, now), [board, snapshot.tasks, now]);
+  return (
+    <Panel aria-labelledby={id} data-homolog-panel className="gap-1.5 px-3 py-3">
+      <header className="flex items-center justify-between gap-2">
+        <h2 id={id} title={d.homologHint} className="flex items-center gap-1.5 text-sm font-semibold">
+          <FlaskConical aria-hidden className="size-3.5" />
+          {d.homolog}
+          <span className="font-normal text-muted-foreground tabular-nums">{lines.length}</span>
+        </h2>
+      </header>
+      {lines.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{d.homologEmpty}</p>
+      ) : (
+        <ul className="flex flex-col">
+          {lines.slice(0, HOMOLOG).map((line) => (
+            <li key={line.item.key} data-homolog-line={line.item.title} className="min-w-0">
+              <button
+                type="button"
+                onClick={() => (line.item.taskId ? open({ kind: 'peek', target: { kind: 'task', taskId: line.item.taskId } }) : open({ kind: 'release-board' }))}
+                className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <span className="w-14 shrink-0 text-caption text-muted-foreground tabular-nums">{line.days !== undefined ? d.days(line.days) : ''}</span>
+                <span className="min-w-0 flex-1 truncate text-caption text-foreground/80">
+                  {line.item.cardId !== undefined ? `#${line.item.cardId} ` : ''}
+                  {line.item.title}
+                  {line.item.owner ? <span className="text-muted-foreground"> · {line.item.owner}</span> : null}
+                </span>
+                {line.item.stale ? <Chip tone="warn">{d.stale}</Chip> : null}
+                {line.noConsent ? <Chip tone="warn">{d.noConsent}</Chip> : null}
+                {line.item.clash ? <Chip tone="bad">{d.clash}</Chip> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {lines.length > HOMOLOG ? <MoreLink text={d.homologMore(lines.length - HOMOLOG)} onClick={() => open({ kind: 'release-board' })} /> : null}
+    </Panel>
+  );
+}
+
+function Chip({ tone, children }: { tone: 'warn' | 'bad'; children: ReactNode }): ReactNode {
+  return <span className={cx('shrink-0 rounded-full px-1.5 text-caption font-medium', tone === 'bad' ? 'bg-destructive-soft text-destructive' : 'bg-warning-soft text-warning')}>{children}</span>;
+}
+
+function MoreLink({ text, onClick }: { text: string; onClick: () => void }): ReactNode {
+  return (
+    <button type="button" onClick={onClick} className="min-h-6 cursor-pointer self-start rounded px-1.5 text-caption text-muted-foreground underline-offset-2 hover:underline">
+      {text}
+    </button>
+  );
+}
+
+/* ------------------------------------------------------------ pipelines */
+
+const PIPELINES = 4;
+
+/** As pipelines falhando (item 5): só as que quebraram, com a etapa onde pararam. Some quando não há nenhuma. */
+/** As pipelines que quebraram, no sistema escolhido: o mesmo número no indicador e no painel. */
+export function useFailingPipelines(): BoardRow[] {
+  const { snapshot } = useApp();
+  const inSystem = useSystemFilter();
+  return useMemo(() => failingPipelines(snapshot.pipelines.filter((pipeline) => inSystem(pipeline.systemId)), ownedRuns(snapshot)), [snapshot, inSystem]);
+}
+
+export function FailingPipelinesPanel(): ReactNode {
+  const id = useId();
+  const rows = useFailingPipelines();
+  if (rows.length === 0) return null;
+  return (
+    <Panel aria-labelledby={id} data-pipelines-panel className="gap-1.5 border-destructive/40 px-3 py-3">
+      <header className="flex items-center justify-between gap-2">
+        <h2 id={id} className="flex items-center gap-1.5 text-sm font-semibold">
+          <Workflow aria-hidden className="size-3.5 text-destructive" />
+          {d.pipelines}
+          <span className="font-normal text-muted-foreground tabular-nums">{rows.length}</span>
+        </h2>
+      </header>
+      <ul className="flex flex-col">
+        {rows.slice(0, PIPELINES).map((row) => (
+          <li key={row.pipeline.id} data-failing-pipeline={row.pipeline.name} className="min-w-0">
+            <button
+              type="button"
+              onClick={() => navigate({ screen: 'pipelines', pipelineId: row.pipeline.id })}
+              className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <XCircle aria-hidden className="size-3.5 shrink-0 text-destructive" />
+              <span className="min-w-0 flex-1 truncate text-caption font-medium">{row.pipeline.name}</span>
+              {row.stoppedAt ? <span className="shrink-0 truncate text-caption text-muted-foreground">{d.pipelinesAt(row.stoppedAt.label || row.stoppedAt.technicalName)}</span> : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {rows.length > PIPELINES ? <MoreLink text={d.pipelinesMore(rows.length - PIPELINES)} onClick={() => navigate({ screen: 'pipelines' })} /> : null}
+    </Panel>
+  );
+}
+
+/* ------------------------------------------------------- tarefas paradas */
+
+const STALLED = 4;
+
+/** As tarefas paradas (item 7): as suas que não andam há dias. Some quando não há nenhuma. */
+export function StalledPanel(): ReactNode {
+  const { snapshot, now, systemId, open } = useApp();
+  const id = useId();
+  const tasks = useMemo(() => stalledTasks(snapshot, now, systemId), [snapshot, now, systemId]);
+  if (tasks.length === 0) return null;
+  return (
+    <Panel aria-labelledby={id} data-stalled-panel className="gap-1.5 px-3 py-3">
+      <header className="flex items-center justify-between gap-2">
+        <h2 id={id} title={d.stalledHint} className="flex items-center gap-1.5 text-sm font-semibold">
+          <Hourglass aria-hidden className="size-3.5 text-warning" />
+          {d.stalled}
+          <span className="font-normal text-muted-foreground tabular-nums">{tasks.length}</span>
+        </h2>
+      </header>
+      <ul className="flex flex-col">
+        {tasks.slice(0, STALLED).map(({ task, days }) => (
+          <li key={task.id} data-stalled-task={task.title} className="min-w-0">
+            <button
+              type="button"
+              onClick={() => open({ kind: 'peek', target: { kind: 'task', taskId: task.id } })}
+              className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <span className="w-14 shrink-0 text-caption font-medium text-warning tabular-nums">{d.days(days)}</span>
+              <span className="min-w-0 flex-1 truncate text-caption text-foreground/80">
+                {task.cardId !== undefined ? `#${task.cardId} ` : ''}
+                {task.title}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {tasks.length > STALLED ? <MoreLink text={d.stalledMore(tasks.length - STALLED)} onClick={() => navigate({ screen: 'tasks' })} /> : null}
     </Panel>
   );
 }
@@ -232,12 +328,17 @@ function TeamLine({ member }: { member: TeamMember }): ReactNode {
   const { open } = useApp();
   const doing = doingOf(member);
   const pulse = t.team.pulse[member.pulse];
+  // Quem está travado vem primeiro e com destaque (0.124.0, item 6 da lista).
+  const stuck = isStuck(member);
   return (
-    <li data-team-line={member.name} className="min-w-0">
+    <li data-team-line={member.name} data-stuck={stuck || undefined} className="min-w-0">
       <button
         type="button"
         onClick={() => open({ kind: 'team-person', personKey: member.key })}
-        className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+        className={cx(
+          'flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
+          stuck && 'bg-warning-soft/50',
+        )}
       >
         <span className="relative shrink-0">
           <Avatar name={member.name} size="sm" />
@@ -245,6 +346,11 @@ function TeamLine({ member }: { member: TeamMember }): ReactNode {
         </span>
         <span className="w-24 shrink-0 truncate text-sm font-medium">{member.mine ? t.team.you : member.name}</span>
         <span className={cx('min-w-0 flex-1 truncate text-caption', doing ? 'text-foreground/80' : 'text-muted-foreground')}>{doing ?? d.teamNothing}</span>
+        {stuck && member.counts.failed === 0 ? (
+          <span title={d.teamStuckHint} className="shrink-0 rounded-full bg-warning-soft px-1.5 text-caption font-medium text-warning">
+            {d.teamStuck}
+          </span>
+        ) : null}
         {member.counts.failed > 0 ? (
           <span className="shrink-0 rounded-full bg-destructive-soft px-1.5 text-caption font-medium text-destructive">{d.teamFailed(member.counts.failed)}</span>
         ) : null}
@@ -267,7 +373,7 @@ export function TeamLines(): ReactNode {
   const id = useId();
   // Sem o time lido ainda, o painel inteiro sabe dizer o que falta (conectar, atualizar).
   if (!snapshot.team) return <TeamPanel />;
-  const people = [...shown].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+  const people = teamOrder(shown);
   return (
     <Panel aria-labelledby={id} data-tour="team" className="gap-1.5 px-3 py-3">
       <header className="flex items-center justify-between gap-2">

@@ -16,7 +16,7 @@ test('só há os perfis Analista e Líder; escolher Líder monta o Dashboard do 
   await page.getByRole('button', { name: 'O que eu vejo' }).click();
   const dialog = page.getByRole('dialog', { name: 'O que eu vejo' });
   await expect(dialog.getByRole('radio', { name: 'Líder' })).toBeChecked();
-  await dialog.getByRole('switch', { name: 'Custo da AWS' }).click();
+  await dialog.getByRole('switch', { name: 'O time agora' }).click();
   await expect(dialog.getByText('Dashboard do líder, ajustada por você')).toBeVisible();
 });
 

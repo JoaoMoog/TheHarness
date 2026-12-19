@@ -1,10 +1,11 @@
 import { GitBranch, Search, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { DeadBranchRepo } from '@shared/domain/delivery/branch-health';
 import { Button, Code, Panel, PanelHeader, Pill } from '@/components/kit';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useApp } from '@/lib/app';
+import { useRememberedText, writeRemembered } from '@/lib/remembered';
 import { t } from '@/textos';
 
 const d = t.branches.dead;
@@ -29,6 +30,9 @@ export function DeadBranchesPanel(): ReactNode {
     try {
       const found = await api.findDeadBranches();
       setRepos(found);
+      // O número do Dashboard acompanha a procura feita aqui.
+      const branches = found.flatMap((repo) => repo.branches);
+      writeRemembered(COUNT_KEY, JSON.stringify({ at: new Date().toISOString(), count: branches.length, merged: branches.filter((branch) => branch.why === 'merged').length }));
       setPicked({});
     } catch {
       notify(d.failed);
@@ -126,4 +130,54 @@ export function DeadBranchesPanel(): ReactNode {
       </div>
     </Panel>
   );
+}
+
+/* ------------------------------------------------- o número do Dashboard */
+
+const COUNT_KEY = 'dashboard:branches-sem-uso';
+/** De quanto em quanto tempo o Dashboard procura de novo (lê o git deste computador, sem escrever nada). */
+const COUNT_EVERY_MS = 6 * 3_600_000;
+let looking: Promise<void> | null = null;
+
+interface BranchCount {
+  at: string;
+  count: number;
+  merged: number;
+}
+
+function readCount(text: string): BranchCount | undefined {
+  try {
+    const value = JSON.parse(text) as Partial<BranchCount>;
+    return typeof value.count === 'number' && typeof value.at === 'string' ? { at: value.at, count: value.count, merged: value.merged ?? 0 } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Quantas branches sem uso (0.124.0, pedido do João: "branches que estão inutilizadas"): o número fica guardado e o
+ * Dashboard procura de novo a cada 6 horas, sozinho, porque só lê. Apagar continua sendo pedido em "Para aprovar".
+ */
+export function useDeadBranchCount(): { count?: number; merged: number; looking: boolean } {
+  const { api } = useApp();
+  const [text, setText] = useRememberedText(COUNT_KEY);
+  const kept = text ? readCount(text) : undefined;
+  const [busy, setBusy] = useState(false);
+  const stale = !kept || Date.now() - new Date(kept.at).getTime() > COUNT_EVERY_MS;
+  useEffect(() => {
+    if (!stale || looking) return;
+    setBusy(true);
+    looking = api
+      .findDeadBranches()
+      .then((repos) => {
+        const branches = repos.flatMap((repo) => repo.branches);
+        setText(JSON.stringify({ at: new Date().toISOString(), count: branches.length, merged: branches.filter((branch) => branch.why === 'merged').length }));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        looking = null;
+        setBusy(false);
+      });
+  }, [api, stale, setText]);
+  return { ...(kept ? { count: kept.count } : {}), merged: kept?.merged ?? 0, looking: busy };
 }

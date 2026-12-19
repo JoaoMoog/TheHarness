@@ -31,8 +31,12 @@ test.describe('o Dashboard mais clara', () => {
     await waiting.click();
     await expect(page.getByRole('dialog', { name: 'Caixa do Maestro' })).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.locator('[data-kpi="tasks"]').click();
+    // As tarefas paradas levam à tela Tarefas (0.124.0); as branches sem uso, à parte delas na Gestão de release.
+    await page.locator('[data-kpi="stalled"]').click();
     await expect(page.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible();
+    await page.goto('/#sala');
+    await page.locator('[data-kpi="branches"]').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Gestão de release' })).toBeVisible();
   });
 
   test('o "?" do alto abre o caminho do trabalho: sete passos, com o número de agora, e cada um leva até lá', async ({ page }) => {

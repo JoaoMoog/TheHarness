@@ -26,16 +26,26 @@ test.describe('o Dashboard', () => {
     await expect(page.getByRole('list', { name: 'Os números de agora' })).toHaveCount(0);
 
     await showQuietBlocks(page);
-    // Os indicadores no alto (0.109.0): um número por coisa, cada um leva ao detalhe.
-    // O sétimo, os serviços no Datadog, desde a 0.119.0 (era um bloco).
-    await expect(page.locator('[data-kpi-row] [data-kpi]')).toHaveCount(7);
+    // Os indicadores no alto (0.124.0, a lista aprovada pelo João), na ordem de importância; cada um leva ao detalhe.
+    await expect(page.locator('[data-kpi-row] [data-kpi]')).toHaveCount(8);
+    const order = await page.locator('[data-kpi-row] [data-kpi]').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-kpi')));
+    expect(order).toEqual(['waiting', 'production', 'datadog', 'next', 'testing', 'failed', 'stalled', 'branches']);
+    await expect(page.locator('[data-kpi="tasks"]')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Serviços no Datadog' })).toHaveCount(0);
-    // O painel (0.115.0): os ambientes, as próximas subidas, o time e o "Agora".
-    for (const name of ['Ambientes', 'Próximas subidas', 'O time', 'Agora']) {
+    // O painel: o que sobe (com a semana), a homologação, o "Agora", o time, as pipelines que quebraram e as tarefas paradas.
+    for (const name of ['O que sobe', 'O time', 'Agora']) {
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     }
-    await expect(page.locator('[data-environment]')).toHaveCount(3);
+    await expect(page.getByRole('heading', { name: /^Homologação/ })).toBeVisible();
+    await expect(page.locator('[data-homolog-line]').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Pipelines falhando/ })).toBeVisible();
+    await expect(page.locator('[data-failing-pipeline]').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Tarefas paradas/ })).toBeVisible();
     await expect(page.locator('[data-week-day]')).toHaveCount(5);
+    // O time: quem está travado vem primeiro, marcado.
+    await expect(page.locator('[data-team-line]').first()).toHaveAttribute('data-stuck', 'true');
+    // O custo da AWS saiu (mora em Custos).
+    await expect(page.getByRole('heading', { name: 'Custo da AWS', exact: true })).toHaveCount(0);
     // Minhas tarefas saiu na 0.115.0 (as tarefas têm a tela delas); Projetos e Meu dia na 0.86.0, o Fluxo ao vivo e a Linha do tempo na 0.64.0.
     for (const name of ['Minhas tarefas', 'Fluxo ao vivo', 'Linha do tempo', 'Projetos', 'Meu dia', 'Saúde por repositório']) await expect(page.getByRole('heading', { name, exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
