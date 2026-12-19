@@ -81,6 +81,12 @@ export const clarezaTexts = {
     free: 'livre',
     frozen: 'fechada',
     more: (count: number) => `+${count}`,
+    calendar: 'Calendário das subidas',
+    monthPrevious: 'Mês anterior',
+    monthNext: 'Próximo mês',
+    monthToday: 'Hoje',
+    monthReleases: (count: number) => (count === 0 ? 'nenhuma subida' : count === 1 ? '1 subida' : `${count} subidas`),
+    legend: { release: 'Subida', hotfix: 'Emergencial', homolog: 'Homologação', notice: 'Aviso', frozen: 'Produção fechada' },
     team: 'O time',
     teamAll: 'Ver o time todo',
     teamNothing: 'sem nada aberto',
@@ -92,7 +98,6 @@ export const clarezaTexts = {
     /** O que sobe (0.124.0): a próxima Subida, se está pronta e o que falta, com a semana embaixo. */
     release: 'O que sobe',
     releaseHint: 'A próxima Subida, se está pronta e o que falta. Embaixo, os próximos dias úteis.',
-    releaseNone: 'Nenhuma subida marcada.',
     releaseReady: 'Pronta para subir',
     releaseTasks: (count: number) => plural(count, '1 tarefa', `${count} tarefas`),
     issue: {

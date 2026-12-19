@@ -76,7 +76,7 @@ export interface BoardEvent {
 export interface BoardDay {
   /** "2026-12-21", em Brasília. */
   day: string;
-  /** 1 = segunda ... 5 = sexta. */
+  /** 0 = domingo, 1 = segunda ... 6 = sábado. */
   weekday: number;
   today: boolean;
   frozen?: FreezeReason;
@@ -309,6 +309,7 @@ export function releaseBoard(state: BoardState, input: { now: Date; systemId?: s
 
 /** O dia seguinte de "2026-12-18". */
 const nextDay = (day: string): string => new Date(Date.parse(`${day}T12:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10);
+const previousDay = (day: string): string => new Date(Date.parse(`${day}T12:00:00.000Z`) - 86_400_000).toISOString().slice(0, 10);
 const weekdayOf = (day: string): number => new Date(`${day}T12:00:00.000Z`).getUTCDay();
 
 /** Os próximos dias úteis (o de hoje, se for um), com as Subidas, as entradas marcadas em homologação e o congelamento. */
@@ -319,11 +320,23 @@ function boardDays(state: BoardState, tasks: readonly Task[], releases: readonly
   for (let guard = 0; days.length < BOARD_DAYS && guard < 14; guard += 1, day = nextDay(day)) {
     const weekday = weekdayOf(day);
     if (weekday === 0 || weekday === 6) continue;
-    const noon = zonedToIso(`${day}T12:00`);
-    const frozen = noon ? freezeReason(noon, state.settings.releaseFreeze) : null;
-    days.push({ day, weekday, today: day === today, ...(frozen ? { frozen } : {}), events: [] });
+    days.push(emptyDay(state, day, today));
   }
-  const find = (at: string): BoardDay | undefined => days.find((each) => each.day === dayInZone(at));
+  fillDays(days, state, tasks, releases, now);
+  return days;
+}
+
+/** Um dia sem nada ainda: o dia da semana, se é hoje e se está congelado. */
+function emptyDay(state: Pick<BoardState, 'settings'>, day: string, today: string): BoardDay {
+  const noon = zonedToIso(`${day}T12:00`);
+  const frozen = noon ? freezeReason(noon, state.settings.releaseFreeze) : null;
+  return { day, weekday: weekdayOf(day), today: day === today, ...(frozen ? { frozen } : {}), events: [] };
+}
+
+/** Põe em cada dia as Subidas, as entradas marcadas em homologação e os avisos de homologação. */
+function fillDays(days: BoardDay[], state: BoardState, tasks: readonly Task[], releases: readonly Release[], now: Date): void {
+  const byDay = new Map(days.map((each) => [each.day, each]));
+  const find = (at: string): BoardDay | undefined => byDay.get(dayInZone(at));
   for (const release of releases) {
     if (!release.scheduledFor || (!RELEASE_ACTIVE.includes(release.status) && release.status !== 'live')) continue;
     find(release.scheduledFor)?.events.push({ at: release.scheduledFor, kind: release.hotfix ? 'hotfix' : 'release', title: releaseTitle(release, state.tasks), releaseId: release.id });
@@ -339,5 +352,57 @@ function boardDays(state: BoardState, tasks: readonly Task[], releases: readonly
     find(notice.start)?.events.push({ at: notice.start, kind: 'notice', title: notice.reason });
   }
   for (const each of days) each.events.sort((a, b) => a.at.localeCompare(b.at));
-  return days;
+}
+
+/* ---------------------------------------------------------- o mês inteiro */
+
+export interface MonthDay extends BoardDay {
+  /** Do mês mostrado (os de fora completam a primeira e a última semana). */
+  inMonth: boolean;
+  /** Já passou. */
+  past: boolean;
+}
+
+export interface ReleaseMonth {
+  /** "2026-12". */
+  month: string;
+  /** Semanas de segunda a domingo. */
+  weeks: MonthDay[][];
+  /** Quantas Subidas (e emergenciais) o mês tem. */
+  releases: number;
+}
+
+/** "2026-12" mais `delta` meses. */
+export function shiftMonth(month: string, delta: number): string {
+  const [year, number] = month.split('-').map(Number) as [number, number];
+  const index = year * 12 + (number - 1) + delta;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
+}
+
+/**
+ * O calendário de um mês (0.126.0, pedido do João: "um calendário... não só da semana, mas já do mês"): as semanas
+ * de segunda a domingo, cada dia com as Subidas, as entradas em homologação, os avisos e o congelamento.
+ */
+export function releaseMonth(state: BoardState, input: { now: Date; systemId?: string | null; month?: string }): ReleaseMonth {
+  const { now } = input;
+  const systemId = input.systemId ?? null;
+  const today = dayInZone(now);
+  const month = input.month ?? today.slice(0, 7);
+  const tasks = state.tasks.filter((task) => systemId === null || task.systemId === systemId);
+  const releases = state.releases.filter((release) => systemId === null || release.taskIds.some((id) => tasks.some((task) => task.id === id)));
+  const first = `${month}-01`;
+  // Volta até a segunda-feira da semana do dia 1.
+  let day = first;
+  while (weekdayOf(day) !== 1) day = previousDay(day);
+  const days: MonthDay[] = [];
+  const next = shiftMonth(month, 1);
+  for (let guard = 0; guard < 42; guard += 1, day = nextDay(day)) {
+    if (day >= `${next}-01` && weekdayOf(day) === 1) break;
+    days.push({ ...emptyDay(state, day, today), inMonth: day.startsWith(month), past: day < today });
+  }
+  fillDays(days, state, tasks, releases, now);
+  const weeks: MonthDay[][] = [];
+  for (let index = 0; index < days.length; index += 7) weeks.push(days.slice(index, index + 7));
+  const count = days.filter((each) => each.inMonth).reduce((sum, each) => sum + each.events.filter((event) => event.kind === 'release' || event.kind === 'hotfix').length, 0);
+  return { month, weeks, releases: count };
 }

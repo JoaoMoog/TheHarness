@@ -1,10 +1,12 @@
-import { AlertTriangle, ArrowUpRight, CircleDashed, Flame, FlaskConical, Hourglass, Megaphone, Rocket, ShieldCheck, Snowflake, Users, Workflow, XCircle } from 'lucide-react';
-import { useId, useMemo } from 'react';
+import { AlertTriangle, ArrowUpRight, ChevronLeft, ChevronRight, Flame, FlaskConical, Hourglass, Megaphone, Rocket, ShieldCheck, Snowflake, Users, Workflow, XCircle } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { blocksRelease, failingPipelines, homologLines, isStuck, nextRelease, stalledTasks, teamOrder } from '@shared/domain/control/dashboard';
 import type { ReleaseIssue } from '@shared/domain/control/dashboard';
 import { ownedRuns } from '@shared/domain/tasks/trail';
-import type { BoardDay, BoardEvent } from '@shared/domain/delivery/release-board';
+import { releaseMonth, shiftMonth } from '@shared/domain/delivery/release-board';
+import type { BoardEvent, MonthDay } from '@shared/domain/delivery/release-board';
+import { dayInZone } from '@shared/domain/delivery/freeze';
 import type { TeamMember } from '@shared/domain/delivery/team-view';
 import type { BoardRow } from '@shared/domain/delivery/pipeline-board';
 import { clock, dayLabel } from '@shared/presentation/format/dates';
@@ -27,7 +29,7 @@ const EVENT_NAME = t.subidas.board.events;
  * continua na tela delas: daqui, um clique leva até lá.
  */
 
-/* ------------------------------------------------------------- a semana */
+/* ------------------------------------------------------------- o mês */
 
 const EVENT_ICON: Record<BoardEvent['kind'], typeof Rocket> = { release: Rocket, hotfix: Flame, homolog: ShieldCheck, notice: Megaphone };
 const EVENT_TONE: Record<BoardEvent['kind'], string> = {
@@ -36,51 +38,156 @@ const EVENT_TONE: Record<BoardEvent['kind'], string> = {
   homolog: 'text-muted-foreground',
   notice: 'text-warning',
 };
-/** Quantas coisas cada dia mostra. */
-const EVENTS = 3;
+/** O fundo de cada coisa no dia: a cor diz o que é antes de ler. */
+const EVENT_CHIP: Record<BoardEvent['kind'], string> = {
+  release: 'bg-kind-release/12 text-foreground',
+  hotfix: 'bg-destructive-soft text-destructive',
+  homolog: 'bg-muted text-foreground',
+  notice: 'bg-warning-soft text-foreground',
+};
+const EVENT_DOT: Record<BoardEvent['kind'], string> = { release: 'bg-kind-release', hotfix: 'bg-destructive', homolog: 'bg-muted-foreground', notice: 'bg-warning' };
+/** Quantas coisas cada dia mostra; o resto vira "+N". */
+const EVENTS = 2;
+/** Segunda a domingo, como no calendário do Outlook. */
+const MONTH_WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const;
+const monthName = (month: string): string => {
+  const [year, number] = month.split('-').map(Number) as [number, number];
+  const name = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(year, number - 1, 15));
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
 
-function WeekDay({ day }: { day: BoardDay }): ReactNode {
-  const label = `${WEEKDAYS[day.weekday]} ${day.day.slice(8, 10)}`;
-  return (
-    <li
-      data-week-day={day.day}
-      className={cx('flex min-h-16 min-w-0 flex-col gap-1 rounded-lg border p-1.5', day.today ? 'border-primary/60 bg-primary/5' : 'border-border', day.frozen && 'bg-muted/60')}
-    >
-      <p className="flex items-center justify-between gap-1 text-caption">
-        <span className={cx('font-semibold', day.today && 'text-primary')}>{label}</span>
+function MonthCell({ day }: { day: MonthDay }): ReactNode {
+  const { open } = useApp();
+  const weekend = day.weekday === 0 || day.weekday === 6;
+  const busy = day.events.length > 0;
+  const body = (
+    <>
+      <span className="flex items-center justify-between gap-1">
+        <span className="sr-only">{WEEKDAYS[day.weekday]} </span>
+        <span
+          className={cx(
+            'grid size-5 place-items-center rounded-full text-caption tabular-nums',
+            day.today ? 'bg-primary font-semibold text-primary-foreground' : day.past || !day.inMonth ? 'text-muted-foreground' : 'font-medium',
+          )}
+        >
+          {Number(day.day.slice(8, 10))}
+        </span>
         {day.frozen ? (
           <span title={d.frozen} className="text-primary">
             <Snowflake aria-hidden className="size-3" />
             <span className="sr-only">{d.frozen}</span>
           </span>
         ) : null}
-      </p>
-      {day.events.length === 0 ? (
-        <p className="flex items-center gap-1 text-caption text-muted-foreground">
-          <CircleDashed aria-hidden className="size-3" />
-          {day.frozen ? d.frozen : d.free}
-        </p>
+      </span>
+      {busy ? (
+        <>
+          {/* Larga: cada coisa com o ícone, a hora e o nome. Estreita (celular): só as bolinhas da cor. */}
+          <span className="hidden min-w-0 flex-col gap-0.5 @min-[30rem]/cal:flex">
+            {day.events.slice(0, EVENTS).map((event) => {
+              const Icon = EVENT_ICON[event.kind];
+              return (
+                <span
+                  key={`${event.kind}:${event.at}:${event.title}`}
+                  title={`${EVENT_NAME[event.kind]}: ${clock(new Date(event.at))} · ${event.title}`}
+                  data-month-event={event.kind}
+                  className={cx('flex min-w-0 items-center gap-1 rounded px-1 py-px text-[0.6875rem] leading-4', EVENT_CHIP[event.kind])}
+                >
+                  <Icon aria-hidden className={cx('size-3 shrink-0', EVENT_TONE[event.kind])} />
+                  <span className="shrink-0 font-medium tabular-nums">{clock(new Date(event.at))}</span>
+                  <span className="hidden truncate text-muted-foreground @min-[44rem]/cal:inline">{event.title}</span>
+                </span>
+              );
+            })}
+            {day.events.length > EVENTS ? <span className="px-1 text-[0.6875rem] text-muted-foreground">{d.more(day.events.length - EVENTS)}</span> : null}
+          </span>
+          <span className="flex flex-wrap gap-0.5 @min-[30rem]/cal:hidden" aria-hidden>
+            {day.events.slice(0, 4).map((event) => (
+              <span key={`${event.kind}:${event.at}:${event.title}`} className={cx('size-1.5 rounded-full', EVENT_DOT[event.kind])} />
+            ))}
+          </span>
+          <span className="sr-only">
+            {day.events.map((event) => `${EVENT_NAME[event.kind]} ${clock(new Date(event.at))} ${event.title}`).join('; ')}
+          </span>
+        </>
+      ) : null}
+    </>
+  );
+  const look = cx(
+    'flex h-full min-h-12 w-full min-w-0 flex-col gap-0.5 rounded-md border p-1 text-left @min-[30rem]/cal:min-h-16',
+    day.today ? 'border-primary/60 bg-primary/5' : 'border-border/60',
+    weekend && !day.today && 'bg-muted/30',
+    day.frozen && !day.today && 'bg-muted/60',
+    !day.inMonth && 'border-dashed bg-transparent',
+  );
+  return (
+    <li data-month-day={day.day} data-today={day.today || undefined} className="min-w-0">
+      {busy ? (
+        <button
+          type="button"
+          onClick={() => open({ kind: 'release-board' })}
+          className={cx(look, 'cursor-pointer hover:border-border-strong hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring')}
+        >
+          {body}
+        </button>
       ) : (
-        <ul className="flex min-w-0 flex-col gap-0.5">
-          {day.events.slice(0, EVENTS).map((event) => {
-            const Icon = EVENT_ICON[event.kind];
-            return (
-              <li key={`${event.kind}:${event.at}:${event.title}`} title={`${EVENT_NAME[event.kind]}: ${event.title}`} className="flex min-w-0 items-center gap-1 text-caption">
-                <Icon aria-hidden className={cx('size-3 shrink-0', EVENT_TONE[event.kind])} />
-                <span className="shrink-0 font-medium tabular-nums">{clock(new Date(event.at))}</span>
-                <span className="truncate text-muted-foreground">{event.title}</span>
-                <span className="sr-only">· {EVENT_NAME[event.kind]}</span>
-              </li>
-            );
-          })}
-          {day.events.length > EVENTS ? <li className="text-caption text-muted-foreground">{d.more(day.events.length - EVENTS)}</li> : null}
-        </ul>
+        <div className={look}>
+          {body}
+        </div>
       )}
     </li>
   );
 }
 
-/** Os nomes do que falta para a Subida. */
+/** O calendário do mês, com as setas para o mês de antes e o de depois. */
+function MonthCalendar(): ReactNode {
+  const { snapshot, now, systemId } = useApp();
+  const current = useMemo(() => dayInZone(now).slice(0, 7), [now]);
+  const [month, setMonth] = useState(current);
+  const view = useMemo(() => releaseMonth(snapshot, { now, systemId, month }), [snapshot, now, systemId, month]);
+  return (
+    <section aria-label={d.calendar} data-month={view.month} className="@container/cal flex min-w-0 flex-col gap-1.5">
+      <div className="flex items-center gap-1">
+        <Button size="sm" variant="ghost" className="w-8 px-0" aria-label={d.monthPrevious} title={d.monthPrevious} onClick={() => setMonth((each) => shiftMonth(each, -1))} icon={<ChevronLeft aria-hidden className="size-4" />} />
+        <p className="min-w-0 flex-1 text-center text-sm">
+          <span className="font-semibold">{monthName(view.month)}</span>
+          <span className="text-muted-foreground"> · {d.monthReleases(view.releases)}</span>
+        </p>
+        {month === current ? null : (
+          <Button size="sm" variant="ghost" onClick={() => setMonth(current)}>
+            {d.monthToday}
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" className="w-8 px-0" aria-label={d.monthNext} title={d.monthNext} onClick={() => setMonth((each) => shiftMonth(each, 1))} icon={<ChevronRight aria-hidden className="size-4" />} />
+      </div>
+      <div aria-hidden className="grid grid-cols-7 gap-1 text-center text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase">
+        {MONTH_WEEKDAYS.map((weekday) => (
+          <span key={weekday}>{WEEKDAYS[weekday]}</span>
+        ))}
+      </div>
+      <ol className="grid grid-cols-7 gap-1">
+        {view.weeks.flat().map((day) => (
+          <MonthCell key={day.day} day={day} />
+        ))}
+      </ol>
+      <ul aria-label={d.calendar} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.6875rem] text-muted-foreground">
+        {(['release', 'hotfix', 'homolog', 'notice'] as const).map((kind) => {
+          const Icon = EVENT_ICON[kind];
+          return (
+            <li key={kind} className="flex items-center gap-1">
+              <Icon aria-hidden className={cx('size-3', EVENT_TONE[kind])} />
+              {d.legend[kind]}
+            </li>
+          );
+        })}
+        <li className="flex items-center gap-1">
+          <Snowflake aria-hidden className="size-3 text-primary" />
+          {d.legend.frozen}
+        </li>
+      </ul>
+    </section>
+  );
+}
+
 function issueText(issue: ReleaseIssue, noConsent: number): string {
   return issue === 'consent' ? d.issue.consent(noConsent) : d.issue[issue];
 }
@@ -146,14 +253,9 @@ export function ReleasePanel(): ReactNode {
             ))}
           </span>
         </button>
-      ) : (
-        <p className="text-sm text-muted-foreground">{d.releaseNone}</p>
-      )}
-      <ol data-week className="grid grid-cols-1 gap-1.5 sm:grid-cols-5">
-        {board.days.map((day) => (
-          <WeekDay key={day.day} day={day} />
-        ))}
-      </ol>
+      ) : null}
+      {/* Sem subida marcada, o calendário já diz ("nenhuma subida"): uma linha a menos. */}
+      <MonthCalendar />
     </Panel>
   );
 }

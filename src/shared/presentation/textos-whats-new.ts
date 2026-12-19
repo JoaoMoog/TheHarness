@@ -18,6 +18,16 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.126.0',
+    items: [
+      {
+        title: 'O que sobe virou o calendário do mês',
+        text: 'No Dashboard, o mês inteiro de segunda a domingo, com as subidas, as emergenciais, as entradas em homologação, os avisos e os dias de produção fechada. As setas mostram o mês de antes e o de depois; um clique no dia abre o quadro das subidas.',
+        go: { label: 'Abrir o Dashboard', to: { screen: 'control' } },
+      },
+    ],
+  },
+  {
     version: '0.125.0',
     items: [
       {

@@ -25,10 +25,14 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.125.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.126.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.126.0
+
+- **O que sobe virou o calendário do mês.** No Dashboard, o mês inteiro de segunda a domingo, com as subidas, as emergenciais, as entradas em homologação, os avisos e os dias de produção fechada. As setas mostram o mês de antes e o de depois; um clique no dia abre o quadro das subidas.
 
 ### 0.125.0
 

@@ -41,7 +41,17 @@ test.describe('o Dashboard', () => {
     await expect(page.getByRole('heading', { name: /^Pipelines falhando/ })).toBeVisible();
     await expect(page.locator('[data-failing-pipeline]').first()).toBeVisible();
     await expect(page.getByRole('heading', { name: /^Tarefas paradas/ })).toBeVisible();
-    await expect(page.locator('[data-week-day]')).toHaveCount(5);
+    // O que sobe é um calendário do mês (0.126.0): semanas inteiras, de segunda a domingo, com setas para o mês ao lado.
+    const calendar = page.getByRole('region', { name: 'Calendário das subidas' });
+    const days = await calendar.locator('[data-month-day]').count();
+    expect(days % 7).toBe(0);
+    expect(days).toBeGreaterThanOrEqual(28);
+    await expect(calendar.locator('[data-month-day][data-today]')).toHaveCount(1);
+    const month = await calendar.getAttribute('data-month');
+    await calendar.getByRole('button', { name: 'Próximo mês' }).click();
+    await expect(calendar).not.toHaveAttribute('data-month', month!);
+    await calendar.getByRole('button', { name: 'Hoje' }).click();
+    await expect(calendar).toHaveAttribute('data-month', month!);
     // O time: quem está travado vem primeiro, marcado.
     await expect(page.locator('[data-team-line]').first()).toHaveAttribute('data-stuck', 'true');
     // O custo da AWS saiu (mora em Custos).
