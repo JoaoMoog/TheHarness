@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '@shared/contracts/api';
 import { buildSampleSnapshot } from '@shared/adapters/sample/snapshot';
-import { boardChoices, isMyBoard, mySystemIds, openTasksByBoard, scopeToMyBoards, toggleBoard, unlinkedBoards } from '@shared/domain/connections/my-boards';
+import { boardChoices, datadogServicesOf, isMyBoard, mySystemIds, openTasksByBoard, scopeToMyBoards, systemOfService, toggleBoard, toggleSystem, unlinkedBoards } from '@shared/domain/connections/my-boards';
 import { migrate } from '@shared/application/persisted';
 
 const NOW = new Date(2026, 11, 18, 10, 0);
@@ -92,5 +92,45 @@ describe('meus boards', () => {
     const junk = migrate({ version: 1, settings: { myBoards: [{ project: '' }, 'x', { project: 'A', board: 1 }, { project: 'A', board: '' }] } });
     expect(junk.settings.myBoards).toEqual([{ project: 'A', board: '' }]);
     expect(migrate({ version: 1, settings: {} }).settings.myBoards).toBeUndefined();
+  });
+});
+
+describe('o filtro do alto, por sistema', () => {
+  const NOW2 = new Date(2026, 11, 19, 10, 0);
+  it('escolher um sistema separa tudo dele, Datadog e erros em produção inclusive; vale mais que os boards', () => {
+    const base = buildSampleSnapshot(NOW2);
+    const approver = base.systems.find((system) => system.name === 'Approver')!;
+    const portal = base.systems.find((system) => system.name !== 'Approver')!;
+    const withDatadog: Snapshot = {
+      ...base,
+      focus: undefined,
+      datadog: { readAt: NOW2.toISOString(), site: 'datadoghq.com', logs: 'ok', services: ['portal-api', 'approver-api', 'gateway'].map((name) => ({ name, state: 'ok' as const, firing: [], monitors: 1 })) },
+      incidents: [{ id: 'i1', alarm: 'x', since: NOW2.toISOString(), detectedAt: NOW2.toISOString(), logs: [], status: 'new', systemId: approver.id }],
+      settings: { ...base.settings, mySystems: [portal.id], myBoards: [{ project: 'Gestão de Demandas', board: 'Approver' }] },
+    };
+    const scoped = scopeToMyBoards(withDatadog);
+    expect(scoped.systems.map((system) => system.id)).toEqual([portal.id]);
+    // O serviço de ninguém (gateway) fica; o do Approver sai.
+    expect(scoped.datadog?.services.map((service) => service.name)).toEqual(['portal-api', 'gateway']);
+    expect(scoped.incidents).toEqual([]);
+  });
+
+  it('serviços do Datadog: os ditos em Conexões, senão os nomes dos repositórios', () => {
+    const base = buildSampleSnapshot(NOW2);
+    const portal = base.systems.find((system) => system.name !== 'Approver')!;
+    expect(datadogServicesOf(portal, base.repositories)).toContain('portal-api');
+    expect(datadogServicesOf({ ...portal, datadogServices: ['boletos-worker'] }, base.repositories)).toEqual(['boletos-worker']);
+    const told = { ...base, systems: base.systems.map((system) => (system.id === portal.id ? { ...system, datadogServices: ['boletos-worker'] } : system)) };
+    expect(systemOfService(told, 'Boletos-Worker')?.id).toBe(portal.id);
+  });
+
+  it('ligar e desligar sistemas: tirar o último ou marcar todos volta a valer tudo', () => {
+    const base = buildSampleSnapshot(NOW2);
+    const [a, b] = base.systems;
+    expect(toggleSystem(base, b!.id, false)).toEqual([a!.id]);
+    const one = { ...base, settings: { ...base.settings, mySystems: [a!.id] } };
+    expect(toggleSystem(one, a!.id, false)).toBeUndefined();
+    expect(toggleSystem(one, b!.id, true)).toBeUndefined();
+    expect(migrate({ version: 1, settings: { mySystems: ['x', 'x', 3, ''] } }).settings.mySystems).toEqual(['x']);
   });
 });

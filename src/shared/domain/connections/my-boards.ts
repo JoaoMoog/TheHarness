@@ -5,6 +5,13 @@ import { systemOfCard } from '../tasks/cards';
 import { boardSystemOf } from '../tasks/board-cards';
 
 /**
+ * O filtro do alto é por sistema (19/12, João: "o filtro lá em cima tem que
+ * ser por sistema, não por board"): a pessoa marca um ou mais sistemas e o app
+ * inteiro mostra só o que é deles, os cards do board de cada um, os
+ * repositórios, as pipelines, as Subidas e os serviços dele no Datadog.
+ * A escolha fica em `Settings.mySystems`; a de antes, por board
+ * (`Settings.myBoards`), ainda vale enquanto a pessoa não escolhe sistemas.
+ *
  * "Meus boards" (18/12): o projeto que guarda os cards tem vários boards (os
  * times do Azure), e cada pessoa trabalha em alguns: uma em três, outra em
  * dois. A escolha fica no cabeçalho, é de quem usa este computador, e separa o
@@ -70,6 +77,12 @@ export function myBoardsOf(settings: Pick<Settings, 'myBoards'>): BoardRef[] | u
  * projeto). Um app vazio por uma escolha velha só ia assustar.
  */
 export function mySystemIds(snapshot: Pick<Snapshot, 'systems' | 'settings'>): Set<string> | null {
+  const picked = snapshot.settings.mySystems;
+  if (picked && picked.length > 0) {
+    const ids = snapshot.systems.filter((system) => picked.includes(system.id)).map((system) => system.id);
+    if (ids.length === 0 || ids.length === snapshot.systems.length) return null;
+    return new Set(ids);
+  }
   const chosen = myBoardsOf(snapshot.settings);
   if (!chosen) return null;
   const keys = new Set(chosen.map(boardKey));
@@ -103,6 +116,43 @@ export function toggleBoard(snapshot: Pick<Snapshot, 'systems' | 'settings'>, re
   if (next.length === 0 || next.length >= all.length) return undefined;
   // Na ordem dos sistemas, para a lista guardada não depender da ordem dos cliques.
   return all.filter((choice) => next.some((each) => boardKey(each) === choice.key)).map(({ project, board }) => ({ project, board }));
+}
+
+/**
+ * Liga ou desliga um sistema no filtro do alto. Desligar o último, ou ligar
+ * todos, volta a valer tudo (`undefined`).
+ */
+export function toggleSystem(snapshot: Pick<Snapshot, 'systems' | 'settings'>, systemId: string, on: boolean): string[] | undefined {
+  const mine = mySystemIds(snapshot);
+  const current = snapshot.systems.filter((system) => (mine ? mine.has(system.id) : true)).map((system) => system.id);
+  const next = new Set(current.filter((id) => id !== systemId));
+  if (on) next.add(systemId);
+  const ordered = snapshot.systems.filter((system) => next.has(system.id)).map((system) => system.id);
+  return ordered.length === 0 || ordered.length >= snapshot.systems.length ? undefined : ordered;
+}
+
+const slug = (value: string): string =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+/**
+ * Os serviços do Datadog de um sistema: os que a pessoa disse em Conexões,
+ * senão os de nome igual a um repositório dele (portal-api) ou ao próprio sistema.
+ */
+export function datadogServicesOf(system: Pick<SystemDef, 'name' | 'repositoryIds' | 'datadogServices'>, repositories: Pick<Snapshot, 'repositories'>['repositories']): string[] {
+  if (system.datadogServices && system.datadogServices.length > 0) return system.datadogServices;
+  const names = repositories.filter((repository) => system.repositoryIds.includes(repository.id)).map((repository) => repository.name);
+  return [...new Set([...names, system.name].map(slug).filter(Boolean))];
+}
+
+/** O sistema de um serviço do Datadog, quando dá para saber. */
+export function systemOfService(snapshot: Pick<Snapshot, 'systems' | 'repositories'>, service: string): SystemDef | undefined {
+  const name = slug(service);
+  return snapshot.systems.find((system) => datadogServicesOf(system, snapshot.repositories).map(slug).includes(name));
 }
 
 /**
@@ -166,6 +216,19 @@ export function scopeToMyBoards<S extends Snapshot>(snapshot: S): S {
     ...(snapshot.reviewRequests ? { reviewRequests: snapshot.reviewRequests.filter((review) => !hiddenRepo(review.repositoryId, review.repository, review.project)) } : {}),
     ...(snapshot.pipelineRuns ? { pipelineRuns: { ...snapshot.pipelineRuns, runs: snapshot.pipelineRuns.runs.filter((run) => !theirPipelines.has(run.pipelineId)) } } : {}),
     ...(team ? { team } : {}),
+    // O Datadog: some o serviço que é de um sistema de fora; o que não é de ninguém fica.
+    ...(snapshot.datadog
+      ? {
+          datadog: {
+            ...snapshot.datadog,
+            services: snapshot.datadog.services.filter((service) => {
+              const owner = systemOfService(snapshot, service.name);
+              return !owner || mine.has(owner.id);
+            }),
+          },
+        }
+      : {}),
+    ...(snapshot.incidents ? { incidents: snapshot.incidents.filter((incident) => keep(incident.systemId)) } : {}),
     // As Iniciativas e os Épicos: os dos projetos de cards dos boards da pessoa, menos os que a área diz serem de outro board.
     ...(snapshot.boardCards
       ? {
@@ -190,6 +253,16 @@ export function openTasksByBoard(snapshot: Pick<Snapshot, 'systems' | 'tasks'>):
     if (task.stage === 'done' || !task.systemId) continue;
     const key = keyOf.get(task.systemId);
     if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Quantas tarefas abertas a pessoa tem em cada sistema (o filtro do alto mostra onde está o trabalho). */
+export function openTasksBySystem(snapshot: Pick<Snapshot, 'tasks'>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const task of snapshot.tasks) {
+    if (task.stage === 'done' || !task.systemId) continue;
+    counts.set(task.systemId, (counts.get(task.systemId) ?? 0) + 1);
   }
   return counts;
 }

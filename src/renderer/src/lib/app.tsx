@@ -3,7 +3,6 @@ import type { PipelinePick } from '@shared/domain/delivery/release-desk';
 import type { SessionSystemWhy } from '@shared/domain/vscode/sessions';
 import type { FocusSeed } from '@shared/domain/tasks/notice';
 import type { ReactNode } from 'react';
-import { useRememberedText } from '@/lib/remembered';
 import type { MaestroApi, Snapshot, StartTaskResult } from '@shared/contracts/api';
 import { taskBranchName } from '@shared/domain/tasks/naming';
 import type { AgentId, AttachedFile, CapturedImage, EnvironmentId, Task } from '@shared/domain/model';
@@ -223,14 +222,13 @@ let toastSequence = 0;
 
 export function AppProvider({ api, children }: { api: MaestroApi; children: ReactNode }): ReactNode {
   const fullSnapshot = useSyncExternalStore(api.subscribe, api.getSnapshot);
-  // Meus boards: as telas veem só o que é dos sistemas dos boards escolhidos.
+  // O filtro do alto é por sistema (19/12): as telas veem só o que é dos sistemas escolhidos.
   const snapshot = useMemo(() => scopeToMyBoards(fullSnapshot), [fullSnapshot]);
   const [now, setNow] = useState(() => new Date());
-  // O sistema escolhido no filtro fica lembrado: o app volta com ele ao abrir.
-  const [storedSystem, storeSystem] = useRememberedText('sistema');
-  // Um sistema que saiu (outra conexão, outro projeto) não pode deixar o filtro vazio.
-  const systemId = storedSystem !== '' && snapshot.systems.some((system) => system.id === storedSystem) ? storedSystem : null;
-  const setSystemId = useCallback((next: string | null) => storeSystem(next ?? ''), [storeSystem]);
+  // Um sistema só escolhido é "o sistema" de todas as telas (os padrões de card, Subida, pedido).
+  const systemId = fullSnapshot.systems.length > 1 && snapshot.systems.length === 1 ? snapshot.systems[0]!.id : null;
+  // Escolher um sistema (ou todos) fica guardado nos ajustes, como os outros filtros do alto.
+  const setSystemId = useCallback((next: string | null) => void api.saveSettings({ mySystems: next ? [next] : undefined, myBoards: undefined }), [api]);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [picked, setPicked] = useState<string | null>(null);

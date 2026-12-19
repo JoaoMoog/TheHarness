@@ -18,6 +18,20 @@ export interface NewsItem {
 
 export const RELEASE_NOTES: readonly VersionNews<NewsItem>[] = [
   {
+    version: '0.125.0',
+    items: [
+      {
+        title: 'O filtro do alto é por sistema',
+        text: 'Marque um ou mais sistemas (ou "Só este") e o app inteiro mostra só o que é deles: os cards do board de cada um, o código, as pipelines, as Subidas e os serviços no Datadog. "Meus boards" virou isso.',
+      },
+      {
+        title: 'Serviços no Datadog por sistema',
+        text: 'Em Conexões, cada sistema diz os serviços dele no Datadog. Vazio, valem os nomes dos repositórios.',
+        go: { label: 'Ver os sistemas', to: { screen: 'connections' } },
+      },
+    ],
+  },
+  {
     version: '0.124.0',
     items: [
       {

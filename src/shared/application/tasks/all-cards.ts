@@ -1,7 +1,7 @@
 import type { Snapshot } from '../../contracts/api';
 import { variableValue } from '../../domain/connections/variables';
 import { cardsProjectOf } from '../../domain/connections/cards-project';
-import { boardChoices, boardKey, myBoardsOf } from '../../domain/connections/my-boards';
+import { boardChoices, mySystemIds } from '../../domain/connections/my-boards';
 import type { BoardRef } from '../../domain/connections/my-boards';
 import { cardPeople } from '../../domain/tasks/all-cards';
 import type { AssignResult, AllCardsAnswer, AllCardsQuery, AllCardsFacets, CardPerson } from '../../domain/tasks/all-cards';
@@ -29,8 +29,8 @@ export interface AllCardsActions {
 }
 
 /**
- * Os boards que a tela olha: o do sistema escolhido no cabeçalho, senão os
- * "Meus boards", senão todos os dos sistemas; sem sistema nenhum, o time
+ * Os boards que a tela olha: o do sistema pedido, senão os dos sistemas
+ * escolhidos no alto, senão todos os dos sistemas; sem sistema nenhum, o time
  * padrão do projeto que guarda os cards.
  */
 export function boardsInView(snapshot: Pick<Snapshot, 'systems' | 'settings'>, systemId?: string | null): BoardRef[] {
@@ -39,9 +39,9 @@ export function boardsInView(snapshot: Pick<Snapshot, 'systems' | 'settings'>, s
     const own = choices.filter((choice) => choice.systems.some((system) => system.id === systemId));
     if (own.length > 0) return own.map(({ project, board }) => ({ project, board }));
   }
-  const mine = myBoardsOf(snapshot.settings);
-  const keys = mine ? new Set(mine.map(boardKey)) : null;
-  const chosen = keys ? choices.filter((choice) => keys.has(choice.key)) : choices;
+  // Os boards dos sistemas escolhidos no alto (ou dos "Meus boards" de antes).
+  const mine = mySystemIds(snapshot);
+  const chosen = mine ? choices.filter((choice) => choice.systems.some((system) => mine.has(system.id))) : choices;
   if (chosen.length > 0) return chosen.map(({ project, board }) => ({ project, board }));
   const project = cardsProjectOf(snapshot);
   return project ? [{ project, board: '' }] : [];

@@ -336,21 +336,26 @@ export const t = {
     toLight: 'Usar tema claro',
   },
 
-  /** "Meus boards", no cabeçalho: em quais boards do projeto dos cards a pessoa trabalha. */
-  myBoards: {
-    label: 'Meus boards',
-    /** O botão: quantos estão escolhidos. */
-    button: (chosen: number, total: number) => (chosen >= total ? 'Todos os boards' : chosen === 1 ? '1 board' : `${chosen} boards`),
-    title: 'Em quais boards você trabalha?',
-    hint: 'O Maestro mostra só o que é deles: tarefas, cards, time, pipelines e Subidas.',
+  /** O filtro do alto (19/12): em quais sistemas a pessoa trabalha. */
+  systemsFilter: {
+    label: 'Sistemas',
+    /** O botão: quantos estão escolhidos (com um só, o nome dele). */
+    button: (chosen: number, total: number) => (chosen >= total ? 'Todos os sistemas' : `${chosen} sistemas`),
+    title: 'Em quais sistemas você trabalha?',
+    hint: 'O Maestro mostra só o que é deles: cards do board, código, pipelines, Subidas e Datadog.',
     all: 'Todos',
+    only: 'Só este',
+    onlyOf: (name: string) => `Só ${name}`,
     defaultTeam: 'Time padrão',
-    /** Tarefas abertas da pessoa naquele board. */
+    board: (board: string) => `Board ${board}`,
+    repositories: (count: number) => (count === 1 ? '1 repositório' : `${count} repositórios`),
+    datadog: (count: number) => (count === 1 ? '1 no Datadog' : `${count} no Datadog`),
+    /** Tarefas abertas da pessoa naquele sistema. */
     open: (count: number) => (count === 1 ? '1 tarefa' : `${count} tarefas`),
-    hidden: (count: number) => (count === 1 ? '1 tarefa sua está num board fora da escolha' : `${count} tarefas suas estão em boards fora da escolha`),
+    hidden: (count: number) => (count === 1 ? '1 tarefa sua está num sistema fora da escolha' : `${count} tarefas suas estão em sistemas fora da escolha`),
     unlinked: (count: number) => (count === 1 ? '1 board do projeto sem sistema' : `${count} boards do projeto sem sistema`),
     link: 'Ligar',
-    saved: (chosen: number, total: number) => (chosen >= total ? 'Mostrando todos os boards.' : chosen === 1 ? 'Mostrando 1 board.' : `Mostrando ${chosen} boards.`),
+    saved: (names: readonly string[], total: number) => (names.length === 0 || names.length >= total ? 'Mostrando todos os sistemas.' : `Mostrando ${names.join(', ')}.`),
   },
 
   windowControls: {
@@ -2200,6 +2205,9 @@ export const t = {
       advancedHint: 'Descobertos sozinhos. Mude só se o seu time usa outros nomes.',
     },
     whereCards: 'Onde ficam os cards?',
+    datadogServices: 'Serviços no Datadog',
+    datadogServicesHint: (auto: string) => `Separados por vírgula. Vazio: ${auto || 'pelos nomes dos repositórios'}.`,
+    datadogLine: (services: string) => `Datadog: ${services}`,
     whereCode: 'Onde fica o código?',
     wherePipelines: 'Onde ficam as pipelines?',
     project: 'Projeto',

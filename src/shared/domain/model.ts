@@ -76,6 +76,8 @@ export interface SystemDef {
   pipelines: { azureProject: string };
   repositoryIds: string[];
   pipelineIds: string[];
+  /** Os serviços dele no Datadog, quando o nome não é o de um repositório. Ausente: pelos nomes dos repositórios. */
+  datadogServices?: string[];
   /** Se a IA pode ler o código deste sistema. Desligado até a pessoa permitir: o contrato de um cliente pode proibir. */
   aiAllowed: boolean;
 }
@@ -111,6 +113,11 @@ export interface Settings {
    * mostra só o que é dos sistemas deles. Ausente: todos.
    */
   myBoards?: Array<{ project: string; board: string }>;
+  /**
+   * Os sistemas escolhidos no filtro do alto (`domain/connections/my-boards`):
+   * o app mostra só o que é deles. Ausente: todos. Vale mais que `myBoards`.
+   */
+  mySystems?: string[];
   /**
    * Sistemas que vieram na configuração de um colega e ainda não existem aqui
    * (`application/app/settings-transfer`): ao entrar no Azure, os projetos

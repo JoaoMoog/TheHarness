@@ -25,10 +25,15 @@ Abra o arquivo no navegador; dá para pular de capítulo e ler o roteiro em text
 ## O que mudou em cada versão
 
 <!-- gerado:versoes -->
-> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.124.0**.
+> Gerado da ajuda do app (`npm run docs:gerar`). Versão atual: **0.125.0**.
 
 O que cada versão trouxe, nas mesmas palavras da janela "Novidades da versão" do app.
 As versões até a 0.18.0 estão na tabela "Rodadas até a 0.18.0", logo abaixo.
+
+### 0.125.0
+
+- **O filtro do alto é por sistema.** Marque um ou mais sistemas (ou "Só este") e o app inteiro mostra só o que é deles: os cards do board de cada um, o código, as pipelines, as Subidas e os serviços no Datadog. "Meus boards" virou isso.
+- **Serviços no Datadog por sistema.** Em Conexões, cada sistema diz os serviços dele no Datadog. Vazio, valem os nomes dos repositórios.
 
 ### 0.124.0
 

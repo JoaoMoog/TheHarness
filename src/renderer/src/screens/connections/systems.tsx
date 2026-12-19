@@ -11,6 +11,7 @@ import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 import { NotCloned } from './shared';
 import { TEST_COMMAND_MAX, testCommandOf, withTestCommand } from '@shared/domain/quality/test-command';
 import { cardsProjectOf } from '@shared/domain/connections/cards-project';
+import { datadogServicesOf } from '@shared/domain/connections/my-boards';
 
 /**
  * Qual projeto do Azure só guarda os cards dos outros. Escolhido aqui (ou ao
@@ -228,10 +229,15 @@ export function SystemCard({ system }: { system: SystemDef }): ReactNode {
 
   const pipelinesOn = features.pipelines || features.promote;
   const s = t.connections.simple;
+  // O Datadog de cada sistema: o filtro do alto separa os serviços por ele (19/12).
+  const datadogOn = snapshot.connections.some((connection) => connection.id === 'datadog' && connection.status === 'connected');
+  const autoServices = datadogServicesOf({ ...draft, datadogServices: undefined }, snapshot.repositories);
+  const [servicesText, setServicesText] = useState((system.datadogServices ?? []).join(', '));
   const where = [
     s.cards(draft.cards.azureProject, draft.cards.board),
     s.code(draft.code.azureProject, choosable.length > 0 ? t.connections.repositoryPicker.inUse(used, choosable.length).toLowerCase() : t.connections.repositoriesChosen(0)),
     ...(pipelinesOn ? [s.pipelines(draft.pipelines.azureProject, t.connections.pipelinesChosen(system.pipelineIds.length))] : []),
+    ...(datadogOn ? [t.connections.datadogLine(datadogServicesOf(draft, snapshot.repositories).join(', '))] : []),
   ];
 
   return (
@@ -328,6 +334,26 @@ export function SystemCard({ system }: { system: SystemDef }): ReactNode {
                 projects={withPipelines}
                 onProject={(azureProject) => setDraft({ ...draft, pipelines: { azureProject } })}
               />
+            ) : null}
+
+            {datadogOn ? (
+              <Field label={t.connections.datadogServices} hint={t.connections.datadogServicesHint(autoServices.join(', '))} htmlFor={`datadog-services-${system.id}`}>
+                <TextInput
+                  id={`datadog-services-${system.id}`}
+                  className="font-mono text-caption"
+                  spellCheck={false}
+                  placeholder={autoServices.join(', ')}
+                  value={servicesText}
+                  onChange={(event) => {
+                    setServicesText(event.target.value);
+                    const services = [...new Set(event.target.value.split(',').map((name) => name.trim()).filter(Boolean))];
+                    const next = { ...draft };
+                    if (services.length > 0) next.datadogServices = services;
+                    else delete next.datadogServices;
+                    setDraft(next);
+                  }}
+                />
+              </Field>
             ) : null}
           </div>
         </Disclosure>

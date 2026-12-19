@@ -38,7 +38,7 @@ import type { Features } from '@shared/domain/connections/features';
 import { PickedNotice } from '@/components/picked-notice';
 import { WindowControls, hasOwnTitleBar } from '@/components/window-controls';
 import { Problems } from '@/components/problems';
-import { Button, Select, cx } from '@/components/kit';
+import { Button, cx } from '@/components/kit';
 import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -58,7 +58,7 @@ import { AlertsButton } from '@/components/alerts';
 import { useNeedsMe } from '@/components/needs-me';
 import { UpdateReadyButton } from '@/components/app-update';
 import { FocusModeBadge } from '@/components/focus-mode';
-import { MyBoardsButton } from '@/components/my-boards';
+import { SystemsButton } from '@/components/systems-filter';
 import { useRememberedFlag } from '@/lib/remembered';
 import { requestCardText } from '@shared/domain/tasks/card-required';
 
@@ -242,7 +242,7 @@ function Places({ route, onNavigate }: { route: Route; onNavigate?: () => void }
  * e as conexões por último. Recolhe para só os ícones; o app lembra.
  */
 function SideNav({ route }: { route: Route }): ReactNode {
-  const { snapshot, features, systemId, setSystemId } = useApp();
+  const { snapshot, features } = useApp();
   const hidden = useHiddenFunctions();
   const inSystem = useSystemFilter();
   const [narrow, setNarrow] = useRememberedFlag('menu-recolhido');
@@ -324,21 +324,7 @@ function SideNav({ route }: { route: Route }): ReactNode {
           {narrow ? <BrandMark /> : <Brand />}
         </a>
       </div>
-      {!narrow && snapshot.systems.length > 0 ? (
-        <div className="px-3 pb-2">
-          <label htmlFor="system-filter" className="sr-only">
-            {t.topbar.system}
-          </label>
-          <Select id="system-filter" value={systemId ?? ''} onChange={(event) => setSystemId(event.target.value || null)} wrapperClassName="w-full" className="font-medium">
-            <option value="">{t.topbar.allSystems}</option>
-            {snapshot.systems.map((system) => (
-              <option key={system.id} value={system.id}>
-                {system.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-      ) : null}
+      {/* O filtro de sistema fica no alto da tela (19/12), para todas as telas. */}
       <nav aria-label={t.nav.label} data-tour="places" className={cx('flex min-h-0 flex-1 flex-col overflow-y-auto py-2', narrow ? 'items-center px-0' : 'px-3')}>
         <ul className="flex flex-col gap-0.5">{WORK.map(place)}</ul>
         <span className="flex-1" />
@@ -590,7 +576,7 @@ function TourButton(): ReactNode {
 function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode {
   const ownTitleBar = hasOwnTitleBar();
   const room = route.screen === 'control';
-  const { snapshot, systemId, setSystemId, open } = useApp();
+  const { open } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
   /** Definido quando um lugar foi escolhido: a tela nova põe o foco no título dela, e não no botão Menu. */
   const chose = useRef(false);
@@ -680,31 +666,10 @@ function TopBar({ route, isWide }: { route: Route; isWide: boolean }): ReactNode
         </nav>
       )}
 
-      {/* No menu lateral (tela larga) ficam a marca e o sistema; aqui só na estreita. */}
-      {isWide || snapshot.systems.length === 0 ? null : (
-        <>
-          <label htmlFor="system-filter" className="sr-only">
-            {t.topbar.system}
-          </label>
-          <Select
-            id="system-filter"
-            value={systemId ?? ''}
-            onChange={(event) => setSystemId(event.target.value || null)}
-            wrapperClassName="max-w-[11rem] min-w-[6.5rem] shrink xl:max-w-[15rem]"
-            className="font-medium"
-          >
-            <option value="">{t.topbar.allSystems}</option>
-            {snapshot.systems.map((system) => (
-              <option key={system.id} value={system.id}>
-                {system.name}
-              </option>
-            ))}
-          </Select>
-        </>
-      )}
 
-      {/* Meus boards: em quais boards do projeto dos cards a pessoa trabalha. Separa o app inteiro. */}
-      <MyBoardsButton compact={!isWide} />
+
+      {/* O filtro do alto: os sistemas em que a pessoa trabalha. Separa o app inteiro. */}
+      <SystemsButton compact={!isWide} />
 
       {/* A busca fica em todas as telas (na Sala, a caixa "Peça ao Maestro" é da conversa); o anotar, na Sala, fica na própria tela. */}
       <Tooltip label={t.topbar.search}>{search}</Tooltip>

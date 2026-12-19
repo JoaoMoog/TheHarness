@@ -1,3 +1,4 @@
+import { systemOfService } from '../../domain/connections/my-boards';
 import type { MaestroApi, Snapshot } from '../../contracts/api';
 import type { HealthLogErrors, IncidentSource, ProductionIncident } from '../../domain/model';
 import { datadogAlarms, datadogConfig, errorQuery } from '../../domain/delivery/datadog';
@@ -136,7 +137,8 @@ export function incidentActions(host: IncidentsHost): IncidentActions {
       const base = { alarm: firing.name, logs, ...(cause ? { cause } : {}) };
       // O sistema também pelos serviços do monitor: "portal-api" acha o sistema Portal.
       const named = from?.services?.length ? { ...base, logs: [...logs, ...from.services.map((service) => ({ group: service, count: 0, samples: [] }))] } : base;
-      const system = systemOfIncident(read(), named);
+      // Os serviços que a pessoa disse para cada sistema em Conexões valem primeiro.
+      const system = (from?.services ?? []).map((service) => systemOfService(read(), service)).find(Boolean) ?? systemOfIncident(read(), named);
       const incident: ProductionIncident = {
         id: host.context().newId('inc'),
         ...base,

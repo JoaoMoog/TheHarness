@@ -138,7 +138,9 @@ test.describe('andar pelo app', () => {
     await page.goto('/#tarefas');
     await expect(page.getByRole('link', { name: /Extrato em PDF/ }).first()).toBeVisible();
 
-    await page.getByLabel('Sistema').selectOption({ label: 'Approver' });
+    // O filtro do alto (19/12): "Só Approver".
+    await page.getByTestId('systems-filter').click();
+    await page.getByRole('button', { name: 'Só Approver' }).click();
     await expect(page.getByRole('link', { name: /Aprovação em lote/ }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /Extrato em PDF/ })).toHaveCount(0);
 

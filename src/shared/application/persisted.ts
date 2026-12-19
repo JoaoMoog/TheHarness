@@ -1252,6 +1252,12 @@ export function readSettings(value: unknown): Settings {
     captureShortcut: text(value['captureShortcut'], DEFAULT_SETTINGS.captureShortcut),
     ...(text(value['cardsProject']).trim() ? { cardsProject: text(value['cardsProject']).trim().slice(0, 200) } : {}),
     ...readMyBoards(value['myBoards']),
+    ...(Array.isArray(value['mySystems'])
+      ? (() => {
+          const ids = [...new Set(value['mySystems'].filter((id): id is string => typeof id === 'string' && id.trim() !== ''))].slice(0, 100);
+          return ids.length > 0 ? { mySystems: ids } : {};
+        })()
+      : {}),
     ...(readTransferSystems(value['sharedSystems']).length > 0 ? { sharedSystems: readTransferSystems(value['sharedSystems']) } : {}),
     startWithSystem: value['startWithSystem'] === true,
     maxTasksInProgress: Number.isInteger(limit) && limit >= 1 && limit <= 20 ? limit : DEFAULT_SETTINGS.maxTasksInProgress,
@@ -1490,6 +1496,12 @@ function system(entry: unknown): SystemDef[] {
       repositoryIds: Array.isArray(known.repositoryIds) ? known.repositoryIds : [],
       pipelineIds: Array.isArray(known.pipelineIds) ? known.pipelineIds : [],
       aiAllowed: known.aiAllowed === true,
+      ...(Array.isArray(known.datadogServices)
+        ? (() => {
+            const services = [...new Set(known.datadogServices.filter((name): name is string => typeof name === 'string').map((name) => name.trim()).filter(Boolean))].slice(0, 30);
+            return services.length > 0 ? { datadogServices: services } : {};
+          })()
+        : {}),
     },
   ];
 }
